@@ -3,6 +3,7 @@ import type { z } from "zod";
 
 import type { AgentApi } from "@/agent/api.ts";
 import { agentInputs } from "@/agent/contracts.ts";
+import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH } from "@/document/types.ts";
 
 function withInput<Input, Output>(
   schema: z.ZodType<Input>,
@@ -25,7 +26,9 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "get_revision_element": return withInput(agentInputs.get_revision_element, args, ({ revisionId, elementId }) => api.getRevisionElement(revisionId, elementId));
       case "compare_revisions": return withInput(agentInputs.compare_revisions, args, ({ fromRevisionId, toRevisionId, elementId }) => api.compareRevisions(fromRevisionId, toRevisionId, elementId));
       case "measure_elements": return withInput(agentInputs.measure_elements, args, ({ revisionId, firstId, secondId }) => api.measureElements(revisionId, firstId, secondId));
-      case "add_element": return withInput(agentInputs.add_element, args, (input) => api.add(input));
+      case "add_element": return withInput(agentInputs.add_element, args, (input) => api.add(input.type === "note"
+        ? { ...input, width: input.width ?? DEFAULT_NOTE_WIDTH, height: input.height ?? DEFAULT_NOTE_HEIGHT }
+        : input));
       case "rename_element": return withInput(agentInputs.rename_element, args, ({ id, name }) => api.rename(id, name));
       case "reparent_element": return withInput(agentInputs.reparent_element, args, ({ id, ...options }) => api.reparent(id, options));
       case "reorder_element": return withInput(agentInputs.reorder_element, args, ({ id, direction }) => api.reorder(id, direction));
@@ -63,6 +66,7 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "set_palette_theme_color": return withInput(agentInputs.set_palette_theme_color, args, ({ id, theme, color }) => api.setPaletteThemeColor(id, theme, color));
       case "set_frame_theme": return withInput(agentInputs.set_frame_theme, args, ({ id, theme }) => api.setFrameTheme(id, theme));
       case "search_icons": return withInput(agentInputs.search_icons, args, ({ query, library, limit }) => api.searchIcons(query, library, limit));
+      case "set_note": return withInput(agentInputs.set_note, args, ({ id, ...patch }) => api.setNote(id, patch));
       case "set_icon": return withInput(agentInputs.set_icon, args, ({ id, ...patch }) => api.setIcon(id, patch));
       case "set_border": return withInput(agentInputs.set_border, args, ({ id, border }) => api.setBorder(id, border));
       case "set_image_style": return withInput(agentInputs.set_image_style, args, ({ id, ...style }) => api.setImageStyle(id, style));

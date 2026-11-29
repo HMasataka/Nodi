@@ -47,6 +47,9 @@ export const agentInputs = {
       commands: pathCommands, fillRule: pathFillRule.optional() }),
     z.strictObject({ type: z.literal("icon"), name: z.string().optional(), parentId: id.optional(), ...geometry,
       icon: z.string().min(1), library: iconLibrary.optional(), color: color.optional(), strokeWidth: iconStrokeWidth.optional() }),
+    // メモは最上位にだけ置けるので parentId を受け取らない。高さは本文に合わせるので省略できる。
+    z.strictObject({ type: z.literal("note"), name: z.string().optional(), content: z.string(), x: z.number(), y: z.number(),
+      width: z.number().optional(), height: z.number().optional(), exportable: z.boolean().optional() }),
   ]),
   rename_element: z.strictObject({ id, name: z.string() }),
   move_element: z.strictObject({ id, x: z.number(), y: z.number() }),
@@ -90,6 +93,7 @@ export const agentInputs = {
   set_palette_theme_color: z.strictObject({ id, theme: z.string().min(1), color: hexColor.nullable() }),
   set_frame_theme: z.strictObject({ id, theme: z.string().min(1).nullable() }),
   search_icons: z.strictObject({ query: z.string(), library: iconLibrary.optional(), limit: z.number().int().min(1).max(200).optional() }),
+  set_note: z.strictObject({ id, content: z.string().optional(), exportable: z.boolean().optional() }).refine(hasChange, "変更する属性を指定してください"),
   set_icon: z.strictObject({ id, icon: z.string().min(1).optional(), color: color.optional(), strokeWidth: iconStrokeWidth.optional() }).refine(hasChange, "変更する属性を指定してください"),
   set_border: z.strictObject({ id, border }),
   set_image_style: z.strictObject({ id, fit: z.enum(["cover", "contain", "fill"]).optional(), focalPoint: focalPoint.optional(),

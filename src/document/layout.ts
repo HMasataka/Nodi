@@ -1,5 +1,6 @@
+import { noteText } from "@/document/notes.ts";
 import { resolveDocumentSpacing } from "@/document/spacing.ts";
-import type { Document, DocumentNode, FrameNode } from "@/document/types.ts";
+import { type Document, type DocumentNode, type FrameNode, NOTE_STYLE } from "@/document/types.ts";
 
 /**
  * テキストなど内容から必要なサイズを測る関数。`wrapWidth` を渡すと、その幅で折り返した
@@ -62,6 +63,8 @@ function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
 /** 幅を `width` にしたとき、内容に合わせた高さ。テキストはその幅で折り返した高さ。 */
 function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasure): number {
   if (node.type === "text") return measure ? measure(node, width).height : node.height;
+  // メモは本文を余白の内側で折り返した高さに、上下の余白を足す。
+  if (node.type === "note") return measure ? Math.ceil(measure(noteText(node, width), width - NOTE_STYLE.padding * 2).height) + NOTE_STYLE.padding * 2 : node.height;
   if (node.type !== "frame" || node.layoutMode === "none") return node.height;
   const sized = { ...node, width, children: node.children.filter(inFlow) };
   const widths = childWidths(sized, measure);

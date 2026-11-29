@@ -231,7 +231,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     if (drawTool === "select" || drawTool === "path" || event.button !== 0 || spacePressed.current || pan.current || drawingRef.current) return;
     event.preventDefault();
     event.stopPropagation();
-    const frameId = event.target instanceof Element ? event.target.closest("[data-frame-id]")?.getAttribute("data-frame-id") ?? null : null;
+    // メモはフレームの上でも最上位に置く。
+    const frameId = drawTool === "note" || !(event.target instanceof Element) ? null : event.target.closest("[data-frame-id]")?.getAttribute("data-frame-id") ?? null;
     const parentTransform = frameId ? frameTransform(designRef.current, frameId) : IDENTITY_TRANSFORM;
     if (!parentTransform) return;
     const start = worldPoint(event);
@@ -296,6 +297,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     if (Result.isFailure(result)) { setError(result.error.message); return; }
     setSelectedId(result.value.id);
     setDrawTool("select");
+    // メモは置いたらそのまま本文を入力できるよう、プロパティの本文の欄へ移る。
+    if (input.type === "note") requestAnimationFrame(() => (window.document.querySelector("textarea[aria-label='メモの本文']") as HTMLTextAreaElement | null)?.focus());
   }
 
   function onWorldPointerDown(event: PointerEvent<HTMLDivElement>) {

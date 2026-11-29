@@ -7,9 +7,10 @@ import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import type { Border, Color, DocumentNode, IconNode, PathNode, Shadow, TextNode } from "@/document/types";
 import { borderPaths, boxShape, ellipseShape, pathToString, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
-import { frameContentsStyle, frameNodeStyle, imageContentStyle, imageNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
+import { frameContentsStyle, frameNodeStyle, imageContentStyle, imageNodeStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
 import { layoutTextLines, type TextLine } from "@/rendering/textLayout";
 import { maskGroups, maskPath } from "@/document/masks.ts";
+import { noteLabel, noteText } from "@/document/notes.ts";
 
 import { RESIZE_CORNERS, type ResizeCorner } from "@/pages/editor/geometry";
 
@@ -194,7 +195,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   const inherited = useColorResolver();
   const resolve = node.type === "frame" ? inherited.withTheme(node.theme) : inherited;
   const { onNodePointerDown, onResizePointerDown, onNodePointerMove, onNodePointerUp, onImageError } = interaction;
-  const lines = useMemo(() => node.type === "text" ? visibleTextLines(node) : null, [node]);
+  const lines = useMemo(() => node.type === "text" ? visibleTextLines(node) : node.type === "note" ? visibleTextLines(noteText(node)) : null, [node]);
   const clipId = useId();
   const shadowFilterId = node.shadows.length > 0 ? `shadows-${clipId.replace(/[^a-zA-Z0-9_-]/g, "")}` : undefined;
   const shadowDefs = shadowFilterId && <ShadowFilter id={shadowFilterId} shadows={node.shadows} resolve={resolve} />;
@@ -279,6 +280,23 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
       {handle}
     </button>
   );
+  if (node.type === "note") {
+    // 本文はテキストと同じ折り返しで、余白の内側に描く。
+    const body = noteText(node);
+    return (
+      <button type="button" className={`canvas-node canvas-note${selectedIds.includes(node.id) ? " is-selected" : ""}`}
+        aria-label={noteLabel(node)} aria-pressed={selectedIds.includes(node.id)} style={noteNodeStyle(node, shadowFilterId)}
+        onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
+        {shadowDefs}
+        <span className="canvas-text canvas-note-text" aria-hidden="true" style={textNodeStyle(body, resolve)}>
+          {lines?.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(body)}>
+            {line.fragments.map((fragment) => fragment.text).join("")}
+          </span>)}
+        </span>
+        {handle}
+      </button>
+    );
+  }
   if (node.type === "instance") return null;
   if (node.isMask && !selectedIds.includes(node.id)) return null;
   return (

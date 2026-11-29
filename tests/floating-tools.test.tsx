@@ -11,9 +11,9 @@ import { FloatingTools, type FloatingToolsProps } from "../src/pages/editor/comp
 const props: FloatingToolsProps = { drawTool: "select", onDrawToolChange: () => {}, onImportImage: async () => {}, timelineOpen: false, onToggleTimeline: () => {} };
 const render = (overrides: Partial<FloatingToolsProps> = {}) => renderToStaticMarkup(createElement(FloatingTools, { ...props, ...overrides }));
 
-test("選択・フレーム・矩形・楕円・ペン・テキスト・画像・タイムラインの順に並べる", () => {
+test("選択・フレーム・矩形・楕円・ペン・テキスト・画像・メモ・タイムラインの順に並べる", () => {
   const labels = [...render().matchAll(/aria-label="([^"]+)" title=/g)].map(([, label]) => label);
-  assert.deepEqual(labels, ["選択", "フレーム", "矩形", "楕円", "ペン", "テキスト", "画像", "タイムラインを開く"]);
+  assert.deepEqual(labels, ["選択", "フレーム", "矩形", "楕円", "ペン", "テキスト", "画像", "メモ", "タイムラインを開く"]);
   assert.match(render(), /<input class="image-file-input" type="file" accept="image\/png,image\/jpeg,image\/webp,image\/svg\+xml" tabindex="-1" aria-label="画像ファイル"/);
 });
 
@@ -21,6 +21,7 @@ test("選んだツールとタイムラインの開閉を押された状態で�
   const pressed = (markup: string) => [...markup.matchAll(/aria-label="([^"]+)" title="[^"]+" aria-pressed="true"/g)].map(([, label]) => label);
   assert.deepEqual(pressed(render()), ["選択"]);
   assert.deepEqual(pressed(render({ drawTool: "text", timelineOpen: true })), ["テキスト", "タイムラインを閉じる"]);
+  assert.deepEqual(pressed(render({ drawTool: "note" })), ["メモ"]);
   assert.doesNotMatch(render(), /aria-label="画像" title="画像" aria-pressed/);
 });
 

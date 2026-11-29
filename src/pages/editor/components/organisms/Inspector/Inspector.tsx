@@ -1,7 +1,9 @@
-import type { Alignment, FrameLayoutPatch, LayerDirection, LayoutPositioning, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
+import type { Alignment, FrameLayoutPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
+import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
 
 import { type ReactNode, useState } from "react";
+
+import { noteLabel } from "@/document/notes.ts";
 
 import { Button } from "@/pages/editor/components/atoms/Button";
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
@@ -48,6 +50,8 @@ interface InspectorProps {
   onBlur(blur: number): void;
   onMask(isMask: boolean): void;
   onTextContent(content: string): void;
+  /** メモの本文と、PNG 書き出しに含めるか。 */
+  onNote?(patch: NotePatch): void;
   onTextStyle(style: Partial<TextStyle>): void;
   onTextMarkRange(edit: TextMarkRangeEdit): void;
   onShapeStyle(style: Partial<RectangleStyle>): void;
@@ -80,7 +84,7 @@ interface InspectorProps {
 }
 
 const KIND_LABELS: Record<DocumentNode["type"], string> = {
-  frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形", ellipse: "楕円", path: "パス", icon: "アイコン", instance: "インスタンス",
+  frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形", ellipse: "楕円", path: "パス", icon: "アイコン", instance: "インスタンス", note: "メモ",
 };
 
 // 見出しの「⋯」メニュー。編集のたびには使わない操作をまとめる。フレームだけが持つ操作は、ほかの種類では押せなくする。
@@ -89,7 +93,8 @@ export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExp
 }): MenuEntry[] {
   const isFrame = node.type === "frame";
   return [
-    { type: "item", label: "名前を変更", onSelect: actions.rename },
+    // メモは本文の1行目を名前の代わりに出すので、名前を変えない。
+    { type: "item", label: "名前を変更", disabled: node.type === "note", onSelect: actions.rename },
     { type: "item", label: "複製", onSelect: actions.duplicate },
     { type: "item", label: selectedCount > 1 ? "選択中を削除" : "削除", onSelect: actions.remove },
     { type: "separator" },
@@ -153,6 +158,18 @@ function AnimationList({ animations, onOpen }: { animations: readonly Animation[
       <span className="animation-row-trigger">{TRIGGERS.find((trigger) => trigger.value === animation.trigger)?.label}</span>
     </button>)}
   </div>;
+}
+
+// メモの本文と書き出しの扱い。本文は入力欄から離れたときに確定する。
+function NoteFields({ node, onNote }: { node: NoteNode; onNote(patch: NotePatch): void }) {
+  const [draft, setDraft] = useState(node.content);
+  return <>
+    <textarea className="content-editor" value={draft} aria-label="メモの本文" placeholder="メモを入力"
+      onChange={(event) => setDraft(event.currentTarget.value)}
+      onBlur={() => { if (draft !== node.content) onNote({ content: draft }); }} />
+    <Checkbox label="PNG 書き出しに含める" checked={node.exportable} onChange={(exportable) => onNote({ exportable })} />
+    <p className="property-help">含めないメモは、編集中のキャンバスにだけ出します。</p>
+  </>;
 }
 
 // プロパティの節。見出しと中身を一組にし、節の間は CSS で区切り線を引く。
@@ -229,8 +246,10 @@ export function Inspector(props: InspectorProps) {
         <div className="inspector-heading">
           <div className="inspector-title">
             <span className="inspector-kind"><LayerIcon type={node.type} />{KIND_LABELS[node.type]}</span>
-            <label className="visually-hidden" htmlFor="node-name">名前</label>
-            <NameEditor key={`${node.id}:${node.name}`} node={node} onRename={onRename} />
+            {node.type === "note" ? <span className="inspector-note-title">{noteLabel(node)}</span> : <>
+              <label className="visually-hidden" htmlFor="node-name">名前</label>
+              <NameEditor key={`${node.id}:${node.name}`} node={node} onRename={onRename} />
+            </>}
           </div>
           <Menu label="要素の操作" align="end" fixedTo={belowAlignedEnd} entries={moreMenuEntries(node, selectedCount, isExporting, {
             rename: () => { const input = window.document.getElementById("node-name") as HTMLInputElement | null; input?.focus(); input?.select(); },
@@ -242,7 +261,15 @@ export function Inspector(props: InspectorProps) {
           onChange={(filters) => onImageStyle({ filters })} onBack={() => setSubScreen(null)} />
         : node.type === "path" && subScreen?.id === node.id && subScreen.kind === "points" ? <SubScreen title="点を編集" onBack={() => setSubScreen(null)}>
           <PathPointEditor node={node} onChange={onPath} />
-        </SubScreen> : <>
+        </SubScreen> : node.type === "note" ? <>
+        {/* メモはデザインの要素ではないので、位置とサイズとメモの節だけを出す。高さは本文に合わせる。 */}
+        <Section id="geometry" title="位置とサイズ">
+          <GeometryEditor key={`${node.id}:${shown.x}:${shown.y}:${shown.width}:${shown.height}`} node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
+        </Section>
+        <Section id="note" title="メモ">
+          <NoteFields key={`${node.id}:${node.content}`} node={node} onNote={(patch) => props.onNote?.(patch)} />
+        </Section>
+        </> : <>
         {selectedCount > 1 && <SelectionTools selectedCount={selectedCount} onAlign={props.onAlign} textIcon={props.textIcon}
           onAlignTextIcon={props.onAlignTextIcon} spacing={props.spacing} onDistribute={props.onDistribute} />}
         <Section id="geometry" title="位置とサイズ">

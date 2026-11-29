@@ -11,6 +11,7 @@ export type AddNodeInput = Geometry & { parentId?: string; name?: string } & (
   | { type: "image"; source: string }
   | { type: "path"; commands: VectorPathCommand[]; fillRule?: PathFillRule }
   | { type: "icon"; icon: string; library?: IconLibrary; color?: Color; strokeWidth?: number }
+  | { type: "note"; content?: string; exportable?: boolean }
 );
 
 export function createDocument(): Document {
@@ -28,15 +29,16 @@ export function addNode(
   if (input.parentId !== undefined && parent?.type !== "frame") {
     return Result.fail(new Error(`親フレームが見つかりません: ${input.parentId}`));
   }
+  if (input.type === "note" && input.parentId !== undefined) return Result.fail(new Error("メモは文書の最上位にだけ置けます"));
 
-  const baseName = input.type === "frame" ? "フレーム" : input.type === "text" ? "テキスト" : input.type === "ellipse" ? "楕円" : input.type === "image" ? "画像" : input.type === "path" ? "パス" : input.type === "icon" ? "アイコン" : "矩形";
+  const baseName = input.type === "frame" ? "フレーム" : input.type === "text" ? "テキスト" : input.type === "ellipse" ? "楕円" : input.type === "image" ? "画像" : input.type === "path" ? "パス" : input.type === "icon" ? "アイコン" : input.type === "note" ? "メモ" : "矩形";
   const names = new Set(existing.map((node) => node.name));
   let number = 1;
   while (names.has(`${baseName} ${number}`)) number++;
   const name = input.name ?? `${baseName} ${number}`;
   const nameResult = validateName(name);
   if (Result.isFailure(nameResult)) return nameResult;
-  if (input.type === "text" && input.content !== undefined && typeof input.content !== "string") {
+  if ((input.type === "text" || input.type === "note") && input.content !== undefined && typeof input.content !== "string") {
     return Result.fail(new Error("本文は文字列で指定してください"));
   }
   if (input.type === "image" && (typeof input.source !== "string" || input.source.length > MAX_IMAGE_SOURCE_LENGTH || !IMAGE_SOURCE_PATTERN.test(input.source))) {
@@ -72,6 +74,9 @@ export function addNode(
       : input.type === "icon"
         ? { id, name, type: "icon", ...geometry, library: input.library ?? "lucide", icon: input.icon,
           style: { color: input.color ?? DEFAULT_ICON_STYLE.color, strokeWidth: input.strokeWidth ?? DEFAULT_ICON_STYLE.strokeWidth } }
+      : input.type === "note"
+        // 高さは本文に合わせる。格納する高さは、本文を測れないときの代わり。
+        ? { id, name, type: "note", ...geometry, heightConstraint: { mode: "hug" as const }, content: input.content ?? "", exportable: input.exportable ?? false }
       : input.type === "ellipse"
         ? { id, name, type: "ellipse", ...geometry, isMask: false, style: { fill: DEFAULT_RECTANGLE_STYLE.fill, stroke: structuredClone(DEFAULT_RECTANGLE_STYLE.stroke) } }
         : { id, name, type: "rectangle", ...geometry, isMask: false, style: structuredClone(DEFAULT_RECTANGLE_STYLE) };

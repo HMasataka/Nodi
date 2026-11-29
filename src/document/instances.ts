@@ -16,6 +16,8 @@ export const OVERRIDE_KEYS: Record<DocumentNode["type"], readonly (keyof Instanc
   icon: [...COMMON_KEYS, "icon", "color"],
   frame: [...COMMON_KEYS, ...SHAPE_KEYS, "cornerRadii", ...FRAME_LAYOUT_KEYS],
   instance: [...COMMON_KEYS],
+  // メモはコンポーネントの中に置けないので、上書きの対象にならない。
+  note: [],
 };
 
 /** 種類に合わない属性を含むなら、その属性名を返す（黙って無視しない）。 */
@@ -70,6 +72,7 @@ export function applyOverride(node: DocumentNode, override: InstanceOverride | u
       break;
     }
     case "instance":
+    case "note":
       result = node;
       break;
   }

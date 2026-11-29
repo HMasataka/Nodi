@@ -8,7 +8,7 @@ import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import type { SnapGuide } from "@/pages/editor/snapping.ts";
 import { textFragmentStyle } from "@/rendering/textLayout.ts";
-import type { Color, CornerRadii, EllipseNode, FrameNode, Geometry, IconNode, ImageNode, NodeGeometry, PathNode, RectangleNode, TextMark, TextNode } from "@/document/types.ts";
+import { type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
 import { cssImageFilter, hasImageFilters } from "@/document/imageFilters.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -93,6 +93,11 @@ export function textNodeStyle(node: TextNode, resolve: (color: Color) => string,
     letterSpacing: `${node.style.letterSpacing}px`,
     ...resolvedTextFont(node.style),
   };
+}
+
+/** メモの札。見た目は固定で、PNG 書き出しと同じ値を使う。 */
+export function noteNodeStyle(node: NoteNode, shadowFilterId?: string): CSSProperties {
+  return { ...nodeBoxStyle(node, shadowFilterId), background: NOTE_STYLE.background, borderRadius: NOTE_STYLE.cornerRadius };
 }
 
 export function textLineStyle(node: TextNode): CSSProperties {
