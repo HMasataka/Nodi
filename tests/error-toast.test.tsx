@@ -17,7 +17,7 @@ test("警告のアイコン・文言・閉じるボタンを並べる", () => {
 test("暗い地で、キャンバスの右下の角から 12px に付け、パネルの開閉に追従する", async () => {
   const css = await readFile(new URL("../src/App.css", import.meta.url), "utf8");
   assert.match(css, /\.error-toast \{\n {2}position: absolute;\n {2}right: var\(--space-12\);\n {2}bottom: var\(--space-12\);/);
-  assert.match(css, /\.error-toast \{[^}]*width: 280px;[^}]*background: var\(--toast-surface\);/);
+  assert.match(css, /\.error-toast \{[^}]*width: 240px;[^}]*background: var\(--toast-surface\);/);
   assert.match(css, /--toast-surface: var\(--grey-900\);/);
   const page = await readFile(new URL("../src/pages/editor/index.tsx", import.meta.url), "utf8");
   const stage = page.slice(page.indexOf('<div className="canvas-stage">'), page.indexOf("<Timeline"));

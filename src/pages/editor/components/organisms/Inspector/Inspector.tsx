@@ -1,4 +1,4 @@
-import type { Alignment, FrameLayoutPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
+import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 import { type ReactNode, useState } from "react";
@@ -25,6 +25,7 @@ import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeCo
 import { TextAppearance } from "@/pages/editor/components/molecules/TextAppearance";
 import { TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader";
 
+import { IconPickerField } from "@/pages/editor/components/molecules/IconPicker";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
@@ -66,6 +67,12 @@ interface InspectorProps {
   variables?: readonly Variable[];
   /** 選んでいる要素の属性から変数を参照する。null で参照を外す。 */
   onBindVariable?(target: VariableTarget, id: string | null): void;
+  /** 最近使ったアイコン。アイコンの選択肢に並べる。 */
+  recentIcons?: readonly string[];
+  /** アイコンを選んだとき（最近使ったものに入れる）。 */
+  onUseIcon?(name: string): void;
+  /** アイコンの名前・色・線の太さを変える。 */
+  onIcon?(patch: IconPatch): void;
   /** インスタンスの要素の表示の上書きを外す。 */
   onResetOverrideVisibility?(childId: string): void;
   /** メモの本文と、PNG 書き出しに含めるか。 */
@@ -272,7 +279,7 @@ export function Inspector(props: InspectorProps) {
       <div className="properties">
         <div className="inspector-heading">
           <div className="inspector-title">
-            <span className="inspector-kind"><LayerIcon type={node.type} />{KIND_LABELS[node.type]}</span>
+            <span className="inspector-kind"><LayerIcon type={node.type} icon={node.type === "icon" ? node.icon : undefined} />{KIND_LABELS[node.type]}</span>
             {node.type === "note" ? <span className="inspector-note-title">{noteLabel(node)}</span> : <>
               <label className="visually-hidden" htmlFor="node-name">名前</label>
               <NameEditor key={`${node.id}:${node.name}`} node={node} onRename={onRename} />
@@ -291,7 +298,7 @@ export function Inspector(props: InspectorProps) {
           const target = overrideTargetOf(componentNode, components ?? [], key)!;
           return <SubScreen title={target.label} onBack={() => props.onOverrideKey?.(null)}
             action={<IconButton icon="reset" label={`${target.label}の上書きをすべて戻す`} disabled={!node.overrides[key]} onClick={() => onResetOverride(key)} />}>
-            <OverrideEditor key={key} target={target} override={node.overrides[key]} fontFamilies={props.fontFamilies}
+            <OverrideEditor key={key} target={target} override={node.overrides[key]} fontFamilies={props.fontFamilies} recentIcons={props.recentIcons} onUseIcon={props.onUseIcon}
               onSet={(patch) => onSetOverride(key, patch)} onReset={(keys) => props.onResetOverrideKeys?.(key, keys)} />
           </SubScreen>;
         })()
@@ -328,6 +335,14 @@ export function Inspector(props: InspectorProps) {
         {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title="テーマ">
           <SelectField<string> label="テーマ" value={node.theme ?? ""} onChange={(value) => props.onFrameTheme?.(value === "" ? null : value)}
             options={[{ value: "", label: `親に従う（${props.inheritedTheme ?? props.themes[0]}）` }, ...props.themes.map((theme) => ({ value: theme, label: theme }))]} />
+        </Section>}
+        {node.type === "icon" && <Section id="icon" title="アイコン">
+          <IconPickerField icon={node.icon} recent={props.recentIcons} onPick={(icon) => { props.onUseIcon?.(icon); props.onIcon?.({ icon }); }} />
+          <Field key={`${node.id}:${node.style.strokeWidth}`} className="is-wider-label" label="線の太さ" type="number" min="0" step="any" value={String(node.style.strokeWidth)}
+            onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value > 0 && value !== node.style.strokeWidth) props.onIcon?.({ strokeWidth: value }); }} />
+        </Section>}
+        {node.type === "icon" && <Section id="iconcolor" title="色">
+          <ColorField label="色" value={node.style.color} fallback="#272b29" onChange={(color) => props.onIcon?.({ color })} />
         </Section>}
         {node.type === "text" && <Section id="text" title="テキスト">
           <TextAppearance key={node.id} node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} binding={binding} />

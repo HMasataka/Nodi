@@ -3,7 +3,7 @@ import { Result } from "@praha/byethrow";
 import { importSvgPaths } from "@/document/svgPath.ts";
 import { readImageFile } from "@/ipc/imageFiles";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
-import { type CreateKind, creationInput, imageCreationInput } from "@/pages/editor/creation";
+import { type CreateKind, creationInput, iconCreationInput, imageCreationInput } from "@/pages/editor/creation";
 
 export function useElementCreation(session: ReturnType<typeof useEditorDocument>) {
   const { agentApi, designRef, selected, setError, setSelectedId } = session;
@@ -16,6 +16,10 @@ export function useElementCreation(session: ReturnType<typeof useEditorDocument>
 
   function create(kind: CreateKind) {
     add(creationInput(kind, designRef.current, selected));
+  }
+
+  function createIcon(icon: string, center: { x: number; y: number }) {
+    add(iconCreationInput(selected, icon, center));
   }
 
   async function importImage(file: File) {
@@ -41,5 +45,5 @@ export function useElementCreation(session: ReturnType<typeof useEditorDocument>
     setSelectedId(result.value.id);
   }
 
-  return { create, importImage, importSvg };
+  return { create, createIcon, importImage, importSvg };
 }

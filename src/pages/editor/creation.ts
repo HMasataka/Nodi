@@ -37,6 +37,14 @@ export function creationInput(kind: CreateKind, document: Document, selected?: D
   return kind === "text" ? { type: kind, content: "テキスト", ...geometry } : { type: kind, ...geometry };
 }
 
+const ICON_SIZE = 24;
+
+/** 作成ツールのアイコンで選んだアイコンを置く位置。フレームを選んでいればその中、そうでなければキャンバスの見えている範囲の中央。 */
+export function iconCreationInput(selected: DocumentNode | undefined, icon: string, center: { x: number; y: number }): AddNodeInput {
+  const position = selected?.type === "frame" ? { parentId: selected.id, ...FRAME_CHILD_START } : { x: Math.round(center.x - ICON_SIZE / 2), y: Math.round(center.y - ICON_SIZE / 2) };
+  return { type: "icon", icon, name: icon, ...position, width: ICON_SIZE, height: ICON_SIZE };
+}
+
 export function imageCreationInput(document: Document, selected: DocumentNode | undefined, filename: string, source: string): AddNodeInput {
   return {
     type: "image", source, name: filename.replace(/\.[^.]+$/, "") || "画像",

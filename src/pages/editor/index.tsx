@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { createColorResolver } from "@/document/colorRef.ts";
@@ -8,12 +9,14 @@ import { definitionSlots } from "@/document/instances.ts";
 import type { DocumentNode } from "@/document/types.ts";
 import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
+import { hasIcon } from "@/document/iconLibrary.ts";
 import { Inspector } from "@/pages/editor/components/organisms/Inspector";
 import { instanceChildGeometry } from "@/document/geometry.ts";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { measureNode } from "@/rendering/measure.ts";
 import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
+import { pushRecentIcon } from "@/pages/editor/components/molecules/IconPicker";
 import { RecoveryDialog } from "@/pages/editor/components/organisms/RecoveryDialog";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
@@ -41,6 +44,7 @@ import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { workspaceColumns } from "@/pages/editor/panelLayout.ts";
 
 type LeftPanelTab = "layers" | "assets";
+const RECENT_ICONS_KEY = "nodi.recentIcons";
 const LEFT_PANEL_TABS: { value: LeftPanelTab; label: string }[] = [{ value: "layers", label: "レイヤー" }, { value: "assets", label: "アセット" }];
 
 // 拡大・縮小のショートカット1回分の倍率。
@@ -59,6 +63,16 @@ function EditorPage() {
   const [activeAnimationId, setActiveAnimationId] = useState<string | null>(null);
   // 上書きの画面を開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
   const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
+  // 最近使ったアイコン。見る人ごとの便利な記録なので、ブラウザに残す（読めなければ空から始める）。
+  const [recentIcons, setRecentIcons] = useState<string[]>(() => {
+    try { const saved = JSON.parse(window.localStorage.getItem(RECENT_ICONS_KEY) ?? "[]"); return Array.isArray(saved) ? saved.filter((name) => typeof name === "string" && hasIcon("lucide", name)) : []; }
+    catch { return []; }
+  });
+  const rememberIcon = (name: string) => setRecentIcons((current) => {
+    const next = pushRecentIcon(current, name);
+    try { window.localStorage.setItem(RECENT_ICONS_KEY, JSON.stringify(next)); } catch { /* 残せなくても使える */ }
+    return next;
+  });
   // プレビュー中か。選択がフレームでなくなったら（元に戻すなどで）プレビューを終える。
   const [previewing, setPreviewing] = useState(false);
   const closePreview = useCallback(() => setPreviewing(false), []);
@@ -195,7 +209,12 @@ function EditorPage() {
           <ActionChip zoom={zoom} rightPanelOpen={panels.layout.right} onToggleRightPanel={() => panels.toggle("right")}
             previewing={!!previewFrame} canPreview={selected?.type === "frame"} onTogglePreview={() => setPreviewing(!previewFrame)} />
           {!previewFrame && <FloatingTools drawTool={drawTool} onDrawToolChange={setDrawTool} onImportImage={actions.importImage}
-            timelineOpen={panels.layout.timeline} onToggleTimeline={() => panels.toggle("timeline")} />}
+            timelineOpen={panels.layout.timeline} onToggleTimeline={() => panels.toggle("timeline")} recentIcons={recentIcons}
+            onPickIcon={(name) => {
+              const rect = viewportRef.current?.getBoundingClientRect();
+              actions.createIcon(name, rect ? cameraWorldPoint(camera, { x: rect.width / 2, y: rect.height / 2 }) : { x: 80, y: 80 });
+              rememberIcon(name);
+            }} />}
           {error && <ErrorToast message={error} onClose={() => setError(null)} />}
         </div>
         {panels.layout.timeline && <Timeline node={selected} playback={playback} scrollProgress={scrollProgress} onScrollProgress={setScrollProgress} {...actions.timeline}
@@ -203,7 +222,7 @@ function EditorPage() {
       </div>
       {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
-        variables={design.variables ?? []}
+        variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
         themes={design.themes ?? []} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
         onCreateComponent={actions.components.onCreateFromSelected}
