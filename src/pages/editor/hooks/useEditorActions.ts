@@ -14,7 +14,7 @@ import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
-import { addAnimation, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility } from "@/document/commands/index.ts";
+import { addAnimation, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, resetSlot, setAnimationTiming, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
@@ -80,6 +80,18 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
 
   function resetOverride(instanceId: string, childId: string) {
     applyDocument(resetInstanceOverride(designRef.current, instanceId, childId));
+  }
+
+  function fillInstanceSlot(instanceId: string, key: string, nodeId: string) {
+    applyDocument(fillSlot(designRef.current, instanceId, key, [nodeId]));
+  }
+
+  function resetInstanceSlot(instanceId: string, key: string) {
+    applyDocument(resetSlot(designRef.current, instanceId, key));
+  }
+
+  function setDefinitionSlot(componentId: string, nodeId: string, slot: boolean) {
+    applyDocument(setComponentSlot(designRef.current, componentId, nodeId, slot));
   }
 
   function resetOverrideKeys(instanceId: string, childId: string, keys: (keyof InstanceOverride)[]) {
@@ -296,6 +308,9 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onResetOverride: resetOverride,
       onResetOverrideVisibility: resetOverrideVisibility,
       onResetOverrideKeys: resetOverrideKeys,
+      onFillSlot: fillInstanceSlot,
+      onResetSlot: resetInstanceSlot,
+      onSetSlot: setDefinitionSlot,
       onDetach: detachSelectedInstance,
     },
     timeline: {

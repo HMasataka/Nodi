@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { DocumentNode } from "@/document/types";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import type { LayerDirection } from "@/document/commands/index.ts";
@@ -17,9 +19,41 @@ interface LayersPanelProps {
   onReorder(id: string, direction: LayerDirection): void;
   /** 行の目のボタンで、その要素の表示を切り換える。 */
   onToggleVisible?(id: string): void;
+  /** インスタンスの slot（定義の slot のフレーム）。インスタンスの行の下に slot の行を出す。 */
+  slotsOf?(node: DocumentNode): { key: string; name: string }[];
+  /** 要素の行を slot の行へドロップしたときに、その要素で slot の中身を差し替える。 */
+  onFillSlot?(instanceId: string, key: string, nodeId: string): void;
 }
 
-export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [selectedId] : [], onSelect, onReorder, onToggleVisible }: LayersPanelProps) {
+const DRAG_TYPE = "application/x-nodi-node";
+
+export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [selectedId] : [], onSelect, onReorder, onToggleVisible, slotsOf, onFillSlot }: LayersPanelProps) {
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // インスタンスの slot の行。差し替えた中身はその下に普段の要素の行として並べ、差し替えていない slot には子を出さない。
+  function renderSlots(instance: Extract<DocumentNode, { type: "instance" }>, depth: number): React.ReactNode {
+    return (slotsOf?.(instance) ?? []).map(({ key, name }) => {
+      const target = `${instance.id}:${key}`;
+      const content = instance.slots?.[key];
+      return <div key={target}>
+        <div className={`layer-item slot-item${dropTarget === target ? " is-drop-target" : ""}`}
+          onDragOver={(event) => { if (!onFillSlot || !event.dataTransfer.types.includes(DRAG_TYPE)) return; event.preventDefault(); setDropTarget(target); }}
+          onDragLeave={() => setDropTarget((current) => current === target ? null : current)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDropTarget(null);
+            const id = event.dataTransfer.getData(DRAG_TYPE);
+            if (id && id !== instance.id) onFillSlot?.(instance.id, key, id);
+          }}>
+          <div className="layer-row slot-row" style={{ paddingLeft: layerIndent(depth) }}>
+            <Icon name="slot" className="layer-icon" />
+            <span className="layer-name">{name}</span>
+          </div>
+        </div>
+        {content && [...content].reverse().map((child) => renderLayer(child, content, depth + 1))}
+      </div>;
+    });
+  }
+
   function renderLayer(node: DocumentNode, siblings: DocumentNode[], depth = 0): React.ReactNode {
     const index = siblings.findIndex((item) => item.id === node.id);
     // メモは本文の1行目を名前の代わりに出す。
@@ -28,6 +62,7 @@ export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [sel
       <div key={node.id}>
         <div className="layer-item">
           <button type="button" className={`layer-row${selectedIds.includes(node.id) ? " is-selected" : ""}${node.visible ? "" : " is-hidden"}`}
+            draggable={onFillSlot ? true : undefined} onDragStart={onFillSlot ? (event) => { event.dataTransfer.setData(DRAG_TYPE, node.id); event.dataTransfer.effectAllowed = "move"; } : undefined}
             style={{ paddingLeft: layerIndent(depth) }} aria-pressed={selectedIds.includes(node.id)}
             onClick={(event) => onSelect(node.id, event.shiftKey)}>
             <LayerIcon type={node.type} />
@@ -43,6 +78,7 @@ export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [sel
           <button type="button" className="layer-order" aria-label={`${label}を後ろへ`} title="後ろへ" disabled={index === 0} onClick={() => onReorder(node.id, "backward")}>↓</button>
         </div>
         {node.type === "frame" && [...node.children].reverse().map((child) => renderLayer(child, node.children, depth + 1))}
+        {node.type === "instance" && renderSlots(node, depth + 1)}
       </div>
     );
   }

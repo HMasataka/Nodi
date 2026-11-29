@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
@@ -7,7 +7,7 @@ import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { variableValueLabel } from "@/pages/editor/components/molecules/VariableBinding";
 import { alphaByte, rgbColor, withAlphaByte, withRgbColor } from "@/document/color.ts";
-import type { ComponentDefinition, PaletteColor, SpacingToken, Variable, VariableType } from "@/document/types";
+import type { ComponentDefinition, DocumentNode, PaletteColor, SpacingToken, Variable, VariableType } from "@/document/types";
 import { fontFamilyOptions, WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
 
@@ -19,6 +19,8 @@ export type AssetsPanelProps = {
   onRenameComponent(componentId: string, name: string): void;
   onDuplicateComponent(componentId: string): void;
   onRemoveComponent(componentId: string): void;
+  /** 定義の中のフレームに slot の印を付け外しする。 */
+  onSetComponentSlot?(componentId: string, nodeId: string, slot: boolean): void;
   palette: readonly PaletteColor[];
   onCreatePalette(): void;
   onImportPalette(): void;
@@ -91,7 +93,13 @@ export function AssetsPanel(props: AssetsPanelProps) {
   </aside>;
 }
 
-function ComponentsSection({ components, highlightedComponentId, onPlaceInstance, onRenameComponent, onDuplicateComponent, onRemoveComponent }: AssetsPanelProps) {
+/** 定義の中のフレーム（ルートを除く）を、深さとともに木の順に並べる。 */
+export function definitionFrames(node: DocumentNode, depth = 0): { node: Extract<DocumentNode, { type: "frame" }>; depth: number }[] {
+  if (node.type !== "frame") return [];
+  return [...(depth > 0 ? [{ node, depth }] : []), ...node.children.flatMap((child) => definitionFrames(child, depth + 1))];
+}
+
+function ComponentsSection({ components, highlightedComponentId, onPlaceInstance, onRenameComponent, onDuplicateComponent, onRemoveComponent, onSetComponentSlot }: AssetsPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const highlightedRef = useRef<HTMLDivElement | null>(null);
@@ -105,7 +113,7 @@ function ComponentsSection({ components, highlightedComponentId, onPlaceInstance
     <AssetHeader title="コンポーネント" count={components.length} />
     {components.map((component) => {
       const active = component.id === activeId;
-      return <div key={component.id} ref={component.id === highlightedComponentId ? highlightedRef : undefined}
+      return <Fragment key={component.id}><div ref={component.id === highlightedComponentId ? highlightedRef : undefined}
         className={`asset-row component-row${active ? " is-active" : ""}`}>
         <Icon name="component" />
         {renamingId === component.id
@@ -120,7 +128,14 @@ function ComponentsSection({ components, highlightedComponentId, onPlaceInstance
             duplicate: () => onDuplicateComponent(component.id), remove: () => onRemoveComponent(component.id),
           })} fixedTo={besidePanel} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${component.name}の操作`} />} />
         </div> : null}
-      </div>;
+      </div>
+      {/* 選んだコンポーネントの行の下に定義の中のフレームを並べ、右端の切り換えで slot の印を付け外しする。 */}
+      {active && onSetComponentSlot && definitionFrames(component.node).map(({ node, depth }) => <div key={node.id} className="asset-row definition-frame-row" style={{ paddingLeft: 8 + depth * 16 }}>
+        <Icon name={node.slot ? "slot" : "frame"} />
+        <span className="asset-row-name">{node.name}</span>
+        <IconButton icon="slot" label={`${node.name}を slot にする`} pressed={node.slot === true} onClick={() => onSetComponentSlot(component.id, node.id, !node.slot)} />
+      </div>)}
+      </Fragment>;
     })}
   </section>;
 }

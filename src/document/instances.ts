@@ -138,3 +138,15 @@ export function resolveInstanceNode(instance: InstanceNode, document: Document):
 export function resolveDocumentInstances(document: Document): Document {
   return { ...document, children: document.children.map((child) => resolveNode(child, document, new Set())) };
 }
+
+/** 定義の中の slot のフレーム（定義のルートと入れ子のインスタンスの中は含めない）。キーは slot のフレームの ID。 */
+export function definitionSlots(definition: DocumentNode): { key: string; name: string }[] {
+  const slots: { key: string; name: string }[] = [];
+  const visit = (node: DocumentNode, root: boolean) => {
+    if (node.type !== "frame") return;
+    if (node.slot && !root) slots.push({ key: node.id, name: node.name });
+    node.children.forEach((child) => visit(child, false));
+  };
+  visit(definition, true);
+  return slots;
+}
