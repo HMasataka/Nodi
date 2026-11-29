@@ -94,6 +94,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_image_filters", "画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更", agentInputs.set_image_filters, true);
   tool("set_text_style", "テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間を変更（色は直接HEXまたはパレット参照）", agentInputs.set_text_style, true);
   tool("set_text_marks", "テキスト本文の装飾範囲を指定・置換（色・太さ・下線・インラインコード。色は直接HEXまたはパレット参照）", agentInputs.set_text_marks, true);
+  tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・add_font は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
   tool("delete_element", "ID で要素とその子孫を削除", agentInputs.delete_element, true);
   tool("duplicate_element", "ID で要素と子孫を複製し、すべてに新しい ID を付ける", agentInputs.duplicate_element, true);
   tool("list_components", "文書のコンポーネント定義（ID・名前・子要素ツリー）を一覧取得", agentInputs.list_components);

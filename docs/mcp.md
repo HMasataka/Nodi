@@ -116,6 +116,25 @@ get_state {}
 
 `select_element` の `scrollLeft` / `scrollTop` は、文書原点に対する画面px単位の仮想表示オフセット。負値も返す。DOMのスクロール位置ではなく、画面座標は `文書座標 × zoom − オフセット` で求める。位置は自動レイアウト解決後の文書から計算する。要素・パスの点のドラッグやパン中は、表示位置の変更を拒否する。
 
+### まとめて実行
+
+`batch` は、複数の編集を1回の呼び出しでまとめて実行する。ノードが多いデザインを移すときなど、呼び出しの回数を減らすのに使う。
+
+- `operations` は `{ "method": ツール名, "args": そのツールの引数 }` の配列（1〜5000 件）。順に実行する。
+- 全部成功したときだけ文書に反映する。反映は1回なので、画面の「元に戻す」1回でまとめて戻る。
+- 途中で失敗したら何も変えず、`3 番目の操作（move_element）で失敗しました: …` のように、何番目（0 から数える）のどの操作で失敗したかを返す。
+- `args` の中の文字列 `"$0"` は 0 番目の操作の結果の `id`、`"$0.width"` は結果の `width` を指す。まだ実行していない操作や、結果にない値を指すとエラーになる。`"$"` で始まる文字列をそのまま渡すときは `"$$"` で始める（先頭の `$` を1つ外す）。
+- 結果は `{ results, changed }`。`results` は各操作の結果の配列、`changed` は文書が変わったか。途中の結果の要素の情報には `resolved` を含めない（毎回文書全体を解決しないため）。必要なら、あとで `get_element` を呼ぶ。
+- `batch`・`select_element`・`add_font` は入れられない。
+
+```json
+{ "operations": [
+  { "method": "add_element", "args": { "type": "frame", "name": "カード", "parentId": "nd_screen", "x": 24, "y": 24, "width": 320, "height": 160 } },
+  { "method": "add_element", "args": { "type": "text", "name": "見出し", "content": "今月の売上", "parentId": "$0", "x": 16, "y": 16, "width": 200, "height": 24 } },
+  { "method": "set_frame_layout", "args": { "id": "$0", "layoutMode": "vertical", "padding": 16, "gap": 8 } }
+] }
+```
+
 ### 要素のスタイルと v1 の破壊的変更
 
 要素参照（`ElementReference`）は `id`・`name`・`path`・`parentId`・`type`・座標・寸法・表示（`visible`）と、種別ごとの `style` を返す。文字の `content`・`marks`、フレームの `clipContent`、画像の `source` はノード直下にある。画像の `source` は `get_element` で取得でき、要素一覧では省略する。

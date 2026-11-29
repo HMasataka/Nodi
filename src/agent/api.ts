@@ -67,6 +67,57 @@ export interface EditorPort {
   focus?(id: string): Result.Result<FocusedViewport, Error>;
   /** テキストの寸法を測る関数。省略時はテキストも格納サイズのまま解決する。 */
   measure?: LayoutMeasure;
+  /** false なら要素の情報に解決後の位置と大きさ（resolved）を入れない。まとめて実行の途中で、毎回文書全体を解決しないため。 */
+  resolveGeometry?: boolean;
+}
+
+/** まとめて実行する1つの操作。`args` の中の "$0"・"$0.x" は、前の操作の結果を指す。 */
+export interface BatchOperation { method: string; args?: Record<string, unknown> }
+type Dispatch = (api: AgentApi, method: string, args: unknown) => { ok: boolean; data?: unknown; error?: string };
+
+/** まとめて実行に入れられない操作。画面の表示を動かすもの、ファイルを読むもの、入れ子のまとめて実行。 */
+export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "add_font"] as const;
+
+const REFERENCE = /^\$(\d+)((?:\.[A-Za-z0-9_]+)*)$/;
+
+/**
+ * "$n" を n 番目の結果の id に、"$n.a.b" を結果の a.b に置き換える。"$$" で始まる文字列は先頭の $ を1つ外した文字列にする。
+ * まだ実行していない操作や、結果にない値を指すとエラーにする。
+ */
+export function resolveBatchReferences(value: unknown, results: readonly unknown[]): Result.Result<unknown, Error> {
+  if (typeof value === "string") {
+    if (value.startsWith("$$")) return Result.succeed(value.slice(1));
+    const match = REFERENCE.exec(value);
+    if (!match) return Result.succeed(value);
+    const index = Number(match[1]);
+    if (index >= results.length) return Result.fail(new Error(`まだ実行していない操作の結果を参照しています: ${value}`));
+    const path = match[2] === "" ? ["id"] : match[2].slice(1).split(".");
+    let current: unknown = results[index];
+    for (const key of path) {
+      if (!current || typeof current !== "object" || !Object.prototype.hasOwnProperty.call(current, key)) return Result.fail(new Error(`操作の結果に ${path.join(".")} がありません: ${value}`));
+      current = (current as Record<string, unknown>)[key];
+    }
+    return Result.succeed(current);
+  }
+  if (Array.isArray(value)) {
+    const items: unknown[] = [];
+    for (const item of value) {
+      const resolved = resolveBatchReferences(item, results);
+      if (Result.isFailure(resolved)) return resolved;
+      items.push(resolved.value);
+    }
+    return Result.succeed(items);
+  }
+  if (value && typeof value === "object") {
+    const entries: [string, unknown][] = [];
+    for (const [key, item] of Object.entries(value)) {
+      const resolved = resolveBatchReferences(item, results);
+      if (Result.isFailure(resolved)) return resolved;
+      entries.push([key, resolved.value]);
+    }
+    return Result.succeed(Object.fromEntries(entries));
+  }
+  return Result.succeed(value);
 }
 
 export interface FocusedViewport {
@@ -109,9 +160,9 @@ function resolvedGeometries(document: Document, measure?: LayoutMeasure): Map<st
   return map;
 }
 
-export function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure): ElementReference[] {
+export function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure, withResolved = true): ElementReference[] {
   const elements: ElementReference[] = [];
-  const resolved = resolvedGeometries(document, measure);
+  const resolved = withResolved ? resolvedGeometries(document, measure) : new Map<string, Geometry>();
   function visit(nodes: DocumentNode[], names: string[], parentId: string | null) {
     for (const node of nodes) {
       const path = [...names, node.name];
@@ -152,7 +203,7 @@ export function listElements(document: Document, includeImageSource = false, mea
 
 export function createAgentApi(port: EditorPort) {
   function getElement(id: string): Result.Result<ElementReference & { palette: PaletteColor[] }, Error> {
-    const element = listElements(port.getDocument(), true, port.measure).find((item) => item.id === id);
+    const element = listElements(port.getDocument(), true, port.measure, port.resolveGeometry ?? true).find((item) => item.id === id);
     return element ? Result.succeed({ ...element, palette: paletteSnapshot(port.getDocument()) }) : Result.fail(new Error(`要素が見つかりません: ${id}`));
   }
 
@@ -466,6 +517,35 @@ export function createAgentApi(port: EditorPort) {
       if (editable && Result.isFailure(editable)) return editable;
       port.apply(result.value.document);
       return getElement(result.value.node.id);
+    },
+    /**
+     * 操作を順に作業用の文書へ当て、全部成功したときだけ一度に反映する（Undo の1回でまとめて戻る）。
+     * 途中で失敗したら何も反映せず、何番目のどの操作で失敗したかを返す。
+     */
+    batch(operations: readonly BatchOperation[], dispatch: Dispatch): Result.Result<{ results: unknown[]; changed: boolean }, Error> {
+      const original = port.getDocument();
+      let working = original;
+      const scratch = createAgentApi({
+        getDocument: () => working, getHistory: () => port.getHistory(), getSelectedId: () => port.getSelectedId(),
+        apply: (next) => { working = next; }, measure: port.measure, resolveGeometry: false,
+      });
+      const results: unknown[] = [];
+      for (const [index, operation] of operations.entries()) {
+        const label = `${index} 番目の操作（${operation.method}）`;
+        if ((BATCH_EXCLUDED_METHODS as readonly string[]).includes(operation.method)) return Result.fail(new Error(`${label}はまとめて実行できません`));
+        const args = resolveBatchReferences(operation.args ?? {}, results);
+        if (Result.isFailure(args)) return Result.fail(new Error(`${label}で失敗しました: ${args.error.message}`));
+        const response = dispatch(scratch, operation.method, args.value);
+        if (!response.ok) return Result.fail(new Error(`${label}で失敗しました: ${response.error}`));
+        results.push(response.data);
+      }
+      const changed = working !== original;
+      if (changed) {
+        const editable = port.canEdit?.();
+        if (editable && Result.isFailure(editable)) return editable;
+        port.apply(working);
+      }
+      return Result.succeed({ results, changed });
     },
   };
 }
