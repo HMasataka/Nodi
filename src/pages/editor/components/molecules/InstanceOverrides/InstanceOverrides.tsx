@@ -38,9 +38,9 @@ export function overrideTexts(node: DocumentNode, components: readonly Component
 }
 
 const OVERRIDE_LABELS: Record<Exclude<keyof InstanceOverride, "content">, string> = {
-  fill: "塗り", stroke: "線", color: "文字色", source: "画像", width: "幅", height: "高さ", visible: "表示", opacity: "不透明度",
+  fill: "塗り", stroke: "線", color: "色", source: "画像", width: "幅", height: "高さ", visible: "表示", opacity: "不透明度",
   cornerRadii: "角丸", layoutMode: "並べ方", padding: "余白", gap: "間隔", alignItems: "揃え", justifyContent: "配置",
-  fontSize: "文字サイズ", fontWeight: "太さ", fontFamily: "書体", lineHeight: "行高", letterSpacing: "字間", textAlign: "文字揃え",
+  fontSize: "文字サイズ", fontWeight: "太さ", fontFamily: "書体", lineHeight: "行高", letterSpacing: "字間", textAlign: "文字揃え", icon: "アイコン",
 };
 
 /** 文言以外に上書きしている属性の一覧。キーごとに、名前と属性名を返す。 */

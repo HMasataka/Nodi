@@ -56,7 +56,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - 共通の `opacity` は0〜1の有限値で、未指定なら1。保存時は1を省略する。塗り色のアルファとは異なり、塗り・線・文字・フレームの子を描画した後に要素全体へ一度だけ掛ける。フレームでは背景・子・辺線をまとめて合成する。子のマスク・クリップ・画像フィルターを先に適用し、入れ子フレームの不透明度は内側から順に合成する。マスク形状には影響しない。
 - 共通の `shadow` は単一の外側影 `{ "color": "#00000080", "offsetX": 0, "offsetY": 4, "blur": 8 }` または `null`。未指定なら `null`、保存時は `null` を省略する。色は6桁／8桁HEX、オフセットはpx単位の有限値、ぼかしは0以上の有限値。塗り・文字・透過画像・フレームの子を含む描画済みのシルエットへ影を付け、親のマスク／クリップで切った後に要素全体の `opacity` を掛ける。影のオフセットは要素とともに回転し、マスク自身の影は描かない。
 - 共通の `blur` は要素全体のガウスぼかしの標準偏差（px）で、0以上の有限値。未指定なら0、保存時は0を省略する。画像の色調整フィルターと区別し、フレームの背景・子・辺線を一枚に描いた後、`blur` → 外側影 → 親のマスク／クリップ → `opacity` の順に処理する。マスク自身のぼかしは描かない。PNGでは透明な縁の色にじみを防ぐため乗算済みアルファでぼかす。
-- v1 の `type` は `frame`、`rectangle`、`ellipse`、`path`、`text`、`image`、`instance`。`frame` は `children` 配列を持ち、`instance` は参照する定義を解決して表示する。それ以外は子を持たない。
+- v1 の `type` は `frame`、`rectangle`、`ellipse`、`path`、`text`、`image`、`icon`、`instance`。`frame` は `children` 配列を持ち、`instance` は参照する定義を解決して表示する。それ以外は子を持たない。
 - `children` の順番は背面から前面への描画順。同じ親の子要素だけを並べ替え、ID・親基準の座標は変わらない。レイヤー一覧は前面の要素を上に表示する。
 - `text` も子を持たず、要素名 `name` とは別の文字列 `content` を持つ。`style` 内の `fontSize` は正の有限値、`color` は `#RRGGBB` または `#RRGGBBAA` 形式、`textAlign` は `left`・`center`・`right` で、いずれも必須。本文には空文字や改行も使用できる。テキスト枠は固定幅・固定高で、幅に応じて折り返し、高さを超えた内容は表示しない。
 - 折り返しは単語境界を優先し、枠に入らない長い単語は文字単位で分ける。明示改行と空行は維持し、編集画面と PNG は同じ行構成を使う。
@@ -82,6 +82,11 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - 矩形・楕円は `isMask: true` を指定すると、同じ親でその直後から次のマスクまでの兄弟要素を形状でクリップする。マスク自身は描画せず、塗りと線の色は使わない。未指定は `false` に補完し、保存時は省略する。`isMask: false` を Wire に明示した場合は拒否する。マスクの削除・並べ替えで対象の兄弟が変わり、複製ではマスク設定も引き継がれる。
 - 編集画面の範囲選択・スナップは回転後の要素AABBを使う。マスク自身と完全に隠れた兄弟は対象外とし、一部見える兄弟はマスクや親フレームのAABBで切り取った範囲を使う。楕円・角丸の輪郭そのものではなくAABB近似で判定する。
 - 画像は `source` に PNG・JPEG・WEBP・SVG の data URI と `style` を持つ。画像は `.nodi` 内に埋め込むため、ファイルを単体で移動しても参照が切れない。画像データは 8,000,000 文字以下。
+- アイコンは `type: "icon"` の要素で、`library`（アイコン集。今は `"lucide"` のみ）と `icon`（アイコン集の中の名前。例：`"arrow-right"`）を持つ。名前は小文字の英数字とハイフンで、アイコン集にない名前は編集時も保存・読み込み時もエラーにする（描けない名前を黙って置かない）。`style` は `color`（線と塗りの部分の色。6/8桁HEX かパレット参照、既定 `#272b29`）と `strokeWidth`（線の太さ。アイコン集の 24×24 の座標での正の値、既定 2）で、既定値の項目は保存時に省き、すべて既定なら `style` ごと省く。
+  ```json
+  { "id": "nd_01JICN", "name": "次へ", "type": "icon", "x": 0, "y": 0, "width": 24, "height": 24, "library": "lucide", "icon": "arrow-right", "style": { "color": "#2c3a3d" } }
+  ```
+  形は名前からアイコン集の形を引き、幅と高さに縦横比を保って収め、中央に置く（SVG の viewBox と同じ）。線の太さも同じ割合で太くし、線の端と角は丸める。lucide で塗る指定の部分（小さな点など）は線に加えて同じ色で塗る。編集画面（SVG）と PNG 書き出し（Canvas）は同じ形（`src/document/iconLibrary.ts` の `iconShape`）から描く。アイコン集の形は `scripts/build-lucide-icons.ts` が lucide のパッケージから `src/document/icons/lucide.json` に書き出したもので、lucide を更新したらこのスクリプトで作り直す。
 - `image.style.filters` は `brightness`・`contrast`・`saturate`（0 以上の有限値、既定 1）、`grayscale`・`sepia`（0〜1、既定 0）、`hueRotate`（有限の度数、既定 0）を指定できる。適用順はこの記載順。Wire 形式では全項目省略可能で、保存時は既定値の項目だけを除去する。画像の `fit`・`focalPoint`・`cornerRadii` と組み合わせられる。
 
 ## コンポーネントとインスタンス
@@ -94,6 +99,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
   - テキスト：`content`・`color`・`fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`
   - 画像：`source`・`cornerRadii`
   - 矩形：`fill`・`stroke`・`cornerRadii`。楕円・パス：`fill`・`stroke`
+  - アイコン：`icon`（同じアイコン集の中の名前。アイコン集にない名前はエラー）・`color`
   - フレーム：`fill`・`stroke`・`cornerRadii`・`layoutMode`・`padding`・`gap`・`alignItems`・`justifyContent`
   - 値の範囲は要素の同じ属性と同じ。フレームの `padding`・`gap` を指定すると、その値は共通余白の参照（`paddingRef`・`gapRef`）より優先し、参照を外して直接の値で解く。`cornerRadii` と辺線は要素と同じく併用できない。`visible` は定義では `false` にした子を `true` で出す（またはその逆）。インスタンス自身の `visible` は、定義の最上位の値より優先する。空の `overrides` は保存時に省略する。
 - 参照は ID で行うため、定義の名前変更では壊れない。存在しない定義への参照と、定義間の循環参照は読み込み時に拒否する。

@@ -146,6 +146,29 @@ export interface ImageNode extends NodeGeometry {
   style: ImageStyle;
 }
 
+/** アイコン集。今は lucide のみ。 */
+export const ICON_LIBRARIES = ["lucide"] as const;
+export type IconLibrary = (typeof ICON_LIBRARIES)[number];
+
+export interface IconStyle {
+  /** 線（と塗りの部分）の色。 */
+  color: Color;
+  /** 線の太さ。アイコン集の 24×24 の座標での値で、アイコンの大きさに合わせて太くなる。 */
+  strokeWidth: number;
+}
+
+export const DEFAULT_ICON_STYLE: IconStyle = { color: "#272b29", strokeWidth: 2 };
+
+/** アイコン集の名前で置くアイコン。形は名前から引き、幅と高さに収まるよう縦横比を保って中央に描く。 */
+export interface IconNode extends NodeGeometry {
+  id: string;
+  name: string;
+  type: "icon";
+  library: IconLibrary;
+  icon: string;
+  style: IconStyle;
+}
+
 export const IMAGE_SOURCE_PATTERN = /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,.+$/s;
 export const MAX_IMAGE_SOURCE_LENGTH = 8_000_000;
 
@@ -256,6 +279,8 @@ export interface InstanceOverride {
   lineHeight?: number;
   letterSpacing?: number;
   textAlign?: TextStyle["textAlign"];
+  /** アイコンの名前。同じアイコン集の中で差し替える。 */
+  icon?: string;
 }
 
 export interface InstanceNode extends NodeGeometry {
@@ -268,7 +293,7 @@ export interface InstanceNode extends NodeGeometry {
   slots?: Record<string, DocumentNode[]>;
 }
 
-export type DocumentNode = FrameNode | RectangleNode | EllipseNode | PathNode | TextNode | ImageNode | InstanceNode;
+export type DocumentNode = FrameNode | RectangleNode | EllipseNode | PathNode | TextNode | ImageNode | IconNode | InstanceNode;
 
 export interface ComponentDefinition {
   id: string;

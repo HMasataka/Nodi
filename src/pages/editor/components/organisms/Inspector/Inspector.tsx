@@ -72,7 +72,7 @@ interface InspectorProps {
 }
 
 const KIND_LABELS: Record<DocumentNode["type"], string> = {
-  frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形", ellipse: "楕円", path: "パス", instance: "インスタンス",
+  frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形", ellipse: "楕円", path: "パス", icon: "アイコン", instance: "インスタンス",
 };
 
 // 見出しの「⋯」メニュー。編集のたびには使わない操作をまとめる。フレームだけが持つ操作は、ほかの種類では押せなくする。

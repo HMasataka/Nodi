@@ -53,6 +53,8 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "rename_theme": return withInput(agentInputs.rename_theme, args, ({ from, to }) => api.renameTheme(from, to));
       case "set_palette_theme_color": return withInput(agentInputs.set_palette_theme_color, args, ({ id, theme, color }) => api.setPaletteThemeColor(id, theme, color));
       case "set_frame_theme": return withInput(agentInputs.set_frame_theme, args, ({ id, theme }) => api.setFrameTheme(id, theme));
+      case "search_icons": return withInput(agentInputs.search_icons, args, ({ query, library, limit }) => api.searchIcons(query, library, limit));
+      case "set_icon": return withInput(agentInputs.set_icon, args, ({ id, ...patch }) => api.setIcon(id, patch));
       case "set_border": return withInput(agentInputs.set_border, args, ({ id, border }) => api.setBorder(id, border));
       case "set_image_style": return withInput(agentInputs.set_image_style, args, ({ id, ...style }) => api.setImageStyle(id, style));
       case "set_image_filters": return withInput(agentInputs.set_image_filters, args, ({ id, filters }) => api.setImageFilters(id, filters));
