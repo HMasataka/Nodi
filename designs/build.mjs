@@ -116,6 +116,8 @@ const iconPaths = {
     [0.32, 0.52], [0.68, 0.52], null, [0.32, 0.7], [0.56, 0.7]],
   // 変数。六角形で、参照している値であることを示す。
   variable: [[0.5, 0.1], [0.85, 0.3], [0.85, 0.7], [0.5, 0.9], [0.15, 0.7], [0.15, 0.3], "close"],
+  // slot。内側の四角を差し替えられる場所として示す。
+  slot: [[0.12, 0.12], [0.88, 0.12], [0.88, 0.88], [0.12, 0.88], "close", null, [0.34, 0.34], [0.66, 0.34], [0.66, 0.66], [0.34, 0.66], "close"],
   import: [[0.5, 0.12], [0.5, 0.62], null, [0.3, 0.42], [0.5, 0.62], [0.7, 0.42], null, [0.15, 0.62], [0.15, 0.85], [0.85, 0.85], [0.85, 0.62]],
 };
 function icon(kind, tone = 6) {
@@ -366,6 +368,17 @@ const fill = (node) => ({ ...node, widthConstraint: { mode: "fill" } });
 define("projectCard", "Content / Project card", () => column("Project card", 300, [
   rect("Cover", 252, 176, { fill: 3 }), text("Quiet objects", 252, { size: 22, tone: 8, weight: 600 }), text("Art direction / 2026", 252, { tone: 5 }),
 ].map(fill), { pad: 24, gap: 16, fill: 1 }));
+// slot を持つカード。Body のフレームが slot で、このインスタンスでは中身を2つの札に差し替えている。
+const tagChip = (label) => row(`Tag / ${label}`, 64, [text(label, 48, { size: 11, tone: 7, align: "center" })], { height: 28, pad: 8, justify: "center", fill: 0, stroke: 3, radius: 14 });
+define("projectCardSlot", "Content / Project card", () => column("Project card", 300, [
+  rect("Cover", 252, 176, { fill: 3 }), text("Everyday forms", 252, { size: 22, tone: 8, weight: 600 }),
+  { ...row("Body", 252, [tagChip("Brand"), tagChip("Print")], { height: 28, gap: 8 }), slot: true },
+].map(fill), { pad: 24, gap: 16, fill: 1 }));
+define("artboard_slot", "Canvas / Selected work", () => frame("Desktop / Selected work", 780, 460, [
+  at(text("Selected work", 600, { size: 30, tone: 8, weight: 600 }), 32, 24),
+  at(use("projectCard"), 32, 104),
+  at(use("projectCardSlot"), 364, 104),
+], { fill: 0 }));
 define("artboard", "Canvas / Selected work", () => frame("Desktop / Selected work", 780, 460, [
   at(text("Selected work", 600, { size: 30, tone: 8, weight: 600 }), 32, 24),
   at(use("projectCard"), 32, 104),
@@ -428,7 +441,13 @@ function themeTag(name) {
 }
 // 上書きを編集しているあいだは、インスタンスの中のその要素に選択枠と寸法を出す（2枚目のカードの Title）。
 const overrideTarget = { x: 364 + 24, y: 104 + 24 + 176 + 16, width: 252, height: 32 };
-function canvasArea(x, y, { withNote = false, withHidden = false, withTheme = false, withOverride = false } = {}) {
+// インスタンスを選んでいるときは、slot の範囲を薄い紫の枠で示す（2枚目のカードの Body）。
+const slotCard = { x: 364, y: 104, width: 300, height: 316 };
+const slotArea = { x: 364 + 24, y: 104 + 24 + 176 + 16 + 32 + 16, width: 252, height: 28 };
+function canvasArea(x, y, { withNote = false, withHidden = false, withTheme = false, withOverride = false, withSlot = false } = {}) {
+  if (withSlot) return [at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24), at(use("artboard_slot"), x, y),
+    { ...at(rect("Slot outline", slotArea.width, slotArea.height, { fill: null, stroke: 8 }), x + slotArea.x, y + slotArea.y), opacity: 0.48 },
+    ...selection({ ...slotCard, x: x + slotCard.x, y: y + slotCard.y })];
   if (withOverride) return [at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24), at(use("artboard"), x, y),
     ...selection({ ...overrideTarget, x: x + overrideTarget.x, y: y + overrideTarget.y })];
   if (withTheme) {
@@ -659,6 +678,43 @@ const overrideLayerTree = [
 define("layersPanel_override", "Shell / Layers panel", () => column("Layers panel", 240, [
   segmented(["レイヤー", "アセット"], 0, 224), layerList(224, overrideLayerTree),
 ], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
+// slot を差し替えたインスタンス。レイヤーではインスタンスの下に slot の行を出し、差し替えた中身をその下に並べる。
+// 要素の行を slot の行へドラッグすると、その要素で中身を差し替える。
+const slotLayerTree = [
+  ["Desktop / Selected work", "frame", 0], ["Title", "text", 1], ["Project card", "frame", 1],
+  ["Cover", "rectangle", 2], ["Title", "text", 2], ["Meta", "text", 2],
+  ["Project card", "component", 1, true], ["Body", "slot", 2], ["Tag / Brand", "frame", 3], ["Tag / Print", "frame", 3],
+  ["About", "frame", 0], ["Contact", "frame", 0],
+];
+define("layersPanel_slot", "Shell / Layers panel", () => column("Layers panel", 240, [
+  segmented(["レイヤー", "アセット"], 0, 224), layerList(224, slotLayerTree),
+], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
+// インスタンスの「slot」の節。slot ごとに名前を出し、差し替えているときは戻す（既定の中身に戻す）、差し替えていないときは「既定」の札を置く。
+function slotRow(name, replaced) {
+  const ref = define(`slotRow_${replaced}`, "Inspector / Slot row", () => row("Slot row", 248, [
+    icon("slot", 6), text("Name", replaced ? 168 : 156, { tone: 8 }),
+    replaced ? icon("reset", 5) : row("Tag", 36, [text("既定", 28, { size: 11, tone: 6, align: "center" })], { height: 20, pad: 4, justify: "center", fill: 2, radius: 4 }),
+  ], { height: 28, pad: 8, gap: 8, fill: 1, radius: 4 }));
+  return use(ref, { [slot(ref, 1)]: { content: name } });
+}
+define("inspector_instance_slot", "Inspector / インスタンス", () => inspector("インスタンス", "Project card", ["364", "104", "300", "316"], ["固定", "内容"], [
+  fixed("コンポーネント", [linkRow("Project card", "arrowRight")]),
+  fixed("上書き", [overrideRow("Cover", ""), overrideRow("Title", "文言")]),
+  fixed("slot", [slotRow("Body", true)]),
+], []));
+define("inspectorPanel_slot", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_instance_slot")], { pad: 16, fill: 0, border: ["left"] }));
+// アセットでコンポーネントを選ぶと、行の下に定義のフレームを並べ、右端の切り換えで slot の印を付け外しする（定義のルートは並べない）。
+function definitionFrameRow(name, isSlot, depth = 1) {
+  const ref = define(`definitionFrameRow_${isSlot}_${depth}`, "Assets / Definition frame row", () => {
+    const indent = depth * 16;
+    return row("Definition frame row", 224, [frame("Indent", indent, 1), icon(isSlot ? "slot" : "frame", 5), text("Name", 224 - 16 - indent - 8 - 16 - 8 - 32 - 8, { tone: 7 }), iconButton("slot", isSlot)],
+      { height: 32, pad: 8, gap: 8, radius: 6 });
+  });
+  return use(ref, { [slot(ref, 2)]: { content: name } });
+}
+define("assetsComponentSlots", "Assets / Component with slots", () => column("Component slots", 224, [
+  componentRow("Project card", true), definitionFrameRow("Body", true), definitionFrameRow("Footer", false),
+]));
 define("inspectorPanel_override", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_override_title")], { pad: 16, fill: 0, border: ["left"] }));
 define("inspector_text_hidden", "Inspector / テキスト", () => textInspector("Meta", ["24", "264", "252", "20"], "12", "400"));
 define("inspectorPanel_hidden", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_text_hidden")], { pad: 16, fill: 0, border: ["left"] }));
@@ -804,7 +860,7 @@ define("timeline_scroll", "Timeline / Scroll", () => timelineFor("スクロー�
 const overlayInset = 12;
 // パネルの中に開くと下の節を隠すため、パネルの右隣に行の上端をそろえて開く。縦はパネル余白8 + タブ32 + 間隔8 + 見出し32。
 const componentMenuAnchor = { x: 240 + 4, y: 8 + 32 + 8 + 32 };
-function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false, withOverride = false }) {
+function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false, withOverride = false, withSlot = false }) {
   const canvasLeft = panelsOpen ? 240 : 0;
   const canvasRight = panelsOpen ? 1160 : 1440;
   const centerOf = (width) => canvasLeft + (canvasRight - canvasLeft - width) / 2;
@@ -823,7 +879,7 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
     at(previewBar, centerOf(previewBar.width), overlayInset),
   ] : [
     // メモを置いた画面では、アートボードの下にメモの場所を空けるため、アートボードを上に寄せる。
-    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden, withTheme, withOverride }),
+    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden, withTheme, withOverride, withSlot }),
     at(fileChip, canvasLeft + overlayInset, overlayInset),
     at(actionChip, canvasRight - overlayInset - actionChip.width, overlayInset),
     at(tools, centerOf(tools.width), canvasBottom - overlayInset - tools.height),
@@ -831,8 +887,8 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
   if (timelineOpen) children.push(at(use("timeline"), canvasLeft, canvasBottom));
   if (fileMenuOpen) children.push(at(use("fileMenu"), canvasLeft + overlayInset, overlayInset + fileChip.height + 8));
   if (panelsOpen) {
-    const left = withOverride ? "layersPanel_override" : withVariables ? "assetsPanel_variables" : withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
-    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : withVariables ? "inspectorPanel_variables" : withOverride ? "inspectorPanel_override" : "inspectorPanel";
+    const left = withSlot ? "layersPanel_slot" : withOverride ? "layersPanel_override" : withVariables ? "assetsPanel_variables" : withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
+    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : withVariables ? "inspectorPanel_variables" : withOverride ? "inspectorPanel_override" : withSlot ? "inspectorPanel_slot" : "inspectorPanel";
     children.push(at({ ...use(left), height: 960 }, 0, 0), at({ ...use(right), height: 960 }, 1160, 0));
   }
   // 「⋯」メニューは、見出しの「⋯」の右端にそろえて 8px 下に開く（パネル余白16 + 見出しの「⋯」32）。
@@ -864,11 +920,14 @@ const screens = [
   editor("screen_themes", "A / テーマを編集している状態", 10, { panelsOpen: true, withTheme: true }),
   editor("screen_variables", "A / 数値とフォントの変数を使っている状態", 11, { panelsOpen: true, withVariables: true }),
   editor("screen_override", "A / インスタンスの上書きを編集している状態", 12, { panelsOpen: true, withOverride: true }),
+  editor("screen_slot", "A / インスタンスの slot を差し替えている状態", 13, { panelsOpen: true, withSlot: true }),
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
   { title: "テーマの選択肢", node: use("themeSelectMenu") },
+  { title: "slot の行", node: column("Slot rows", 280, [slotRow("Body", true), slotRow("Footer", false)], { pad: 16, gap: 4, fill: 0, radius: 12 }) },
+  { title: "コンポーネントの slot の印", node: column("Component slots", 240, [use("assetsComponentSlots")], { pad: 8, fill: 0, radius: 12 }) },
   { title: "変数を参照するテキスト", node: column("Inspector panel", 280, [use("inspector_text_variables")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "フォントの変数を選んだ行", node: column("Font variable", 240, [fontRow("Heading", "Inter 600", true), column("Selected font", 224, [use("fontEditor")], { pad: 4 })], { pad: 8, gap: 4, fill: 0, radius: 12 }) },
   { title: "数値の変数の選択肢", node: use("numberVariableMenu") }, { title: "フォントの変数の選択肢", node: use("fontVariableMenu") }, { title: "アセットのテーマの ⋯ メニュー", node: use("themeMenu") }, { title: "アセットの色の ⋯ メニュー", node: use("colorMenu") }];
@@ -1048,10 +1107,10 @@ const previousSheet = screens.at(-1);
 screens.push({ ...frame("Controls / 値を動かす入力", controlX + timelineSize.width + 40, controlHeight, controlChildren, { fill: 2 }),
   id: "sheet_controls", x: 80, y: previousSheet.y + previousSheet.height + 80 });
 
-for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "assetsPanel_variables", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme", "inspectorPanel_variables", "inspectorPanel_override", "layersPanel_override"]) components.find((item) => item.id === ref).node.height = 960;
+for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "assetsPanel_variables", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme", "inspectorPanel_variables", "inspectorPanel_override", "layersPanel_override", "layersPanel_slot", "inspectorPanel_slot"]) components.find((item) => item.id === ref).node.height = 960;
 
 // 主役の紫は、選択、再生位置、主となる操作に絞って載せる。それ以外は灰色のまま残す。
-const accentNames = new Set(["Selection outline", "Handle", "Playhead", "Playhead handle", "Keyframe", "Keyframe / Selected", "Unsaved", "Rail filled", "Anchor", "Anchor / Selected", "Stop / Selected", "Guide", "Distance", "Marquee"]);
+const accentNames = new Set(["Selection outline", "Slot outline", "Handle", "Playhead", "Playhead handle", "Keyframe", "Keyframe / Selected", "Unsaved", "Rail filled", "Anchor", "Anchor / Selected", "Stop / Selected", "Guide", "Distance", "Marquee"]);
 const isRef = (color, id) => color?.type === "palette" && color.id === id;
 function accent(node, name = node.name, tinted = false) {
   const style = node.style ? { ...node.style } : node.style;

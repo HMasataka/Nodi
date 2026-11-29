@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "screen_slot", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -367,4 +367,29 @@ test("インスタンスの上書きは要素ごとの画面で編集し、上�
   if (instanceInspector?.type !== "frame") assert.fail("inspector_instance がありません");
   const section = instanceInspector.children.find(({ name }) => name === "上書き");
   assert.ok(section?.type === "frame" && section.children.filter(({ name }) => name === "Inspector / Override row").length === 3);
+});
+
+test("インスタンスの slot は、レイヤーでインスタンスの下に出して差し替えた中身を並べ、プロパティの節で戻せる。定義の印はアセットで付ける", async () => {
+  const raw = await load();
+  const document = resolveDocumentLayout(resolveDocumentInstances(raw));
+  const screen = document.children.find((child) => child.id === "screen_slot");
+  if (screen?.type !== "frame") assert.fail("screen_slot がありません");
+  const names: string[] = [];
+  const contents: string[] = [];
+  const visit = (node: DocumentNode) => { names.push(node.name); if (node.type === "text") contents.push(node.content); if (node.type === "frame") node.children.forEach(visit); };
+  visit(screen);
+  assert.ok(names.includes("Icon / slot"), "レイヤーに slot の行がありません");
+  const body = contents.indexOf("Body");
+  assert.ok(body >= 0 && contents.indexOf("Tag / Brand") > body && contents.indexOf("Tag / Print") > body, "差し替えた中身を slot の行の下に並べていません");
+  const slotOutline = screen.children.find(({ name }) => name === "Slot outline")!;
+  assert.ok(slotOutline.opacity < 1, "slot の範囲を薄い枠で示していません");
+  const card = raw.components.find(({ id }) => id === "projectCardSlot")?.node;
+  assert.ok(card?.type === "frame" && card.children.some((child) => child.type === "frame" && child.slot), "定義の Body が slot ではありません");
+
+  const inspector = raw.components.find(({ id }) => id === "inspector_instance_slot")?.node;
+  if (inspector?.type !== "frame") assert.fail("inspector_instance_slot がありません");
+  const section = inspector.children.find(({ name }) => name === "slot");
+  assert.ok(section?.type === "frame" && section.children.some(({ name }) => name === "Inspector / Slot row"));
+  const assets = raw.components.find(({ id }) => id === "assetsComponentSlots")?.node;
+  assert.ok(assets?.type === "frame" && assets.children.filter(({ name }) => name === "Assets / Definition frame row").length === 2);
 });
