@@ -58,6 +58,7 @@ export const agentInputs = {
   set_blur: z.strictObject({ id, blur: z.number().finite().nonnegative() }),
   set_mask: z.strictObject({ id, isMask: z.boolean() }),
   set_visible: z.strictObject({ id, visible: z.boolean() }),
+  set_layout_positioning: z.strictObject({ id, positioning: z.enum(["auto", "absolute"]) }),
   set_shape_style: z.strictObject({ id, ...boxStyle }).refine(hasChange, "変更するスタイルを指定してください"),
   set_path: z.strictObject({ id, commands: pathCommands.optional(), fillRule: pathFillRule.optional() }).refine(hasChange, "変更するパスを指定してください"),
   set_frame_style: z.strictObject({ id, ...boxStyle, clipContent: z.boolean().optional() }).refine(hasChange, "変更するスタイルを指定してください"),

@@ -53,6 +53,11 @@ export interface NodeGeometry extends RotatedGeometry {
   widthConstraint: SizeConstraint;
   heightConstraint: SizeConstraint;
   animations: Animation[];
+  /**
+   * "absolute" のとき、自動レイアウトのフレームの中でも並びから外し、格納した x・y に置く（バッジ・重ねるメニューなど）。
+   * 親の並びと内容に合わせる大きさの計算にも入れない。並べ方が none の親の中では効果がない。
+   */
+  layoutPositioning?: "absolute";
 }
 
 export interface CornerRadii {

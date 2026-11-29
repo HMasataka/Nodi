@@ -44,10 +44,15 @@ function clampTo(child: DocumentNode, axis: Axis, value: number): number {
 }
 
 /** 内容に合わせたときの幅。テキストは1行に並べた幅、自動レイアウトのフレームは子・余白・間隔から決める。ほかは格納サイズ。 */
+/** 自動レイアウトの並びに入る子か。隠した子と絶対位置の子は入れない。 */
+function inFlow(child: DocumentNode): boolean {
+  return child.visible && child.layoutPositioning !== "absolute";
+}
+
 function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
   if (node.type === "text") return measure ? measure(node).width : node.width;
   if (node.type !== "frame" || node.layoutMode === "none") return node.width;
-  const children = node.children.filter((child) => child.visible);
+  const children = node.children.filter(inFlow);
   const widths = children.map((child) => clampTo(child, "width", naturalWidth(child, node, measure)));
   const gaps = node.gap * Math.max(0, children.length - 1);
   const inner = node.layoutMode === "horizontal" ? widths.reduce((sum, size) => sum + size, 0) + gaps : Math.max(0, ...widths);
@@ -58,7 +63,7 @@ function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
 function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasure): number {
   if (node.type === "text") return measure ? measure(node, width).height : node.height;
   if (node.type !== "frame" || node.layoutMode === "none") return node.height;
-  const sized = { ...node, width, children: node.children.filter((child) => child.visible) };
+  const sized = { ...node, width, children: node.children.filter(inFlow) };
   const widths = childWidths(sized, measure);
   const heights = sized.children.map((child, index) => clampTo(child, "height", naturalHeight(child, widths[index], sized, measure)));
   const gaps = node.gap * Math.max(0, heights.length - 1);
@@ -96,10 +101,10 @@ function sizeFreely(node: DocumentNode, measure?: LayoutMeasure): DocumentNode {
  * 子がフレームの場合は解決後のサイズで再帰的に子を解決する。
  */
 function resolveFrameChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
-  // 隠した子は並びの計算から外し、位置を保ったまま元の順に戻す。
-  const placed = resolveVisibleChildren({ ...frame, children: frame.children.filter((child) => child.visible) }, measure);
+  // 隠した子と絶対位置の子は並びの計算から外し、自由配置として位置を保ったまま元の順（重なり順）に戻す。
+  const placed = resolveVisibleChildren({ ...frame, children: frame.children.filter(inFlow) }, measure);
   let index = 0;
-  return frame.children.map((child) => child.visible ? placed[index++] : resolveFree(child, measure));
+  return frame.children.map((child) => inFlow(child) ? placed[index++] : resolveFree(child, measure));
 }
 
 // 1. 幅を解決する。主軸（横並び）の fill は残りを分け、交差軸（縦並び）の fill は内寸まで伸ばす。

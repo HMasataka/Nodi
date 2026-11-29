@@ -5,7 +5,7 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, moveNode, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayoutPositioning, moveNode, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
 import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -49,6 +49,8 @@ export interface ElementReference {
   /** slot に差し替えた中身の、直下の要素の ID。中身の要素は要素一覧にも並び、parentId はこのインスタンス。 */
   slots?: Record<string, string[]>;
   slot?: true;
+  /** 自動レイアウトの中で並びから外して絶対位置に置くとき "absolute"。 */
+  layoutPositioning?: "absolute";
   /** 既定（固定）以外のサイズモード。 */
   widthConstraint?: SizeConstraint;
   heightConstraint?: SizeConstraint;
@@ -133,6 +135,7 @@ export function listElements(document: Document, includeImageSource = false, mea
         ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: structuredClone(node.overrides),
           ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
         ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
+        ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
         ...(customConstraint(node.widthConstraint) ? { widthConstraint: customConstraint(node.widthConstraint) } : {}),
         ...(customConstraint(node.heightConstraint) ? { heightConstraint: customConstraint(node.heightConstraint) } : {}),
         ...(() => {
@@ -238,6 +241,11 @@ export function createAgentApi(port: EditorPort) {
     },
     setBlur(id: string, blur: number) {
       return applyToElement(id, setBlur(port.getDocument(), id, blur));
+    },
+    setLayoutPositioning(id: string, positioning: LayoutPositioning) {
+      // 絶対位置にするときは、並びで決まっていた位置と大きさに置いて見た目を保つ。
+      const shown = resolvedGeometries(port.getDocument(), port.measure).get(id);
+      return applyToElement(id, setLayoutPositioning(port.getDocument(), id, positioning, shown));
     },
     setVisible(id: string, visible: boolean) {
       return applyToElement(id, setVisible(port.getDocument(), id, visible));
