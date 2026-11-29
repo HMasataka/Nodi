@@ -723,12 +723,14 @@
                     }
                   ],
                   "rotation": -7,
-                  "shadow": {
-                    "color": "#00000099",
-                    "offsetX": 0,
-                    "offsetY": 30,
-                    "blur": 40
-                  },
+                  "shadows": [
+                    {
+                      "color": "#00000099",
+                      "offsetX": 0,
+                      "offsetY": 30,
+                      "blur": 40
+                    }
+                  ],
                   "animations": [
                     {
                       "id": "an_mock_left_in",
@@ -819,12 +821,14 @@
                     }
                   ],
                   "rotation": 7,
-                  "shadow": {
-                    "color": "#00000099",
-                    "offsetX": 0,
-                    "offsetY": 30,
-                    "blur": 40
-                  },
+                  "shadows": [
+                    {
+                      "color": "#00000099",
+                      "offsetX": 0,
+                      "offsetY": 30,
+                      "blur": 40
+                    }
+                  ],
                   "animations": [
                     {
                       "id": "an_mock_right_in",
@@ -1122,12 +1126,14 @@
                     }
                   ],
                   "rotation": 0,
-                  "shadow": {
-                    "color": "#00000099",
-                    "offsetX": 0,
-                    "offsetY": 30,
-                    "blur": 40
-                  },
+                  "shadows": [
+                    {
+                      "color": "#00000099",
+                      "offsetX": 0,
+                      "offsetY": 30,
+                      "blur": 40
+                    }
+                  ],
                   "animations": [
                     {
                       "id": "an_mock_center_in",
@@ -1254,12 +1260,14 @@
                   "layoutMode": "horizontal",
                   "alignItems": "center",
                   "rotation": -4,
-                  "shadow": {
-                    "color": "#00000066",
-                    "offsetX": 0,
-                    "offsetY": 12,
-                    "blur": 24
-                  },
+                  "shadows": [
+                    {
+                      "color": "#00000066",
+                      "offsetX": 0,
+                      "offsetY": 12,
+                      "blur": 24
+                    }
+                  ],
                   "animations": [
                     {
                       "id": "an_home_live_in",
@@ -3685,12 +3693,14 @@
               "justifyContent": "center",
               "gap": 24,
               "padding": 48,
-              "shadow": {
-                "color": "#c8ff4d33",
-                "offsetX": 0,
-                "offsetY": 24,
-                "blur": 60
-              },
+              "shadows": [
+                {
+                  "color": "#c8ff4d33",
+                  "offsetX": 0,
+                  "offsetY": 24,
+                  "blur": 60
+                }
+              ],
               "widthConstraint": {
                 "mode": "fill"
               }

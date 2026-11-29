@@ -44,7 +44,7 @@ interface InspectorProps {
   fontFamilies?: readonly string[];
   onRotation(rotation: number): void;
   onOpacity(opacity: number): void;
-  onShadow(shadow: Shadow | null): void;
+  onShadows(shadows: Shadow[]): void;
   onBlur(blur: number): void;
   onMask(isMask: boolean): void;
   onTextContent(content: string): void;
@@ -206,7 +206,7 @@ function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spa
 
 // プロパティは種類によらず、見出し、位置とサイズ、種類ごとの節、見た目の節、効果の順に並べる。種類が持たない節は出さない。
 export function Inspector(props: InspectorProps) {
-  const { selected, selectedCount = 1, spacingTokens = [], onRename, onGeometry, onRotation, onOpacity, onShadow, onBlur, onMask, onTextContent, onTextStyle,
+  const { selected, selectedCount = 1, spacingTokens = [], onRename, onGeometry, onRotation, onOpacity, onShadows, onBlur, onMask, onTextContent, onTextStyle,
     onTextMarkRange, onShapeStyle, onFrameStyle, onFrameLayout, onSizeConstraint, onImageStyle, onPath, onDuplicate, onDelete, onReorder,
     onExportFrame, onCopyId, onOpenAnimation, onAddAnimation, isExporting, onCreateComponent, onGoToDefinition, componentName, componentNode, components, onSetOverride, onResetOverride, onDetach } = props;
   // 開いている下位の画面（画像の色調整かパスの点の編集）と、その要素の ID。別の要素を選ぶと閉じる。
@@ -222,7 +222,7 @@ export function Inspector(props: InspectorProps) {
   const shown: Geometry = { x: node.x, y: node.y,
     width: node.widthConstraint.mode === "hug" && shownSize ? shownSize.width : node.width,
     height: node.heightConstraint.mode === "hug" && shownSize ? shownSize.height : node.height };
-  const added = nextEffect({ shadow: node.shadow, blur: node.blur });
+  const added = nextEffect({ shadows: node.shadows, blur: node.blur });
   return (
     <aside className="sidebar inspector" aria-label="プロパティ">
       <div className="properties">
@@ -296,11 +296,11 @@ export function Inspector(props: InspectorProps) {
         {node.type === "image" && <Section id="corners" title="角丸">
           <CornerRadiiEditor key={node.id} radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} />
         </Section>}
-        <Section id="effects" title="効果" action={{ kind: "add", label: "効果を追加", disabled: added === null, onClick: () => {
-          if (added?.shadow) onShadow(added.shadow);
-          else if (added?.blur !== undefined) onBlur(added.blur);
+        <Section id="effects" title="効果" action={{ kind: "add", label: "効果を追加", onClick: () => {
+          if (added.shadows) onShadows(added.shadows);
+          else if (added.blur !== undefined) onBlur(added.blur);
         } }}>
-          <EffectsEditor key={node.id} shadow={node.shadow} blur={node.blur} onShadow={onShadow} onBlur={onBlur} />
+          <EffectsEditor key={node.id} shadows={node.shadows} blur={node.blur} onShadows={onShadows} onBlur={onBlur} />
         </Section>
         <Section id="animations" title="アニメーション" action={{ kind: "add", label: "アニメーションを追加", onClick: onAddAnimation }}>
           <AnimationList animations={node.animations} onOpen={onOpenAnimation} />

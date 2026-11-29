@@ -1,9 +1,10 @@
 import { Fragment, type PointerEvent, type ReactNode, useId, useMemo } from "react";
 
 import { iconShape } from "@/document/iconLibrary.ts";
+import { parseHexColor } from "@/rendering/shadowPixels.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
-import type { Border, Color, DocumentNode, IconNode, PathNode, TextNode } from "@/document/types";
+import type { Border, Color, DocumentNode, IconNode, PathNode, Shadow, TextNode } from "@/document/types";
 import { borderPaths, boxShape, ellipseShape, pathToString, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { frameContentsStyle, frameNodeStyle, imageContentStyle, imageNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
@@ -51,6 +52,48 @@ function iconSvg(node: IconNode, resolve: (color: Color) => string) {
   return <svg className="canvas-shape" aria-hidden="true">
     <path d={pathToString(shape.stroke)} fill="none" stroke={color} strokeWidth={shape.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
     {shape.fill.length > 0 && <path d={pathToString(shape.fill)} fill={color} />}
+  </svg>;
+}
+
+function hexToRgb(hex: string) {
+  const { red, green, blue, alpha } = parseHexColor(hex);
+  return { color: `rgb(${red}, ${green}, ${blue})`, opacity: alpha };
+}
+
+/**
+ * 影の SVG フィルター。PNG 書き出し（shadowPixels.ts）と同じく、外側の影は形を広げ・ずらし・ぼかして要素の下に、
+ * 内側の影は反転した形を広げ・ずらし・ぼかしてから形の中に切り抜いて要素の上に重ねる。前の影ほど上。
+ */
+export function ShadowFilter({ id, shadows, resolve }: { id: string; shadows: readonly Shadow[]; resolve: (color: Color) => string }) {
+  const primitives: ReactNode[] = [];
+  const results = shadows.map((shadow, index) => {
+    const key = `${id}-${index}`;
+    const { color, opacity } = hexToRgb(resolve(shadow.color));
+    const radius = Math.abs(shadow.spread);
+    const operator = shadow.spread > 0 ? "dilate" : "erode";
+    const source = shadow.kind === "inner" ? `${key}-inverted` : "SourceAlpha";
+    if (shadow.kind === "inner") primitives.push(<feComponentTransfer key={`${key}-i`} in="SourceAlpha" result={source}><feFuncA type="table" tableValues="1 0" /></feComponentTransfer>);
+    if (radius > 0) primitives.push(<feMorphology key={`${key}-m`} in={source} operator={operator} radius={radius} result={`${key}-spread`} />);
+    primitives.push(<feOffset key={`${key}-o`} in={radius > 0 ? `${key}-spread` : source} dx={shadow.offsetX} dy={shadow.offsetY} result={`${key}-offset`} />);
+    primitives.push(<feGaussianBlur key={`${key}-b`} in={`${key}-offset`} stdDeviation={shadow.blur / 2} result={`${key}-blur`} />);
+    primitives.push(<feFlood key={`${key}-f`} floodColor={color} floodOpacity={opacity} result={`${key}-flood`} />);
+    primitives.push(<feComposite key={`${key}-c`} in={`${key}-flood`} in2={`${key}-blur`} operator="in" result={shadow.kind === "inner" ? `${key}-tinted` : key} />);
+    if (shadow.kind === "inner") primitives.push(<feComposite key={`${key}-clip`} in={`${key}-tinted`} in2="SourceAlpha" operator="in" result={key} />);
+    return { key, kind: shadow.kind };
+  });
+  const outers = results.filter((result) => result.kind === "outer").reverse();
+  const inners = results.filter((result) => result.kind === "inner").reverse();
+  return <svg className="canvas-shadow-filter" width="0" height="0" aria-hidden="true">
+    <defs>
+      <filter id={id} x="-150%" y="-150%" width="400%" height="400%" colorInterpolationFilters="sRGB">
+        {primitives}
+        <feMerge>
+          {outers.map(({ key }) => <feMergeNode key={key} in={key} />)}
+          <feMergeNode in="SourceGraphic" />
+          {inners.map(({ key }) => <feMergeNode key={key} in={key} />)}
+        </feMerge>
+      </filter>
+    </defs>
   </svg>;
 }
 
@@ -153,6 +196,8 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   const { onNodePointerDown, onResizePointerDown, onNodePointerMove, onNodePointerUp, onImageError } = interaction;
   const lines = useMemo(() => node.type === "text" ? visibleTextLines(node) : null, [node]);
   const clipId = useId();
+  const shadowFilterId = node.shadows.length > 0 ? `shadows-${clipId.replace(/[^a-zA-Z0-9_-]/g, "")}` : undefined;
+  const shadowDefs = shadowFilterId && <ShadowFilter id={shadowFilterId} shadows={node.shadows} resolve={resolve} />;
   // 1つだけ選んでいるときに、四隅のつまみと寸法の札を出す。
   const handle = selectedId === node.id && selectedIds.length === 1 && <>
     {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner}
@@ -171,9 +216,10 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
 
   if (node.type === "frame") return (
     <div className={`canvas-frame${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      data-frame-id={node.id} role="group" aria-label={node.name} style={frameNodeStyle(node, resolve)}
+      data-frame-id={node.id} role="group" aria-label={node.name} style={frameNodeStyle(node, resolve, shadowFilterId)}
       onPointerDown={(event) => { if (event.target === event.currentTarget) onNodePointerDown(event, node); }}
       {...pointerEvents}>
+      {shadowDefs}
        {shapeSvg(boxShape(node.width, node.height, node.style, resolve), clipId, node.width, node.height)}
       <div className="frame-contents" style={frameContentsStyle(node)}>
         <ColorResolverContext.Provider value={resolve}>
@@ -187,8 +233,9 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   if (node.type === "text") return (
     <button type="button" className={`canvas-text${selectedIds.includes(node.id) ? " is-selected" : ""}`}
       aria-label={node.name} aria-pressed={selectedIds.includes(node.id)}
-      style={textNodeStyle(node, resolve)}
+      style={textNodeStyle(node, resolve, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
+      {shadowDefs}
       {lines?.map((line, index) => <span key={index} className="canvas-text-line"
         style={textLineStyle(node)}>
         {line.fragments.map((fragment, part) => {
@@ -201,8 +248,9 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   );
   if (node.type === "image") return (
     <button type="button" className={`canvas-image${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={imageNodeStyle(node, resolve)}
+      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={imageNodeStyle(node, resolve, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
+      {shadowDefs}
       <svg viewBox={`0 0 ${node.width} ${node.height}`} aria-hidden="true">
         <defs><clipPath id={clipId}><path d={pathToString(roundedRectPath(0, 0, node.width, node.height, node.style.cornerRadii))} /></clipPath></defs>
         <foreignObject width={node.width} height={node.height} clipPath={`url(#${clipId})`}>
@@ -214,8 +262,9 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   );
   if (node.type === "path") return <Fragment>
     <button type="button" className={`canvas-node${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, resolve)}
+      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, resolve, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
+      {shadowDefs}
       {shapeSvg(vectorShape(node, resolve), clipId, node.width, node.height)}
       {handle}
     </button>
@@ -223,8 +272,9 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   </Fragment>;
   if (node.type === "icon") return (
     <button type="button" className={`canvas-node canvas-icon${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, resolve)}
+      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, resolve, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
+      {shadowDefs}
       {iconSvg(node, resolve)}
       {handle}
     </button>
@@ -235,8 +285,9 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
     <button type="button"
       className={`canvas-node${node.isMask ? " canvas-mask is-selected" : selectedIds.includes(node.id) ? " is-selected" : ""}`}
       aria-label={node.name} aria-pressed={selectedIds.includes(node.id)}
-      style={shapeNodeStyle(node, resolve)}
+      style={shapeNodeStyle(node, resolve, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
+      {shadowDefs}
       {node.isMask
         ? <svg className="canvas-shape" aria-hidden="true"><path d={pathToString(node.type === "rectangle"
           ? boxShape(node.width, node.height, node.style, resolve).fill : ellipseShape(node.width, node.height, node.style, resolve).fill)}

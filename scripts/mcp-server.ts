@@ -49,7 +49,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_visible", "要素を表示するか隠すかを切り替える。隠した要素は描画・PNG 書き出し・自動レイアウトから外れ、レイヤー一覧には残る", agentInputs.set_visible, true);
   tool("set_layout_positioning", "自動レイアウトのフレームの子を、並びに従う（auto）か、並びから外して親基準の x・y に置く（absolute）かを切り替える。absolute の子は親の並びと hug の大きさの計算に入らない（バッジ・重ねるメニューなど）。absolute にするときは並びで決まっていた位置と大きさに置く", agentInputs.set_layout_positioning, true);
   tool("set_opacity", "要素全体の不透明度を0〜1で設定", agentInputs.set_opacity, true);
-  tool("set_shadow", "要素全体の外側影を設定または解除（色は直接HEXまたはパレット参照）", agentInputs.set_shadow, true);
+  tool("set_shadows", "要素の影を配列でまとめて置き換える（空の配列で影をなくす）。各影は kind（outer: 外側・既定、inner: 内側）・color（直接HEXまたはパレット参照）・offsetX・offsetY・blur（ぼかしの半径）・spread（広げる量、負で縮める、既定 0）。前の影ほど上に描く", agentInputs.set_shadows, true);
   tool("set_blur", "要素全体のぼかし量をpxで設定", agentInputs.set_blur, true);
   tool("set_shape_style", "矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）", agentInputs.set_shape_style, true);
   tool("set_path", "パスの命令列と塗り規則を変更", agentInputs.set_path, true);

@@ -24,7 +24,7 @@ test("resolveDocumentColors は塗り・線・辺線・文字・装飾・影・�
   const box = rectangle({
     style: { fill: ref, stroke: { color: ref, width: 1 }, border: { top: { color: ref, width: 1 } },
       cornerRadii: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 } },
-    shadow: { color: ref, offsetX: 1, offsetY: 2, blur: 3 },
+    shadows: [{ kind: "outer", color: ref, offsetX: 1, offsetY: 2, blur: 3, spread: 0 }],
   });
   const label = text({ id: "label", style: { color: ref }, marks: [{ start: 0, end: 2, color: ref }] });
   const gradient = { type: "linear" as const, start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, stops: [{ position: 0, color: ref }, { position: 1, color: "#000000" }] };
@@ -35,7 +35,7 @@ test("resolveDocumentColors は塗り・線・辺線・文字・装飾・影・�
   assert.equal(rbox.type === "rectangle" && rbox.style.fill, "#123456");
   assert.equal(rbox.type === "rectangle" && rbox.style.stroke?.color, "#123456");
   assert.equal(rbox.type === "rectangle" && rbox.style.border.top?.color, "#123456");
-  assert.equal(rbox.shadow?.color, "#123456");
+  assert.equal(rbox.shadows[0]?.color, "#123456");
   assert.equal(rlabel.type === "text" && rlabel.style.color, "#123456");
   assert.equal(rlabel.type === "text" && rlabel.marks?.[0].color, "#123456");
   assert.equal(rframe.type === "frame" && rframe.style.fill && typeof rframe.style.fill !== "string" && rframe.style.fill.stops[0].color, "#123456");

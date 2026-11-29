@@ -5,7 +5,7 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayoutPositioning, moveNode, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayoutPositioning, moveNode, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
 import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -25,7 +25,7 @@ export interface ElementReference {
   rotation: number;
   visible: boolean;
   opacity: number;
-  shadow: Shadow | null;
+  shadows: Shadow[];
   blur: number;
   isMask?: boolean;
   content?: string;
@@ -118,7 +118,7 @@ export function listElements(document: Document, includeImageSource = false, mea
       elements.push({
         id: node.id, name: node.name, path: path.join(" › "), parentId, type: node.type,
         x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation, visible: node.visible, opacity: node.opacity,
-        shadow: node.shadow ? { ...node.shadow } : null,
+        shadows: node.shadows.map((shadow) => ({ ...shadow })),
         blur: node.blur,
         ...(node.type === "rectangle" || node.type === "ellipse" ? { isMask: node.isMask } : {}),
         ...(node.type === "instance" ? {} : { style: structuredClone(node.style) }),
@@ -236,8 +236,8 @@ export function createAgentApi(port: EditorPort) {
     setOpacity(id: string, opacity: number) {
       return applyToElement(id, setOpacity(port.getDocument(), id, opacity));
     },
-    setShadow(id: string, shadow: Shadow | null) {
-      return applyToElement(id, setShadow(port.getDocument(), id, shadow));
+    setShadows(id: string, shadows: Shadow[]) {
+      return applyToElement(id, setShadows(port.getDocument(), id, shadows));
     },
     setBlur(id: string, blur: number) {
       return applyToElement(id, setBlur(port.getDocument(), id, blur));

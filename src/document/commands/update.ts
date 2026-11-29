@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { locateSelection } from "@/document/geometry.ts";
 import { validColor } from "@/document/colorRef.ts";
-import { type Document, type DocumentNode, type Geometry, type Shadow } from "@/document/types.ts";
+import { type Document, type DocumentNode, type Geometry, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
 import { validateGeometry, validateName } from "@/document/commands/validation.ts";
@@ -111,16 +111,28 @@ export function setLayoutPositioning(document: Document, id: string, positioning
   });
 }
 
-export function setShadow(document: Document, id: string, shadow: Shadow | null): Result.Result<Document, Error> {
-  if (shadow !== null && (!shadow || typeof shadow !== "object" || Array.isArray(shadow) ||
-    Object.keys(shadow).sort().join() !== "blur,color,offsetX,offsetY" ||
-    !validColor(shadow.color) ||
-    !Number.isFinite(shadow.offsetX) || !Number.isFinite(shadow.offsetY) || !Number.isFinite(shadow.blur) || shadow.blur < 0)) {
-    return Result.fail(new Error("影の色・位置・ぼかし量が不正です"));
+/** 影が正しくなければ、その理由を返す。 */
+export function shadowIssue(shadow: unknown): string | null {
+  if (!shadow || typeof shadow !== "object" || Array.isArray(shadow)) return "影はオブジェクトで指定してください";
+  const value = shadow as Record<string, unknown>;
+  if (Object.keys(value).sort().join() !== "blur,color,kind,offsetX,offsetY,spread") return "影は kind・color・offsetX・offsetY・blur・spread で指定してください";
+  if (!SHADOW_KINDS.includes(value.kind as never)) return "影の種類は outer か inner で指定してください";
+  if (!validColor(value.color)) return "影の色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください";
+  const finite = (key: string) => typeof value[key] === "number" && Number.isFinite(value[key]);
+  if (!finite("offsetX") || !finite("offsetY") || !finite("spread")) return "影の位置と広がりは有限値で指定してください";
+  if (!finite("blur") || (value.blur as number) < 0) return "影のぼかしは 0 以上の有限値で指定してください";
+  return null;
+}
+
+/** 影をまとめて置き換える。前のものほど上に描く。空の配列で影をなくす。 */
+export function setShadows(document: Document, id: string, shadows: Shadow[]): Result.Result<Document, Error> {
+  if (!Array.isArray(shadows)) return Result.fail(new Error("影は配列で指定してください"));
+  for (const [index, shadow] of shadows.entries()) {
+    const issue = shadowIssue(shadow);
+    if (issue) return Result.fail(new Error(`${index + 1} 番目の影: ${issue}`));
   }
-  return updateNode(document, id, (node) => node.shadow === shadow || (node.shadow !== null && shadow !== null &&
-    node.shadow.color === shadow.color && node.shadow.offsetX === shadow.offsetX && node.shadow.offsetY === shadow.offsetY && node.shadow.blur === shadow.blur)
-    ? node : { ...node, shadow: shadow === null ? null : { ...shadow } });
+  const next = shadows.map(({ kind, color, offsetX, offsetY, blur, spread }) => ({ kind, color, offsetX, offsetY, blur, spread }));
+  return updateNode(document, id, (node) => JSON.stringify(node.shadows) === JSON.stringify(next) ? node : { ...node, shadows: next });
 }
 
 export function setBlur(document: Document, id: string, blur: number): Result.Result<Document, Error> {

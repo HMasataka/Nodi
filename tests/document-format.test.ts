@@ -226,12 +226,12 @@ test("アニメーション未指定は空配列に補完し、保存時は省�
 test("全ノード種別で共通項目の既定値を省略し、非既定値を再帰的に保持する", () => {
   const nodes = [rectangle(), ellipse(), path(), image(), text({ marks: [] }), frame({ id: "nested" })];
   const defaults = JSON.parse(success(serializeDocument(document(...nodes))));
-  const optionalKeys = ["rotation", "opacity", "shadow", "blur", "widthConstraint", "heightConstraint", "animations"];
+  const optionalKeys = ["rotation", "opacity", "shadows", "blur", "widthConstraint", "heightConstraint", "animations"];
   for (const node of defaults.children) {
     for (const key of optionalKeys) assert.equal(Object.hasOwn(node, key), false, `${node.type}.${key}`);
   }
   const common = {
-    rotation: 45, opacity: 0, shadow: { color: "#12345680", offsetX: -3, offsetY: 4, blur: 0 }, blur: 2,
+    rotation: 45, opacity: 0, shadows: [{ kind: "inner" as const, color: "#12345680", offsetX: -3, offsetY: 4, blur: 0, spread: 2 }], blur: 2,
     widthConstraint: { mode: "fixed" as const, min: 10 }, heightConstraint: { mode: "fill" as const, max: 400 },
     animations: [animation({ delay: 20, repeat: 2 })],
   };
@@ -252,7 +252,7 @@ test("全ノード種別で共通項目の既定値を省略し、非既定値�
 
 test("内部モデルの必須共通項目が欠けていてもWireの既定値で補修しない", () => {
   for (const node of [rectangle(), ellipse(), path(), image(), text(), frame()]) {
-    for (const key of ["rotation", "opacity", "shadow", "blur", "widthConstraint", "heightConstraint", "animations"]) {
+    for (const key of ["rotation", "opacity", "shadows", "blur", "widthConstraint", "heightConstraint", "animations"]) {
       const incomplete = { ...node };
       delete incomplete[key];
       assert.equal(serializeDocument(document(incomplete)).type, "Failure", `${node.type}.${key}`);

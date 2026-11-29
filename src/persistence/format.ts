@@ -5,7 +5,7 @@ import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import { unsupportedOverrideKeys } from "@/document/instances.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type PaletteColor, SIZE_MODES, type SizeConstraint, type SpacingToken, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { childGroups, childNodes } from "@/document/childGroups.ts";
 import { fontFamilyNameIssue, isBuiltinFontFamily } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
@@ -26,7 +26,9 @@ const color = z.union([hexColor, paletteRef]);
 const themeName = z.string().trim().min(1);
 const paletteColor = z.strictObject({ id, name, color: hexColor, themes: z.record(themeName, hexColor).optional() });
 const spacingToken = z.strictObject({ id, name, value: z.number().finite().nonnegative() });
-const shadow = z.strictObject({ color, offsetX: coordinate, offsetY: coordinate, blur: z.number().finite().nonnegative() });
+// 影。保存時は外側（kind: "outer"）と広がり 0 を省く。
+const wireShadow = z.strictObject({ kind: z.literal("inner").optional(), color, offsetX: coordinate, offsetY: coordinate, blur: z.number().finite().nonnegative(), spread: coordinate.optional() });
+const normalizedShadow = z.strictObject({ kind: z.enum(SHADOW_KINDS), color, offsetX: coordinate, offsetY: coordinate, blur: z.number().finite().nonnegative(), spread: coordinate });
 const blur = z.number().finite().nonnegative();
 const sizeMode = z.enum(SIZE_MODES);
 const sizeConstraint = z.strictObject({ mode: sizeMode, min: dimension.optional(), max: dimension.optional() })
@@ -50,7 +52,7 @@ const normalizedAnimationTrack = z.strictObject({ property: animatableProperty, 
   .refine((track) => track.keyframes.every((item, index) => index === 0 || track.keyframes[index - 1].time <= item.time), "キーフレームを時刻順に指定してください");
 const normalizedAnimation = z.strictObject({ id, name, trigger: animationTrigger, duration: dimension, delay: animationTime, repeat: z.number().int().positive(), tracks: z.array(normalizedAnimationTrack).min(1) })
   .refine((value) => new Set(value.tracks.map((track) => track.property)).size === value.tracks.length, "同じ属性のトラックを複数指定できません");
-const wireGeometry = { ...geometry, visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadow: shadow.nullable().optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
+const wireGeometry = { ...geometry, visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
 const unit = z.number().finite().min(0).max(1);
 const point = z.strictObject({ x: unit, y: unit });
 const stop = z.strictObject({ position: unit, color });
@@ -479,7 +481,9 @@ function checkPaletteReferences(
   const visitNode = (value: unknown, path: (string | number)[]) => {
     if (!value || typeof value !== "object") return;
     const node = value as Record<string, unknown>;
-    if (node.shadow && typeof node.shadow === "object") visitColor((node.shadow as { color?: unknown }).color, [...path, "shadow", "color"]);
+    if (Array.isArray(node.shadows)) {
+      node.shadows.forEach((shadow, index) => { if (shadow && typeof shadow === "object") visitColor((shadow as { color?: unknown }).color, [...path, "shadows", index, "color"]); });
+    }
     if (node.style) visitStyle(node.style, [...path, "style"]);
     if (Array.isArray(node.marks)) {
       node.marks.forEach((mark, index) => {
@@ -506,7 +510,7 @@ function checkPaletteReferences(
 
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional() }).superRefine(checkThemes).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
-const internalGeometry = { x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadow: shadow.nullable(), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
+const internalGeometry = { x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
@@ -539,7 +543,7 @@ function normalizeNode(node: WireNode): DocumentNode {
     rotation: normalizeRotation(node.rotation ?? 0),
     visible: node.visible ?? true,
     opacity: node.opacity ?? 1,
-    shadow: node.shadow ?? null,
+    shadows: (node.shadows ?? []).map((shadow): Shadow => ({ kind: shadow.kind ?? "outer", color: shadow.color, offsetX: shadow.offsetX, offsetY: shadow.offsetY, blur: shadow.blur, spread: shadow.spread ?? 0 })),
     blur: node.blur ?? 0,
     widthConstraint: { ...(node.widthConstraint ?? DEFAULT_SIZE_CONSTRAINT) },
     heightConstraint: { ...(node.heightConstraint ?? DEFAULT_SIZE_CONSTRAINT) },
@@ -635,7 +639,7 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
     ...(node.visible ? {} : { visible: false }),
     ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
     ...(node.opacity === 1 ? {} : { opacity: node.opacity }),
-    ...(node.shadow === null ? {} : { shadow: node.shadow }),
+    ...(node.shadows.length === 0 ? {} : { shadows: node.shadows.map(({ kind, spread, ...rest }) => ({ ...(kind === "inner" ? { kind } : {}), ...rest, ...(spread === 0 ? {} : { spread }) })) }),
     ...(node.blur === 0 ? {} : { blur: node.blur }),
     ...compactSize("widthConstraint", node.widthConstraint),
     ...compactSize("heightConstraint", node.heightConstraint),

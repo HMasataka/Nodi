@@ -44,7 +44,7 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
 
   const node: InstanceNode = {
     id, name, type: "instance", componentRef: input.componentRef, overrides: {},
-    x: input.x, y: input.y, width, height, rotation: 0, visible: true, opacity: 1, shadow: null, blur: 0,
+    x: input.x, y: input.y, width, height, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
     widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" }, animations: [],
   };
 
