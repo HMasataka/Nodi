@@ -5,7 +5,7 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayoutPositioning, moveNode, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayerDirection, type LayoutPositioning, moveNode, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
 import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -269,6 +269,12 @@ export function createAgentApi(port: EditorPort) {
     },
     importSvg(input: { icon: SvgIcon; name: string; x: number; y: number; parentId?: string }) {
       return applyNewNode(importSvgIcon(port.getDocument(), input));
+    },
+    reparent(id: string, options: Omit<ReparentOptions, "measure">) {
+      return applyToElement(id, reparentNode(port.getDocument(), id, { ...options, measure: port.measure }));
+    },
+    reorder(id: string, direction: LayerDirection) {
+      return applyToElement(id, reorderNode(port.getDocument(), id, direction));
     },
     rename(id: string, name: string): Result.Result<ElementReference, Error> {
       return applyToElement(id, renameNode(port.getDocument(), id, name));

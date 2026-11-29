@@ -5,7 +5,7 @@ export { type AnimationTimingPatch, addAnimation, addKeyframe, type KeyframePatc
 export { type AddNodeInput, addNode, createDocument } from "@/document/commands/create.ts";
 export { type FrameLayoutPatch, type SizeAxis, type SizeConstraintPatch, setFrameLayout, setNodeSizeConstraint } from "@/document/commands/layout.ts";
 export { addSpacingToken, removeSpacingToken, renameSpacingToken, setSpacingToken } from "@/document/commands/spacing.ts";
-export { deleteNode, deleteNodes, duplicateNode, type LayerDirection, reorderNode } from "@/document/commands/structure.ts";
+export { deleteNode, deleteNodes, duplicateNode, type LayerDirection, reorderNode, reparentNode, type ReparentOptions } from "@/document/commands/structure.ts";
 export { setBorder, setFrameStyle, setImageFilters, setImageStyle, setNodeStyle, setPath, setTextContent, setTextMarkRange, setTextMarks, setTextStyle } from "@/document/commands/style.ts";
 export { addPaletteColor, detachPaletteColor, duplicatePaletteColor, importPalette, removePaletteColor, renamePaletteColor, setPaletteColor } from "@/document/commands/palette.ts";
 export { createComponent, duplicateComponent, removeComponent, renameComponent } from "@/document/commands/component.ts";
