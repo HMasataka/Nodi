@@ -228,6 +228,37 @@ button {
   left: 50%;
   transform: translateX(-50%);
 }
+/* アイコンの選択肢。作成ツールからは作成ツールの左端にそろえて 8px 上に、アイコンの欄からはプロパティの左隣に開く。 */
+.floating-tools > .icon-picker { position: absolute; bottom: calc(100% + var(--space-8)); left: 0; }
+.icon-picker {
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  box-sizing: border-box;
+  width: 300px;
+  max-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  padding: var(--space-8);
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--menu-shadow);
+}
+.icon-picker-search { display: flex; flex: none; align-items: center; gap: var(--space-8); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--text-label); background: var(--surface-muted); }
+.icon-picker-search input { flex: 1; min-width: 0; border: 0; padding: 0; color: var(--ink); background: transparent; font: inherit; font-size: var(--font-size-12); }
+.icon-picker-search input:focus { outline: none; }
+.icon-picker-heading { flex: none; margin: 0; color: var(--text-secondary); font-size: var(--font-size-11); font-weight: 600; line-height: var(--line-height-11); }
+.icon-picker-grid { display: grid; flex: none; grid-template-columns: repeat(8, 32px); gap: var(--space-4); }
+.icon-picker-grid.is-results { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); padding-top: var(--space-8); }
+.icon-picker-tile { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-6); padding: 0; color: var(--text-body); background: transparent; cursor: pointer; }
+.icon-picker-tile:hover, .icon-picker-tile:focus-visible { outline: none; background: var(--surface-muted); }
+.icon-picker-tile.is-selected { color: var(--accent-ink); background: var(--accent-soft); }
+.icon-picker-footer { display: flex; flex: none; justify-content: space-between; gap: var(--space-8); border-top: 1px solid var(--line); padding-top: var(--space-8); color: var(--text-body); font-size: var(--font-size-11); line-height: var(--line-height-11); }
+.icon-picker-library { color: var(--text-label); }
+/* アイコンの欄。今のアイコンと名前を出し、右端に下向きの矢印を置く。 */
+.icon-picker-field { display: flex; align-items: center; gap: var(--space-8); width: 100%; height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; font-size: var(--font-size-12); text-align: left; cursor: pointer; }
+.icon-picker-field-name { overflow: hidden; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.icon-picker-field > .icon:last-child { color: var(--text-label); }
 .floating-tools-divider {
   flex: none;
   width: 1px;
@@ -1327,7 +1358,7 @@ button {
   align-items: flex-start;
   gap: var(--space-8);
   box-sizing: border-box;
-  width: 280px;
+  width: 240px;
   border-radius: var(--radius-8);
   padding: var(--space-12);
   color: var(--toast-ink);

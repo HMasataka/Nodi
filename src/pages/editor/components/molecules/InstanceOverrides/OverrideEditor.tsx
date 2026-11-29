@@ -5,6 +5,7 @@ import { CornerRadiiEditor } from "@/pages/editor/components/molecules/CornerRad
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { FillEditor } from "@/pages/editor/components/molecules/FillEditor";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { IconPickerField } from "@/pages/editor/components/molecules/IconPicker";
 import { OVERRIDE_KEYS } from "@/document/instances.ts";
 import type { OverrideTarget } from "@/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides";
 import { SectionHeader } from "@/pages/editor/components/molecules/SectionHeader";
@@ -36,6 +37,8 @@ interface OverrideEditorProps {
   target: OverrideTarget;
   override?: InstanceOverride;
   fontFamilies?: readonly string[];
+  recentIcons?: readonly string[];
+  onUseIcon?(name: string): void;
   onSet(patch: InstanceOverride): void;
   /** 属性ごとの上書きを外す。 */
   onReset(keys: Key[]): void;
@@ -43,7 +46,7 @@ interface OverrideEditorProps {
 
 // 上書きの画面の中身。要素の種類で上書きできる属性だけを、普段のプロパティと同じ節と並びで出す。
 // 上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く。表示・非表示と画像の差し替えはここでは扱わない。
-export function OverrideEditor({ target, override = {}, fontFamilies = [], onSet, onReset }: OverrideEditorProps) {
+export function OverrideEditor({ target, override = {}, fontFamilies = [], recentIcons, onUseIcon, onSet, onReset }: OverrideEditorProps) {
   const allowed = new Set<Key>(OVERRIDE_KEYS[target.node.type]);
   const has = (key: Key) => allowed.has(key);
   const value = <T,>(key: Key) => (override[key] ?? definitionValue(target, key)) as T;
@@ -71,7 +74,7 @@ export function OverrideEditor({ target, override = {}, fontFamilies = [], onSet
     slot("textAlign", "揃え", <Segmented label="揃え" value={value<"left" | "center" | "right">("textAlign")} options={ALIGNS} onChange={(textAlign) => onSet({ textAlign })} />),
   ] });
   if (has("icon")) sections.push({ id: "icon", title: "アイコン", fields: [slot("icon", "アイコン",
-    <Field key={`icon:${value("icon")}`} className="is-wider-label" label="アイコン" value={value<string>("icon")} onCommit={(raw) => { if (raw.trim() && raw !== value("icon")) onSet({ icon: raw.trim() }); }} />)] });
+    <IconPickerField icon={value<string>("icon")} recent={recentIcons} onPick={(icon) => { onUseIcon?.(icon); if (icon !== value("icon")) onSet({ icon }); }} />)] });
   if (has("layoutMode")) sections.push({ id: "layout", title: "自動レイアウト", fields: [
     slot("layoutMode", "並べ方", <Segmented label="並べ方" value={value<"none" | "vertical" | "horizontal">("layoutMode")} options={LAYOUT_MODES} onChange={(layoutMode) => onSet({ layoutMode })} />),
     <div key="spacing" className="field-pair">{number("gap", "間隔")}{number("padding", "余白")}</div>,

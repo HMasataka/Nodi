@@ -65,7 +65,7 @@ export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [sel
             draggable={onFillSlot ? true : undefined} onDragStart={onFillSlot ? (event) => { event.dataTransfer.setData(DRAG_TYPE, node.id); event.dataTransfer.effectAllowed = "move"; } : undefined}
             style={{ paddingLeft: layerIndent(depth) }} aria-pressed={selectedIds.includes(node.id)}
             onClick={(event) => onSelect(node.id, event.shiftKey)}>
-            <LayerIcon type={node.type} />
+            <LayerIcon type={node.type} icon={node.type === "icon" ? node.icon : undefined} />
             <span className="layer-name">{label}</span>
             {node.type === "instance" && <span className="layer-badge">インスタンス</span>}
             {("isMask" in node && node.isMask) && <span className="layer-badge">マスク</span>}
