@@ -118,6 +118,8 @@ const iconPaths = {
   variable: [[0.5, 0.1], [0.85, 0.3], [0.85, 0.7], [0.5, 0.9], [0.15, 0.7], [0.15, 0.3], "close"],
   // slot。内側の四角を差し替えられる場所として示す。
   slot: [[0.12, 0.12], [0.88, 0.12], [0.88, 0.88], [0.12, 0.88], "close", null, [0.34, 0.34], [0.66, 0.34], [0.66, 0.66], [0.34, 0.66], "close"],
+  // アイコンを置くツール。星の形で、アイコン集から選ぶことを示す。
+  star: [[0.5, 0.1], [0.62, 0.38], [0.92, 0.4], [0.69, 0.6], [0.76, 0.9], [0.5, 0.74], [0.24, 0.9], [0.31, 0.6], [0.08, 0.4], [0.38, 0.38], "close"],
   import: [[0.5, 0.12], [0.5, 0.62], null, [0.3, 0.42], [0.5, 0.62], [0.7, 0.42], null, [0.15, 0.62], [0.15, 0.85], [0.85, 0.85], [0.85, 0.62]],
 };
 function icon(kind, tone = 6) {
@@ -194,10 +196,12 @@ const layerTree = [
 const layerList = (width, tree = layerTree) =>
   column("Layers", width, tree.map(([name, kind, depth, selected = false, hidden = false]) => layerRow(name, kind, depth, selected, width, hidden)));
 
-// メモは作成ツールの末尾に置き、クリックした位置に置いてそのまま文字を入力する。
-const toolKinds = ["select", "frame", "rectangle", "ellipse", "pen", "text", "image", "note"];
+// メモは作成ツールの末尾に置き、クリックした位置に置いてそのまま文字を入力する。アイコンは画像の次に置き、押すとアイコンの選択肢を開く。
+const toolKinds = ["select", "frame", "rectangle", "ellipse", "pen", "text", "image", "star", "note"];
 const toolsWidth = toolKinds.length * 32 + (toolKinds.length - 1) * 4;
 define("tools", "Shell / Tools", () => row("Tools", toolsWidth, toolKinds.map((kind, index) => iconButton(kind, index === 0)), { gap: 4 }));
+// アイコンの選択肢を開いているあいだは、作成ツールのアイコンを押された状態にする。
+define("tools_icon", "Shell / Tools", () => row("Tools", toolsWidth, toolKinds.map((kind) => iconButton(kind, kind === "star")), { gap: 4 }));
 
 function animationRow(name, trigger) {
   const ref = define("animationRow", "Inspector / Animation row", () =>
@@ -289,6 +293,20 @@ function geometry([x, y, width, height], [widthMode, heightMode]) {
 }
 
 // 全種類で見出し、位置とサイズ、種類ごとの節、見た目の節、効果、アニメーションの順を守る。
+// lucide のアイコン要素。モックでも文書と同じアイコン集の形で描く。
+const lucide = (name, tone = 7, size = 16) => ({ id: uid(), name, x: 0, y: 0, width: size, height: size, type: "icon", library: "lucide", icon: name, style: { color: gray(tone), strokeWidth: 2 } });
+// アイコンの選択肢の1つ。選んでいるアイコンは押されたボタンと同じ淡い紫の地にする。
+function iconTile(name, selected = false) {
+  return row(`Control / Icon button / ${name}`, 32, [lucide(name, selected ? 8 : 7)], { height: 32, justify: "center", fill: selected ? 2 : null, radius: 6 });
+}
+// アイコンを選ぶ欄。今のアイコンと名前を出し、押すとアイコンの選択肢を開く。
+function iconPickerRow(name, width = 248) {
+  const ref = define(`iconPickerRow_${width}`, "Control / Icon picker field", () =>
+    row("Icon picker field", width, [lucide("arrow-right", 8), text("Icon", width - 16 - 16 - 16 - 16, { tone: 8 }), icon("chevronDown", 5)], { height: 28, pad: 8, gap: 8, fill: 1, radius: 4 }));
+  const node = components.find((item) => item.id === ref).node;
+  return use(ref, { [node.children[0].id]: { icon: name }, [slot(ref, 1)]: { content: name } });
+}
+
 function inspector(kind, name, box, sizeModes, specific, appearance, effects = [], animations = []) {
   const blocks = [inspectorHeading(kind, name), geometry(box, sizeModes), ...specific, ...appearance, multiple("効果", effects), multiple("アニメーション", animations)];
   return column("Inspector", 248, blocks.flatMap((block, index) => index === 0 ? [block] : [divider(248), block]), { gap: 12 });
@@ -327,8 +345,34 @@ function textInspector(name, box, size, weight) {
       row("Marks", 248, [text("選択範囲", 136, { size: 11, tone: 5 }), iconButton("bold"), iconButton("underline"), iconButton("code")], { gap: 4 })]),
   ], [optional("文字色", [colorField("Ink", "100%")])]);
 }
+// アイコンのプロパティ。種類ごとの節にアイコンと線の太さ、見た目の節に色を置く。
+const iconInspector = () => inspector("アイコン", "矢印", ["228", "12", "24", "24"], ["固定", "固定"], [
+  fixed("アイコン", [iconPickerRow("arrow-up-right"), field("線の太さ", "2", { width: 248, labelWidth: 48 })]),
+], [fixed("色", [colorField("Ink", "100%")])]);
 const inspectorTitles = { frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形と楕円", path: "パス", instance: "インスタンス" };
 for (const [kind, build] of Object.entries(inspectorKinds)) define(`inspector_${kind}`, `Inspector / ${inspectorTitles[kind]}`, build);
+define("inspector_icon", "Inspector / アイコン", iconInspector);
+
+// アイコンの選択肢。検索欄、最近使ったもの、検索に合うアイコンの一覧の順に並べ、末尾に選んでいるアイコンの名前を出す。
+// 作成ツールのアイコンからは作成ツールの 8px 上に開き、選ぶとキャンバスの中央（選んでいるフレームがあればその中）に置いて選ぶ。
+// プロパティのアイコンの欄からは、プロパティの左隣に欄の上端をそろえて開く。
+const recentIcons = ["arrow-up-right", "heart", "star", "bell", "user", "mail", "search", "settings"];
+const arrowIcons = ["arrow-right", "arrow-left", "arrow-up", "arrow-down", "arrow-up-right", "arrow-up-left", "arrow-down-right", "arrow-down-left",
+  "arrow-big-right", "arrow-big-left", "arrow-big-up", "arrow-big-down", "arrow-right-left", "arrow-down-up", "arrow-right-to-line", "arrow-left-to-line",
+  "arrow-up-from-line", "arrow-down-to-line", "arrow-right-from-line", "arrow-left-from-line", "arrow-down-to-dot", "arrow-up-0-1", "arrow-down-a-z", "arrow-down-wide-narrow"];
+const iconGrid = (names, selected) => column("Icons", 284, Array.from({ length: Math.ceil(names.length / 8) }, (_, rowIndex) =>
+  row("Icon row", 284, names.slice(rowIndex * 8, rowIndex * 8 + 8).map((name) => iconTile(name, name === selected)), { height: 32, gap: 4 })), { gap: 4 });
+define("iconPicker", "Canvas overlay / Icon picker", () => column("Icon picker", 300, [
+  row("Search", 284, [lucide("search", 5), text("arrow", 244, { tone: 8 })], { height: 28, pad: 8, gap: 8, fill: 1, radius: 4 }),
+  text("最近使ったもの", 284, { size: 11, tone: 6, weight: 600 }),
+  iconGrid(recentIcons, null),
+  divider(284),
+  text("arrow", 284, { size: 11, tone: 6, weight: 600 }),
+  iconGrid(arrowIcons, "arrow-up-right"),
+  divider(284),
+  row("Selected icon", 284, [text("arrow-up-right", 220, { size: 11, tone: 7 }), text("lucide", 56, { size: 11, tone: 5, align: "right" })], { height: 20 }),
+], { pad: 8, gap: 8, fill: 0, stroke: 2, radius: 12 }));
+
 
 // メモはデザインの要素ではないので、見た目・効果・アニメーションの節を持たない。位置とサイズ、本文、書き出しの扱いだけを並べる。
 const noteContent = "カードの内側の余白は 24px。\nCover の比率は 4:3 を保つ。";
@@ -715,6 +759,20 @@ function definitionFrameRow(name, isSlot, depth = 1) {
 define("assetsComponentSlots", "Assets / Component with slots", () => column("Component slots", 224, [
   componentRow("Project card", true), definitionFrameRow("Body", true), definitionFrameRow("Footer", false),
 ]));
+// アイコンの上書きの画面。アイコンの欄と色を上書きでき、上書きした欄の右に戻すを置く。
+define("inspector_override_icon", "Inspector / 上書き / アイコン", () => column("Override editor", 248, [
+  row("Heading", 248, [row("Back", 200, [icon("chevronLeft", 6), text("矢印", 176, { size: 11, tone: 8, weight: 600 })], { height: 24, gap: 4 }), icon("reset", 5)],
+    { height: 24, justify: "space-between" }),
+  divider(248),
+  fixed("アイコン", [overridden(iconPickerRow("arrow-down-right", 208))]),
+  divider(248),
+  fixed("色", [overridden(colorField("Body", "100%", 208))]),
+  divider(248),
+  fixed("サイズと不透明度", [pair(definitionField("W", "24"), definitionField("H", "24")), definitionField("不透明度", "100%", { width: 248, labelWidth: 48 })]),
+], { gap: 12 }));
+// レイヤーでは、アイコン要素の行の印にそのアイコン自体を出す。
+define("layerIconRow", "Navigation / Layer row", () => row("Layer row", 224, [frame("Indent", 16, 1), lucide("arrow-up-right", 5), text("矢印", 224 - 16 - 16 - 16 - 8 - 8 - 8, { tone: 7 })],
+  { height: 28, pad: 8, gap: 8, radius: 6 }));
 define("inspectorPanel_override", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_override_title")], { pad: 16, fill: 0, border: ["left"] }));
 define("inspector_text_hidden", "Inspector / テキスト", () => textInspector("Meta", ["24", "264", "252", "20"], "12", "400"));
 define("inspectorPanel_hidden", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_text_hidden")], { pad: 16, fill: 0, border: ["left"] }));
@@ -773,8 +831,8 @@ const dialogs = [
 ];
 // トーストは作成ツールと重ならないよう、キャンバスの右下の角に付ける。地を暗くして、グレースケールでもキャンバスと区別する。
 // 幅はパネルを開いたときのキャンバスでも作成ツールとの間に間隔が残る大きさにする。
-define("toast", "Canvas overlay / Toast", () => row("Toast", 280, [
-  icon("alert", 0), paragraph("画像を読み込めませんでした: cover.png", 208, 2, { tone: 0 }), icon("close", 3),
+define("toast", "Canvas overlay / Toast", () => row("Toast", 240, [
+  icon("alert", 0), paragraph("画像を読み込めませんでした: cover.png", 168, 2, { tone: 0 }), icon("close", 3),
 ], { pad: 12, gap: 8, fill: 8, radius: 8, align: "start" }));
 
 define("actionChip", "Canvas overlay / Actions", () =>
@@ -796,6 +854,7 @@ for (const timelineOpen of [false, true]) {
   define(`floatingTools_${timelineOpen}`, "Canvas overlay / Tools", () =>
     row("Tools", toolsWidth + 49, [use("tools"), divider(1, 20), iconButton("timeline", timelineOpen)], floating));
 }
+define("floatingTools_icon", "Canvas overlay / Tools", () => row("Tools", toolsWidth + 49, [use("tools_icon"), divider(1, 20), iconButton("timeline", false)], floating));
 
 const timelineSize = { width: 920, height: 228 };
 const track = { left: 192, width: 712, duration: 800 };
@@ -860,13 +919,13 @@ define("timeline_scroll", "Timeline / Scroll", () => timelineFor("スクロー�
 const overlayInset = 12;
 // パネルの中に開くと下の節を隠すため、パネルの右隣に行の上端をそろえて開く。縦はパネル余白8 + タブ32 + 間隔8 + 見出し32。
 const componentMenuAnchor = { x: 240 + 4, y: 8 + 32 + 8 + 32 };
-function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false, withOverride = false, withSlot = false }) {
+function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false, withOverride = false, withSlot = false, withIconPicker = false }) {
   const canvasLeft = panelsOpen ? 240 : 0;
   const canvasRight = panelsOpen ? 1160 : 1440;
   const centerOf = (width) => canvasLeft + (canvasRight - canvasLeft - width) / 2;
   const fileChip = use(`fileChip_${unsaved}_${fileMenuOpen}`);
   const actionChip = use(preview ? "actionChip_preview" : "actionChip");
-  const tools = use(`floatingTools_${timelineOpen}`);
+  const tools = use(withIconPicker ? "floatingTools_icon" : `floatingTools_${timelineOpen}`);
   const canvasBottom = timelineOpen ? 960 - timelineSize.height : 960;
   const previewBar = use("previewBar");
   const narrow = use("artboardNarrow");
@@ -893,6 +952,11 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
   }
   // 「⋯」メニューは、見出しの「⋯」の右端にそろえて 8px 下に開く（パネル余白16 + 見出しの「⋯」32）。
   if (withHidden) children.push(at(use("moreMenu_hidden"), 1440 - 16 - 200, 16 + 32 + 8));
+  // アイコンの選択肢は、作成ツールの左端にそろえて 8px 上に開く。
+  if (withIconPicker) {
+    const picker = use("iconPicker");
+    children.push(at(picker, centerOf(tools.width), canvasBottom - overlayInset - tools.height - 8 - picker.height));
+  }
   if (assetsOpen) children.push(at(use("componentMenu"), componentMenuAnchor.x, componentMenuAnchor.y));
   if (toast) {
     const node = use("toast");
@@ -921,10 +985,14 @@ const screens = [
   editor("screen_variables", "A / 数値とフォントの変数を使っている状態", 11, { panelsOpen: true, withVariables: true }),
   editor("screen_override", "A / インスタンスの上書きを編集している状態", 12, { panelsOpen: true, withOverride: true }),
   editor("screen_slot", "A / インスタンスの slot を差し替えている状態", 13, { panelsOpen: true, withSlot: true }),
+  editor("screen_icon", "A / アイコンを選んでいる状態", 14, { panelsOpen: true, withIconPicker: true }),
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "アイコン", node: column("Inspector panel", 280, [use("inspector_icon")], { pad: 16, fill: 0, radius: 12 }) },
+  { title: "アイコンの上書き", node: column("Inspector panel", 280, [use("inspector_override_icon")], { pad: 16, fill: 0, radius: 12 }) },
+  { title: "レイヤーのアイコン要素", node: column("Layer rows", 240, [use("layerIconRow")], { pad: 8, fill: 0, radius: 12 }) },
   { title: "テーマの選択肢", node: use("themeSelectMenu") },
   { title: "slot の行", node: column("Slot rows", 280, [slotRow("Body", true), slotRow("Footer", false)], { pad: 16, gap: 4, fill: 0, radius: 12 }) },
   { title: "コンポーネントの slot の印", node: column("Component slots", 240, [use("assetsComponentSlots")], { pad: 8, fill: 0, radius: 12 }) },

@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "screen_slot", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "screen_slot", "screen_icon", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -392,4 +392,27 @@ test("インスタンスの slot は、レイヤーでインスタンスの下�
   assert.ok(section?.type === "frame" && section.children.some(({ name }) => name === "Inspector / Slot row"));
   const assets = raw.components.find(({ id }) => id === "assetsComponentSlots")?.node;
   assert.ok(assets?.type === "frame" && assets.children.filter(({ name }) => name === "Assets / Definition frame row").length === 2);
+});
+
+test("アイコンは作成ツールから選択肢を開いて置き、プロパティと上書きではアイコンの欄から差し替える", async () => {
+  const raw = await load();
+  const document = resolveDocumentLayout(resolveDocumentInstances(raw));
+  const screen = document.children.find((child) => child.id === "screen_icon");
+  if (screen?.type !== "frame") assert.fail("screen_icon がありません");
+  const tools = screen.children.find(({ name }) => name === "Canvas overlay / Tools")!;
+  const picker = screen.children.find(({ name }) => name === "Canvas overlay / Icon picker")!;
+  assert.deepEqual([picker.x, picker.y + picker.height + 8], [tools.x, tools.y], "選択肢は作成ツールの左端にそろえて 8px 上に開く");
+  const nodes: DocumentNode[] = [];
+  const visit = (node: DocumentNode) => { nodes.push(node); if (node.type === "frame") node.children.forEach(visit); };
+  visit(picker);
+  assert.ok(nodes.filter(({ type }) => type === "icon").length >= 32, "選択肢にアイコン集のアイコンを並べていません");
+  for (const row of nodes.filter(({ name }) => name === "Icon row")) assert.ok(row.type === "frame" && row.children.length <= 8, "1行は8個まで");
+  visit(tools);
+  assert.ok(nodes.some(({ name }) => name === "Control / Icon button / star"), "作成ツールにアイコンがありません");
+
+  const inspector = raw.components.find(({ id }) => id === "inspector_icon")?.node;
+  if (inspector?.type !== "frame") assert.fail("inspector_icon がありません");
+  assert.deepEqual(inspector.children.filter(({ name }) => name !== "Divider").map(({ name }) => name).slice(0, 4), ["Selection", "位置とサイズ", "アイコン", "色"]);
+  const override = raw.components.find(({ id }) => id === "inspector_override_icon")?.node;
+  assert.ok(override?.type === "frame" && override.children.some(({ name }) => name === "アイコン"));
 });
