@@ -1,5 +1,6 @@
 import { noteText } from "@/document/notes.ts";
 import { resolveDocumentSpacing } from "@/document/spacing.ts";
+import { resolveDocumentVariables } from "@/document/variables.ts";
 import { type Document, type DocumentNode, type FrameNode, NOTE_STYLE } from "@/document/types.ts";
 
 /**
@@ -198,6 +199,7 @@ function resolveFree(node: DocumentNode, measure?: LayoutMeasure): DocumentNode 
  */
 export function resolveDocumentLayout(document: Document, options: LayoutResolveOptions = {}): Document {
   const measure = options.measure;
-  const concrete = resolveDocumentSpacing(document);
+  // 共通余白と変数の参照を、値に置き換えてから並べる。
+  const concrete = resolveDocumentSpacing(resolveDocumentVariables(document));
   return { ...concrete, children: concrete.children.map((child) => resolveFree(child, measure)) };
 }

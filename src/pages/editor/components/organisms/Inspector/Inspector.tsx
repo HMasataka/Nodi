@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
+import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 import { type ReactNode, useState } from "react";
 
@@ -24,6 +24,7 @@ import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeCo
 import { TextAppearance } from "@/pages/editor/components/molecules/TextAppearance";
 import { TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader";
 
+import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
 import { EffectsEditor, nextEffect } from "@/pages/editor/components/molecules/EffectsEditor";
@@ -60,6 +61,10 @@ interface InspectorProps {
   inheritedTheme?: string;
   /** フレームのテーマ。null で指定を外す（親に従う）。 */
   onFrameTheme?(theme: string | null): void;
+  /** 文書の数値とフォントの変数。 */
+  variables?: readonly Variable[];
+  /** 選んでいる要素の属性から変数を参照する。null で参照を外す。 */
+  onBindVariable?(target: VariableTarget, id: string | null): void;
   /** インスタンスの要素の表示の上書きを外す。 */
   onResetOverrideVisibility?(childId: string): void;
   /** メモの本文と、PNG 書き出しに含めるか。 */
@@ -129,7 +134,7 @@ export function belowAlignedEnd(opener: HTMLElement): { top: number; left: numbe
 }
 
 // 見た目の節。塗りと線は未設定なら＋で足し、設定済みなら−で外す。角丸は矩形とフレームだけが持つ。
-function AppearanceSections({ node, onStyle }: { node: FrameNode | RectangleNode | EllipseNode | PathNode; onStyle(style: Partial<RectangleStyle>): void }) {
+function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | RectangleNode | EllipseNode | PathNode; onStyle(style: Partial<RectangleStyle>): void; binding?: VariableBindings }) {
   const style = node.style;
   const stroked = hasStroke(style);
   const defaultFill = node.type === "frame" ? "#ffffff" : "#d9d9d9";
@@ -142,10 +147,10 @@ function AppearanceSections({ node, onStyle }: { node: FrameNode | RectangleNode
     <Section id="stroke" title="線" action={stroked
       ? { kind: "remove", label: "線を外す", onClick: () => onStyle("border" in style ? { stroke: null, border: {} } : { stroke: null }) }
       : { kind: "add", label: "線を追加", onClick: () => onStyle({ stroke: { ...DEFAULT_STROKE } }) }}>
-      {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} />}
+      {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} />}
     </Section>
     {"cornerRadii" in style && <Section id="corners" title="角丸">
-      <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} />
+      <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />
     </Section>}
   </>;
 }
@@ -251,6 +256,8 @@ export function Inspector(props: InspectorProps) {
     width: node.widthConstraint.mode === "hug" && shownSize ? shownSize.width : node.width,
     height: node.heightConstraint.mode === "hug" && shownSize ? shownSize.height : node.height };
   const added = nextEffect({ shadows: node.shadows, blur: node.blur });
+  const binding: VariableBindings | undefined = props.onBindVariable && props.variables
+    ? { variables: props.variables, refs: node.variableRefs, onBind: props.onBindVariable } : undefined;
   return (
     <aside className="sidebar inspector" aria-label="プロパティ">
       <div className="properties">
@@ -305,7 +312,7 @@ export function Inspector(props: InspectorProps) {
             options={[{ value: "", label: `親に従う（${props.inheritedTheme ?? props.themes[0]}）` }, ...props.themes.map((theme) => ({ value: theme, label: theme }))]} />
         </Section>}
         {node.type === "text" && <Section id="text" title="テキスト">
-          <TextAppearance key={node.id} node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} />
+          <TextAppearance key={node.id} node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} binding={binding} />
         </Section>}
         {node.type === "text" && <Section id="textcolor" title="文字色">
           <ColorField label="色" value={node.style.color} fallback="#222222" onChange={(color) => onTextStyle({ color })} />
@@ -337,10 +344,10 @@ export function Inspector(props: InspectorProps) {
               onResetVisibility={(childId) => props.onResetOverrideVisibility?.(childId)} />
           </Section>}
         </>}
-        {(node.type === "frame" || node.type === "rectangle" || node.type === "ellipse" || node.type === "path") && <AppearanceSections node={node}
+        {(node.type === "frame" || node.type === "rectangle" || node.type === "ellipse" || node.type === "path") && <AppearanceSections node={node} binding={binding}
           onStyle={node.type === "frame" ? onFrameStyle : onShapeStyle} />}
         {node.type === "image" && <Section id="corners" title="角丸">
-          <CornerRadiiEditor key={node.id} radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} />
+          <CornerRadiiEditor key={node.id} radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} binding={binding} />
         </Section>}
         <Section id="effects" title="効果" action={{ kind: "add", label: "効果を追加", onClick: () => {
           if (added.shadows) onShadows(added.shadows);

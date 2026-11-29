@@ -84,6 +84,11 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
     };
   });
   tool("remove_font", "埋め込んだフォントを ID で外す。そのファミリの最後のファイルで、使っているテキストがあればエラー（先に書体を変える）", agentInputs.remove_font, true);
+  tool("list_variables", "数値とフォントの変数の一覧を取得。数値は value（既定のテーマ）と themes（ほかのテーマごとの値）、フォントは family と weight を持つ", agentInputs.list_variables);
+  tool("add_variable", "変数を追加。type: number は value（0 以上、既定 0）、type: font は family（組み込みか埋め込んだフォントのファミリ名、既定 default）と weight（既定 400）。名前を省くと「数値 1」「フォント 1」のように付ける", agentInputs.add_variable, true);
+  tool("update_variable", "変数の name・value（数値の既定のテーマの値）・themes（数値のほかのテーマの値、null で外す）・family・weight を変更。参照している要素の描画も変わる", agentInputs.update_variable, true);
+  tool("remove_variable", "変数を削除。参照していた要素の属性は、削除前の値のまま固定する", agentInputs.remove_variable, true);
+  tool("bind_variable", "要素の属性から変数を参照する。target: cornerRadius（フレーム・矩形・画像の4隅）・strokeWidth（フレーム・矩形・楕円・パスの線）・fontSize（テキスト）は数値の変数、font（テキストの書体と太さ）はフォントの変数。variableId: null で参照を外し、今の値を残す。参照した属性を set_* で直接変えると参照は外れる", agentInputs.bind_variable, true);
   tool("list_themes", "テーマ名の一覧（ライト・ダークなど、最初が既定）を取得", agentInputs.list_themes);
   tool("set_themes", "テーマ名の一覧を置き換える。最初のテーマが既定で、パレットの色の color がその値になる。外したテーマの色の値は消え、フレームが使っているテーマは外せない", agentInputs.set_themes, true);
   tool("rename_theme", "テーマの名前を変え、パレットの色の値とフレームのテーマ指定も付け替える", agentInputs.rename_theme, true);

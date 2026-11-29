@@ -1,7 +1,13 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { Icon } from "@/pages/editor/components/atoms/Icon";
+
 export type MenuEntry =
-  | { type: "item"; label: string; shortcut?: string; disabled?: boolean; onSelect(): void }
+  | { type: "item"; label: string; shortcut?: string; disabled?: boolean; onSelect(): void;
+    /** 右端に出す値（変数の値など）。 */
+    detail?: string;
+    /** 選んでいる項目に印を付ける。指定した項目は選択肢として扱う。 */
+    checked?: boolean }
   | { type: "separator" }
   | { type: "note"; content: ReactNode };
 
@@ -81,10 +87,12 @@ export function Menu({ label, entries, trigger, align = "start", defaultOpen = f
       {entries.map((entry, index) => {
         if (entry.type === "separator") return <div key={index} role="separator" className="menu-separator" />;
         if (entry.type === "note") return <div key={index} role="presentation" className="menu-note">{entry.content}</div>;
-        return <button key={index} ref={(element) => { items.current[index] = element; }} type="button" role="menuitem"
-          className="menu-item" tabIndex={-1} disabled={entry.disabled}
+        return <button key={index} ref={(element) => { items.current[index] = element; }} type="button" role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
+          aria-checked={entry.checked} className="menu-item" tabIndex={-1} disabled={entry.disabled}
           onClick={() => { close(true); entry.onSelect(); }}>
+          {entry.checked !== undefined && <span className="menu-item-check" aria-hidden="true">{entry.checked ? <Icon name="check" /> : null}</span>}
           <span className="menu-item-label">{entry.label}</span>
+          {entry.detail ? <span className="menu-item-detail">{entry.detail}</span> : null}
           {entry.shortcut ? <kbd className="menu-item-shortcut">{entry.shortcut}</kbd> : null}
         </button>;
       })}

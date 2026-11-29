@@ -95,6 +95,11 @@ get_state {}
 - `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。
 - `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキストがあればエラーになる。
 - テキストの `fontFamily`（`set_text_style`・`set_instance_override`）には、組み込みの書体名か埋め込んだフォントのファミリ名を指定する。`get_state` の `document` からはフォントのデータを外し、代わりに `fonts`（`list_fonts` と同じ形）を返す。
+- `list_variables`: 数値とフォントの変数の一覧 `{ variables }` を取得する。
+- `add_variable`: `type: "number"` と省略可能な `name`・`value`（既定 0）、または `type: "font"` と省略可能な `name`・`family`（既定 `default`）・`weight`（既定 400）で変数を追加する。名前を省くと「数値 1」「フォント 1」のように付ける。
+- `update_variable`: `id` と `name`・`value`・`themes`（数値の最初以外のテーマの値。`null` で外す）・`family`・`weight` を変更する。どれかが不正なら何も変えない。
+- `remove_variable`: 変数を削除する。参照していた要素の属性は、削除前の値のまま残る。
+- `bind_variable`: `id`（要素）・`target`（`cornerRadius`・`strokeWidth`・`fontSize`・`font`）・`variableId` で要素の属性から変数を参照する。`variableId: null` で参照を外し、今の値を残す。要素の情報には `variableRefs` が入る。
 - `list_themes`: テーマ名の一覧 `{ themes }` を取得する。最初のテーマが既定。
 - `set_themes`: `themes`（テーマ名の配列）で一覧を置き換える。パレット色の `color` は最初のテーマの値になる。外したテーマと新しい最初のテーマの、パレット色の値は消える。フレームが使っているテーマは外せない。空の配列でテーマをなくす。
 - `rename_theme`: `from`・`to` でテーマの名前を変え、パレット色の値とフレームの `theme` も付け替える。

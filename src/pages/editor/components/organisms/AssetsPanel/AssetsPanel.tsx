@@ -4,8 +4,11 @@ import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
+import { SelectField } from "@/pages/editor/components/atoms/SelectField";
+import { variableValueLabel } from "@/pages/editor/components/molecules/VariableBinding";
 import { alphaByte, rgbColor, withAlphaByte, withRgbColor } from "@/document/color.ts";
-import type { ComponentDefinition, PaletteColor, SpacingToken } from "@/document/types";
+import type { ComponentDefinition, PaletteColor, SpacingToken, Variable, VariableType } from "@/document/types";
+import { fontFamilyOptions, WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
 
 export type AssetsPanelProps = {
@@ -30,6 +33,18 @@ export type AssetsPanelProps = {
   onRemoveTheme?(theme: string): void;
   /** 既定以外のテーマの色の値。null で外し、既定のテーマの値を使う。 */
   onSetPaletteThemeColor?(id: string, theme: string, color: string | null): void;
+  /** 数値とフォントの変数。 */
+  variables?: readonly Variable[];
+  /** フォントの変数の書体の候補（組み込みと埋め込んだフォント）。 */
+  fontFamilies?: readonly string[];
+  onCreateVariable?(type: VariableType): void;
+  onRenameVariable?(id: string, name: string): void;
+  onDuplicateVariable?(id: string): void;
+  onRemoveVariable?(id: string): void;
+  onSetNumberVariable?(id: string, value: number): void;
+  /** 数値の変数の既定以外のテーマの値。null で外す。 */
+  onSetNumberVariableTheme?(id: string, theme: string, value: number | null): void;
+  onSetFontVariable?(id: string, patch: { family?: string; weight?: number }): void;
   spacing: readonly SpacingToken[];
   // 余白ごとの参照数。削除したときに px 値で固定される箇所の数として示す。
   spacingUsages: Record<string, number>;
@@ -71,6 +86,8 @@ export function AssetsPanel(props: AssetsPanelProps) {
     <ThemesSection {...props} />
     <ColorsSection {...props} />
     <SpacingSection {...props} />
+    <VariablesSection {...props} type="number" />
+    <VariablesSection {...props} type="font" />
   </aside>;
 }
 
@@ -296,4 +313,91 @@ function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpaci
       </div>;
     })}
   </section>;
+}
+
+// 変数の行の「⋯」メニュー。
+export function variableMenuEntriesOf(actions: { rename(): void; duplicate(): void; remove(): void }): MenuEntry[] {
+  return [
+    { type: "item", label: "名前を変更", onSelect: actions.rename },
+    { type: "item", label: "複製", onSelect: actions.duplicate },
+    { type: "separator" },
+    { type: "item", label: "削除", onSelect: actions.remove },
+  ];
+}
+
+/** テーマごとの数値の変数の値。既定のテーマと、値を持たないテーマでは `value` を使う。 */
+export function themeNumberValue(variable: Extract<Variable, { type: "number" }>, theme: string | undefined, themes: readonly string[]): number {
+  return theme === undefined || theme === themes[0] ? variable.value : variable.themes?.[theme] ?? variable.value;
+}
+
+const VARIABLE_SECTIONS: Record<VariableType, { title: string; add: string; className: string }> = {
+  number: { title: "数値", add: "数値の変数を追加", className: "number-row" },
+  font: { title: "フォント", add: "フォントの変数を追加", className: "font-row" },
+};
+
+// 数値とフォントの変数の節。余白の節と分けて置く。数値はテーマを持つ文書ではテーマを切り換えて値を編集し、フォントは書体と太さを選ぶ。
+function VariablesSection({ type, variables = [], themes = [], fontFamilies = [], onCreateVariable, onRenameVariable, onDuplicateVariable, onRemoveVariable,
+  onSetNumberVariable, onSetNumberVariableTheme, onSetFontVariable }: AssetsPanelProps & { type: VariableType }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [editingTheme, setEditingTheme] = useState<string | null>(null);
+  const items = variables.filter((variable) => variable.type === type);
+  const [count, setCount] = useState(items.length);
+  // 追加した変数をすぐ編集できるよう、増えたときは末尾の行を選ぶ。
+  if (count !== items.length) {
+    setCount(items.length);
+    if (items.length > count) setSelectedId(items[items.length - 1].id);
+  }
+  const theme = editingTheme !== null && themes.includes(editingTheme) ? editingTheme : themes[0];
+  const section = VARIABLE_SECTIONS[type];
+  return <section className="asset-section" aria-label={section.title}>
+    <AssetHeader title={section.title} count={items.length} actions={<IconButton icon="plus" label={section.add} onClick={() => onCreateVariable?.(type)} />} />
+    {items.map((variable) => {
+      const active = variable.id === selectedId;
+      return <div key={variable.id} className="asset-variable">
+        <div className={`asset-row ${section.className}${active ? " is-active" : ""}`}>
+          {renamingId === variable.id
+            ? <RenameInput value={variable.name} label="変数の名前"
+              onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name.trim() !== variable.name) onRenameVariable?.(variable.id, name.trim()); }} />
+            : <button type="button" className="asset-row-name" aria-pressed={active}
+              onClick={() => setSelectedId(active ? null : variable.id)} onDoubleClick={() => setRenamingId(variable.id)}>{variable.name}</button>}
+          <span className="asset-row-value">{variableValueLabel(variable)}</span>
+          {active ? <div className="asset-row-actions">
+            <Menu label={`${variable.name}の操作`} fixedTo={besidePanel} entries={variableMenuEntriesOf({
+              rename: () => setRenamingId(variable.id), duplicate: () => onDuplicateVariable?.(variable.id), remove: () => onRemoveVariable?.(variable.id),
+            })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${variable.name}の操作`} />} />
+          </div> : null}
+        </div>
+        {active && variable.type === "number" ? <NumberVariableEditor variable={variable} themes={themes} theme={theme} onTheme={setEditingTheme}
+          onValue={(value) => onSetNumberVariable?.(variable.id, value)} onThemeValue={(name, value) => onSetNumberVariableTheme?.(variable.id, name, value)} /> : null}
+        {active && variable.type === "font" ? <div className="asset-variable-editor">
+          <SelectField<string> className="is-wide-label" label="書体" value={variable.family} options={fontFamilyOptions(fontFamilies)}
+            onChange={(family) => onSetFontVariable?.(variable.id, { family })} />
+          <SelectField className="is-wide-label" label="太さ" value={String(variable.weight)} options={WEIGHT_OPTIONS}
+            onChange={(weight) => onSetFontVariable?.(variable.id, { weight: Number(weight) })} />
+        </div> : null}
+      </div>;
+    })}
+  </section>;
+}
+
+function NumberVariableEditor({ variable, themes, theme, onTheme, onValue, onThemeValue }: {
+  variable: Extract<Variable, { type: "number" }>; themes: readonly string[]; theme: string | undefined; onTheme(theme: string): void;
+  onValue(value: number): void; onThemeValue(theme: string, value: number | null): void;
+}) {
+  const isDefault = theme === undefined || theme === themes[0];
+  const value = themeNumberValue(variable, theme, themes);
+  const own = !isDefault && theme !== undefined && variable.themes?.[theme] !== undefined;
+  return <div className="asset-variable-editor">
+    {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme} options={themes.map((item) => ({ value: item, label: item }))} onChange={onTheme} />}
+    <div className="asset-variable-value">
+      <Field key={`${theme}:${value}`} label="値" className="is-wide-label" inputMode="decimal" value={String(value)} onCommit={(input) => {
+        const next = parseSpacingInput(input);
+        if (next === null || next === value) return;
+        if (isDefault) onValue(next);
+        else onThemeValue(theme!, next);
+      }} />
+      {own && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onThemeValue(theme!, null)} />}
+    </div>
+  </div>;
 }

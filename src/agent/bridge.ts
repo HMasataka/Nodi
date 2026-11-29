@@ -60,6 +60,11 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "list_fonts": return withInput(agentInputs.list_fonts, args, () => api.listFonts());
       case "add_font": return withInput(agentInputs.add_font, args, ({ source }) => api.addFont(source));
       case "remove_font": return withInput(agentInputs.remove_font, args, ({ id }) => api.removeFont(id));
+      case "list_variables": return withInput(agentInputs.list_variables, args, () => api.listVariables());
+      case "add_variable": return withInput(agentInputs.add_variable, args, (input) => api.addVariable(input));
+      case "update_variable": return withInput(agentInputs.update_variable, args, ({ id, ...patch }) => api.updateVariable(id, patch));
+      case "remove_variable": return withInput(agentInputs.remove_variable, args, ({ id }) => api.removeVariable(id));
+      case "bind_variable": return withInput(agentInputs.bind_variable, args, ({ id, target, variableId }) => api.bindVariable(id, target, variableId));
       case "list_themes": return withInput(agentInputs.list_themes, args, () => api.listThemes());
       case "set_themes": return withInput(agentInputs.set_themes, args, ({ themes }) => api.setThemes(themes));
       case "rename_theme": return withInput(agentInputs.rename_theme, args, ({ from, to }) => api.renameTheme(from, to));

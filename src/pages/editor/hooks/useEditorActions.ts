@@ -14,11 +14,8 @@ import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
-import {
-  addAnimation, addKeyframe, addPaletteColor, addSpacingToken, addTheme, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch,
-  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility,
-} from "@/document/commands/index.ts";
-import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
+import { addAnimation, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility } from "@/document/commands/index.ts";
+import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
@@ -224,6 +221,23 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onImport: () => { void importPaletteFromFile(); },
       onSetThemeColor: (id: string, theme: string, color: string | null) => applyDocument(setPaletteThemeColor(designRef.current, id, theme, color)),
     },
+    variables: {
+      onCreate: (type: VariableType) => {
+        const result = addVariable(designRef.current, { type });
+        if (Result.isFailure(result)) { setError(result.error.message); return; }
+        recordDocument(result.value.document);
+      },
+      onRename: (id: string, name: string) => applyDocument(renameVariable(designRef.current, id, name)),
+      onDuplicate: (id: string) => {
+        const result = duplicateVariable(designRef.current, id);
+        if (Result.isFailure(result)) { setError(result.error.message); return; }
+        recordDocument(result.value.document);
+      },
+      onRemove: (id: string) => applyDocument(removeVariable(designRef.current, id)),
+      onSetNumber: (id: string, value: number) => applyDocument(setNumberVariable(designRef.current, id, value)),
+      onSetNumberTheme: (id: string, theme: string, value: number | null) => applyDocument(setNumberVariableTheme(designRef.current, id, theme, value)),
+      onSetFont: (id: string, patch: { family?: string; weight?: number }) => applyDocument(setFontVariable(designRef.current, id, patch)),
+    },
     themes: {
       onCreate: () => {
         const result = addTheme(designRef.current);
@@ -264,6 +278,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onDistribute: (axis: SpacingAxis, mode: "equal" | number) => applyDocument(distributeNodes(designRef.current, selectedIds, axis, mode)),
       onExportFrame: () => { void exportSelectedFrame(); },
       onToggleVisible: () => { toggleVisible(selectedIds); },
+      onBindVariable: (target: VariableTarget, id: string | null) => { if (selected) applyDocument(bindVariable(designRef.current, selected.id, target, id)); },
       onFrameTheme: (theme: string | null) => { if (selected) applyDocument(setFrameTheme(designRef.current, selected.id, theme)); },
       isExporting,
     },

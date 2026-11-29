@@ -50,6 +50,14 @@ export interface Animation {
 export const DEFAULT_ANIMATION_DELAY = 0;
 export const DEFAULT_ANIMATION_REPEAT = 1;
 
+/**
+ * 要素が変数を参照できる属性。cornerRadius（4隅まとめて）・strokeWidth（全辺の線）・fontSize は数値の変数、font は書体と太さの組のフォントの変数を参照する。
+ * 参照した属性は、描画のたびに変数の値（テーマごとの値を含む）で置き換える。格納する値は既定のテーマの値にそろえる。
+ */
+export const VARIABLE_TARGETS = ["cornerRadius", "strokeWidth", "fontSize", "font"] as const;
+export type VariableTarget = (typeof VARIABLE_TARGETS)[number];
+export type VariableRefs = Partial<Record<VariableTarget, string>>;
+
 export interface NodeGeometry extends RotatedGeometry {
   /** false のとき描画・PNG 書き出し・自動レイアウトから外す。レイヤー一覧には残す。 */
   visible: boolean;
@@ -65,6 +73,8 @@ export interface NodeGeometry extends RotatedGeometry {
    * 親の並びと内容に合わせる大きさの計算にも入れない。並べ方が none の親の中では効果がない。
    */
   layoutPositioning?: "absolute";
+  /** 属性ごとに参照する変数の ID。 */
+  variableRefs?: VariableRefs;
 }
 
 export interface CornerRadii {
@@ -350,6 +360,13 @@ export const DEFAULT_NOTE_HEIGHT = 40;
 
 export type DocumentNode = FrameNode | RectangleNode | EllipseNode | PathNode | TextNode | ImageNode | IconNode | InstanceNode | NoteNode;
 
+/** 数値の変数。`themes` は最初以外のテーマごとの値で、値がないテーマでは `value` を使う。 */
+export interface NumberVariable { id: string; name: string; type: "number"; value: number; themes?: Record<string, number> }
+/** フォントの変数。書体（組み込みか埋め込んだフォントのファミリ名）と太さを一組で持つ。 */
+export interface FontVariable { id: string; name: string; type: "font"; family: TextFontFamily; weight: number }
+export type Variable = NumberVariable | FontVariable;
+export type VariableType = Variable["type"];
+
 export interface ComponentDefinition {
   id: string;
   name: string;
@@ -366,4 +383,6 @@ export interface Document {
   themes?: string[];
   /** 埋め込んだフォント。空または未指定なら組み込みの書体だけを使う。 */
   fonts?: EmbeddedFont[];
+  /** 数値とフォントの変数。空または未指定なら持たない。 */
+  variables?: Variable[];
 }

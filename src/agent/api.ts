@@ -5,8 +5,8 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
-import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
+import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -29,6 +29,8 @@ export interface ElementReference {
   blur: number;
   isMask?: boolean;
   content?: string;
+  /** 属性ごとに参照している変数の ID。 */
+  variableRefs?: VariableRefs;
   style?: Exclude<DocumentNode, InstanceNode | NoteNode>["style"];
   /** メモを重なるフレームの PNG 書き出しに含めるか。 */
   exportable?: boolean;
@@ -173,6 +175,7 @@ export function listElements(document: Document, includeImageSource = false, mea
         x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation, visible: node.visible, opacity: node.opacity,
         shadows: node.shadows.map((shadow) => ({ ...shadow })),
         blur: node.blur,
+        ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: { ...node.variableRefs } } : {}),
         ...(node.type === "rectangle" || node.type === "ellipse" ? { isMask: node.isMask } : {}),
         ...(node.type === "instance" || node.type === "note" ? {} : { style: structuredClone(node.style) }),
         ...(node.type === "note" ? { content: node.content, exportable: node.exportable } : {}),
@@ -360,6 +363,47 @@ export function createAgentApi(port: EditorPort) {
       if (editable && Result.isFailure(editable)) return editable;
       if (result.value !== port.getDocument()) port.apply(result.value);
       return Result.succeed(patch.remove ? { ...original, deleted: true } : result.value.spacing.find((token) => token.id === id)!);
+    },
+    listVariables() {
+      return Result.succeed({ variables: structuredClone(port.getDocument().variables ?? []) });
+    },
+    addVariable(input: AddVariableInput) {
+      const result = addVariable(port.getDocument(), input);
+      if (Result.isFailure(result)) return result;
+      const editable = port.canEdit?.();
+      if (editable && Result.isFailure(editable)) return editable;
+      port.apply(result.value.document);
+      return Result.succeed(result.value.variable);
+    },
+    // 名前・値（既定のテーマ）・テーマごとの値（null で外す）・書体・太さを、指定した順にまとめて変える。どれかが失敗したら何も変えない。
+    updateVariable(id: string, patch: { name?: string; value?: number; themes?: Record<string, number | null>; family?: string; weight?: number }) {
+      let current = port.getDocument();
+      const steps: ((document: Document) => Result.Result<Document, Error>)[] = [
+        ...(patch.name === undefined ? [] : [(document: Document) => renameVariable(document, id, patch.name!)]),
+        ...(patch.value === undefined ? [] : [(document: Document) => setNumberVariable(document, id, patch.value!)]),
+        ...Object.entries(patch.themes ?? {}).map(([theme, value]) => (document: Document) => setNumberVariableTheme(document, id, theme, value)),
+        ...(patch.family === undefined && patch.weight === undefined ? [] : [(document: Document) => setFontVariable(document, id, { family: patch.family, weight: patch.weight })]),
+      ];
+      for (const step of steps) {
+        const next = step(current);
+        if (Result.isFailure(next)) return next;
+        current = next.value;
+      }
+      const editable = port.canEdit?.();
+      if (editable && Result.isFailure(editable)) return editable;
+      if (current !== port.getDocument()) port.apply(current);
+      return Result.succeed(structuredClone((current.variables ?? []).find((item) => item.id === id)!));
+    },
+    removeVariable(id: string) {
+      const result = removeVariable(port.getDocument(), id);
+      if (Result.isFailure(result)) return result;
+      const editable = port.canEdit?.();
+      if (editable && Result.isFailure(editable)) return editable;
+      port.apply(result.value);
+      return Result.succeed({ id });
+    },
+    bindVariable(id: string, target: VariableTarget, variableId: string | null) {
+      return applyToElement(id, bindVariable(port.getDocument(), id, target, variableId));
     },
     listThemes() {
       return Result.succeed({ themes: [...(port.getDocument().themes ?? [])] });

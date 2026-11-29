@@ -4,7 +4,8 @@ import { knownFontFamily } from "@/document/fonts.ts";
 import { validColor } from "@/document/colorRef.ts";
 import { validFill } from "@/document/fill.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { type Border, type CornerRadii, type Document, type FrameStyle, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
+import { withoutVariableRefs } from "@/document/variables.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 
@@ -26,6 +27,20 @@ function matchesPatch(current: object, patch: object): boolean {
   });
 }
 
+// 変数を参照している属性を直接変えたら、その参照を外す（変えた値が描画で変数の値に戻らないように）。
+function detachEdited(before: DocumentNode, after: DocumentNode): DocumentNode {
+  if (before === after || !after.variableRefs) return after;
+  const style = (node: DocumentNode) => "style" in node ? node.style as unknown as Record<string, unknown> : {};
+  const [previous, next] = [style(before), style(after)];
+  const changed: VariableTarget[] = [];
+  if (!sameValue(previous.cornerRadii, next.cornerRadii)) changed.push("cornerRadius");
+  const width = (value: unknown) => value && typeof value === "object" ? (value as { width?: number }).width : null;
+  if (width(previous.stroke) !== width(next.stroke)) changed.push("strokeWidth");
+  if (previous.fontSize !== next.fontSize) changed.push("fontSize");
+  if (previous.fontFamily !== next.fontFamily || previous.fontWeight !== next.fontWeight) changed.push("font");
+  return withoutVariableRefs(after, changed);
+}
+
 export function setNodeStyle(
   document: Document,
   id: string,
@@ -38,12 +53,12 @@ export function setNodeStyle(
   if (issue) return Result.fail(new Error(issue));
   if (node.type === "rectangle" && borderCornerIssue({ ...node.style, ...patch })) return Result.fail(new Error("辺線と角丸は併用できません"));
   const style = boxStylePatch(patch);
-  return updateNode(document, id, (current) => {
+  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => {
     if (current.type === "rectangle") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
     if (current.type === "ellipse") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
     if (current.type === "path") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
     return current;
-  });
+  })(current)));
 }
 
 export function setPath(document: Document, id: string, patch: { commands?: VectorPathCommand[]; fillRule?: PathFillRule }): Result.Result<Document, Error> {
@@ -98,8 +113,8 @@ export function setFrameStyle(document: Document, id: string, patch: Partial<Fra
   if (patch.clipContent !== undefined && typeof patch.clipContent !== "boolean") return Result.fail(new Error("はみ出し表示の設定が不正です"));
   const clipContent = clipping ?? node.clipContent;
   const stylePatch = boxStylePatch(style);
-  return updateNode(document, id, (current) => current.type === "frame" && (clipContent !== current.clipContent || !matchesPatch(current.style, stylePatch))
-    ? { ...current, style: { ...current.style, ...stylePatch }, clipContent } : current);
+  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => current.type === "frame" && (clipContent !== current.clipContent || !matchesPatch(current.style, stylePatch))
+    ? { ...current, style: { ...current.style, ...stylePatch }, clipContent } : current)(current)));
 }
 
 export function setBorder(document: Document, id: string, border: Border): Result.Result<Document, Error> {
@@ -124,12 +139,12 @@ export function setImageStyle(document: Document, id: string, patch: ImageStyleP
       typeof value !== "number" || !Number.isFinite(value) || (key !== "hueRotate" && value < 0) || (["grayscale", "sepia"].includes(key) && value > 1)))) {
     return Result.fail(new Error("画像フィルターの値が不正です"));
   }
-  return updateNode(document, id, (current) => current.type === "image" && !matchesPatch(current.style, patch) ? { ...current, style: {
+  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => current.type === "image" && !matchesPatch(current.style, patch) ? { ...current, style: {
     ...current.style, ...(patch.fit === undefined ? {} : { fit: patch.fit }),
     ...(point === undefined ? {} : { focalPoint: { x: point.x, y: point.y } }),
     ...(patch.cornerRadii === undefined ? {} : { cornerRadii: structuredClone(patch.cornerRadii) }),
     ...(patch.filters === undefined ? {} : { filters: { ...current.style.filters, ...patch.filters } }),
-  } } : current);
+  } } : current)(current)));
 }
 
 export function setImageFilters(document: Document, id: string, filters: Partial<ImageFilters>): Result.Result<Document, Error> {
@@ -182,5 +197,5 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
   }
   if (!Number.isFinite(style.lineHeight) || style.lineHeight <= 0) return Result.fail(new Error("行高は正の有限値で指定してください"));
   if (!Number.isFinite(style.letterSpacing)) return Result.fail(new Error("字間は有限値で指定してください"));
-  return updateNode(document, id, (current) => current.type === "text" && !sameValue(current.style, style) ? { ...current, style } : current);
+  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => current.type === "text" && !sameValue(current.style, style) ? { ...current, style } : current)(current)));
 }

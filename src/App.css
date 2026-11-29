@@ -675,6 +675,22 @@ button {
   background: var(--surface-muted);
 }
 .menu-item:disabled { cursor: not-allowed; opacity: .45; }
+.menu-item-check { display: flex; flex: none; width: 16px; color: var(--accent-strong); }
+.menu-item-label { flex: 1; min-width: 0; text-align: left; }
+.menu-item-detail { flex: none; color: var(--text-label); font-size: var(--font-size-11); font-variant-numeric: tabular-nums; }
+/* 変数を参照している入力欄。値の代わりに、変数のアイコンと名前を枠付きの札で出す。 */
+.variable-field { padding-right: var(--space-4); }
+.variable-field .menu-anchor { flex: 1; min-width: 0; }
+.variable-chip { display: flex; align-items: center; gap: var(--space-4); width: 100%; height: 20px; box-sizing: border-box; border: 1px solid var(--input-border); border-radius: var(--radius-4); padding: 0 var(--space-4); color: var(--ink); background: var(--surface); font: inherit; font-size: var(--font-size-12); cursor: pointer; }
+.variable-chip .icon { color: var(--text-label); }
+.variable-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 参照していない欄の、変数のボタン。欄の右端に重ね、ポインターかフォーカスがあるときだけ出す。 */
+.variable-binding { position: relative; min-width: 0; }
+.variable-binding > .field { width: 100%; }
+.variable-binding > .menu-anchor { position: absolute; top: 2px; right: 2px; visibility: hidden; }
+.variable-binding:hover > .menu-anchor,
+.variable-binding:focus-within > .menu-anchor { visibility: visible; }
+.variable-button.icon-button { width: 24px; height: 24px; padding: var(--space-4); background: var(--surface-muted); }
 .menu-item-shortcut {
   color: var(--text-label);
   font: inherit;
@@ -859,6 +875,12 @@ button {
 .asset-color-editing { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
 .asset-color-editing .asset-color-editor { grid-template-columns: 104px 72px 24px; align-items: center; gap: var(--space-4); padding: 0; }
 .asset-color-editing .asset-color-editor .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+/* 数値とフォントの変数。選んだ行の直下で値を編集する。 */
+.number-row, .font-row { height: 28px; }
+.asset-variable-editor { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
+.asset-variable-value { display: grid; grid-template-columns: 1fr 24px; align-items: center; gap: var(--space-4); }
+.asset-variable-value:not(:has(.icon-button)) { grid-template-columns: 1fr; }
+.asset-variable-value .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .asset-swatches { display: flex; flex: none; gap: var(--space-4); margin-right: var(--space-4); }
 .asset-swatches .asset-swatch { margin-right: 0; }
 /* テーマの行。既定のテーマに札を付け、「⋯」は常に出す。 */
