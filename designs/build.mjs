@@ -217,10 +217,11 @@ const optional = (title, controls = []) => sectionWith(controls.length ? "remove
 const multiple = sectionWith("add");
 const caption = (content, width = 248) => text(content, width, { size: 11, tone: 5 });
 
-function selectField(label, value, { width = 120, labelWidth = 16 } = {}) {
-  const ref = define(`selectField_${width}_${labelWidth}`, "Control / Select field", () =>
+// 選ぶ欄。選択肢を開いているあいだは、押されたボタンと同じ淡い紫の地にして、開いた選択肢との対応を示す。
+function selectField(label, value, { width = 120, labelWidth = 16, open = false } = {}) {
+  const ref = define(`selectField_${width}_${labelWidth}${open ? "_open" : ""}`, `Control / Select field${open ? " / Open" : ""}`, () =>
     row("Select field", width, [text("X", labelWidth, { size: 11, tone: 5 }), text("0", width - 16 - labelWidth - 16 - 8, { tone: 8 }), icon("chevronDown", 5)],
-      { height: 28, pad: 8, gap: 4, fill: 1, radius: 4 }));
+      { height: 28, pad: 8, gap: 4, fill: open ? 2 : 1, radius: 4 }));
   return use(ref, { [slot(ref, 0)]: { content: label }, [slot(ref, 1)]: { content: value } });
 }
 
@@ -338,9 +339,9 @@ const inspectorKinds = {
     fixed("要素の表示", [visibilityRow("Cover", "shown"), visibilityRow("Title", "shown"), visibilityRow("Meta", "hiddenByOverride"), visibilityRow("Badge", "hiddenInComponent")]),
   ], []),
 };
-function textInspector(name, box, size, weight) {
+function textInspector(name, box, size, weight, family = "System", familyOpen = false) {
   return inspector("テキスト", name, box, ["伸縮", "内容"], [
-    fixed("テキスト", [selectField("書体", "System", { width: 248, labelWidth: 28 }), pair(field("サイズ", size, { labelWidth: 40 }), selectField("太さ", weight, { labelWidth: 28 })),
+    fixed("テキスト", [selectField("書体", family, { width: 248, labelWidth: 28, open: familyOpen }), pair(field("サイズ", size, { labelWidth: 40 }), selectField("太さ", weight, { labelWidth: 28 })),
       pair(field("行高", "1.3", { labelWidth: 28 }), field("字間", "0", { labelWidth: 28 })), segmented(["左", "中央", "右"], 0, 248),
       row("Marks", 248, [text("選択範囲", 136, { size: 11, tone: 5 }), iconButton("bold"), iconButton("underline"), iconButton("code")], { gap: 4 })]),
   ], [optional("文字色", [colorField("Ink", "100%")])]);
@@ -488,7 +489,11 @@ const overrideTarget = { x: 364 + 24, y: 104 + 24 + 176 + 16, width: 252, height
 // インスタンスを選んでいるときは、slot の範囲を薄い紫の枠で示す（2枚目のカードの Body）。
 const slotCard = { x: 364, y: 104, width: 300, height: 316 };
 const slotArea = { x: 364 + 24, y: 104 + 24 + 176 + 16 + 32 + 16, width: 252, height: 28 };
-function canvasArea(x, y, { withNote = false, withHidden = false, withTheme = false, withOverride = false, withSlot = false } = {}) {
+// 書体を選んでいる画面では、1枚目のカードの Title を選ぶ。
+const fontTarget = { x: 32 + 24, y: 104 + 24 + 176 + 16, width: 252, height: 32 };
+function canvasArea(x, y, { withNote = false, withHidden = false, withTheme = false, withOverride = false, withSlot = false, withFonts = false } = {}) {
+  if (withFonts) return [at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24), at(use("artboard"), x, y),
+    ...selection({ ...fontTarget, x: x + fontTarget.x, y: y + fontTarget.y })];
   if (withSlot) return [at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24), at(use("artboard_slot"), x, y),
     { ...at(rect("Slot outline", slotArea.width, slotArea.height, { fill: null, stroke: 8 }), x + slotArea.x, y + slotArea.y), opacity: 0.48 },
     ...selection({ ...slotCard, x: x + slotCard.x, y: y + slotCard.y })];
@@ -647,6 +652,71 @@ define("fontEditor", "Assets / Font editor", () => column("Font editor", 216, [
 ], { gap: 8 }));
 const numberVariables = [["Radius / Card", "12"], ["Radius / Small", "4"], ["Stroke / Hairline", "1"], ["Text / Title", "22"]];
 const fontVariables = [["Heading", "Inter 600"], ["Body", "Inter 400"]];
+// 取り込んだフォントファイル。変数の「フォント」の後ろに「フォントファイル」の節を置き、見出しの取り込みで ttf・otf を選ぶ（ファイルをパネルかキャンバスへドロップしても取り込む）。
+// ファミリごとにまとめ、ファミリの行には名前をそのフォントで出し、ファイルの行には斜体と太さ（可変フォントは範囲）と大きさを出す。
+function fontFamilyRow(name, count) {
+  const ref = define("fontFamilyRow", "Assets / Font family row", () => row("Font family row", 224, [
+    text("Family", 168, { size: 13, tone: 8, weight: 600 }), text("0", 32, { size: 11, tone: 5, align: "right" }),
+  ], { height: 28, pad: 8, gap: 8, radius: 6 }));
+  return use(ref, { [slot(ref, 0)]: { content: name }, [slot(ref, 1)]: { content: count } });
+}
+// 読み込めなかったファイルは、警告のアイコンと薄い名前に「読み込み失敗」の札を付ける。選んだ行は「⋯」で外せる。
+function fontFileRow(style, size, state = "loaded") {
+  const failed = state === "failed";
+  const selected = state === "selected";
+  const ref = define(`fontFileRow_${state}`, `Assets / Font file row${selected ? " / Selected" : ""}`, () => row("Font file row", 224, [
+    frame("Indent", 8, 1),
+    ...(failed ? [icon("alert", 5)] : []),
+    text("Style", failed ? 80 : selected ? 104 : 128, { tone: failed ? 4 : 7, weight: selected ? 600 : 400 }),
+    failed ? row("Tag", 80, [text("読み込み失敗", 72, { size: 11, tone: 6, align: "center" })], { height: 20, pad: 4, justify: "center", fill: 2, radius: 4 })
+      : text("0 KB", 48, { size: 11, tone: 5, align: "right" }),
+    ...(selected ? [icon("more", 6)] : []),
+  ], { height: 28, pad: 8, gap: 8, fill: selected ? 2 : null, radius: 6 }));
+  return use(ref, { [slot(ref, failed ? 2 : 1)]: { content: style }, ...(failed ? {} : { [slot(ref, 2)]: { content: size } }) });
+}
+define("assetsPanel_fonts", "Shell / Assets panel", () => column("Assets panel", 240, [
+  segmented(["レイヤー", "アセット"], 1, 224),
+  column("コンポーネント", 224, [assetHeader("コンポーネント", "3", []), componentRow("Project card"), componentRow("Nav link"), componentRow("Button / Primary")]),
+  divider(224),
+  column("テーマ", 224, [assetHeader("テーマ", "0", ["plus"])]),
+  divider(224),
+  column("色", 224, [assetHeader("色", "6", ["import", "plus"]), ...assetColors.slice(0, 3).map(([name, hex, tone]) => colorRow(name, hex, tone))]),
+  divider(224),
+  column("余白", 224, [assetHeader("余白", "3", ["plus"]), ...assetSpacing.map(([name, value]) => spacingRow(name, value))]),
+  divider(224),
+  column("数値", 224, [assetHeader("数値", "0", ["plus"])]),
+  divider(224),
+  column("フォント", 224, [assetHeader("フォント", "0", ["plus"])]),
+  divider(224),
+  column("フォントファイル", 224, [assetHeader("フォントファイル", "4", ["import"]),
+    fontFamilyRow("Inter", "2"), fontFileRow("Regular 400", "312 KB"), fontFileRow("Bold 700", "318 KB", "selected"),
+    fontFamilyRow("Noto Serif JP", "1"), fontFileRow("100–900", "9.8 MB"),
+    fontFamilyRow("Display Pro", "1"), fontFileRow("Regular 400", "", "failed")]),
+], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
+// フォントファイルの行の「⋯」メニュー。ファミリの最後のファイルを使っているテキストがあるときは「外す」を押せなくし、使っている数を値として添える。
+function menuRowDetail(label, detail, disabled = false) {
+  const ref = define(`menuRowDetail_${disabled}`, "Control / Menu row with detail", () =>
+    row("Menu row", 184, [text("Item", 88, { tone: disabled ? 4 : 7 }), text("0", 80, { size: 11, tone: 5, align: "right" })], { height: 28, pad: 8, radius: 6 }));
+  return use(ref, { [slot(ref, 0)]: { content: label }, [slot(ref, 1)]: { content: detail } });
+}
+define("fontFileMenu", "Assets / Font file menu", () => column("Font file menu", 200, [menuRow("外す")], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
+define("fontFileMenu_used", "Assets / Font file menu", () => column("Font file menu", 200, [menuRowDetail("外す", "3 箇所で使用", true)], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
+// 書体の選択肢。検索欄の下に、組み込みの書体と埋め込んだファミリを分けて並べ、ファミリ名をそのフォントで出す。選んでいる書体に印を付ける。
+function fontChoice(label, checked = false) {
+  const ref = define(`fontChoice_${checked}`, "Control / Font choice", () =>
+    row("Font choice", 244, [checked ? icon("check", "primary") : frame("Check", 16, 16), text("Family", 196, { size: 13, tone: 8 })], { height: 28, pad: 8, gap: 8, radius: 6 }));
+  return use(ref, { [slot(ref, 1)]: { content: label } });
+}
+define("fontPicker", "Inspector / Font picker", () => column("Font picker", 260, [
+  row("Search", 244, [lucide("search", 5), text("検索", 204, { tone: 4 })], { height: 28, pad: 8, gap: 8, fill: 1, radius: 4 }),
+  text("組み込み", 244, { size: 11, tone: 6, weight: 600 }),
+  fontChoice("標準"), fontChoice("システム"), fontChoice("セリフ"), fontChoice("等幅"),
+  divider(244),
+  text("埋め込み", 244, { size: 11, tone: 6, weight: 600 }),
+  fontChoice("Inter", true), fontChoice("Noto Serif JP"),
+], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
+define("inspector_text_font", "Inspector / テキスト", () => textInspector("Title", ["24", "232", "252", "32"], "22", "600", "Inter", true));
+define("inspectorPanel_font", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_text_font")], { pad: 16, fill: 0, border: ["left"] }));
 define("assetsPanel_variables", "Shell / Assets panel", () => column("Assets panel", 240, [
   segmented(["レイヤー", "アセット"], 1, 224),
   column("コンポーネント", 224, [assetHeader("コンポーネント", "3", []), componentRow("Project card"), componentRow("Nav link"), componentRow("Button / Primary")]),
@@ -919,7 +989,7 @@ define("timeline_scroll", "Timeline / Scroll", () => timelineFor("スクロー�
 const overlayInset = 12;
 // パネルの中に開くと下の節を隠すため、パネルの右隣に行の上端をそろえて開く。縦はパネル余白8 + タブ32 + 間隔8 + 見出し32。
 const componentMenuAnchor = { x: 240 + 4, y: 8 + 32 + 8 + 32 };
-function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false, withOverride = false, withSlot = false, withIconPicker = false }) {
+function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false, withOverride = false, withSlot = false, withIconPicker = false, withFonts = false }) {
   const canvasLeft = panelsOpen ? 240 : 0;
   const canvasRight = panelsOpen ? 1160 : 1440;
   const centerOf = (width) => canvasLeft + (canvasRight - canvasLeft - width) / 2;
@@ -938,7 +1008,7 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
     at(previewBar, centerOf(previewBar.width), overlayInset),
   ] : [
     // メモを置いた画面では、アートボードの下にメモの場所を空けるため、アートボードを上に寄せる。
-    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden, withTheme, withOverride, withSlot }),
+    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden, withTheme, withOverride, withSlot, withFonts }),
     at(fileChip, canvasLeft + overlayInset, overlayInset),
     at(actionChip, canvasRight - overlayInset - actionChip.width, overlayInset),
     at(tools, centerOf(tools.width), canvasBottom - overlayInset - tools.height),
@@ -946,12 +1016,17 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
   if (timelineOpen) children.push(at(use("timeline"), canvasLeft, canvasBottom));
   if (fileMenuOpen) children.push(at(use("fileMenu"), canvasLeft + overlayInset, overlayInset + fileChip.height + 8));
   if (panelsOpen) {
-    const left = withSlot ? "layersPanel_slot" : withOverride ? "layersPanel_override" : withVariables ? "assetsPanel_variables" : withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
-    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : withVariables ? "inspectorPanel_variables" : withOverride ? "inspectorPanel_override" : withSlot ? "inspectorPanel_slot" : "inspectorPanel";
+    const left = withFonts ? "assetsPanel_fonts" : withSlot ? "layersPanel_slot" : withOverride ? "layersPanel_override" : withVariables ? "assetsPanel_variables" : withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
+    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : withVariables ? "inspectorPanel_variables" : withOverride ? "inspectorPanel_override" : withSlot ? "inspectorPanel_slot" : withFonts ? "inspectorPanel_font" : "inspectorPanel";
     children.push(at({ ...use(left), height: 960 }, 0, 0), at({ ...use(right), height: 960 }, 1160, 0));
   }
   // 「⋯」メニューは、見出しの「⋯」の右端にそろえて 8px 下に開く（パネル余白16 + 見出しの「⋯」32）。
   if (withHidden) children.push(at(use("moreMenu_hidden"), 1440 - 16 - 200, 16 + 32 + 8));
+  // 書体の選択肢は、プロパティの左隣（8px 外）に書体の欄の上端（画面の上から 310px）をそろえて開く。
+  if (withFonts) {
+    const picker = use("fontPicker");
+    children.push(at(picker, 1160 - 8 - picker.width, 310));
+  }
   // アイコンの選択肢は、作成ツールの左端にそろえて 8px 上に開く。
   if (withIconPicker) {
     const picker = use("iconPicker");
@@ -986,6 +1061,7 @@ const screens = [
   editor("screen_override", "A / インスタンスの上書きを編集している状態", 12, { panelsOpen: true, withOverride: true }),
   editor("screen_slot", "A / インスタンスの slot を差し替えている状態", 13, { panelsOpen: true, withSlot: true }),
   editor("screen_icon", "A / アイコンを選んでいる状態", 14, { panelsOpen: true, withIconPicker: true }),
+  editor("screen_fonts", "A / フォントファイルを管理して書体を選んでいる状態", 15, { panelsOpen: true, withFonts: true }),
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
@@ -993,6 +1069,7 @@ const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: ins
   { title: "アイコン", node: column("Inspector panel", 280, [use("inspector_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコンの上書き", node: column("Inspector panel", 280, [use("inspector_override_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "レイヤーのアイコン要素", node: column("Layer rows", 240, [use("layerIconRow")], { pad: 8, fill: 0, radius: 12 }) },
+  { title: "フォントファイルの ⋯ メニュー", node: use("fontFileMenu") }, { title: "外せないときの ⋯ メニュー", node: use("fontFileMenu_used") },
   { title: "テーマの選択肢", node: use("themeSelectMenu") },
   { title: "slot の行", node: column("Slot rows", 280, [slotRow("Body", true), slotRow("Footer", false)], { pad: 16, gap: 4, fill: 0, radius: 12 }) },
   { title: "コンポーネントの slot の印", node: column("Component slots", 240, [use("assetsComponentSlots")], { pad: 8, fill: 0, radius: 12 }) },
@@ -1175,7 +1252,7 @@ const previousSheet = screens.at(-1);
 screens.push({ ...frame("Controls / 値を動かす入力", controlX + timelineSize.width + 40, controlHeight, controlChildren, { fill: 2 }),
   id: "sheet_controls", x: 80, y: previousSheet.y + previousSheet.height + 80 });
 
-for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "assetsPanel_variables", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme", "inspectorPanel_variables", "inspectorPanel_override", "layersPanel_override", "layersPanel_slot", "inspectorPanel_slot"]) components.find((item) => item.id === ref).node.height = 960;
+for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "assetsPanel_variables", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme", "inspectorPanel_variables", "inspectorPanel_override", "layersPanel_override", "layersPanel_slot", "inspectorPanel_slot", "assetsPanel_fonts", "inspectorPanel_font"]) components.find((item) => item.id === ref).node.height = 960;
 
 // 主役の紫は、選択、再生位置、主となる操作に絞って載せる。それ以外は灰色のまま残す。
 const accentNames = new Set(["Selection outline", "Slot outline", "Handle", "Playhead", "Playhead handle", "Keyframe", "Keyframe / Selected", "Unsaved", "Rail filled", "Anchor", "Anchor / Selected", "Stop / Selected", "Guide", "Distance", "Marquee"]);
@@ -1186,8 +1263,8 @@ function accent(node, name = node.name, tinted = false) {
   let childTinted = tinted;
   if (style) {
     // 選択中の行と押されたボタンは、地を淡い紫にし、中の文字と線を濃い紫にする。
-    const selectedRow = (/Selected|Highlighted/.test(name) && /Layer row|Component row|Color row|Number row|Font row/.test(name)) || name === "Canvas / Note";
-    const activeButton = name.startsWith("Control / Icon button") && isRef(style.fill, "neutral_100");
+    const selectedRow = (/Selected|Highlighted/.test(name) && /Layer row|Component row|Color row|Number row|Font row|Font file row/.test(name)) || name === "Canvas / Note";
+    const activeButton = (name.startsWith("Control / Icon button") || name === "Control / Select field / Open") && isRef(style.fill, "neutral_100");
     if (selectedRow || activeButton) {
       if (isRef(style.fill, "neutral_100")) style.fill = primary("050");
       childTinted = true;
