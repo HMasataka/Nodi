@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -294,4 +294,31 @@ test("隠した要素は、レイヤーで薄くして斜線の目を出し、�
   const section = instanceInspector.node.children.find(({ name }) => name === "要素の表示");
   if (section?.type !== "frame") assert.fail("要素の表示の節がありません");
   assert.equal(section.children.filter(({ name }) => name === "Inspector / Visibility row").length, 4);
+});
+
+test("テーマを持つ文書では、アセットにテーマの節と色のテーマごとの見本を並べ、フレームのテーマを札とプロパティで示す", async () => {
+  const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
+  const screen = document.children.find((child) => child.id === "screen_themes");
+  if (screen?.type !== "frame") assert.fail("screen_themes がありません");
+  const panel = screen.children.find(({ name }) => name === "Shell / Assets panel");
+  if (panel?.type !== "frame") assert.fail("アセットのパネルがありません");
+  assert.deepEqual(panel.children.filter(({ name }) => name !== "Divider").slice(1).map(({ name }) => name), ["コンポーネント", "テーマ", "色", "余白"]);
+  const colors = panel.children.find(({ name }) => name === "色");
+  if (colors?.type !== "frame") assert.fail("色の節がありません");
+  const rows = colors.children.filter(({ name }) => name.startsWith("Assets / Color row"));
+  assert.equal(rows.length, 6);
+  for (const row of rows) {
+    if (row.type !== "frame") assert.fail(row.name);
+    const swatches = row.children.find(({ name }) => name === "Swatches");
+    assert.ok(swatches?.type === "frame" && swatches.children.length === 2, "テーマごとの見本がありません");
+  }
+  const label = screen.children.find((child) => child.type === "text" && child.content === "Desktop / Selected work")!;
+  const tag = screen.children.find(({ name }) => name === "Canvas / Theme tag")!;
+  assert.equal(tag.x, label.x + label.width + 4);
+  assert.ok(Math.abs((tag.y + tag.height / 2) - (label.y + label.height / 2)) <= 1, "札が名前と同じ行にありません");
+
+  const inspector = (await load()).components.find(({ id }) => id === "inspector_frame_theme");
+  if (inspector?.node.type !== "frame") assert.fail("inspector_frame_theme がありません");
+  const sections = inspector.node.children.filter(({ name }) => name !== "Divider").map(({ name }) => name);
+  assert.deepEqual(sections.slice(0, 5), ["Selection", "位置とサイズ", "自動レイアウト", "テーマ", "塗り"]);
 });
