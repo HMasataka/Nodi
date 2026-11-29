@@ -4,10 +4,11 @@ import { childNodes } from "@/document/childGroups.ts";
 import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, moveNode, removeComponent, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setImageFilters, setImageStyle, setInstanceOverride, setMask, setNodeGeometry, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible } from "@/document/commands/index.ts";
-import { type Border, type Document, type DocumentNode, type FrameStyle, type Geometry, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
+import { addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, moveNode, removeComponent, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setMask, setNodeGeometry, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible } from "@/document/commands/index.ts";
+import { type Border, type Document, type DocumentNode, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
+import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
 
 export interface ElementReference {
   id: string;
@@ -31,6 +32,8 @@ export interface ElementReference {
   marks?: TextMark[];
   commands?: VectorPathCommand[];
   fillRule?: PathFillRule;
+  library?: IconLibrary;
+  icon?: string;
   clipContent?: boolean;
   layoutMode?: FrameLayoutPatch["layoutMode"];
   padding?: number;
@@ -85,6 +88,7 @@ export function listElements(document: Document, includeImageSource = false): El
         ...(node.type === "text" ? { content: node.content,
           ...(node.marks ? { marks: node.marks.map((mark) => ({ ...mark })) } : {}) } : {}),
         ...(node.type === "path" ? { commands: structuredClone(node.commands), fillRule: node.fillRule } : {}),
+        ...(node.type === "icon" ? { library: node.library, icon: node.icon } : {}),
         ...(node.type === "frame" ? { clipContent: node.clipContent, layoutMode: node.layoutMode,
           padding: resolvedSpacing(document, node, "padding"), gap: resolvedSpacing(document, node, "gap"),
           ...(node.paddingRef ? { paddingRef: node.paddingRef } : {}), ...(node.gapRef ? { gapRef: node.gapRef } : {}),
@@ -190,6 +194,13 @@ export function createAgentApi(port: EditorPort) {
     },
     setVisible(id: string, visible: boolean) {
       return applyToElement(id, setVisible(port.getDocument(), id, visible));
+    },
+    searchIcons(query: string, library: IconLibrary = "lucide", limit = 50) {
+      const icons = searchIcons(library, query, limit);
+      return Result.succeed({ library, version: iconLibraryVersion(library), icons });
+    },
+    setIcon(id: string, patch: IconPatch) {
+      return applyToElement(id, setIcon(port.getDocument(), id, patch));
     },
     setMask(id: string, isMask: boolean) {
       return applyToElement(id, setMask(port.getDocument(), id, isMask));

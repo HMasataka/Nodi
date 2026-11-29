@@ -144,6 +144,10 @@ function mapNode(node: DocumentNode, map: (color: Color) => Color): DocumentNode
     }
     case "image":
       return shadow === node.shadow ? node : { ...node, shadow };
+    case "icon": {
+      const color = map(node.style.color);
+      return color === node.style.color && shadow === node.shadow ? node : { ...node, shadow, style: { ...node.style, color } };
+    }
     case "instance": {
       let changed = false;
       const overrides: Record<string, InstanceOverride> = {};

@@ -36,7 +36,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("get_revision_element", "指定時点の要素の親基準座標・回転角・ドキュメント基準の四隅と境界を取得", agentInputs.get_revision_element);
   tool("compare_revisions", "同じ要素の2時点の座標・寸法・回転角の符号付き差分を取得", agentInputs.compare_revisions);
   tool("measure_elements", "指定時点の2要素間のドキュメント基準の距離・方向・重なりを px で取得", agentInputs.measure_elements);
-  tool("add_element", "名前付き要素を追加", agentInputs.add_element, true);
+  tool("add_element", "名前付き要素を追加。type: \"icon\" はアイコン集（library、既定 lucide）の名前 icon で置き、存在しない名前はエラー", agentInputs.add_element, true);
   tool("rename_element", "ID で要素を改名", agentInputs.rename_element, true);
   tool("move_element", "ID で要素を移動", agentInputs.move_element, true);
   tool("set_text_content", "ID でテキスト本文を変更", agentInputs.set_text_content, true);
@@ -66,6 +66,8 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("rename_theme", "テーマの名前を変え、パレットの色の値とフレームのテーマ指定も付け替える", agentInputs.rename_theme, true);
   tool("set_palette_theme_color", "パレットの色の、最初以外のテーマの6/8桁HEXを設定する。null で外すと color を使う", agentInputs.set_palette_theme_color, true);
   tool("set_frame_theme", "フレームのテーマを指定し、自身と子孫の色参照をそのテーマで解決する。null で親に従う", agentInputs.set_frame_theme, true);
+  tool("search_icons", "アイコン集（今は lucide）から、名前に語をすべて含むアイコンを探す。add_element の type: \"icon\" や set_icon に渡す名前を確かめる", agentInputs.search_icons);
+  tool("set_icon", "アイコンの名前（同じアイコン集の中）・色・線の太さ（24×24 の座標での値、既定 2）を変更。存在しない名前はエラー", agentInputs.set_icon, true);
   tool("set_border", "矩形・フレームの4辺の内側線を置換（省略した辺は線なし、角丸との併用不可。色は直接HEXまたはパレット参照）", agentInputs.set_border, true);
   tool("set_image_style", "画像のフィット・焦点位置・4隅の角丸を変更", agentInputs.set_image_style, true);
   tool("set_image_filters", "画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更", agentInputs.set_image_filters, true);
@@ -79,7 +81,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("remove_component", "未使用のコンポーネント定義を削除（使用中は拒否）", agentInputs.remove_component, true);
   tool("duplicate_component", "コンポーネント定義を複製し、新しい ID を割り当てる", agentInputs.duplicate_component, true);
   tool("add_instance", "コンポーネント定義を参照するインスタンスを配置", agentInputs.add_instance, true);
-  tool("set_instance_override", "インスタンスの子要素にオーバーライド（文言・色・画像・サイズ・表示・不透明度・角丸・フレームのレイアウト・文字のスタイル）を設定。要素の種類に合わない属性はエラー。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する", agentInputs.set_instance_override, true);
+  tool("set_instance_override", "インスタンスの子要素にオーバーライド（文言・色・画像・アイコン名・サイズ・表示・不透明度・角丸・フレームのレイアウト・文字のスタイル）を設定。要素の種類に合わない属性はエラー。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する", agentInputs.set_instance_override, true);
   tool("reset_instance_override", "インスタンスのオーバーライドを解除して定義の値へ戻す", agentInputs.reset_instance_override, true);
   tool("detach_instance", "インスタンスをその時点の表示のまま通常の要素へ切り離す", agentInputs.detach_instance, true);
   tool("set_component_slot", "コンポーネントの定義のフレームに slot の印を付ける・外す。子は既定の中身。外すとそのフレームへの差し替えも外れる", agentInputs.set_component_slot, true);

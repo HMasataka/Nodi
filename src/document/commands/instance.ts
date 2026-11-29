@@ -2,9 +2,9 @@ import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { overrideTarget } from "@/document/overridePath.ts";
-import { validateName } from "@/document/commands/validation.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
 import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, TEXT_FONT_FAMILIES } from "@/document/types.ts";
+import { iconIssue, validateName } from "@/document/commands/validation.ts";
 import { resolveInstanceNode, unsupportedOverrideKeys } from "@/document/instances.ts";
 
 export interface CreateInstanceInput {
@@ -89,6 +89,8 @@ export function setInstanceOverride(document: Document, instanceId: string, chil
   if (!target) return Result.fail(new Error(`オーバーライド対象が見つかりません: ${childId}`));
   const unsupported = unsupportedOverrideKeys(target.type, patch);
   if (unsupported.length > 0) return Result.fail(new Error(`${target.type} には上書きできない属性です: ${unsupported.join(", ")}`));
+  const iconProblem = target.type === "icon" && patch.icon !== undefined ? iconIssue(target.library, patch.icon) : null;
+  if (iconProblem) return Result.fail(new Error(iconProblem));
   const overrides = { ...instance.overrides, [childId]: { ...instance.overrides[childId], ...patch } };
   return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides } : node);
 }

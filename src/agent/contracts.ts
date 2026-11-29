@@ -27,6 +27,8 @@ const pathCommands = z.array(z.discriminatedUnion("kind", [
 ]));
 const pathFillRule = z.enum(["nonzero", "evenodd"]);
 const hasChange = (value: { id: string }) => Object.keys(value).some((key) => key !== "id");
+const iconLibrary = z.enum(["lucide"]);
+const iconStrokeWidth = z.number().finite().positive();
 
 export const agentInputs = {
   get_state: z.strictObject({}),
@@ -43,6 +45,8 @@ export const agentInputs = {
     z.strictObject({ type: z.literal("text"), name: z.string().min(1), content: z.string(), parentId: id.optional(), ...geometry }),
     z.strictObject({ type: z.literal("path"), name: z.string().optional(), parentId: id.optional(), ...geometry,
       commands: pathCommands, fillRule: pathFillRule.optional() }),
+    z.strictObject({ type: z.literal("icon"), name: z.string().optional(), parentId: id.optional(), ...geometry,
+      icon: z.string().min(1), library: iconLibrary.optional(), color: color.optional(), strokeWidth: iconStrokeWidth.optional() }),
   ]),
   rename_element: z.strictObject({ id, name: z.string() }),
   move_element: z.strictObject({ id, x: z.number(), y: z.number() }),
@@ -75,6 +79,8 @@ export const agentInputs = {
   rename_theme: z.strictObject({ from: z.string().min(1), to: z.string().trim().min(1) }),
   set_palette_theme_color: z.strictObject({ id, theme: z.string().min(1), color: hexColor.nullable() }),
   set_frame_theme: z.strictObject({ id, theme: z.string().min(1).nullable() }),
+  search_icons: z.strictObject({ query: z.string(), library: iconLibrary.optional(), limit: z.number().int().min(1).max(200).optional() }),
+  set_icon: z.strictObject({ id, icon: z.string().min(1).optional(), color: color.optional(), strokeWidth: iconStrokeWidth.optional() }).refine(hasChange, "変更する属性を指定してください"),
   set_border: z.strictObject({ id, border }),
   set_image_style: z.strictObject({ id, fit: z.enum(["cover", "contain", "fill"]).optional(), focalPoint: focalPoint.optional(),
     cornerRadii: cornerRadii.optional() }).refine(hasChange, "変更するスタイルを指定してください"),
@@ -99,7 +105,8 @@ export const agentInputs = {
     layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: z.number().finite().nonnegative().optional(), gap: z.number().finite().nonnegative().optional(),
     alignItems: z.enum(["start", "center", "end"]).optional(), justifyContent: z.enum(["start", "center", "end", "space-between"]).optional(),
     fontSize: z.number().finite().positive().optional(), fontWeight: z.number().optional(), fontFamily: z.enum(["default", "system", "serif", "monospace"]).optional(),
-    lineHeight: z.number().finite().positive().optional(), letterSpacing: z.number().finite().optional(), textAlign: z.enum(["left", "center", "right"]).optional() })
+    lineHeight: z.number().finite().positive().optional(), letterSpacing: z.number().finite().optional(), textAlign: z.enum(["left", "center", "right"]).optional(),
+    icon: z.string().min(1).optional() })
     .refine((value) => Object.keys(value).some((key) => key !== "id" && key !== "childId"), "変更する属性を指定してください"),
   reset_instance_override: z.strictObject({ id, childId: id }),
   detach_instance: idInput,

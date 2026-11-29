@@ -2,14 +2,15 @@ import { Result } from "@praha/byethrow";
 
 import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
-import { DEFAULT_FRAME_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
-import { validateGeometry, validateName } from "@/document/commands/validation.ts";
+import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
+import { iconIssue, iconStyleIssue, validateGeometry, validateName } from "@/document/commands/validation.ts";
 
 export type AddNodeInput = Geometry & { parentId?: string; name?: string } & (
   | { type: "frame" | "rectangle" | "ellipse" }
   | { type: "text"; content?: string }
   | { type: "image"; source: string }
   | { type: "path"; commands: VectorPathCommand[]; fillRule?: PathFillRule }
+  | { type: "icon"; icon: string; library?: IconLibrary; color?: Color; strokeWidth?: number }
 );
 
 export function createDocument(): Document {
@@ -28,7 +29,7 @@ export function addNode(
     return Result.fail(new Error(`親フレームが見つかりません: ${input.parentId}`));
   }
 
-  const baseName = input.type === "frame" ? "フレーム" : input.type === "text" ? "テキスト" : input.type === "ellipse" ? "楕円" : input.type === "image" ? "画像" : input.type === "path" ? "パス" : "矩形";
+  const baseName = input.type === "frame" ? "フレーム" : input.type === "text" ? "テキスト" : input.type === "ellipse" ? "楕円" : input.type === "image" ? "画像" : input.type === "path" ? "パス" : input.type === "icon" ? "アイコン" : "矩形";
   const names = new Set(existing.map((node) => node.name));
   let number = 1;
   while (names.has(`${baseName} ${number}`)) number++;
@@ -43,6 +44,10 @@ export function addNode(
   }
   if (input.type === "path") {
     const issue = vectorPathIssue(input.commands, input.fillRule ?? "nonzero");
+    if (issue) return Result.fail(new Error(issue));
+  }
+  if (input.type === "icon") {
+    const issue = iconIssue(input.library ?? "lucide", input.icon) ?? iconStyleIssue(input.color, input.strokeWidth);
     if (issue) return Result.fail(new Error(issue));
   }
 
@@ -64,6 +69,9 @@ export function addNode(
       : input.type === "path"
         ? { id, name, type: "path", ...geometry, commands: structuredClone(input.commands), fillRule: input.fillRule ?? "nonzero",
           style: { fill: null, stroke: { color: "#24383a", width: 2 } } }
+      : input.type === "icon"
+        ? { id, name, type: "icon", ...geometry, library: input.library ?? "lucide", icon: input.icon,
+          style: { color: input.color ?? DEFAULT_ICON_STYLE.color, strokeWidth: input.strokeWidth ?? DEFAULT_ICON_STYLE.strokeWidth } }
       : input.type === "ellipse"
         ? { id, name, type: "ellipse", ...geometry, isMask: false, style: { fill: DEFAULT_RECTANGLE_STYLE.fill, stroke: structuredClone(DEFAULT_RECTANGLE_STYLE.stroke) } }
         : { id, name, type: "rectangle", ...geometry, isMask: false, style: structuredClone(DEFAULT_RECTANGLE_STYLE) };

@@ -10,6 +10,7 @@ export { setBorder, setFrameStyle, setImageFilters, setImageStyle, setNodeStyle,
 export { addPaletteColor, detachPaletteColor, duplicatePaletteColor, importPalette, removePaletteColor, renamePaletteColor, setPaletteColor } from "@/document/commands/palette.ts";
 export { createComponent, duplicateComponent, removeComponent, renameComponent } from "@/document/commands/component.ts";
 export { createInstance, type CreateInstanceInput, detachInstance, fillSlot, resetInstanceOverride, resetSlot, setComponentSlot, setInstanceOverride } from "@/document/commands/instance.ts";
+export { type IconPatch, setIcon } from "@/document/commands/icon.ts";
 export { importSvgIcon } from "@/document/commands/svgImport.ts";
 export { renameTheme, setFrameTheme, setPaletteThemeColor, setThemes } from "@/document/commands/theme.ts";
 export { findNode } from "@/document/commands/tree.ts";

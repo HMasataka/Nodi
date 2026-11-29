@@ -1,10 +1,11 @@
 import { Result } from "@praha/byethrow";
 import { z } from "zod";
 
+import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import { unsupportedOverrideKeys } from "@/document/instances.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, HEX_COLOR_PATTERN, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_IMAGE_SOURCE_LENGTH, type PaletteColor, SIZE_MODES, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_IMAGE_SOURCE_LENGTH, type PaletteColor, SIZE_MODES, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { childGroups, childNodes } from "@/document/childGroups.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget } from "@/document/overridePath.ts";
@@ -99,6 +100,12 @@ const fit = z.enum(["cover", "contain", "fill"]);
 const focalPoint = z.strictObject({ x: intensity, y: intensity });
 const imageStyle = z.strictObject({ fit: fit.optional(), focalPoint: focalPoint.optional(), cornerRadii: cornerRadii.optional(), filters: imageFilters.optional() });
 const normalizedImageStyle = z.strictObject({ fit, focalPoint, cornerRadii, filters: normalizedImageFilters });
+const iconLibrary = z.enum(ICON_LIBRARIES);
+// 名前がアイコン集にあるかは checkIcons で確かめる（アイコン集ごとに名前が違うため）。
+const iconName = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "アイコンの名前は小文字の英数字とハイフンで指定してください");
+const iconStrokeWidth = z.number().finite().positive();
+const iconStyle = z.strictObject({ color: color.optional(), strokeWidth: iconStrokeWidth.optional() });
+const normalizedIconStyle = z.strictObject({ color, strokeWidth: iconStrokeWidth });
 
 const instanceOverride = z.strictObject({
   content: z.string().optional(),
@@ -122,6 +129,7 @@ const instanceOverride = z.strictObject({
   lineHeight: lineHeight.optional(),
   letterSpacing: coordinate.optional(),
   textAlign: z.enum(["left", "center", "right"]).optional(),
+  icon: iconName.optional(),
 });
 
 // 共通項目の省略可否はスキーマを型の情報源にする。
@@ -141,6 +149,7 @@ export type WireNode = WireCommonFields & (
   | { type: "ellipse"; style: z.infer<typeof shapeStyle>; isMask?: true }
   | { type: "path"; style: z.infer<typeof shapeStyle>; commands: z.infer<typeof vectorCommands>; fillRule?: z.infer<typeof fillRule> }
   | { type: "image"; style: z.infer<typeof imageStyle>; source: string }
+  | { type: "icon"; library: z.infer<typeof iconLibrary>; icon: string; style?: z.infer<typeof iconStyle> }
   | { type: "text"; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
   | { type: "instance"; componentRef: string; overrides?: Record<string, z.infer<typeof instanceOverride>>; slots?: Record<string, WireNode[]> }
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
@@ -154,6 +163,7 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
     z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...wireGeometry, isMask: z.literal(true).optional(), style: shapeStyle }),
     z.strictObject({ id: nodeId, name, type: z.literal("path"), ...wireGeometry, commands: vectorCommands, fillRule: fillRule.optional(), style: shapeStyle }),
     z.strictObject({ id: nodeId, name, type: z.literal("image"), ...wireGeometry, style: imageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
+    z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...wireGeometry, library: iconLibrary, icon: iconName, style: iconStyle.optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...wireGeometry, style: boxStyle, clipContent: z.boolean().optional(),
       layoutMode: layoutMode.optional(), padding: layoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
       children: z.array(nodeSchema) }),
@@ -228,7 +238,23 @@ function checkOverrideKeys(
         if (!target) { context.addIssue({ code: "custom", path: [...path, index, "overrides", key], message: `オーバーライド対象が見つかりません: ${key}` }); continue; }
         const unsupported = unsupportedOverrideKeys(target.type, override);
         if (unsupported.length > 0) context.addIssue({ code: "custom", path: [...path, index, "overrides", key], message: `${target.type} には上書きできない属性です: ${unsupported.join(", ")}` });
+        else if (target.type === "icon" && override.icon !== undefined && !hasIcon(target.library, override.icon)) context.addIssue({ code: "custom", path: [...path, index, "overrides", key, "icon"], message: `アイコンが見つかりません: ${target.library}/${override.icon}` });
       }
+    });
+  }
+  visit(document.children, ["children"]);
+  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+}
+
+// アイコンの名前は、そのアイコン集にあるものに限る（描けない名前を黙って置かない）。
+function checkIcons(
+  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[] },
+  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
+) {
+  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
+    nodes.forEach((node, index) => {
+      if (node.type === "icon" && !hasIcon(node.library, node.icon)) context.addIssue({ code: "custom", path: [...path, index, "icon"], message: `アイコンが見つかりません: ${node.library}/${node.icon}` });
+      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
     });
   }
   visit(document.children, ["children"]);
@@ -432,7 +458,7 @@ function checkPaletteReferences(
   (document.components ?? []).forEach((component, index) => visitNode(component.node, ["components", index, "node"]));
 }
 
-export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional() }).superRefine(checkThemes).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional() }).superRefine(checkThemes).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 const internalGeometry = { x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, visible: z.boolean(), opacity, shadow: shadow.nullable(), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", [
@@ -440,6 +466,7 @@ const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminated
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("path"), ...internalGeometry, commands: vectorCommands, fillRule, style: normalizedShapeStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("image"), ...internalGeometry, style: normalizedImageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
+  z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...internalGeometry, library: iconLibrary, icon: iconName, style: normalizedIconStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
   z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional() }),
@@ -447,7 +474,7 @@ const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminated
 
 const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema });
 
-export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional() }).superRefine(checkThemes).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional() }).superRefine(checkThemes).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   return {
@@ -491,6 +518,10 @@ function normalizeNode(node: WireNode): DocumentNode {
         lineHeight: node.style.lineHeight ?? DEFAULT_TEXT_STYLE.lineHeight,
         letterSpacing: node.style.letterSpacing ?? DEFAULT_TEXT_STYLE.letterSpacing,
       },
+    };
+    case "icon": return {
+      ...node, ...common,
+      style: { color: node.style?.color ?? DEFAULT_ICON_STYLE.color, strokeWidth: node.style?.strokeWidth ?? DEFAULT_ICON_STYLE.strokeWidth },
     };
     case "ellipse": return {
       ...node, ...common, isMask: node.isMask ?? false,
@@ -607,6 +638,13 @@ function compactNode(node: DocumentNode): WireNode {
       ...common, type: "text", content: node.content, style: compactTextStyle(node.style),
       ...(node.marks === undefined ? {} : { marks: node.marks }),
     };
+    case "icon": {
+      const style = {
+        ...(node.style.color === DEFAULT_ICON_STYLE.color ? {} : { color: node.style.color }),
+        ...(node.style.strokeWidth === DEFAULT_ICON_STYLE.strokeWidth ? {} : { strokeWidth: node.style.strokeWidth }),
+      };
+      return { ...common, type: "icon", library: node.library, icon: node.icon, ...(Object.keys(style).length === 0 ? {} : { style }) };
+    }
     case "path": return {
       ...common, type: "path", commands: node.commands, style: compactShapeStyle(node.style),
       ...(node.fillRule === "nonzero" ? {} : { fillRule: node.fillRule }),

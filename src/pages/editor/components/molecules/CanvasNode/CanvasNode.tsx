@@ -1,8 +1,9 @@
 import { Fragment, type PointerEvent, type ReactNode, useId, useMemo } from "react";
 
+import { iconShape } from "@/document/iconLibrary.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
-import type { Border, Color, DocumentNode, PathNode, TextNode } from "@/document/types";
+import type { Border, Color, DocumentNode, IconNode, PathNode, TextNode } from "@/document/types";
 import { borderPaths, boxShape, ellipseShape, pathToString, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { frameContentsStyle, frameNodeStyle, imageContentStyle, imageNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
@@ -39,6 +40,17 @@ function borderSvg(width: number, height: number, border: Border, resolve: (colo
   const paths = borderPaths(width, height, border, resolve);
   return paths.length > 0 && <svg className="canvas-shape canvas-border" aria-hidden="true">
     {paths.map((edge) => <path key={edge.side} d={pathToString(edge.commands)} fill={edge.color} />)}
+  </svg>;
+}
+
+// アイコンは線の端と角を丸めて描く（lucide の SVG と同じ）。塗る部分は線のあとに重ねる。
+function iconSvg(node: IconNode, resolve: (color: Color) => string) {
+  const shape = iconShape(node);
+  if (!shape) return null;
+  const color = resolve(node.style.color);
+  return <svg className="canvas-shape" aria-hidden="true">
+    <path d={pathToString(shape.stroke)} fill="none" stroke={color} strokeWidth={shape.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    {shape.fill.length > 0 && <path d={pathToString(shape.fill)} fill={color} />}
   </svg>;
 }
 
@@ -209,6 +221,14 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
     </button>
     {selectedId === node.id && pathControls(node, zoom, interaction)}
   </Fragment>;
+  if (node.type === "icon") return (
+    <button type="button" className={`canvas-node canvas-icon${selectedIds.includes(node.id) ? " is-selected" : ""}`}
+      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, resolve)}
+      onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
+      {iconSvg(node, resolve)}
+      {handle}
+    </button>
+  );
   if (node.type === "instance") return null;
   if (node.isMask && !selectedIds.includes(node.id)) return null;
   return (

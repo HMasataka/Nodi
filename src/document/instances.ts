@@ -13,6 +13,7 @@ export const OVERRIDE_KEYS: Record<DocumentNode["type"], readonly (keyof Instanc
   rectangle: [...COMMON_KEYS, ...SHAPE_KEYS, "cornerRadii"],
   ellipse: [...COMMON_KEYS, ...SHAPE_KEYS],
   path: [...COMMON_KEYS, ...SHAPE_KEYS],
+  icon: [...COMMON_KEYS, "icon", "color"],
   frame: [...COMMON_KEYS, ...SHAPE_KEYS, "cornerRadii", ...FRAME_LAYOUT_KEYS],
   instance: [...COMMON_KEYS],
 };
@@ -61,6 +62,11 @@ export function applyOverride(node: DocumentNode, override: InstanceOverride | u
     case "ellipse":
     case "path": {
       result = { ...node, style: { ...node.style, ...pick(override, SHAPE_KEYS) } };
+      break;
+    }
+    case "icon": {
+      result = { ...node, ...(override.icon !== undefined ? { icon: override.icon } : {}),
+        style: { ...node.style, ...(override.color !== undefined ? { color: override.color } : {}) } };
       break;
     }
     case "instance":

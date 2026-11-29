@@ -8,6 +8,8 @@ const layerIcons: Record<DocumentNode["type"], IconName> = {
   path: "pen",
   text: "text",
   image: "image",
+  // 専用の印は #416 で決める。それまでは画像と同じ印にする。
+  icon: "image",
   instance: "component",
 };
 

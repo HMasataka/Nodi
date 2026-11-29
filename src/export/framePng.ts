@@ -1,12 +1,13 @@
 import { blurPixels } from "@/document/blur.ts";
 import { graphemeSegments } from "@/document/textLayout.ts";
+import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
 import { Result } from "@praha/byethrow";
 import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
-import type { Border, Color, ComponentDefinition, Document, DocumentNode, FrameNode, PaletteColor, SpacingToken } from "@/document/types.ts";
+import type { Border, Color, ComponentDefinition, Document, DocumentNode, FrameNode, IconNode, PaletteColor, SpacingToken } from "@/document/types.ts";
 import { borderPaths, boxShape, ellipseShape, roundedRectPath, type ShapePaths, tracePath, vectorShape } from "@/document/shapePath.ts";
 import { createColorResolver, type ThemedColorResolver } from "@/document/colorRef.ts";
 import { createLayoutMeasure, layoutTextLines, textFragmentStyle } from "@/rendering/textLayout.ts";
@@ -69,6 +70,23 @@ function paintBorder(ctx: CanvasRenderingContext2D, width: number, height: numbe
     ctx.fillStyle = edge.color;
     ctx.fill();
   }
+}
+
+// 編集画面の iconSvg と同じく、線の端と角を丸めて線を引き、塗る部分を重ねる。
+function paintIcon(ctx: CanvasRenderingContext2D, node: IconNode, resolve: (color: Color) => string) {
+  const shape = iconShape(node);
+  if (!shape) return;
+  const color = resolve(node.style.color);
+  tracePath(ctx, shape.stroke);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = shape.strokeWidth;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  if (shape.fill.length === 0) return;
+  tracePath(ctx, shape.fill);
+  ctx.fillStyle = color;
+  ctx.fill();
 }
 
 async function paintChildren(ctx: CanvasRenderingContext2D, nodes: DocumentNode[], environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
@@ -156,6 +174,8 @@ async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, envi
       paintShape(ctx, ellipseShape(node.width, node.height, node.style, resolve), node.width, node.height);
     } else if (node.type === "path") {
       paintShape(ctx, vectorShape(node, resolve), node.width, node.height);
+    } else if (node.type === "icon") {
+      paintIcon(ctx, node, resolve);
     } else if (node.type === "text") {
       ctx.beginPath();
       ctx.rect(0, 0, node.width, node.height);
