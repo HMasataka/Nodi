@@ -82,6 +82,10 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     applyDocument(resetInstanceOverride(designRef.current, instanceId, childId));
   }
 
+  function resetOverrideKeys(instanceId: string, childId: string, keys: (keyof InstanceOverride)[]) {
+    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, keys));
+  }
+
   function resetOverrideVisibility(instanceId: string, childId: string) {
     applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, ["visible"]));
   }
@@ -291,6 +295,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onSetOverride: setOverride,
       onResetOverride: resetOverride,
       onResetOverrideVisibility: resetOverrideVisibility,
+      onResetOverrideKeys: resetOverrideKeys,
       onDetach: detachSelectedInstance,
     },
     timeline: {

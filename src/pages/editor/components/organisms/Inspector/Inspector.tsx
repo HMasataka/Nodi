@@ -29,7 +29,7 @@ import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
 import { EffectsEditor, nextEffect } from "@/pages/editor/components/molecules/EffectsEditor";
 import { ImageAdjustments, ImageStyleEditor } from "@/pages/editor/components/molecules/ImageStyleEditor";
-import { InstanceOverrides, VisibilityOverrides } from "@/pages/editor/components/molecules/InstanceOverrides";
+import { InstanceOverrides, OverrideEditor, overrideTargetOf, VisibilityOverrides } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
 import { SectionHeader, type SectionHeaderAction } from "@/pages/editor/components/molecules/SectionHeader";
 
@@ -97,6 +97,11 @@ interface InspectorProps {
   components?: readonly ComponentDefinition[];
   onSetOverride(childId: string, patch: InstanceOverride): void;
   onResetOverride(childId: string): void;
+  /** インスタンスの要素の上書きのうち、指定した属性だけを外す。 */
+  onResetOverrideKeys?(childId: string, keys: (keyof InstanceOverride)[]): void;
+  /** 開いている上書きの画面の要素（定義の要素の ID か、入れ子は「インスタンスID/子のID」）。 */
+  overrideKey?: string;
+  onOverrideKey?(key: string | null): void;
   onDetach(): void;
 }
 
@@ -158,10 +163,11 @@ function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | Rect
 const FILL_RULES: readonly { value: PathFillRule; label: string }[] = [{ value: "nonzero", label: "非ゼロ" }, { value: "evenodd", label: "偶奇" }];
 
 // プロパティの見出しの下を置き換えて開く下位の画面。見出しの左で戻る。
-function SubScreen({ title, onBack, children }: { title: string; onBack(): void; children: ReactNode }) {
+function SubScreen({ title, onBack, action, children }: { title: string; onBack(): void; action?: ReactNode; children: ReactNode }) {
   return <div className="sub-screen">
     <div className="sub-screen-heading">
       <button type="button" className="sub-screen-back" onClick={onBack}><Icon name="chevronLeft" /><span>{title}</span></button>
+      {action}
     </div>
     {children}
   </div>;
@@ -277,6 +283,15 @@ export function Inspector(props: InspectorProps) {
         </div>
         {node.type === "image" && subScreen?.id === node.id && subScreen.kind === "adjustments" ? <ImageAdjustments filters={node.style.filters}
           onChange={(filters) => onImageStyle({ filters })} onBack={() => setSubScreen(null)} />
+        : node.type === "instance" && props.overrideKey && componentNode && overrideTargetOf(componentNode, components ?? [], props.overrideKey) ? (() => {
+          const key = props.overrideKey!;
+          const target = overrideTargetOf(componentNode, components ?? [], key)!;
+          return <SubScreen title={target.label} onBack={() => props.onOverrideKey?.(null)}
+            action={<IconButton icon="reset" label={`${target.label}の上書きをすべて戻す`} disabled={!node.overrides[key]} onClick={() => onResetOverride(key)} />}>
+            <OverrideEditor key={key} target={target} override={node.overrides[key]} fontFamilies={props.fontFamilies}
+              onSet={(patch) => onSetOverride(key, patch)} onReset={(keys) => props.onResetOverrideKeys?.(key, keys)} />
+          </SubScreen>;
+        })()
         : node.type === "path" && subScreen?.id === node.id && subScreen.kind === "points" ? <SubScreen title="点を編集" onBack={() => setSubScreen(null)}>
           <PathPointEditor node={node} onChange={onPath} />
         </SubScreen> : node.type === "note" ? <>
@@ -337,7 +352,7 @@ export function Inspector(props: InspectorProps) {
             <Button onClick={onDetach}>切り離す</Button>
           </Section>
           {componentNode && <Section id="overrides" title="上書き">
-            <InstanceOverrides node={componentNode} overrides={node.overrides} components={components} onSetOverride={onSetOverride} onResetOverride={onResetOverride} />
+            <InstanceOverrides node={componentNode} overrides={node.overrides} components={components} onOpen={(key) => props.onOverrideKey?.(key)} />
           </Section>}
           {componentNode && componentNode.type === "frame" && componentNode.children.length > 0 && <Section id="visibility" title="要素の表示">
             <VisibilityOverrides node={componentNode} overrides={node.overrides} components={components} onSetOverride={onSetOverride}

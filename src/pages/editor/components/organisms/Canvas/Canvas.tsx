@@ -1,6 +1,6 @@
 import type { PointerEvent, Ref } from "react";
 
-import type { Document } from "@/document/types";
+import type { Document, Geometry } from "@/document/types";
 import type { SelectionSpacing, TextIconAlignment } from "@/document/commands/index.ts";
 
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
@@ -27,6 +27,8 @@ interface CanvasProps extends NodeInteraction {
   guides?: SnapGuide[];
   spacing?: { x?: SelectionSpacing; y?: SelectionSpacing; error?: string };
   textIcon?: { measurement?: TextIconAlignment; error?: string };
+  /** インスタンスの中で上書きを編集している要素の範囲。選択枠と寸法を出す。 */
+  focusBounds?: Geometry | null;
   onPanPointerDown(event: PointerEvent<HTMLElement>): void;
   onPanPointerMove(event: PointerEvent<HTMLElement>): void;
   onPanPointerUp(pointerId: number): void;
@@ -85,6 +87,10 @@ export function Canvas(props: CanvasProps) {
               <span className="canvas-frame-name">{node.name}</span>
               {node.theme !== undefined && <span className="canvas-theme-tag">{node.theme}</span>}
             </div>)}
+            {props.focusBounds && <div className="selection-bounds" style={{ left: props.focusBounds.x, top: props.focusBounds.y, width: props.focusBounds.width, height: props.focusBounds.height }}>
+              {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
+              <span className="canvas-size-label" aria-hidden="true">{sizeLabel(props.focusBounds.width, props.focusBounds.height)}</span>
+            </div>}
             {groupBounds && <div className="selection-bounds" style={{ left: groupBounds.x, top: groupBounds.y, width: groupBounds.width, height: groupBounds.height }}>
               {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
               <span className="canvas-size-label" aria-hidden="true">{sizeLabel(groupBounds.width, groupBounds.height)}</span>

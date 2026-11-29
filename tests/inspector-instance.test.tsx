@@ -10,12 +10,10 @@ import { frame, instance, text } from "./support/factories.ts";
 const noOp = () => {};
 const definition = frame({ id: "root", children: [text({ id: "title", name: "Title", content: "Quiet objects" }), text({ id: "meta", name: "Meta", content: "2026" })] });
 
-test("上書きの行に名前・値・戻すを並べ、上書きしていない行は戻せない", () => {
-  const markup = renderToStaticMarkup(<InstanceOverrides node={definition} overrides={{ title: { content: "Everyday forms" } }} onSetOverride={noOp} onResetOverride={noOp} />);
-  assert.match(markup, /<div class="override-row is-overridden"><label[^>]*>Title<\/label><input[^>]*value="Everyday forms"/);
-  assert.match(markup, /<div class="override-row"><label[^>]*>Meta<\/label><input[^>]*value="2026"/);
-  assert.match(markup, /<button type="button" class="icon-button" aria-label="Titleを元に戻す"/);
-  assert.match(markup, /<button disabled=""[^>]*aria-label="Metaを元に戻す"/);
+test("上書きの行に定義の要素を並べ、上書きしている属性の名前と矢印を置く", () => {
+  const markup = renderToStaticMarkup(<InstanceOverrides node={definition} overrides={{ title: { content: "Everyday forms", color: "#ff0000" } }} onOpen={noOp} />);
+  assert.match(markup, /<button type="button" class="override-row is-overridden"><span class="override-row-name" title="Title">Title<\/span><span class="override-row-summary">文言・文字色<\/span>/);
+  assert.match(markup, /<button type="button" class="override-row"><span class="override-row-name" title="Meta">Meta<\/span><span class="override-row-summary"><\/span>/);
 });
 
 test("コンポーネントの節に参照元へのリンクと切り離しを置く", () => {

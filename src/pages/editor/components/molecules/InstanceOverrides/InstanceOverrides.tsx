@@ -1,25 +1,16 @@
-import { useState } from "react";
-
 import type { ComponentDefinition, DocumentNode, InstanceOverride, TextNode } from "@/document/types";
 import { OVERRIDE_PATH_SEPARATOR, scopedOverrides } from "@/document/overridePath.ts";
 
-import { blurOnEnter } from "@/pages/editor/components/atoms/Field";
+import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 
-interface InstanceOverridesProps {
-  node: DocumentNode;
-  overrides: Record<string, InstanceOverride>;
-  components?: readonly ComponentDefinition[];
-  onSetOverride(childId: string, patch: InstanceOverride): void;
-  onResetOverride(childId: string): void;
-}
 
-interface OverrideTarget { key: string; label: string; node: DocumentNode; inner?: InstanceOverride }
+export interface OverrideTarget { key: string; label: string; node: DocumentNode; inner?: InstanceOverride }
 interface OverrideText { key: string; label: string; text: TextNode; base: string }
 
 // 上書きできる要素を集める。入れ子のインスタンスの中は `インスタンスID/子のID` のキーで指し、名前を「Legend › ラベル」のように出す。
 // 入れ子のインスタンス自身の上書きは、その中の要素の既定値（inner）として扱う。
-function overrideTargets(node: DocumentNode, components: readonly ComponentDefinition[], prefix = "", labels: string[] = [],
+export function overrideTargets(node: DocumentNode, components: readonly ComponentDefinition[], prefix = "", labels: string[] = [],
   inner: Record<string, InstanceOverride> = {}, stack: ReadonlySet<string> = new Set()): OverrideTarget[] {
   const self: OverrideTarget = { key: prefix + node.id, label: [...labels, node.name].join(" › "), node, inner: inner[node.id] };
   if (node.type === "frame") return [self, ...node.children.flatMap((child) => overrideTargets(child, components, prefix, labels, inner, stack))];
@@ -53,40 +44,40 @@ export function overriddenAttributes(node: DocumentNode, components: readonly Co
   });
 }
 
-// 上書きの1行。名前・値・戻すを並べ、値は blur か Enter で確定する。上書きしていないときは戻せない。
-function OverrideRow({ item, override, onSet, onReset }: { item: OverrideText; override?: InstanceOverride; onSet(content: string): void; onReset(): void }) {
-  const value = override?.content ?? item.base;
-  const [draft, setDraft] = useState(value);
-  const [source, setSource] = useState(value);
-  if (source !== value) {
-    setSource(value);
-    setDraft(value);
-  }
-  const overridden = override?.content !== undefined;
-  return <div className={`override-row${overridden ? " is-overridden" : ""}`}>
-    <label className="override-row-name" htmlFor={`override-${item.key}`}>{item.label}</label>
-    <input id={`override-${item.key}`} className="override-row-value" type="text" value={draft} spellCheck={false}
-      onChange={(event) => setDraft(event.currentTarget.value)}
-      onBlur={() => { if (draft !== value) onSet(draft); }} onKeyDown={blurOnEnter} />
-    <IconButton icon="reset" label={`${item.label}を元に戻す`} disabled={!overridden} onClick={onReset} />
+interface InstanceOverridesProps {
+  node: DocumentNode;
+  overrides: Record<string, InstanceOverride>;
+  components?: readonly ComponentDefinition[];
+  /** 行を押したときに、その要素の上書きの画面を開く。 */
+  onOpen(key: string): void;
+}
+
+/** 要素ごとに、上書きしている属性の名前（文言・文字色など）。表示は「要素の表示」で扱うので含めない。 */
+export function overrideSummary(override: InstanceOverride | undefined, type: DocumentNode["type"]): string[] {
+  return (Object.keys(override ?? {}) as (keyof InstanceOverride)[]).flatMap((attribute) =>
+    attribute === "visible" ? [] : attribute === "content" ? ["文言"] : attribute === "color" ? [type === "text" ? "文字色" : "色"] : [OVERRIDE_LABELS[attribute]]);
+}
+
+// インスタンスの「上書き」の行。定義の要素を順に並べ、上書きしている属性の名前を添え、押すとその要素の上書きの画面を開く。
+// 定義のルートはインスタンス自身のプロパティで編集するので、上書きを持つときだけ並べる（外せるように）。
+export function InstanceOverrides({ node, overrides, components = [], onOpen }: InstanceOverridesProps) {
+  const [root, ...rest] = overrideTargets(node, components);
+  const targets = overrides[root.key] ? [root, ...rest] : rest;
+  return <div className="override-rows">
+    {targets.map(({ key, label, node: target }) => {
+      const summary = overrideSummary(overrides[key], target.type);
+      return <button key={key} type="button" className={`override-row${summary.length > 0 ? " is-overridden" : ""}`} onClick={() => onOpen(key)}>
+        <span className="override-row-name" title={label}>{label}</span>
+        <span className="override-row-summary">{summary.join("・")}</span>
+        <Icon name="chevronRight" />
+      </button>;
+    })}
   </div>;
 }
 
-// インスタンスの上書きの行。参照元のテキスト（入れ子のインスタンスの中も含む）ごとに文言の行を並べ、
-// 続けて文言以外を上書きした要素ごとに、上書きした属性の名前と戻すボタンの行を並べる。
-export function InstanceOverrides({ node, overrides, components = [], onSetOverride, onResetOverride }: InstanceOverridesProps) {
-  const texts = overrideTexts(node, components);
-  const attributes = overriddenAttributes(node, components, overrides);
-  if (texts.length === 0 && attributes.length === 0) return <p className="property-help">参照元に上書きできるテキストがありません。</p>;
-  return <div className="override-rows">
-    {texts.map((item) => <OverrideRow key={item.key} item={item} override={overrides[item.key]}
-      onSet={(content) => onSetOverride(item.key, { content })} onReset={() => onResetOverride(item.key)} />)}
-    {attributes.map(({ key, label, names }) => <div key={`attributes-${key}`} className="override-row is-overridden">
-      <span className="override-row-name" title={label}>{label}</span>
-      <span className="override-row-value override-row-summary">{names.join("・")}</span>
-      <IconButton icon="reset" label={`${label}の上書きを元に戻す`} onClick={() => onResetOverride(key)} />
-    </div>)}
-  </div>;
+/** 上書きの画面で扱う要素。key・名前・定義の要素・入れ子のインスタンスから受けた値。 */
+export function overrideTargetOf(node: DocumentNode, components: readonly ComponentDefinition[], key: string): OverrideTarget | undefined {
+  return overrideTargets(node, components).find((target) => target.key === key);
 }
 
 export interface VisibilityTarget { key: string; label: string; base: boolean; visible: boolean; overridden: boolean }

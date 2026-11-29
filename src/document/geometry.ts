@@ -1,4 +1,5 @@
 import { maskGroups } from "@/document/masks.ts";
+import { OVERRIDE_PATH_SEPARATOR } from "@/document/overridePath.ts";
 import { composeTransform, cornersAabb, IDENTITY_TRANSFORM, nodeTransform, type Transform, transformedCorners } from "@/document/transform.ts";
 import type { Document, DocumentNode, Geometry } from "@/document/types.ts";
 
@@ -80,4 +81,31 @@ export function walkVisibleNodes(document: Document, visit: (entry: VisibleNode)
     }
   }
   walk(document.children, IDENTITY_TRANSFORM, undefined);
+}
+
+/**
+ * 解決済み（インスタンスと自動レイアウトを解決した）文書で、インスタンスの中の要素の文書基準の範囲。
+ * `childKey` は定義の要素の ID で、入れ子のインスタンスの中は「入れ子のインスタンスID/子のID」と書く。見つからなければ null。
+ */
+export function instanceChildGeometry(resolved: Document, instanceId: string, childKey: string): Geometry | null {
+  const path = childKey.split(OVERRIDE_PATH_SEPARATOR);
+  function search(nodes: DocumentNode[], parent: Transform, index: number): Geometry | null {
+    for (const node of nodes) {
+      const world = composeTransform(parent, nodeTransform(node));
+      if (node.id === path[index]) {
+        if (index === path.length - 1) { const { x, y, width, height } = cornersAabb(transformedCorners(world, node.width, node.height)); return { x, y, width, height }; }
+        if (node.type === "frame") { const found = search(node.children, world, index + 1); if (found) return found; }
+        continue;
+      }
+      if (node.type === "frame") { const found = search(node.children, world, index); if (found) return found; }
+    }
+    return null;
+  }
+  let found: Geometry | null = null;
+  walkLocatedNodes(resolved, ({ node, world }) => {
+    if (node.id !== instanceId) return;
+    found = node.type === "frame" ? search(node.children, world, 0) : null;
+    return "stop";
+  });
+  return found;
 }
