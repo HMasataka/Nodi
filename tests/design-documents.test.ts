@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -236,4 +236,32 @@ test("インスタンスと共通余白を解決した全画面で子要素が�
     }
   }
   document.children.forEach(visit);
+});
+
+test("メモはアートボードの外に置いて選び、作成ツール・レイヤー・プロパティがメモに対応する", async () => {
+  const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
+  const screen = document.children.find((child) => child.id === "screen_note");
+  if (screen?.type !== "frame") assert.fail("screen_note がありません");
+  const artboard = screen.children.find(({ name }) => name === "Canvas / Selected work")!;
+  const note = screen.children.find(({ name }) => name === "Canvas / Note")!;
+  const outline = screen.children.find(({ name }) => name === "Selection outline")!;
+  const overlaps = (a: DocumentNode, b: DocumentNode) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  assert.ok(!overlaps(note, artboard), "メモがアートボードに重なっています");
+  assert.deepEqual([outline.x, outline.y, outline.width, outline.height], [note.x, note.y, note.width, note.height]);
+  const tools = screen.children.find(({ name }) => name === "Canvas overlay / Tools")!;
+  assert.ok(!overlaps(note, tools), "メモが作成ツールに重なっています");
+  const names: string[] = [];
+  const contents: string[] = [];
+  const visit = (node: DocumentNode) => {
+    names.push(node.name);
+    if (node.type === "text") contents.push(node.content);
+    if (node.type === "frame") node.children.forEach(visit);
+  };
+  visit(screen);
+  assert.ok(names.includes("Control / Icon button / note"), "作成ツールにメモがありません");
+  assert.ok(names.includes("Navigation / Layer row / Selected"), "レイヤーでメモを選んでいません");
+  assert.ok(contents.includes("PNG 書き出しに含める"), "書き出しの扱いを選べません");
+  const inspector = (await load()).components.find(({ id }) => id === "inspector_note");
+  if (inspector?.node.type !== "frame") assert.fail("inspector_note がありません");
+  assert.deepEqual(inspector.node.children.filter(({ name }) => name !== "Divider").map(({ name }) => name), ["Selection", "位置とサイズ", "メモ"]);
 });
