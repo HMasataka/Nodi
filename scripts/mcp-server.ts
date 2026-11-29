@@ -40,7 +40,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("rename_element", "ID で要素を改名", agentInputs.rename_element, true);
   tool("move_element", "ID で要素を移動", agentInputs.move_element, true);
   tool("set_text_content", "ID でテキスト本文を変更", agentInputs.set_text_content, true);
-  tool("set_element_geometry", "ID で要素の親基準 x・y・width・height を変更（px）", agentInputs.set_element_geometry, true);
+  tool("set_element_geometry", "ID で要素の親基準 x・y・width・height を変更（px）。hug の向きの大きさを変えるとその向きは fixed になる", agentInputs.set_element_geometry, true);
   tool("set_rotation", "ID で要素を中心基準で時計回りに回転（度）", agentInputs.set_rotation, true);
   tool("set_mask", "矩形・楕円をマスクに設定または解除", agentInputs.set_mask, true);
   tool("set_visible", "要素を表示するか隠すかを切り替える。隠した要素は描画・PNG 書き出し・自動レイアウトから外れ、レイヤー一覧には残る", agentInputs.set_visible, true);
@@ -50,6 +50,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_shape_style", "矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）", agentInputs.set_shape_style, true);
   tool("set_path", "パスの命令列と塗り規則を変更", agentInputs.set_path, true);
   tool("set_frame_style", "フレームの塗り・内側線・角丸と子要素のクリップを変更（色は直接HEXまたはパレット参照）", agentInputs.set_frame_style, true);
+  tool("set_size_constraint", "要素の幅か高さ（axis）のサイズモードを fixed（固定）・fill（親に合わせて伸縮）・hug（内容に合わせる）にし、min・max を指定する（null で外す）。テキストは幅 hug で1行の長さ、幅 fixed・高さ hug で折り返した高さになり、自動レイアウトのフレームは hug で子・余白・間隔から大きさが決まる。hug・fill から fixed にすると解決後の大きさを保つ", agentInputs.set_size_constraint, true);
   tool("set_frame_layout", "フレームの余白・間隔を直接値または共通値IDで指定。参照の解除はnull", agentInputs.set_frame_layout, true);
   tool("add_spacing_token", "文書に名前付きの共通余白値（px）を追加", agentInputs.add_spacing_token, true);
   tool("rename_spacing_token", "共通余白値の表示名を変更", agentInputs.rename_spacing_token, true);

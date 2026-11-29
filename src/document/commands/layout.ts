@@ -46,7 +46,11 @@ export function setFrameLayout(document: Document, id: string, patch: FrameLayou
   });
 }
 
-export function setNodeSizeConstraint(document: Document, id: string, axis: SizeAxis, patch: SizeConstraintPatch): Result.Result<Document, Error> {
+/**
+ * 幅か高さのサイズモードと最小・最大を変える。`shown` は利用者が見ていた解決後の大きさで、
+ * 内容に合わせる・伸縮から固定へ切り替えるときは、見た目が跳ねないようその大きさを格納値にする。
+ */
+export function setNodeSizeConstraint(document: Document, id: string, axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
   if (axis !== "width" && axis !== "height") return Result.fail(new Error("サイズの軸が不正です"));
@@ -66,6 +70,8 @@ export function setNodeSizeConstraint(document: Document, id: string, axis: Size
   return updateNode(document, id, (current) => {
     const currentConstraint = current[key];
     const unchanged = currentConstraint.mode === next.mode && currentConstraint.min === next.min && currentConstraint.max === next.max;
-    return unchanged ? current : { ...current, [key]: next };
+    if (unchanged) return current;
+    const keepSize = shown !== undefined && currentConstraint.mode !== "fixed" && next.mode === "fixed" && shown[axis] > 0;
+    return { ...current, [key]: next, ...(keepSize ? { [axis]: shown[axis] } : {}) };
   });
 }

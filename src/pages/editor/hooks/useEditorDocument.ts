@@ -6,6 +6,7 @@ import { createDocumentSession } from "@/agent/sessionBridge.ts";
 import type { Document } from "@/document/types";
 import { documentFiles } from "@/ipc/documentFiles";
 import { documentWatch } from "@/ipc/documentWatch";
+import { measureNode } from "@/rendering/measure.ts";
 import { recoveryFiles } from "@/ipc/recoveryFiles";
 import type { RecoveryStatus } from "@/pages/editor/types";
 import { useMcpBridge } from "@/pages/editor/hooks/useMcpBridge";
@@ -189,6 +190,7 @@ export function useEditorDocument() {
     apply: recordDocument,
     canEdit: ensureEditable,
     focus: (id) => focusElementRef.current(id),
+    measure: measureNode,
   });
   useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"));
 

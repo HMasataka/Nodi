@@ -44,15 +44,30 @@ export function moveNode(document: Document, id: string, x: number, y: number): 
   return updateNode(document, id, (node) => node.x === x && node.y === y ? node : { ...node, x, y });
 }
 
+/**
+ * 要素の位置と大きさを変える。`shown` は利用者が見ていた位置と大きさ（内容に合わせた解決後の値）で、省略時は格納値。
+ * `shown` から変えなかった向きは格納値を保ち、変えた向きが内容に合わせる（`hug`）なら固定に切り替える（変更を黙って捨てない）。
+ */
 export function setNodeGeometry(
   document: Document,
   id: string,
   geometry: Geometry,
+  shown?: Geometry,
 ): Result.Result<Document, Error> {
   const validated = validateGeometry(geometry);
   if (Result.isFailure(validated)) return validated;
-  return updateNode(document, id, (node) => node.x === geometry.x && node.y === geometry.y && node.width === geometry.width && node.height === geometry.height
-    ? node : { ...node, ...geometry });
+  return updateNode(document, id, (node) => {
+    const base = shown ?? node;
+    const widthChanged = geometry.width !== base.width;
+    const heightChanged = geometry.height !== base.height;
+    const width = widthChanged ? geometry.width : node.width;
+    const height = heightChanged ? geometry.height : node.height;
+    const widthConstraint = widthChanged && node.widthConstraint.mode === "hug" ? { ...node.widthConstraint, mode: "fixed" as const } : node.widthConstraint;
+    const heightConstraint = heightChanged && node.heightConstraint.mode === "hug" ? { ...node.heightConstraint, mode: "fixed" as const } : node.heightConstraint;
+    if (node.x === geometry.x && node.y === geometry.y && node.width === width && node.height === height
+      && widthConstraint === node.widthConstraint && heightConstraint === node.heightConstraint) return node;
+    return { ...node, x: geometry.x, y: geometry.y, width, height, widthConstraint, heightConstraint };
+  });
 }
 
 export function setRotation(document: Document, id: string, rotation: number): Result.Result<Document, Error> {

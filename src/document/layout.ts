@@ -19,18 +19,75 @@ function clampSize(value: number, min: number | undefined, max: number | undefin
   return value;
 }
 
-function naturalWidth(child: DocumentNode, measure?: LayoutMeasure): number {
-  const constraint = child.widthConstraint;
-  if (constraint.mode === "fill") return 0;
-  if (constraint.mode === "hug") return measure ? measure(child).width : child.width;
+type Axis = "width" | "height";
+
+function constraintOf(node: DocumentNode, axis: Axis) {
+  return axis === "width" ? node.widthConstraint : node.heightConstraint;
+}
+
+/** 自動レイアウトのフレームで、その向きの大きさを内容（子）から決めるか。 */
+function hugsContent(frame: FrameNode, axis: Axis): boolean {
+  return frame.layoutMode !== "none" && constraintOf(frame, axis).mode === "hug";
+}
+
+/**
+ * 親の中での子のサイズモード。親がその向きを内容に合わせるときは、伸ばす先がないので「伸縮」の子を固定として扱う。
+ */
+function modeIn(child: DocumentNode, axis: Axis, parent: FrameNode) {
+  const mode = constraintOf(child, axis).mode;
+  return mode === "fill" && hugsContent(parent, axis) ? "fixed" : mode;
+}
+
+function clampTo(child: DocumentNode, axis: Axis, value: number): number {
+  const { min, max } = constraintOf(child, axis);
+  return clampSize(value, min, max);
+}
+
+/** 内容に合わせたときの幅。テキストは1行に並べた幅、自動レイアウトのフレームは子・余白・間隔から決める。ほかは格納サイズ。 */
+function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
+  if (node.type === "text") return measure ? measure(node).width : node.width;
+  if (node.type !== "frame" || node.layoutMode === "none") return node.width;
+  const children = node.children.filter((child) => child.visible);
+  const widths = children.map((child) => clampTo(child, "width", naturalWidth(child, node, measure)));
+  const gaps = node.gap * Math.max(0, children.length - 1);
+  const inner = node.layoutMode === "horizontal" ? widths.reduce((sum, size) => sum + size, 0) + gaps : Math.max(0, ...widths);
+  return inner + node.padding * 2;
+}
+
+/** 幅を `width` にしたとき、内容に合わせた高さ。テキストはその幅で折り返した高さ。 */
+function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasure): number {
+  if (node.type === "text") return measure ? measure(node, width).height : node.height;
+  if (node.type !== "frame" || node.layoutMode === "none") return node.height;
+  const sized = { ...node, width, children: node.children.filter((child) => child.visible) };
+  const widths = childWidths(sized, measure);
+  const heights = sized.children.map((child, index) => clampTo(child, "height", naturalHeight(child, widths[index], sized, measure)));
+  const gaps = node.gap * Math.max(0, heights.length - 1);
+  const inner = node.layoutMode === "vertical" ? heights.reduce((sum, size) => sum + size, 0) + gaps : Math.max(0, ...heights);
+  return inner + node.padding * 2;
+}
+
+function naturalWidth(child: DocumentNode, parent: FrameNode, measure?: LayoutMeasure): number {
+  const mode = modeIn(child, "width", parent);
+  if (mode === "fill") return 0;
+  if (mode === "hug") return contentWidth(child, measure);
   return child.width;
 }
 
-function naturalHeight(child: DocumentNode, width: number, measure?: LayoutMeasure): number {
-  const constraint = child.heightConstraint;
-  if (constraint.mode === "fill") return 0;
-  if (constraint.mode === "hug") return measure ? measure(child, width).height : child.height;
+function naturalHeight(child: DocumentNode, width: number, parent: FrameNode, measure?: LayoutMeasure): number {
+  const mode = modeIn(child, "height", parent);
+  if (mode === "fill") return 0;
+  if (mode === "hug") return contentHeight(child, width, measure);
   return child.height;
+}
+
+/** 自由配置（自動レイアウトの外）の要素の大きさ。内容に合わせる向きだけ測り直し、位置は保つ。 */
+function sizeFreely(node: DocumentNode, measure?: LayoutMeasure): DocumentNode {
+  const hugWidth = node.widthConstraint.mode === "hug";
+  const hugHeight = node.heightConstraint.mode === "hug";
+  if (!hugWidth && !hugHeight) return node;
+  const width = hugWidth ? clampTo(node, "width", contentWidth(node, measure)) : node.width;
+  const height = hugHeight ? clampTo(node, "height", contentHeight(node, width, measure)) : node.height;
+  return width === node.width && height === node.height ? node : { ...node, width, height };
 }
 
 /**
@@ -39,10 +96,25 @@ function naturalHeight(child: DocumentNode, width: number, measure?: LayoutMeasu
  * 子がフレームの場合は解決後のサイズで再帰的に子を解決する。
  */
 function resolveFrameChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
-  // 隠した子は並びの計算から外し、位置とサイズを保ったまま元の順に戻す。
+  // 隠した子は並びの計算から外し、位置を保ったまま元の順に戻す。
   const placed = resolveVisibleChildren({ ...frame, children: frame.children.filter((child) => child.visible) }, measure);
   let index = 0;
-  return frame.children.map((child) => child.visible ? placed[index++] : resolveNode(child, measure));
+  return frame.children.map((child) => child.visible ? placed[index++] : resolveFree(child, measure));
+}
+
+// 1. 幅を解決する。主軸（横並び）の fill は残りを分け、交差軸（縦並び）の fill は内寸まで伸ばす。
+function childWidths(frame: FrameNode, measure?: LayoutMeasure): number[] {
+  const horizontal = frame.layoutMode === "horizontal";
+  const inner = Math.max(0, frame.width - frame.padding * 2);
+  const children = frame.children;
+  const naturals = children.map((child) => naturalWidth(child, frame, measure));
+  const fills = children.map((child) => modeIn(child, "width", frame) === "fill");
+  if (!horizontal) return children.map((child, index) => clampTo(child, "width", fills[index] ? inner : naturals[index]));
+  const gapSum = frame.gap * Math.max(0, children.length - 1);
+  const extra = Math.max(0, inner - naturals.reduce((sum, size) => sum + size, 0) - gapSum);
+  const fillCount = fills.filter(Boolean).length;
+  const fillWidth = fillCount > 0 ? extra / fillCount : 0;
+  return children.map((child, index) => clampTo(child, "width", fills[index] ? fillWidth : naturals[index]));
 }
 
 function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
@@ -54,34 +126,19 @@ function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): Docu
   const children = frame.children;
   const count = children.length;
   if (count === 0) return [];
-
-  // 1. 幅を解決する。主軸（横並び）の fill は残りを分け、交差軸（縦並び）の fill は内寸まで伸ばす。
-  const naturalWidths = children.map((child) => naturalWidth(child, measure));
   const gapSum = frame.gap * Math.max(0, count - 1);
-  const widths = horizontal
-    ? (() => {
-      const extra = Math.max(0, innerMain - naturalWidths.reduce((sum, size) => sum + size, 0) - gapSum);
-      const fillCount = children.filter((child) => child.widthConstraint.mode === "fill").length;
-      const fillWidth = fillCount > 0 ? extra / fillCount : 0;
-      return children.map((child, index) => clampSize(child.widthConstraint.mode === "fill" ? fillWidth : naturalWidths[index], child.widthConstraint.min, child.widthConstraint.max));
-    })()
-    : children.map((child, index) => {
-      const constraint = child.widthConstraint;
-      return clampSize(constraint.mode === "fill" ? innerCross : naturalWidths[index], constraint.min, constraint.max);
-    });
+  const widths = childWidths(frame, measure);
 
   // 2. 高さを解決する。hug は解決後の幅で折り返した内容の高さを使う。
-  const naturalHeights = children.map((child, index) => naturalHeight(child, widths[index], measure));
+  const naturalHeights = children.map((child, index) => naturalHeight(child, widths[index], frame, measure));
+  const fills = children.map((child) => modeIn(child, "height", frame) === "fill");
   const heights = horizontal
-    ? children.map((child, index) => {
-      const constraint = child.heightConstraint;
-      return clampSize(constraint.mode === "fill" ? innerCross : naturalHeights[index], constraint.min, constraint.max);
-    })
+    ? children.map((child, index) => clampTo(child, "height", fills[index] ? innerCross : naturalHeights[index]))
     : (() => {
       const extra = Math.max(0, innerMain - naturalHeights.reduce((sum, size) => sum + size, 0) - gapSum);
-      const fillCount = children.filter((child) => child.heightConstraint.mode === "fill").length;
+      const fillCount = fills.filter(Boolean).length;
       const fillHeight = fillCount > 0 ? extra / fillCount : 0;
-      return children.map((child, index) => clampSize(child.heightConstraint.mode === "fill" ? fillHeight : naturalHeights[index], child.heightConstraint.min, child.heightConstraint.max));
+      return children.map((child, index) => clampTo(child, "height", fills[index] ? fillHeight : naturalHeights[index]));
     })();
 
   // 3. 主軸の位置を決める（justifyContent）。fill が余白を吸収するため、残りは固定・内容追従のみに生じる。
@@ -106,21 +163,33 @@ function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): Docu
   });
 }
 
+/** 大きさが決まった要素の中（フレームの子）を解決する。 */
 function resolveNode(node: DocumentNode, measure?: LayoutMeasure): DocumentNode {
   if (node.type !== "frame") return node;
   if (node.layoutMode === "none") {
-    const children = node.children.map((child) => resolveNode(child, measure));
-    return children === node.children ? node : { ...node, children };
+    let changed = false;
+    const children = node.children.map((child) => {
+      const next = resolveFree(child, measure);
+      if (next !== child) changed = true;
+      return next;
+    });
+    return changed ? { ...node, children } : node;
   }
   return { ...node, children: resolveFrameChildren(node, measure) };
+}
+
+/** 自由配置の要素を、内容に合わせる向きの大きさを決めてから中まで解決する。 */
+function resolveFree(node: DocumentNode, measure?: LayoutMeasure): DocumentNode {
+  return resolveNode(sizeFreely(node, measure), measure);
 }
 
 /**
  * 文書全体の自動レイアウトを解決した文書を返す。入力の文書は変更しない。
  * `layoutMode: "none"` のフレームは子の座標を維持しつつ、内部の自動レイアウトは再帰的に解決する。
+ * 自動レイアウトの外の要素も、幅・高さを `hug` にした向きは内容に合わせて測り直す（位置は保つ）。
  */
 export function resolveDocumentLayout(document: Document, options: LayoutResolveOptions = {}): Document {
   const measure = options.measure;
   const concrete = resolveDocumentSpacing(document);
-  return { ...concrete, children: concrete.children.map((child) => resolveNode(child, measure)) };
+  return { ...concrete, children: concrete.children.map((child) => resolveFree(child, measure)) };
 }

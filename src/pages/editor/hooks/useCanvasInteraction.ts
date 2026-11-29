@@ -207,7 +207,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const geometry = snapped.geometry;
     const current = findNode(designRef.current, active.id);
     if (current && current.x === geometry.x && current.y === geometry.y && current.width === geometry.width && current.height === geometry.height) return;
-    const moved = setNodeGeometry(active.original, active.id, geometry);
+    // つまみを掴んだときの大きさ（内容に合わせた解決後の値）を基準に、変えた向きだけを反映する。
+    const moved = setNodeGeometry(active.original, active.id, geometry, { x: active.x, y: active.y, width: active.width, height: active.height });
     if (Result.isFailure(moved)) { setError(moved.error.message); return; }
     previewDocument(moved.value);
   }
@@ -218,8 +219,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     drag.current = null;
     setGuides([]);
     if (active.mode === "group") { finishPreview(designRef.current !== active.original); return; }
-    const final = findNode(designRef.current, active.id);
-    finishPreview(!!final && (final.x !== active.x || final.y !== active.y || final.width !== active.width || final.height !== active.height));
+    // 掴んだときの大きさは解決後の値で格納値と違うことがあるため、文書が変わったかで判断する。
+    finishPreview(designRef.current !== active.original);
   }
 
   function stepHistory(direction: "undo" | "redo") {

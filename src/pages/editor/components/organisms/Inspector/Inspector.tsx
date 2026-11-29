@@ -33,7 +33,10 @@ interface InspectorProps {
   selectedCount?: number;
   spacingTokens?: SpacingToken[];
   onRename(name: string): void;
-  onGeometry(geometry: Geometry): void;
+  /** `shown` は欄に出していた位置と大きさ。内容に合わせる向きは解決後の大きさを出す。 */
+  onGeometry(geometry: Geometry, shown: Geometry): void;
+  /** 選択要素の解決後の大きさ（内容に合わせた幅・高さ）。 */
+  shownSize?: { width: number; height: number };
   onRotation(rotation: number): void;
   onOpacity(opacity: number): void;
   onShadow(shadow: Shadow | null): void;
@@ -45,7 +48,7 @@ interface InspectorProps {
   onShapeStyle(style: Partial<RectangleStyle>): void;
   onFrameStyle(style: Partial<FrameStyle>): void;
   onFrameLayout(patch: FrameLayoutPatch): void;
-  onSizeConstraint(axis: SizeAxis, patch: SizeConstraintPatch): void;
+  onSizeConstraint(axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }): void;
   onImageStyle(style: Partial<ImageStyle>): void;
   onPath(patch: { commands?: VectorPathCommand[]; fillRule?: PathFillRule }): void;
   onDuplicate(): void;
@@ -209,6 +212,11 @@ export function Inspector(props: InspectorProps) {
     </aside>;
   }
   const node = selected;
+  // 内容に合わせる向きは、格納値ではなく解決後の大きさを出す。
+  const { shownSize } = props;
+  const shown: Geometry = { x: node.x, y: node.y,
+    width: node.widthConstraint.mode === "hug" && shownSize ? shownSize.width : node.width,
+    height: node.heightConstraint.mode === "hug" && shownSize ? shownSize.height : node.height };
   const added = nextEffect({ shadow: node.shadow, blur: node.blur });
   return (
     <aside className="sidebar inspector" aria-label="プロパティ">
@@ -233,9 +241,9 @@ export function Inspector(props: InspectorProps) {
         {selectedCount > 1 && <SelectionTools selectedCount={selectedCount} onAlign={props.onAlign} textIcon={props.textIcon}
           onAlignTextIcon={props.onAlignTextIcon} spacing={props.spacing} onDistribute={props.onDistribute} />}
         <Section id="geometry" title="位置とサイズ">
-          <GeometryEditor key={`${node.id}:${node.x}:${node.y}:${node.width}:${node.height}`} node={node} onChange={onGeometry} />
+          <GeometryEditor key={`${node.id}:${shown.x}:${shown.y}:${shown.width}:${shown.height}`} node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
           <SizeConstraintEditor key={`${node.id}:${JSON.stringify(node.widthConstraint)}:${JSON.stringify(node.heightConstraint)}`}
-            node={node} onChange={onSizeConstraint} />
+            node={node} onChange={(axis, patch) => onSizeConstraint(axis, patch, shownSize)} />
           <div className="field-pair">
             <Field className="is-wide-label" label="回転" type="number" step="any" value={String(node.rotation)}
               onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />
