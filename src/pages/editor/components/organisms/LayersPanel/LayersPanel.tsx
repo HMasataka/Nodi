@@ -1,4 +1,5 @@
 import type { DocumentNode } from "@/document/types";
+import { Icon } from "@/pages/editor/components/atoms/Icon";
 import type { LayerDirection } from "@/document/commands/index.ts";
 import { LayerIcon } from "@/pages/editor/components/atoms/LayerIcon";
 import { noteLabel } from "@/document/notes.ts";
@@ -14,9 +15,11 @@ interface LayersPanelProps {
   selectedIds?: string[];
   onSelect(id: string, additive?: boolean): void;
   onReorder(id: string, direction: LayerDirection): void;
+  /** 行の目のボタンで、その要素の表示を切り換える。 */
+  onToggleVisible?(id: string): void;
 }
 
-export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [selectedId] : [], onSelect, onReorder }: LayersPanelProps) {
+export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [selectedId] : [], onSelect, onReorder, onToggleVisible }: LayersPanelProps) {
   function renderLayer(node: DocumentNode, siblings: DocumentNode[], depth = 0): React.ReactNode {
     const index = siblings.findIndex((item) => item.id === node.id);
     // メモは本文の1行目を名前の代わりに出す。
@@ -24,7 +27,7 @@ export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [sel
     return (
       <div key={node.id}>
         <div className="layer-item">
-          <button type="button" className={`layer-row${selectedIds.includes(node.id) ? " is-selected" : ""}`}
+          <button type="button" className={`layer-row${selectedIds.includes(node.id) ? " is-selected" : ""}${node.visible ? "" : " is-hidden"}`}
             style={{ paddingLeft: layerIndent(depth) }} aria-pressed={selectedIds.includes(node.id)}
             onClick={(event) => onSelect(node.id, event.shiftKey)}>
             <LayerIcon type={node.type} />
@@ -32,6 +35,10 @@ export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [sel
             {node.type === "instance" && <span className="layer-badge">インスタンス</span>}
             {("isMask" in node && node.isMask) && <span className="layer-badge">マスク</span>}
           </button>
+          {/* 表示中の行は選んだときとホバーしたときだけ目を出し、隠した行は常に斜線の目を出す。 */}
+          {onToggleVisible && <button type="button" className={`layer-visibility${node.visible ? "" : " is-hidden"}${selectedIds.includes(node.id) ? " is-selected" : ""}`}
+            aria-label={node.visible ? `${label}を隠す` : `${label}を表示する`} title={node.visible ? "隠す" : "表示する"}
+            onClick={() => onToggleVisible(node.id)}><Icon name={node.visible ? "eye" : "eyeOff"} /></button>}
           <button type="button" className="layer-order" aria-label={`${label}を前へ`} title="前へ" disabled={index === siblings.length - 1} onClick={() => onReorder(node.id, "forward")}>↑</button>
           <button type="button" className="layer-order" aria-label={`${label}を後ろへ`} title="後ろへ" disabled={index === 0} onClick={() => onReorder(node.id, "backward")}>↓</button>
         </div>

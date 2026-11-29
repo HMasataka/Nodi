@@ -78,6 +78,8 @@
   /* 文字 */
   --text-secondary: var(--grey-700);
   --text-tertiary: var(--grey-500);
+  /* 隠した要素の名前とアイコン。 */
+  --text-hidden: var(--grey-400);
   --text-subtle: var(--grey-400);
   --text-hint: var(--grey-400);
   --text-code: var(--grey-700);
@@ -365,6 +367,36 @@ button {
 .layer-item:focus-within .layer-order { visibility: visible; }
 .layer-order:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
 .layer-order:disabled { opacity: .25; cursor: default; }
+/* 表示の切り換え。表示中の行は選んだとき・ホバーしたときだけ出し、隠した行は常に出す。 */
+.layer-visibility {
+  /* 行の地の中の右端に重ねる（並び替えの2つのボタンの左）。 */
+  position: absolute;
+  right: 44px;
+  visibility: hidden;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-4);
+  padding: 0;
+  background: transparent;
+  color: var(--text-label);
+  cursor: pointer;
+}
+.layer-visibility.is-selected { color: var(--accent-strong); }
+.layer-visibility.is-hidden { color: var(--text-secondary); }
+.layer-item:hover .layer-visibility,
+.layer-item:focus-within .layer-visibility,
+.layer-visibility.is-selected,
+.layer-visibility.is-hidden { visibility: visible; }
+.layer-visibility:hover { background: var(--surface); color: var(--ink); }
+/* 隠した行は名前とアイコンを薄くする。 */
+.layer-item .layer-row.is-hidden .layer-name,
+.layer-item .layer-row.is-hidden > .icon { color: var(--text-hidden); }
+.layer-item:has(.layer-visibility) .layer-row { padding-right: 36px; }
 .layer-row {
   display: flex;
   align-items: center;
@@ -853,6 +885,11 @@ button {
 .override-row.is-overridden .override-row-value { color: var(--ink); }
 .override-row-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .override-row .icon-button { width: 24px; height: 24px; }
+/* インスタンスの要素の表示。名前・（上書きしていれば）戻す・目の順に並べ、コンポーネントで隠したままの要素は名前を薄くする。 */
+.visibility-row { display: flex; align-items: center; gap: var(--space-4); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-4) 0 var(--space-8); background: var(--surface-muted); }
+.visibility-row-name { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
+.visibility-row.is-hidden-in-component .visibility-row-name { color: var(--text-hidden); }
+.visibility-row .icon-button { width: 24px; height: 24px; }
 
 .canvas-container {
   position: relative;
@@ -1059,6 +1096,8 @@ button {
 .resize-handle.is-top-right { top: 0; right: 0; cursor: nesw-resize; }
 .resize-handle.is-bottom-left { bottom: 0; left: 0; cursor: nesw-resize; }
 .resize-handle.is-bottom-right { right: 0; bottom: 0; cursor: nwse-resize; }
+/* 隠した要素の選択枠。不透明度 48% の紫の線だけを出し、札は濃いまま出す。 */
+.canvas-hidden-selection { position: absolute; outline: calc(1px / var(--canvas-zoom)) solid color-mix(in srgb, var(--accent) 48%, transparent); pointer-events: none; }
 /* 寸法の札は、選択枠の 8px 下の中央に、紫の地に白い文字で出す。 */
 .canvas-size-label {
   position: absolute;

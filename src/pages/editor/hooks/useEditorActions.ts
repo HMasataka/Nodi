@@ -16,7 +16,7 @@ import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
 import {
   addAnimation, addKeyframe, addPaletteColor, addSpacingToken, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch,
-  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, renameComponent, renamePaletteColor, renameSpacingToken, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setOpacity, setPaletteColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis,
+  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, renameComponent, renamePaletteColor, renameSpacingToken, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setOpacity, setPaletteColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility,
 } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
 
@@ -83,6 +83,17 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
 
   function resetOverride(instanceId: string, childId: string) {
     applyDocument(resetInstanceOverride(designRef.current, instanceId, childId));
+  }
+
+  function resetOverrideVisibility(instanceId: string, childId: string) {
+    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, ["visible"]));
+  }
+
+  // 表示の切り換え。複数を選んでいれば、1つでも表示中なら全部を隠し、全部が隠れていれば全部を表示する。
+  function toggleVisible(ids: string[]): boolean {
+    if (ids.length === 0) return false;
+    applyDocument(toggleVisibility(designRef.current, ids));
+    return true;
   }
 
   function detachSelectedInstance() {
@@ -190,7 +201,10 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       selectAll: () => setSelectedIds(selectAllIds(designRef.current, selectedIds)),
       clearSelection: (): boolean => { if (selectedIds.length === 0) return false; setSelectedIds([]); return true; },
       nudgeSelected,
+      toggleSelectedVisible: (): boolean => toggleVisible(selectedIds),
     },
+    // レイヤーの目のボタン。選択には関わらず、押した行の要素だけを切り換える。
+    toggleLayerVisible: (id: string) => { toggleVisible([id]); },
     spacingTokens: {
       onCreate: (name: string, value: number) => {
         const result = addSpacingToken(designRef.current, name, value);
@@ -239,6 +253,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onAlignTextIcon: () => applyDocument(alignTextIcon(designRef.current, selectedIds, countRenderedTextLines)),
       onDistribute: (axis: SpacingAxis, mode: "equal" | number) => applyDocument(distributeNodes(designRef.current, selectedIds, axis, mode)),
       onExportFrame: () => { void exportSelectedFrame(); },
+      onToggleVisible: () => { toggleVisible(selectedIds); },
       isExporting,
     },
     components: {
@@ -249,6 +264,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onRemove: removeDefinition,
       onSetOverride: setOverride,
       onResetOverride: resetOverride,
+      onResetOverrideVisibility: resetOverrideVisibility,
       onDetach: detachSelectedInstance,
     },
     timeline: {
