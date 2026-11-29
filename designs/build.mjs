@@ -107,6 +107,8 @@ const iconPaths = {
   chevronDown: [[0.28, 0.4], [0.5, 0.62], [0.72, 0.4]],
   component: [[0.5, 0.1], [0.9, 0.5], [0.5, 0.9], [0.1, 0.5], "close", null, [0.5, 0.3], [0.7, 0.5], [0.5, 0.7], [0.3, 0.5], "close"],
   alert: [...octagon, "close", null, [0.5, 0.3], [0.5, 0.56], null, [0.5, 0.68], [0.5, 0.72]],
+  note: [[0.18, 0.12], [0.62, 0.12], [0.82, 0.32], [0.82, 0.88], [0.18, 0.88], "close", null, [0.62, 0.12], [0.62, 0.32], [0.82, 0.32], null,
+    [0.32, 0.52], [0.68, 0.52], null, [0.32, 0.7], [0.56, 0.7]],
   import: [[0.5, 0.12], [0.5, 0.62], null, [0.3, 0.42], [0.5, 0.62], [0.7, 0.42], null, [0.15, 0.62], [0.15, 0.85], [0.85, 0.85], [0.85, 0.62]],
 };
 function icon(kind, tone = 6) {
@@ -177,11 +179,13 @@ const layerTree = [
   ["Cover", "rectangle", 2], ["Title", "text", 2], ["Meta", "text", 2],
   ["Project card", "frame", 1], ["About", "frame", 0], ["Contact", "frame", 0],
 ];
-const layerList = (width, count = layerTree.length) =>
-  column("Layers", width, layerTree.slice(0, count).map(([name, kind, depth, selected = false]) => layerRow(name, kind, depth, selected, width)));
+const layerList = (width, tree = layerTree) =>
+  column("Layers", width, tree.map(([name, kind, depth, selected = false]) => layerRow(name, kind, depth, selected, width)));
 
-const toolKinds = ["select", "frame", "rectangle", "ellipse", "pen", "text", "image"];
-define("tools", "Shell / Tools", () => row("Tools", 248, toolKinds.map((kind, index) => iconButton(kind, index === 0)), { gap: 4 }));
+// メモは作成ツールの末尾に置き、クリックした位置に置いてそのまま文字を入力する。
+const toolKinds = ["select", "frame", "rectangle", "ellipse", "pen", "text", "image", "note"];
+const toolsWidth = toolKinds.length * 32 + (toolKinds.length - 1) * 4;
+define("tools", "Shell / Tools", () => row("Tools", toolsWidth, toolKinds.map((kind, index) => iconButton(kind, index === 0)), { gap: 4 }));
 
 function animationRow(name, trigger) {
   const ref = define("animationRow", "Inspector / Animation row", () =>
@@ -278,6 +282,20 @@ const inspectorKinds = {
 const inspectorTitles = { frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形と楕円", path: "パス", instance: "インスタンス" };
 for (const [kind, build] of Object.entries(inspectorKinds)) define(`inspector_${kind}`, `Inspector / ${inspectorTitles[kind]}`, build);
 
+// メモはデザインの要素ではないので、見た目・効果・アニメーションの節を持たない。位置とサイズ、本文、書き出しの扱いだけを並べる。
+const noteContent = "カードの内側の余白は 24px。\nCover の比率は 4:3 を保つ。";
+const noteTitle = "カードの内側の余白は 24px。";
+function textArea(content, lines, width = 248) {
+  const ref = define(`textArea_${width}_${lines}`, "Control / Text area", () =>
+    column("Text area", width, [paragraph("Text", width - 16, lines, { tone: 8 })], { pad: 8, fill: 1, radius: 4 }));
+  return use(ref, { [slot(ref, 0)]: { content } });
+}
+define("inspector_note", "Inspector / メモ", () => column("Inspector", 248, [
+  inspectorHeading("メモ", noteTitle), divider(248),
+  fixed("位置とサイズ", [pair(field("X", "342"), field("Y", "644")), pair(field("W", "240"), field("H", "76"))]), divider(248),
+  fixed("メモ", [textArea(noteContent, 3), checkboxRow("PNG 書き出しに含める", false), caption("含めないメモは、編集中のキャンバスにだけ出す")]),
+], { gap: 12 }));
+
 function menuRow(label, tone = 7) {
   const ref = define(`menuRow_${tone}`, "Control / Menu row", () => row("Menu row", 184, [text("Item", 168, { tone })], { height: 28, pad: 8, radius: 6 }));
   return use(ref, { [slot(ref, 0)]: { content: label } });
@@ -300,6 +318,12 @@ define("artboard", "Canvas / Selected work", () => frame("Desktop / Selected wor
   at(use("projectCard", { [slot("projectCard", 1)]: { content: "Everyday forms" } }), 364, 104),
 ], { fill: 0 }));
 
+// メモはデザインの外に置く書き込みなので、淡い紫の地にしてアートボードの中身と区別する。幅は固定し、高さは本文に合わせる。
+function note(content, lines, width = 240) {
+  const ref = define(`note_${width}_${lines}`, "Canvas / Note", () => column("Note", width, [paragraph("Text", width - 24, lines)], { pad: 12, fill: 2, radius: 8 }));
+  return use(ref, { [slot(ref, 0)]: { content } });
+}
+
 // キャンバスの上の表示は、線を濃いグレーの1px、つまみを白地の8px角、寸法を濃い地の札にそろえる。
 const selectionHandle = (centerX, centerY) => at(rect("Handle", 8, 8, { fill: 0, stroke: 8 }), centerX - 4, centerY - 4);
 function sizeChip(label) {
@@ -308,24 +332,30 @@ function sizeChip(label) {
   return use(ref, { [slot(ref, 0)]: { content: label } });
 }
 const selectedCard = { x: 32, y: 104, width: 300, height: 308 };
-function canvasArea(x, y) {
-  const left = x + selectedCard.x;
-  const top = y + selectedCard.y;
-  const handle = selectionHandle;
-  const right = left + selectedCard.width;
-  const bottom = top + selectedCard.height;
-  const sizeLabel = sizeChip("300 × 308");
+function selection({ x: left, y: top, width, height }) {
+  const right = left + width;
+  const bottom = top + height;
   return [
-    at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24),
-    at(use("artboard"), x, y),
-    at(rect("Selection outline", selectedCard.width, selectedCard.height, { fill: null, stroke: 8 }), left, top),
-    handle(left, top), handle(right, top), handle(left, bottom), handle(right, bottom),
-    at(sizeLabel, left + (selectedCard.width - 72) / 2, bottom + 8),
+    at(rect("Selection outline", width, height, { fill: null, stroke: 8 }), left, top),
+    selectionHandle(left, top), selectionHandle(right, top), selectionHandle(left, bottom), selectionHandle(right, bottom),
+    at(sizeChip(`${width} × ${height}`), left + (width - 72) / 2, bottom + 8),
   ];
+}
+// メモを置いた画面では、カードの下、アートボードの外にメモを置いて選ぶ。
+function canvasArea(x, y, { withNote = false } = {}) {
+  const children = [at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24), at(use("artboard"), x, y)];
+  if (!withNote) return [...children, ...selection({ ...selectedCard, x: x + selectedCard.x, y: y + selectedCard.y })];
+  const memo = at(note(noteContent, 3), x + selectedCard.x, y + 460 + 24);
+  return [...children, memo, ...selection(memo)];
 }
 
 define("layersPanel", "Shell / Layers panel", () => column("Layers panel", 240, [
   segmented(["レイヤー", "アセット"], 0, 224), layerList(224),
+], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
+// メモはフレームの外に置くので、レイヤーでは最上位に本文の1行目を名前にして並べる。
+const noteLayerTree = [[noteTitle, "note", 0, true], ...layerTree.map(([name, kind, depth]) => [name, kind, depth])];
+define("layersPanel_note", "Shell / Layers panel", () => column("Layers panel", 240, [
+  segmented(["レイヤー", "アセット"], 0, 224), layerList(224, noteLayerTree),
 ], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
 
 // アセットは文書全体で共有する定義（コンポーネント、色、余白）。各節の見出しに件数と追加の操作を置き、行ごとの操作は「⋯」メニューにまとめる。
@@ -377,6 +407,7 @@ define("colorMenu", "Assets / Color menu", () => column("Color menu", 200, [
 ], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
 
 define("inspectorPanel", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame")], { pad: 16, fill: 0, border: ["left"] }));
+define("inspectorPanel_note", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, border: ["left"] }));
 
 const floating = { pad: 4, gap: 4, fill: 0, stroke: 2, radius: 12 };
 // 未保存の印は、名前を読まなくても保存状態が分かるようファイル名の直後に置く。
@@ -452,7 +483,7 @@ define("artboardNarrow", "Canvas / Selected work at 390", () => column("Desktop 
 ], { pad: 24, gap: 24, fill: 0 }));
 for (const timelineOpen of [false, true]) {
   define(`floatingTools_${timelineOpen}`, "Canvas overlay / Tools", () =>
-    row("Tools", 297, [use("tools"), divider(1, 20), iconButton("timeline", timelineOpen)], floating));
+    row("Tools", toolsWidth + 49, [use("tools"), divider(1, 20), iconButton("timeline", timelineOpen)], floating));
 }
 
 const timelineSize = { width: 920, height: 228 };
@@ -518,7 +549,7 @@ define("timeline_scroll", "Timeline / Scroll", () => timelineFor("スクロー�
 const overlayInset = 12;
 // パネルの中に開くと下の節を隠すため、パネルの右隣に行の上端をそろえて開く。縦はパネル余白8 + タブ32 + 間隔8 + 見出し32。
 const componentMenuAnchor = { x: 240 + 4, y: 8 + 32 + 8 + 32 };
-function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false }) {
+function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false }) {
   const canvasLeft = panelsOpen ? 240 : 0;
   const canvasRight = panelsOpen ? 1160 : 1440;
   const centerOf = (width) => canvasLeft + (canvasRight - canvasLeft - width) / 2;
@@ -536,14 +567,18 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
     at(actionChip, canvasRight - overlayInset - actionChip.width, overlayInset),
     at(previewBar, centerOf(previewBar.width), overlayInset),
   ] : [
-    ...canvasArea(centerOf(780), (canvasBottom - 460) / 2),
+    // メモを置いた画面では、アートボードの下にメモの場所を空けるため、アートボードを上に寄せる。
+    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote }),
     at(fileChip, canvasLeft + overlayInset, overlayInset),
     at(actionChip, canvasRight - overlayInset - actionChip.width, overlayInset),
     at(tools, centerOf(tools.width), canvasBottom - overlayInset - tools.height),
   ];
   if (timelineOpen) children.push(at(use("timeline"), canvasLeft, canvasBottom));
   if (fileMenuOpen) children.push(at(use("fileMenu"), canvasLeft + overlayInset, overlayInset + fileChip.height + 8));
-  if (panelsOpen) children.push(at({ ...use(assetsOpen ? "assetsPanel" : "layersPanel"), height: 960 }, 0, 0), at({ ...use("inspectorPanel"), height: 960 }, 1160, 0));
+  if (panelsOpen) {
+    const left = assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : "layersPanel";
+    children.push(at({ ...use(left), height: 960 }, 0, 0), at({ ...use(withNote ? "inspectorPanel_note" : "inspectorPanel"), height: 960 }, 1160, 0));
+  }
   if (assetsOpen) children.push(at(use("componentMenu"), componentMenuAnchor.x, componentMenuAnchor.y));
   if (toast) {
     const node = use("toast");
@@ -566,8 +601,10 @@ const screens = [
   editor("screen_dialog", "A / 外部変更のダイアログを開いた状態", 5, { panelsOpen: true, unsaved: true, dialogRef: "dialog_external" }),
   editor("screen_toast", "A / エラーを表示した状態", 6, { panelsOpen: true, toast: true }),
   editor("screen_preview", "A / 幅を切り換えてプレビューした状態", 7, { panelsOpen: false, preview: true }),
+  editor("screen_note", "A / メモを置いた状態", 8, { panelsOpen: true, withNote: true }),
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
+  { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "アセットの色の ⋯ メニュー", node: use("colorMenu") }];
 const sheetHeight = 76 + Math.max(...sheetColumns.map(({ node }) => node.height)) + 40;
 let sheetX = 40;
@@ -745,7 +782,7 @@ const previousSheet = screens.at(-1);
 screens.push({ ...frame("Controls / 値を動かす入力", controlX + timelineSize.width + 40, controlHeight, controlChildren, { fill: 2 }),
   id: "sheet_controls", x: 80, y: previousSheet.y + previousSheet.height + 80 });
 
-for (const ref of ["layersPanel", "assetsPanel", "inspectorPanel"]) components.find((item) => item.id === ref).node.height = 960;
+for (const ref of ["layersPanel", "layersPanel_note", "assetsPanel", "inspectorPanel", "inspectorPanel_note"]) components.find((item) => item.id === ref).node.height = 960;
 
 // 主役の紫は、選択、再生位置、主となる操作に絞って載せる。それ以外は灰色のまま残す。
 const accentNames = new Set(["Selection outline", "Handle", "Playhead", "Playhead handle", "Keyframe", "Keyframe / Selected", "Unsaved", "Rail filled", "Anchor", "Anchor / Selected", "Stop / Selected", "Guide", "Distance", "Marquee"]);
@@ -756,7 +793,7 @@ function accent(node, name = node.name, tinted = false) {
   let childTinted = tinted;
   if (style) {
     // 選択中の行と押されたボタンは、地を淡い紫にし、中の文字と線を濃い紫にする。
-    const selectedRow = /Selected|Highlighted/.test(name) && /Layer row|Component row|Color row/.test(name);
+    const selectedRow = (/Selected|Highlighted/.test(name) && /Layer row|Component row|Color row/.test(name)) || name === "Canvas / Note";
     const activeButton = name.startsWith("Control / Icon button") && isRef(style.fill, "neutral_100");
     if (selectedRow || activeButton) {
       if (isRef(style.fill, "neutral_100")) style.fill = primary("050");
