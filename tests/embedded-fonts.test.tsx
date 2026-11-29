@@ -6,6 +6,7 @@ import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode
 import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fontChoices } from "../src/pages/editor/components/molecules/FontPicker/FontPicker.tsx";
 import { readFontFile } from "../src/document/fontFile.ts";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { resolvedTextFont } from "../src/document/textFonts.ts";
@@ -109,11 +110,12 @@ test("編集画面と PNG は埋め込んだフォントを登録した名前で
   assert.match((await renderFramePng(frame({ id: "screen" }), failing, { fonts }) as { error: Error }).error.message, /Inter/);
 });
 
-test("プロパティの書体の候補に、組み込みの書体のあとへ埋め込んだファミリ名を並べる", () => {
+test("プロパティの書体の候補に、組み込みの書体と埋め込んだファミリ名を分けて並べ、検索で絞る", () => {
   const markup = renderToStaticMarkup(<TextStyleEditor node={text({ style: { fontFamily: "Inter" } })} fontFamilies={["Inter", "Noto Sans JP"]} onChange={() => {}} />);
-  const options = [...markup.matchAll(/<option value="([^"]+)"/g)].map(([, value]) => value);
-  assert.deepEqual(options.slice(0, 6), ["default", "system", "serif", "monospace", "Inter", "Noto Sans JP"]);
-  assert.match(markup, /<option value="Inter" selected="">/);
+  assert.match(markup, /<span class="font-picker-value">Inter<\/span>/);
+  assert.deepEqual(fontChoices(["Inter", "Noto Sans JP"], ""), { builtin: ["default", "system", "serif", "monospace"], embedded: ["Inter", "Noto Sans JP"] });
+  assert.deepEqual(fontChoices(["Inter", "Noto Sans JP"], "noto"), { builtin: [], embedded: ["Noto Sans JP"] });
+  assert.deepEqual(fontChoices(["Inter"], "セリフ").builtin, ["serif"], "組み込みは表示名でも探せる");
 });
 
 test("MCP でフォントを埋め込み・一覧し・書体に使い・外す。get_state はフォントのデータを返さない", () => {

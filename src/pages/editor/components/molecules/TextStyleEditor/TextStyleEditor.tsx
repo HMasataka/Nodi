@@ -1,6 +1,7 @@
 import type { TextNode, TextStyle } from "@/document/types";
 
 import { Field } from "@/pages/editor/components/atoms/Field";
+import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { VariableBinding, type VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
@@ -39,7 +40,7 @@ export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, 
     onCommit={(raw) => onChange({ letterSpacing: parse(raw) })} />;
   return <div className="text-style-fields">
     <VariableBinding label="書体" type="font" variables={binding?.variables} boundId={binding?.refs?.font} onBind={bind("font")}>
-      <SelectField<FontFamily> className="is-wide-label" label="書体" value={style.fontFamily} options={fontFamilyOptions(fontFamilies)} onChange={(fontFamily) => onChange({ fontFamily })} />
+      <FontPickerField label="書体" value={style.fontFamily} families={fontFamilies} onChange={(fontFamily) => onChange({ fontFamily })} />
     </VariableBinding>
     {/* 変数を参照しているときは、変数の名前が切れないようサイズを1行に置き、太さと行高を組にする。 */}
     {binding?.refs?.fontSize !== undefined || binding?.refs?.font !== undefined ? <>

@@ -14,7 +14,7 @@ import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
-import { addAnimation, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, resetSlot, setAnimationTiming, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility } from "@/document/commands/index.ts";
+import { addAnimation, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, resetSlot, setAnimationTiming, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
@@ -92,6 +92,22 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
 
   function setDefinitionSlot(componentId: string, nodeId: string, slot: boolean) {
     applyDocument(setComponentSlot(designRef.current, componentId, nodeId, slot));
+  }
+
+  // 選んだ・ドロップしたフォントファイルを順に取り込み、1回の変更として残す（Undo 1回で戻る）。取り込めないファイルは理由を出して飛ばす。
+  async function importFonts(files: File[]) {
+    let current = designRef.current;
+    const errors: string[] = [];
+    for (const file of files) {
+      let bytes: Uint8Array;
+      try { bytes = new Uint8Array(await file.arrayBuffer()); }
+      catch { errors.push(`${file.name}: ファイルを読み取れません`); continue; }
+      const added = addFont(current, bytes);
+      if (Result.isFailure(added)) { errors.push(`${file.name}: ${added.error.message}`); continue; }
+      current = added.value.document;
+    }
+    if (current !== designRef.current) recordDocument(current);
+    setError(errors.length > 0 ? errors.join("\n") : null);
   }
 
   function resetOverrideKeys(instanceId: string, childId: string, keys: (keyof InstanceOverride)[]) {
@@ -253,6 +269,10 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onSetNumber: (id: string, value: number) => applyDocument(setNumberVariable(designRef.current, id, value)),
       onSetNumberTheme: (id: string, theme: string, value: number | null) => applyDocument(setNumberVariableTheme(designRef.current, id, theme, value)),
       onSetFont: (id: string, patch: { family?: string; weight?: number }) => applyDocument(setFontVariable(designRef.current, id, patch)),
+    },
+    fonts: {
+      onImport: (files: File[]) => { void importFonts(files); },
+      onRemove: (id: string) => applyDocument(removeFont(designRef.current, id)),
     },
     themes: {
       onCreate: () => {

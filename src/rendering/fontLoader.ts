@@ -41,3 +41,12 @@ export async function loadEmbeddedFonts(fonts: readonly EmbeddedFont[] | undefin
   const failure = results.find(Result.isFailure);
   return failure ?? Result.succeed();
 }
+
+/** 登録を試みて読み込めなかった埋め込みフォントの ID。`loadEmbeddedFonts` のあとに呼ぶ。 */
+export async function failedEmbeddedFontIds(fonts: readonly EmbeddedFont[] | undefined): Promise<string[]> {
+  const results = await Promise.all((fonts ?? []).map(async (font) => {
+    const pending = registered.get(font.id);
+    return pending && Result.isFailure(await pending) ? [font.id] : [];
+  }));
+  return results.flat();
+}

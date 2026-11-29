@@ -31,7 +31,7 @@ test("分割後のキャンバス・レイヤー・プロパティが同じ要�
     assert.match(textMarkup, /letter-spacing:-0.5px/);
     const textStyleMarkup = renderToStaticMarkup(createElement(TextStyleEditor, { node: text, onChange: noOp }));
     assert.match(textStyleMarkup, /書体/);
-    assert.match(textStyleMarkup, /value="system" selected=""/);
+    assert.match(textStyleMarkup, /<span class="font-picker-value">システム<\/span>/);
     assert.match(textStyleMarkup, /value="700" selected=""/);
     assert.match(textStyleMarkup, /value="1.75"/);
     assert.match(textStyleMarkup, /value="-0.5"/);
