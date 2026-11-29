@@ -13,7 +13,9 @@ function withInput<Input, Output>(
   return parsed.success ? action(parsed.data) : Result.fail(new Error(parsed.error.issues[0].message));
 }
 
-export function dispatchAgentRequest(api: AgentApi, method: string, args: unknown) {
+export type AgentResponse = { ok: true; data: unknown } | { ok: false; error: string };
+
+export function dispatchAgentRequest(api: AgentApi, method: string, args: unknown): AgentResponse {
   const result = (() => {
     switch (method) {
       case "get_state": return withInput(agentInputs.get_state, args, () => api.getState());
@@ -65,6 +67,7 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "set_image_filters": return withInput(agentInputs.set_image_filters, args, ({ id, filters }) => api.setImageFilters(id, filters));
       case "set_text_style": return withInput(agentInputs.set_text_style, args, ({ id, ...style }) => api.setTextStyle(id, style));
       case "set_text_marks": return withInput(agentInputs.set_text_marks, args, ({ id, marks }) => api.setTextMarks(id, marks));
+      case "batch": return withInput(agentInputs.batch, args, ({ operations }) => api.batch(operations, dispatchAgentRequest));
       case "delete_element": return withInput(agentInputs.delete_element, args, ({ id }) => api.delete(id));
       case "duplicate_element": return withInput(agentInputs.duplicate_element, args, ({ id }) => api.duplicate(id));
       case "list_components": return withInput(agentInputs.list_components, args, () => api.listComponents());
