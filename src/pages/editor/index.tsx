@@ -8,6 +8,7 @@ import type { DocumentNode } from "@/document/types.ts";
 import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
 import { Inspector } from "@/pages/editor/components/organisms/Inspector";
+import { instanceChildGeometry } from "@/document/geometry.ts";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { measureNode } from "@/rendering/measure.ts";
@@ -54,6 +55,8 @@ function EditorPage() {
   const [scrollProgress, setScrollProgress] = useState(0);
   // タイムラインで開いているアニメーション。プロパティのアニメーションの行からも切り換える。
   const [activeAnimationId, setActiveAnimationId] = useState<string | null>(null);
+  // 上書きの画面を開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
+  const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
   // プレビュー中か。選択がフレームでなくなったら（元に戻すなどで）プレビューを終える。
   const [previewing, setPreviewing] = useState(false);
   const closePreview = useCallback(() => setPreviewing(false), []);
@@ -75,6 +78,8 @@ function EditorPage() {
   }, [design.fonts, setError]);
   // fontsLoaded は読み込み後に測り直すための依存。
   const resolvedDesign = useMemo(() => resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), [design, fontsLoaded]);
+  const overrideKey = overrideTarget && selected?.type === "instance" && overrideTarget.instanceId === selected.id ? overrideTarget.key : null;
+  const overrideBounds = useMemo(() => overrideKey && selectedId ? instanceChildGeometry(resolvedDesign, selectedId, overrideKey) : null, [overrideKey, selectedId, resolvedDesign]);
   const resolvedSelected = selectedId ? findNode(resolvedDesign, selectedId) : undefined;
   const shownGeometry = resolvedSelected ? { x: resolvedSelected.x, y: resolvedSelected.y, width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
   const selectedParent = selectedId ? findParent(design, selectedId) : undefined;
@@ -159,7 +164,7 @@ function EditorPage() {
       </div>}
       <div className="editor-center">
         <div className="canvas-stage">
-          <Canvas design={applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress)} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
+          <Canvas design={applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress)} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
             drawTool={drawTool} drawing={drawing} pen={pen} selectedPathPoint={selectedPathPoint} selection={selection} guides={guides} camera={camera}
             onNodePointerDown={startDrag} onResizePointerDown={startResize} onNodePointerMove={continueDrag} onNodePointerUp={finishDrag}
             onNodeEnter={(id) => setHoveredId(id)}
@@ -209,6 +214,9 @@ function EditorPage() {
         onSetOverride={(childId, patch) => { if (selectedId) actions.components.onSetOverride(selectedId, childId, patch); }}
         onResetOverride={(childId) => { if (selectedId) actions.components.onResetOverride(selectedId, childId); }}
         onResetOverrideVisibility={(childId) => { if (selectedId) actions.components.onResetOverrideVisibility(selectedId, childId); }}
+        onResetOverrideKeys={(childId, keys) => { if (selectedId) actions.components.onResetOverrideKeys(selectedId, childId, keys); }}
+        overrideKey={overrideKey ?? undefined}
+        onOverrideKey={(key) => setOverrideTarget(key && selectedId ? { instanceId: selectedId, key } : null)}
         onDetach={() => actions.components.onDetach()} />}
     </div>
     {confirmation && <Dialog title={confirmation.title} path={confirmation.path}

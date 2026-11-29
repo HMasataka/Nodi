@@ -74,11 +74,11 @@ test("編集と MCP で新しい属性を上書きし、種類に合わない属
     { "tabs-root": { layoutMode: "horizontal", gap: 8 }, "tab-a": { opacity: 0.3, cornerRadii: corners(2) } });
 });
 
-test("プロパティの上書きに、文言以外の上書きを要素ごとの行で並べ、行ごとに戻せる", () => {
+test("プロパティの上書きに定義の要素を並べ、上書きしている属性の名前を添える。ルートは上書きを持つときだけ並べる", () => {
   const overrides = { "tabs-root": { layoutMode: "horizontal" as const, gap: 8 }, "tab-label": { content: "Top" } };
   assert.deepEqual(overriddenAttributes(tabs.node, [tabs], overrides), [{ key: "tabs-root", label: "画面", names: ["並べ方", "間隔"] }]);
-  const markup = renderToStaticMarkup(<InstanceOverrides node={tabs.node} components={[tabs]} overrides={overrides} onSetOverride={() => {}} onResetOverride={() => {}} />);
-  assert.match(markup, /value="Top"/);
-  assert.match(markup, /title="画面">画面<\/span><span class="override-row-value override-row-summary">並べ方・間隔<\/span>/);
-  assert.match(markup, /aria-label="画面の上書きを元に戻す"/);
+  const markup = renderToStaticMarkup(<InstanceOverrides node={tabs.node} components={[tabs]} overrides={overrides} onOpen={() => {}} />);
+  assert.match(markup, /title="画面">画面<\/span><span class="override-row-summary">並べ方・間隔<\/span>/);
+  assert.match(markup, /<span class="override-row-summary">文言<\/span>/);
+  assert.doesNotMatch(renderToStaticMarkup(<InstanceOverrides node={tabs.node} components={[tabs]} overrides={{}} onOpen={() => {}} />), /title="画面"/);
 });

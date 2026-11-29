@@ -548,8 +548,8 @@ export function createAgentApi(port: EditorPort) {
     setInstanceOverride(id: string, childId: string, patch: InstanceOverride) {
       return applyToElement(id, setInstanceOverride(port.getDocument(), id, childId, patch));
     },
-    resetInstanceOverride(id: string, childId: string) {
-      return applyToElement(id, resetInstanceOverride(port.getDocument(), id, childId));
+    resetInstanceOverride(id: string, childId: string, keys?: (keyof InstanceOverride)[]) {
+      return applyToElement(id, resetInstanceOverride(port.getDocument(), id, childId, keys));
     },
     setComponentSlot(componentId: string, nodeId: string, slot: boolean) {
       const result = setComponentSlot(port.getDocument(), componentId, nodeId, slot);

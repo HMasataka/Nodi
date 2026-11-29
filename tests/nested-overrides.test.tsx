@@ -72,7 +72,6 @@ test("上書きの行に入れ子のインスタンスの中のテキストも�
   assert.deepEqual(overrideTexts(card.node, [legend, card]).map(({ key, label, base }) => [key, label, base]),
     [["card-title", "見出し", "Card"], ["legend-use/legend-label", "Legend › ラベル", "内側"]]);
   const markup = renderToStaticMarkup(<InstanceOverrides node={card.node} components={[legend, card]}
-    overrides={{ "legend-use/legend-label": { content: "外側" } }} onSetOverride={() => {}} onResetOverride={() => {}} />);
-  assert.match(markup, />Legend › ラベル<\/label><input id="override-legend-use\/legend-label"[^>]*value="外側"/);
-  assert.match(markup, /class="override-row is-overridden"/);
+    overrides={{ "legend-use/legend-label": { content: "外側" } }} onOpen={() => {}} />);
+  assert.match(markup, /class="override-row is-overridden"><span class="override-row-name" title="Legend › ラベル">Legend › ラベル<\/span><span class="override-row-summary">文言<\/span>/);
 });

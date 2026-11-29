@@ -133,7 +133,8 @@ export const agentInputs = {
     lineHeight: z.number().finite().positive().optional(), letterSpacing: z.number().finite().optional(), textAlign: z.enum(["left", "center", "right"]).optional(),
     icon: z.string().min(1).optional() })
     .refine((value) => Object.keys(value).some((key) => key !== "id" && key !== "childId"), "変更する属性を指定してください"),
-  reset_instance_override: z.strictObject({ id, childId: id }),
+  reset_instance_override: z.strictObject({ id, childId: id, keys: z.array(z.enum(["content", "fill", "stroke", "color", "source", "width", "height", "visible", "opacity", "cornerRadii",
+    "layoutMode", "padding", "gap", "alignItems", "justifyContent", "fontSize", "fontWeight", "fontFamily", "lineHeight", "letterSpacing", "textAlign", "icon"])).min(1).optional() }),
   detach_instance: idInput,
   set_component_slot: z.strictObject({ componentId: id, nodeId: id, slot: z.boolean() }),
   fill_slot: z.strictObject({ id, slotId: id, nodeIds: z.array(id) }),
