@@ -292,8 +292,7 @@ const inspectorKinds = {
   instance: () => inspector("インスタンス", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
     fixed("コンポーネント", [linkRow("Project card", "arrowRight")]),
     fixed("上書き", [overrideRow("Title", "Everyday forms"), overrideRow("Meta", "Art direction / 2026")]),
-    fixed("要素の表示", [visibilityRow("Cover", "shown"), visibilityRow("Title", "shown"), visibilityRow("Meta", "hiddenByOverride"), visibilityRow("Badge", "hiddenInComponent"),
-      caption("薄い行は、コンポーネントで隠した要素")]),
+    fixed("要素の表示", [visibilityRow("Cover", "shown"), visibilityRow("Title", "shown"), visibilityRow("Meta", "hiddenByOverride"), visibilityRow("Badge", "hiddenInComponent")]),
   ], []),
 };
 function textInspector(name, box, size, weight) {
@@ -317,7 +316,7 @@ function textArea(content, lines, width = 248) {
 define("inspector_note", "Inspector / メモ", () => column("Inspector", 248, [
   inspectorHeading("メモ", noteTitle), divider(248),
   fixed("位置とサイズ", [pair(field("X", "342"), field("Y", "644")), pair(field("W", "240"), field("H", "76"))]), divider(248),
-  fixed("メモ", [textArea(noteContent, 3), checkboxRow("PNG 書き出しに含める", false), caption("含めないメモは、編集中のキャンバスにだけ出す")]),
+  fixed("メモ", [textArea(noteContent, 3), checkboxRow("PNG 書き出しに含める", false)]),
 ], { gap: 12 }));
 
 function menuRow(label, tone = 7) {
@@ -387,10 +386,28 @@ function hiddenSelection({ x: left, y: top, width, height }) {
     at(sizeChip("非表示"), left + (width - 72) / 2, top + height + 8),
   ];
 }
+// Dark のテーマで描いたアートボード。パレットの値がテーマで入れ替わる様子を、暗い灰色で示す。
+define("projectCardDark", "Content / Project card", () => column("Project card", 300, [
+  rect("Cover", 252, 176, { fill: 6 }), text("Quiet objects", 252, { size: 22, tone: 0, weight: 600 }), text("Art direction / 2026", 252, { tone: 3 }),
+].map(fill), { pad: 24, gap: 16, fill: 7 }));
+define("artboard_dark", "Canvas / Selected work", () => frame("Desktop / Selected work", 780, 460, [
+  at(text("Selected work", 600, { size: 30, tone: 0, weight: 600 }), 32, 24),
+  at(use("projectCardDark"), 32, 104),
+  at(use("projectCardDark", { [slot("projectCardDark", 1)]: { content: "Everyday forms" } }), 364, 104),
+], { fill: 8 }));
 // カードの中の Meta の位置と大きさ（余白24 + Cover 176 + 間隔16 + 見出し32 + 間隔16）。
 const hiddenMeta = { x: 24, y: 24 + 176 + 16 + 32 + 16, width: 252, height: 20 };
 // メモを置いた画面では、カードの下、アートボードの外にメモを置いて選ぶ。
-function canvasArea(x, y, { withNote = false, withHidden = false } = {}) {
+// テーマを指定したフレームは、キャンバスの名前の右にテーマ名の札を付ける。未指定のフレームには付けない。
+function themeTag(name) {
+  const ref = define("themeTag", "Canvas / Theme tag", () => row("Theme tag", 40, [text("Theme", 32, { size: 11, tone: 6, align: "center" })], { height: 20, pad: 4, justify: "center", fill: 0, stroke: 3, radius: 4 }));
+  return use(ref, { [slot(ref, 0)]: { content: name } });
+}
+function canvasArea(x, y, { withNote = false, withHidden = false, withTheme = false } = {}) {
+  if (withTheme) {
+    const label = text("Desktop / Selected work", 136, { size: 11, tone: 5 });
+    return [at(label, x, y - 24), at(themeTag("Dark"), x + label.width + 4, y - 24), at(use("artboard_dark"), x, y), ...selection({ x, y, width: 780, height: 460 })];
+  }
   const children = [at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24), at(use(withHidden ? "artboard_hidden" : "artboard"), x, y)];
   if (withHidden) return [...children, ...hiddenSelection({ ...hiddenMeta, x: x + selectedCard.x + hiddenMeta.x, y: y + selectedCard.y + hiddenMeta.y })];
   if (!withNote) return [...children, ...selection({ ...selectedCard, x: x + selectedCard.x, y: y + selectedCard.y })];
@@ -464,7 +481,65 @@ define("colorMenu", "Assets / Color menu", () => column("Color menu", 200, [
   menuRow("名前を変更"), menuRow("複製"), divider(184), menuRow("削除"),
 ], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
 
+// テーマ（ライト・ダークなど）。文書のテーマ名の並びで、最初のテーマが既定になる。
+const themeNames = ["Light", "Dark"];
+// アセットのテーマの行。名前と、最初のテーマには「既定」の札を置き、行の「⋯」メニューで名前の変更と削除を行う。
+function themeRow(name, isDefault) {
+  const ref = define(`themeRow_${isDefault}`, "Assets / Theme row", () => row("Theme row", 224, [
+    text("Theme", isDefault ? 140 : 184, { tone: 8 }),
+    ...(isDefault ? [row("Tag", 36, [text("既定", 28, { size: 11, tone: 6, align: "center" })], { height: 20, pad: 4, justify: "center", fill: 2, radius: 4 })] : []),
+    icon("more", 5),
+  ], { height: 28, pad: 8, gap: 8, radius: 6 }));
+  return use(ref, { [slot(ref, 0)]: { content: name } });
+}
+// テーマを持つ文書の色の行。テーマの順に見本を並べ、HEX は既定のテーマの値を出す。
+function themedColorRow(name, hex, tones, selected = false) {
+  const ref = define(`themedColorRow_${selected}`, `Assets / Color row${selected ? " / Selected" : ""}`, () =>
+    row("Color row", 224, [
+      frame("Swatches", 36, 16, [box("Swatch", 0, 0, 16, 16, { fill: 0, stroke: 3, radius: 4 }), box("Swatch", 20, 0, 16, 16, { fill: 0, stroke: 3, radius: 4 })]),
+      text("Name", selected ? 68 : 92, { tone: 8, weight: selected ? 600 : 400 }),
+      text("#000000", 64, { size: 11, tone: 5, align: "right" }), ...(selected ? [icon("more", 6)] : [])], { height: 28, pad: 8, gap: 8, fill: selected ? 2 : null, radius: 6 }));
+  const swatches = components.find((item) => item.id === ref).node.children[0].children;
+  return use(ref, { [swatches[0].id]: { fill: gray(tones[0]) }, [swatches[1].id]: { fill: gray(tones[1]) }, [slot(ref, 1)]: { content: name }, [slot(ref, 2)]: { content: hex } });
+}
+// 選んだ色は、行の直下でテーマを切り換えて編集する。既定以外のテーマで値を持つときは戻すを出し、戻すと既定のテーマの値を使う。
+define("colorEditorThemed", "Assets / Color editor", () => column("Color editor", 216, [
+  segmented(themeNames, 1, 216),
+  row("Values", 216, [field("HEX", "F7F7F7", { width: 104, labelWidth: 28 }), field("A", "255", { width: 72 }), iconButton("reset")], { gap: 4 }),
+], { gap: 8 }));
+const themedColors = [["Ink", "#222222", [8, 0]], ["Body", "#515151", [6, 3]], ["Muted", "#9e9e9e", [4, 5]], ["Line", "#cfcfcf", [2, 7]], ["Canvas", "#f7f7f7", [1, 8]], ["Surface", "#ffffff", [0, 9]]];
+define("assetsPanel_themes", "Shell / Assets panel", () => column("Assets panel", 240, [
+  segmented(["レイヤー", "アセット"], 1, 224),
+  column("コンポーネント", 224, [assetHeader("コンポーネント", "3", []), componentRow("Project card"), componentRow("Nav link"), componentRow("Button / Primary")]),
+  divider(224),
+  column("テーマ", 224, [assetHeader("テーマ", "2", ["plus"]), ...themeNames.map((name, index) => themeRow(name, index === 0))]),
+  divider(224),
+  column("色", 224, [assetHeader("色", "6", ["import", "plus"]),
+    ...themedColors.flatMap(([name, hex, tones], index) => index === 0
+      ? [themedColorRow(name, hex, tones, true), column("Selected color", 224, [use("colorEditorThemed")], { pad: 4 })] : [themedColorRow(name, hex, tones)])]),
+  divider(224),
+  column("余白", 224, [assetHeader("余白", "3", ["plus"]), ...assetSpacing.map(([name, value]) => spacingRow(name, value))]),
+], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
+define("themeMenu", "Assets / Theme menu", () => column("Theme menu", 200, [
+  menuRow("名前を変更"), divider(184), menuRow("削除"),
+], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
+// フレームのテーマの選択肢。未指定（親に従う）を先頭に置き、そのとき使うテーマを括弧で添える。
+function checkRow(label, checked) {
+  const ref = define(`checkRow_${checked}`, "Control / Menu row with check", () =>
+    row("Menu row", 184, [checked ? icon("check", "primary") : frame("Check", 16, 16), text("Item", 144, { tone: 7 })], { height: 28, pad: 8, gap: 8, radius: 6 }));
+  return use(ref, { [slot(ref, 1)]: { content: label } });
+}
+define("themeSelectMenu", "Inspector / Theme select menu", () => column("Theme select menu", 200, [
+  checkRow("親に従う（Light）", false), divider(184), checkRow("Light", false), checkRow("Dark", true),
+], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
+
 define("inspectorPanel", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame")], { pad: 16, fill: 0, border: ["left"] }));
+// テーマを持つ文書のフレームは、種類ごとの節に「テーマ」を置く。未指定は「親に従う」と、そのとき使うテーマを薄く添える。
+define("inspector_frame_theme", "Inspector / フレーム", () => inspector("フレーム", "Desktop / Selected work", ["310", "250", "780", "460"], ["固定", "固定"], [
+  fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 0, 248), checkboxRow("はみ出しを隠す", true)]),
+  fixed("テーマ", [selectField("テーマ", "Dark", { width: 248, labelWidth: 40 })]),
+], [optional("塗り", [colorField("Surface", "100%")]), optional("線"), fixed("角丸", [cornerField("0")])]));
+define("inspectorPanel_theme", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame_theme")], { pad: 16, fill: 0, border: ["left"] }));
 define("inspector_text_hidden", "Inspector / テキスト", () => textInspector("Meta", ["24", "264", "252", "20"], "12", "400"));
 define("inspectorPanel_hidden", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_text_hidden")], { pad: 16, fill: 0, border: ["left"] }));
 define("inspectorPanel_note", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, border: ["left"] }));
@@ -609,7 +684,7 @@ define("timeline_scroll", "Timeline / Scroll", () => timelineFor("スクロー�
 const overlayInset = 12;
 // パネルの中に開くと下の節を隠すため、パネルの右隣に行の上端をそろえて開く。縦はパネル余白8 + タブ32 + 間隔8 + 見出し32。
 const componentMenuAnchor = { x: 240 + 4, y: 8 + 32 + 8 + 32 };
-function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false }) {
+function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false }) {
   const canvasLeft = panelsOpen ? 240 : 0;
   const canvasRight = panelsOpen ? 1160 : 1440;
   const centerOf = (width) => canvasLeft + (canvasRight - canvasLeft - width) / 2;
@@ -628,7 +703,7 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
     at(previewBar, centerOf(previewBar.width), overlayInset),
   ] : [
     // メモを置いた画面では、アートボードの下にメモの場所を空けるため、アートボードを上に寄せる。
-    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden }),
+    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden, withTheme }),
     at(fileChip, canvasLeft + overlayInset, overlayInset),
     at(actionChip, canvasRight - overlayInset - actionChip.width, overlayInset),
     at(tools, centerOf(tools.width), canvasBottom - overlayInset - tools.height),
@@ -636,8 +711,8 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
   if (timelineOpen) children.push(at(use("timeline"), canvasLeft, canvasBottom));
   if (fileMenuOpen) children.push(at(use("fileMenu"), canvasLeft + overlayInset, overlayInset + fileChip.height + 8));
   if (panelsOpen) {
-    const left = assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
-    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : "inspectorPanel";
+    const left = withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
+    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : "inspectorPanel";
     children.push(at({ ...use(left), height: 960 }, 0, 0), at({ ...use(right), height: 960 }, 1160, 0));
   }
   // 「⋯」メニューは、見出しの「⋯」の右端にそろえて 8px 下に開く（パネル余白16 + 見出しの「⋯」32）。
@@ -666,10 +741,12 @@ const screens = [
   editor("screen_preview", "A / 幅を切り換えてプレビューした状態", 7, { panelsOpen: false, preview: true }),
   editor("screen_note", "A / メモを置いた状態", 8, { panelsOpen: true, withNote: true }),
   editor("screen_hidden", "A / 隠した要素を選んだ状態", 9, { panelsOpen: true, withHidden: true }),
+  editor("screen_themes", "A / テーマを編集している状態", 10, { panelsOpen: true, withTheme: true }),
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
-  { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") }, { title: "アセットの色の ⋯ メニュー", node: use("colorMenu") }];
+  { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "テーマの選択肢", node: use("themeSelectMenu") }, { title: "アセットのテーマの ⋯ メニュー", node: use("themeMenu") }, { title: "アセットの色の ⋯ メニュー", node: use("colorMenu") }];
 const sheetHeight = 76 + Math.max(...sheetColumns.map(({ node }) => node.height)) + 40;
 let sheetX = 40;
 const sheetChildren = sheetColumns.flatMap(({ title, node }) => {
@@ -821,7 +898,7 @@ const filterRows = [["明るさ", "100%", 0.5, false], ["コントラスト", "1
 const controlColumns = [
   { title: "塗り（線形）", node: gradientPanel("線形", [[0, 1], [0.6, 4], [1, 8]], 1, [
     pair(field("始点 X", "0%", { labelWidth: 40 }), field("始点 Y", "50%", { labelWidth: 40 })),
-    pair(field("終点 X", "100%", { labelWidth: 40 }), field("終点 Y", "50%", { labelWidth: 40 })), caption("帯をクリックすると色の位置を足す"),
+    pair(field("終点 X", "100%", { labelWidth: 40 }), field("終点 Y", "50%", { labelWidth: 40 })),
   ]) },
   { title: "塗り（放射状）", node: gradientPanel("放射状", [[0, 0], [1, 6]], 0, [
     pair(field("中心 X", "50%", { labelWidth: 40 }), field("中心 Y", "50%", { labelWidth: 40 })), field("半径", "100%", { width: 248, labelWidth: 28 }),
@@ -829,7 +906,7 @@ const controlColumns = [
   { title: "画像の色調整", node: column("色調整", 248, [
     row("Heading", 248, [row("Back", 200, [icon("chevronLeft", 6), text("色調整", 176, { size: 11, tone: 8, weight: 600 })], { height: 24, gap: 4 }), icon("reset", 5)],
       { height: 24, justify: "space-between" }),
-    ...filterRows.map(([label, value, ratio, changed]) => slider(label, value, ratio, { labelWidth: 84, changed })), caption("既定値から変えた行だけ、値を濃く出す"),
+    ...filterRows.map(([label, value, ratio, changed]) => slider(label, value, ratio, { labelWidth: 84, changed })),
   ], { gap: 8 }) },
 ];
 let controlX = 40;
@@ -846,7 +923,7 @@ const previousSheet = screens.at(-1);
 screens.push({ ...frame("Controls / 値を動かす入力", controlX + timelineSize.width + 40, controlHeight, controlChildren, { fill: 2 }),
   id: "sheet_controls", x: 80, y: previousSheet.y + previousSheet.height + 80 });
 
-for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden"]) components.find((item) => item.id === ref).node.height = 960;
+for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme"]) components.find((item) => item.id === ref).node.height = 960;
 
 // 主役の紫は、選択、再生位置、主となる操作に絞って載せる。それ以外は灰色のまま残す。
 const accentNames = new Set(["Selection outline", "Handle", "Playhead", "Playhead handle", "Keyframe", "Keyframe / Selected", "Unsaved", "Rail filled", "Anchor", "Anchor / Selected", "Stop / Selected", "Guide", "Distance", "Marquee"]);
