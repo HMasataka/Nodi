@@ -6,6 +6,8 @@ try {
   const { parseDocument } = await server.ssrLoadModule("/src/persistence/format.ts");
   const { resolveDocumentInstances } = await server.ssrLoadModule("/src/document/instances.ts");
   const { resolveDocumentLayout } = await server.ssrLoadModule("/src/document/layout.ts");
+  const { iconShape } = await server.ssrLoadModule("/src/document/iconLibrary.ts");
+  const { pathToString } = await server.ssrLoadModule("/src/document/shapePath.ts");
   const parsed = parseDocument(readFileSync(new URL("./nodi.nodi", import.meta.url), "utf8"));
   if (parsed.type === "Failure") throw parsed.error;
   const document = resolveDocumentLayout(resolveDocumentInstances(parsed.value));
@@ -28,6 +30,13 @@ try {
     if (node.visible === false) return "";
     const box = `position:absolute;box-sizing:border-box;left:${node.x}px;top:${node.y}px;width:${node.width}px;height:${node.height}px;opacity:${node.opacity ?? 1};`;
     if (node.type === "text") return `<div style="${box}padding:2px;white-space:pre-wrap;font-size:${node.style.fontSize}px;line-height:${node.style.lineHeight};font-weight:${node.style.fontWeight};color:${color(node.style.color)};text-align:${node.style.textAlign}">${escape(node.content)}</div>`;
+    // アイコン要素は、アプリと同じアイコン集の形で線を引く。
+    if (node.type === "icon") {
+      const shape = iconShape(node);
+      if (!shape) return "";
+      const stroke = color(node.style.color);
+      return `<svg style="${box}overflow:visible" viewBox="0 0 ${node.width} ${node.height}"><path d="${pathToString(shape.stroke)}" fill="none" stroke="${stroke}" stroke-width="${shape.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>${shape.fill.length ? `<path d="${pathToString(shape.fill)}" fill="${stroke}"/>` : ""}</svg>`;
+    }
     if (node.type === "path") {
       const point = (x, y) => `${x * node.width} ${y * node.height}`;
       const path = node.commands.map((c) => c.kind === "close" ? "Z" : c.kind === "cubic" ? `C${point(c.x1, c.y1)} ${point(c.x2, c.y2)} ${point(c.x, c.y)}` : `${c.kind === "move" ? "M" : "L"}${point(c.x, c.y)}`).join(" ");
