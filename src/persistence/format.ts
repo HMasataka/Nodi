@@ -161,6 +161,7 @@ export type WireNode = WireCommonFields & (
   | { type: "icon"; library: z.infer<typeof iconLibrary>; icon: string; style?: z.infer<typeof iconStyle> }
   | { type: "text"; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
   | { type: "instance"; componentRef: string; overrides?: Record<string, z.infer<typeof instanceOverride>>; slots?: Record<string, WireNode[]> }
+  | { type: "note"; content: string; exportable?: true }
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
 );
 export interface WireComponentDefinition { id: string; name: string; node: WireNode }
@@ -179,6 +180,7 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
       children: z.array(nodeSchema) }),
     z.strictObject({ id: nodeId, name, type: z.literal("text"), ...wireGeometry, content: z.string(), style: textStyle, marks: z.array(textMark).optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional() }),
+    z.strictObject({ id: nodeId, name, type: z.literal("note"), ...wireGeometry, content: z.string(), exportable: z.literal(true).optional() }),
   ]),
 );
 
@@ -254,6 +256,21 @@ function checkOverrideKeys(
   }
   visit(document.children, ["children"]);
   (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+}
+
+// メモはデザインの要素ではないので、文書の最上位にだけ置ける（フレーム・コンポーネント・slot の中には置けない）。
+function checkNotes(
+  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[] },
+  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
+) {
+  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[], nested: boolean) {
+    nodes.forEach((node, index) => {
+      if (node.type === "note" && nested) context.addIssue({ code: "custom", path: [...path, index], message: `メモは文書の最上位にだけ置けます: ${node.name}` });
+      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path], true);
+    });
+  }
+  visit(document.children, ["children"], false);
+  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"], true));
 }
 
 // アイコンの名前は、そのアイコン集にあるものに限る（描けない名前を黙って置かない）。
@@ -508,7 +525,7 @@ function checkPaletteReferences(
   (document.components ?? []).forEach((component, index) => visitNode(component.node, ["components", index, "node"]));
 }
 
-export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional() }).superRefine(checkThemes).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional() }).superRefine(checkThemes).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 const internalGeometry = { x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", [
@@ -520,11 +537,12 @@ const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminated
   z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
   z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional() }),
+  z.strictObject({ id: nodeId, name, type: z.literal("note"), ...internalGeometry, content: z.string(), exportable: z.boolean() }),
 ]));
 
 const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema });
 
-export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional() }).superRefine(checkThemes).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional() }).superRefine(checkThemes).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   return {
@@ -594,6 +612,7 @@ function normalizeNode(node: WireNode): DocumentNode {
       justifyContent: node.justifyContent ?? DEFAULT_LAYOUT_JUSTIFY,
       children: node.children.map(normalizeNode),
     };
+    case "note": return { ...node, ...common, exportable: node.exportable ?? false };
     case "instance": {
       const { slots, ...rest } = node;
       const entries = Object.entries(slots ?? {});
@@ -720,6 +739,7 @@ function compactNode(node: DocumentNode): WireNode {
       ...(node.justifyContent === DEFAULT_LAYOUT_JUSTIFY ? {} : { justifyContent: node.justifyContent }),
       children: node.children.map(compactNode),
     };
+    case "note": return { ...common, type: "note", content: node.content, ...(node.exportable ? { exportable: true as const } : {}) };
     case "instance": return {
       ...common, type: "instance", componentRef: node.componentRef,
       ...(Object.keys(node.overrides).length === 0 ? {} : { overrides: node.overrides }),

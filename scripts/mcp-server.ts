@@ -39,7 +39,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("get_revision_element", "指定時点の要素の親基準座標・回転角・ドキュメント基準の四隅と境界を取得", agentInputs.get_revision_element);
   tool("compare_revisions", "同じ要素の2時点の座標・寸法・回転角の符号付き差分を取得", agentInputs.compare_revisions);
   tool("measure_elements", "指定時点の2要素間のドキュメント基準の距離・方向・重なりを px で取得", agentInputs.measure_elements);
-  tool("add_element", "名前付き要素を追加。type: \"icon\" はアイコン集（library、既定 lucide）の名前 icon で置き、存在しない名前はエラー", agentInputs.add_element, true);
+  tool("add_element", "名前付き要素を追加。type: \"icon\" はアイコン集（library、既定 lucide）の名前 icon で置き、存在しない名前はエラー。type: \"note\" はキャンバスに置くメモ（付箋）で、最上位にだけ置ける（parentId なし）。幅の既定は 240、高さは本文に合わせる。exportable: true で重なるフレームの PNG 書き出しにも描く（既定は描かない）", agentInputs.add_element, true);
   tool("rename_element", "ID で要素を改名", agentInputs.rename_element, true);
   tool("move_element", "ID で要素を移動", agentInputs.move_element, true);
   tool("reparent_element", "要素を別の親（フレームの ID、null で最上位）へ移し、兄弟の中の位置 index（0 が最背面、省略時は最前面）を決める。同じ親なら重なり順だけ変わる。keep: visual（既定）は見た目の位置・回転を保つよう親基準の座標を直し、local は親基準の x・y・回転をそのまま使う。自分自身や子孫の中、フレームでない要素・インスタンスの中へは移せない（slot の中身は fill_slot）", agentInputs.reparent_element, true);
@@ -90,6 +90,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_palette_theme_color", "パレットの色の、最初以外のテーマの6/8桁HEXを設定する。null で外すと color を使う", agentInputs.set_palette_theme_color, true);
   tool("set_frame_theme", "フレームのテーマを指定し、自身と子孫の色参照をそのテーマで解決する。null で親に従う", agentInputs.set_frame_theme, true);
   tool("search_icons", "アイコン集（今は lucide）から、名前に語をすべて含むアイコンを探す。add_element の type: \"icon\" や set_icon に渡す名前を確かめる", agentInputs.search_icons);
+  tool("set_note", "メモの本文 content と、重なるフレームの PNG 書き出しに含めるか exportable を変更", agentInputs.set_note, true);
   tool("set_icon", "アイコンの名前（同じアイコン集の中）・色・線の太さ（24×24 の座標での値、既定 2）を変更。存在しない名前はエラー", agentInputs.set_icon, true);
   tool("set_border", "矩形・フレームの4辺の内側線を置換（省略した辺は線なし、角丸との併用不可。色は直接HEXまたはパレット参照）", agentInputs.set_border, true);
   tool("set_image_style", "画像のフィット・焦点位置・4隅の角丸を変更", agentInputs.set_image_style, true);

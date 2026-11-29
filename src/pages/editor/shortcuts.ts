@@ -12,7 +12,7 @@ export type Shortcut =
 export type ShortcutId = Shortcut["id"];
 
 // 修飾キーなしの1文字で切り換える作成ツール。
-export const TOOL_KEYS: Record<string, DrawTool> = { v: "select", f: "frame", r: "rectangle", o: "ellipse", p: "path", t: "text" };
+export const TOOL_KEYS: Record<string, DrawTool> = { v: "select", f: "frame", r: "rectangle", o: "ellipse", p: "path", t: "text", n: "note" };
 const NUDGE: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 // Shift と一緒に押したときの移動量。
 export const LARGE_NUDGE = 10;

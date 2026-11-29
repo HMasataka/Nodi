@@ -1012,6 +1012,9 @@ button {
 .canvas-text-line { display: block; white-space: pre; }
 .canvas-image { position: absolute; border: 0; padding: 0; background: var(--image-placeholder); cursor: grab; touch-action: none; user-select: none; }
 .canvas-image img { width: 100%; height: 100%; pointer-events: none; user-select: none; }
+/* メモの札。本文は札の余白の内側に、テキストと同じ折り返しで描く。 */
+.canvas-note { overflow: hidden; }
+.canvas-note-text { pointer-events: none; }
 .image-style-fields, .image-adjustments { display: flex; flex-direction: column; gap: var(--space-8); }
 /* 下位の画面へ進む行。入力欄と同じ地に、右端へ矢印を置く。 */
 .link-row { display: flex; align-items: center; gap: var(--space-8); height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; font-size: var(--font-size-12); text-align: left; cursor: pointer; }
@@ -1095,6 +1098,7 @@ button {
 .inspector-kind { display: flex; align-items: center; gap: var(--space-4); color: var(--text-tertiary); font-size: var(--font-size-11); line-height: var(--line-height-11); }
 .inspector-heading input { border-color: transparent; padding: var(--space-4) 0; font-size: 14px; font-weight: 600; }
 .inspector-heading input:focus { border-color: var(--input-border); padding: var(--space-4) var(--space-8); }
+.inspector-note-title { overflow: hidden; padding: var(--space-4) 0; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 /* 節は見出しと中身を 8px 間隔で並べ、節の間に区切り線を引く。 */
 .inspector-section { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-12); border-top: 1px solid var(--line); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

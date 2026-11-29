@@ -1,17 +1,22 @@
 import { Result } from "@praha/byethrow";
 import { useRef, useState } from "react";
 
+import { absoluteGeometry } from "@/document/geometry.ts";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { documentFiles } from "@/ipc/documentFiles";
+import { exportableNotes } from "@/document/notes.ts";
+import { measureNode } from "@/rendering/measure.ts";
 import { openDocumentFile } from "@/persistence/documentFile.ts";
 import { pngFiles } from "@/ipc/pngFiles";
 import { renderFramePng } from "@/export/framePng";
+import { resolveDocumentInstances } from "@/document/instances.ts";
+import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
 import {
-  addAnimation, addKeyframe, addPaletteColor, addSpacingToken, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes,
-  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, renameComponent, renamePaletteColor, renameSpacingToken, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis,
+  addAnimation, addKeyframe, addPaletteColor, addSpacingToken, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch,
+  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, renameComponent, renamePaletteColor, renameSpacingToken, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setOpacity, setPaletteColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis,
 } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
 
@@ -93,7 +98,11 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     exporting.current = true;
     setIsExporting(true);
     try {
-      const rendered = await renderFramePng(selected, undefined, { timeMs: playback.playhead, scrollProgress: playback.scrollProgress, components: designRef.current.components, spacing: designRef.current.spacing, fonts: designRef.current.fonts }, designRef.current.palette);
+      // 含める設定のメモは、内容に合わせた高さで重なりを判断して、フレームの上に重ねる。
+      const laidOut = resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode });
+      const bounds = absoluteGeometry(laidOut, selected.id);
+      const notes = bounds ? exportableNotes(laidOut, bounds) : [];
+      const rendered = await renderFramePng(selected, undefined, { timeMs: playback.playhead, scrollProgress: playback.scrollProgress, components: designRef.current.components, spacing: designRef.current.spacing, fonts: designRef.current.fonts, notes }, designRef.current.palette);
       if (Result.isFailure(rendered)) { setError(rendered.error.message); return; }
       const name = selected.name.trim().replace(/[\\/:*?"<>|]/g, "_") || "frame";
       const saved = await savePng(pngFiles, rendered.value, `${name}.png`);
@@ -209,6 +218,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onBlur: (value: number) => changeSelected(value, setBlur),
       onMask: (value: boolean) => changeSelected(value, setMask),
       onTextContent: (value: string) => changeSelected(value, setTextContent),
+      onNote: (value: NotePatch) => changeSelected(value, setNote),
       onTextStyle: (value: Partial<TextStyle>) => changeSelected(value, setTextStyle),
       onTextMarkRange: (value: TextMarkRangeEdit) => changeSelected(value, setTextMarkRange),
       onShapeStyle: (value: Partial<RectangleStyle>) => changeSelected(value, setNodeStyle),

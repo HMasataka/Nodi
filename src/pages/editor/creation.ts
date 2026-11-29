@@ -1,6 +1,6 @@
 import type { AddNodeInput } from "@/document/commands/index.ts";
 import type { ShapeDrawTool } from "@/pages/editor/types";
-import type { Document, DocumentNode, Geometry } from "@/document/types";
+import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, type Document, type DocumentNode, type Geometry } from "@/document/types";
 
 export type CreateKind = "rectangle" | "ellipse" | "frame" | "text";
 type NewElementKind = CreateKind | "image";
@@ -49,6 +49,11 @@ const MIN_DRAWN_SIZE = 4;
 // 描くツールで描いた外接枠から作る要素。小さすぎる枠は誤操作として作らないが、テキストはクリックした位置に既定の大きさで置く。
 export function drawnElementInput(tool: ShapeDrawTool, geometry: Geometry, parentId?: string): AddNodeInput | null {
   const tooSmall = geometry.width < MIN_DRAWN_SIZE || geometry.height < MIN_DRAWN_SIZE;
+  // メモはクリックした位置に既定の幅で置く。高さは本文に合わせるので、ドラッグした幅だけを使う。
+  if (tool === "note") {
+    const width = geometry.width < MIN_DRAWN_SIZE ? DEFAULT_NOTE_WIDTH : geometry.width;
+    return { type: "note", content: "", x: geometry.x, y: geometry.y, width, height: DEFAULT_NOTE_HEIGHT };
+  }
   if (tool === "text") {
     const box = tooSmall ? { x: geometry.x, y: geometry.y, ...INITIAL_SIZE.text } : geometry;
     return { type: "text", content: "テキスト", parentId, ...box };

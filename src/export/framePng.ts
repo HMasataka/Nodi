@@ -3,13 +3,14 @@ import { graphemeSegments } from "@/document/textLayout.ts";
 import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
+import { noteText } from "@/document/notes.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
 import { Result } from "@praha/byethrow";
 import { alphaChannel, innerShadowAlpha, opaqueBounds, outerShadowAlpha, tintAlpha } from "@/rendering/shadowPixels.ts";
 import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
-import type { Border, Color, ComponentDefinition, Document, DocumentNode, EmbeddedFont, FrameNode, IconNode, PaletteColor, Shadow, SpacingToken } from "@/document/types.ts";
+import { type Border, type Color, type ComponentDefinition, type Document, type DocumentNode, type EmbeddedFont, type FrameNode, type IconNode, NOTE_STYLE, type NoteNode, type PaletteColor, type Shadow, type SpacingToken } from "@/document/types.ts";
 import { borderPaths, boxShape, ellipseShape, roundedRectPath, type ShapePaths, tracePath, vectorShape } from "@/document/shapePath.ts";
 import { createColorResolver, type ThemedColorResolver } from "@/document/colorRef.ts";
 import { createLayoutMeasure, layoutTextLines, textFragmentStyle } from "@/rendering/textLayout.ts";
@@ -243,6 +244,15 @@ async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, envi
       paintShape(ctx, vectorShape(node, resolve), node.width, node.height);
     } else if (node.type === "icon") {
       paintIcon(ctx, node, resolve);
+    } else if (node.type === "note") {
+      // 編集画面の札と同じ地と角丸に、本文をテキストと同じ描き方で重ねる。
+      ctx.beginPath();
+      ctx.roundRect(0, 0, node.width, node.height, NOTE_STYLE.cornerRadius);
+      ctx.fillStyle = NOTE_STYLE.background;
+      ctx.fill();
+      ctx.clip();
+      const painted = await paintNode(ctx, noteText(node), environment, resolve);
+      if (Result.isFailure(painted)) return painted;
     } else if (node.type === "text") {
       ctx.beginPath();
       ctx.rect(0, 0, node.width, node.height);
@@ -336,6 +346,8 @@ export interface PngRenderOptions {
   spacing?: SpacingToken[];
   /** 文書に埋め込んだフォント。測る前に読み込み、編集画面と同じ字形・寸法で描く。 */
   fonts?: EmbeddedFont[];
+  /** フレームの上に重ねて描くメモ。位置はフレームの左上を原点にする（`exportableNotes` で選ぶ）。 */
+  notes?: NoteNode[];
 }
 
 export async function renderFramePng(frame: FrameNode, environment: PngRenderEnvironment = browserEnvironment, options: PngRenderOptions = {}, palette: PaletteColor[] = []): Promise<Result.Result<Blob, Error>> {
@@ -351,9 +363,9 @@ export async function renderFramePng(frame: FrameNode, environment: PngRenderEnv
     }
     const resolve = createColorResolver(palette);
     // 編集画面と同じ解決エンジンを通し、インスタンスと自動レイアウトを解決してから描画する。
-    const document: Document = { version: 1, children: [{ ...frame, x: 0, y: 0 }], palette, spacing: options.spacing ?? [], components: options.components ?? [] };
-    const resolved = resolveDocumentLayout(resolveDocumentInstances(document),
-      { measure: createLayoutMeasure(ctx) }).children[0] as FrameNode;
+    const document: Document = { version: 1, children: [{ ...frame, x: 0, y: 0 }, ...(options.notes ?? [])], palette, spacing: options.spacing ?? [], components: options.components ?? [] };
+    const [resolved, ...notes] = resolveDocumentLayout(resolveDocumentInstances(document),
+      { measure: createLayoutMeasure(ctx) }).children as [FrameNode, ...DocumentNode[]];
     // 指定した時刻（状態）のアニメーションを適用してから描画する。
     const timeMs = options.timeMs ?? 0;
     const animated = applyScrollAnimations(applyAnimations({ version: 1, children: [resolved], palette, spacing: [], components: [] }, timeMs, () => new Set(["load"])), options.scrollProgress ?? 0).children[0] as FrameNode;
@@ -362,6 +374,11 @@ export async function renderFramePng(frame: FrameNode, environment: PngRenderEnv
     ctx.clip();
     const painted = await paintNode(ctx, animated, environment, resolve);
     if (Result.isFailure(painted)) return painted;
+    // メモはアニメーションしないので、解決した位置のまま最前面に描く。
+    for (const note of notes) {
+      const paintedNote = await paintNode(ctx, note, environment, resolve);
+      if (Result.isFailure(paintedNote)) return paintedNote;
+    }
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     return blob ? Result.succeed(blob) : Result.fail(new Error("PNG を生成できません"));
   } catch (error) {

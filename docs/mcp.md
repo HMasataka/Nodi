@@ -75,6 +75,8 @@ get_state {}
 - `set_shape_style`・`set_frame_style` の `fill` は単色や `null` のほか、`type: "linear"`、正規化した `start`・`end`、2個以上の `{ position, color }` の `stops` を持つ線形グラデーションを指定できる。
 - `add_element` は `type: "icon"` と `icon`（アイコン集の中の名前）、省略可能な `library`（既定 `"lucide"`）・`color`・`strokeWidth` に対応する。アイコン集にない名前はエラーになる。
 - `search_icons`: `query` の語（空白・ハイフン区切り）をすべて名前に含むアイコンを、名前の先頭で一致するものから順に返す。省略可能な `library`・`limit`（既定 50、最大 200）。結果は `{ library, version, icons }`。
+- `add_element` は `type: "note"`（キャンバスに置くメモ）と `content`、`x`・`y`、省略可能な `width`（既定 240）・`height`・`exportable` に対応する。メモは最上位にだけ置けるので `parentId` は受け取らず、`reparent_element` でフレームの中へも移せない。高さは本文に合わせる。要素の情報には `content` と `exportable` が入る。
+- `set_note`: メモの `content` と `exportable`（`true` で重なるフレームの PNG 書き出しにも描く）を変更する。
 - `set_icon`: アイコンの `icon`（同じアイコン集の中の名前）・`color`・`strokeWidth` を変更する。アイコン集にない名前はエラーになる。
 - `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
 - `fill` に `type: "radial"`、正規化した `center`、短辺に対する0より大きく1以下の `radius`、線形と同じ `stops` を持つ放射状グラデーションも指定できる。

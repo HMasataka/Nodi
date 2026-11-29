@@ -68,7 +68,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
   - 塗り・文字・透過画像・フレームの子を含む描画済みのシルエットへ付け、全体の `blur` のあと、親のマスク／クリップで切った後に要素全体の `opacity` を一度だけ掛ける。影のオフセットは要素とともに回転し、マスク自身の影は描かない。
   - 編集画面は SVG のフィルター（feMorphology → feOffset → feGaussianBlur → feFlood・feComposite）、PNG 書き出しは同じ順の画素の計算（`src/rendering/shadowPixels.ts`）で描く。`spread` はどちらも (2r+1) の正方形の範囲で広げ・縮め、ぼかしはどちらも箱型の平均3回で近づける。
 - 共通の `blur` は要素全体のガウスぼかしの標準偏差（px）で、0以上の有限値。未指定なら0、保存時は0を省略する。画像の色調整フィルターと区別し、フレームの背景・子・辺線を一枚に描いた後、`blur` → 外側影 → 親のマスク／クリップ → `opacity` の順に処理する。マスク自身のぼかしは描かない。PNGでは透明な縁の色にじみを防ぐため乗算済みアルファでぼかす。
-- v1 の `type` は `frame`、`rectangle`、`ellipse`、`path`、`text`、`image`、`icon`、`instance`。`frame` は `children` 配列を持ち、`instance` は参照する定義を解決して表示する。それ以外は子を持たない。
+- v1 の `type` は `frame`、`rectangle`、`ellipse`、`path`、`text`、`image`、`icon`、`instance`、`note`。`frame` は `children` 配列を持ち、`instance` は参照する定義を解決して表示する。それ以外は子を持たない。
 - `children` の順番は背面から前面への描画順。同じ親の子要素だけを並べ替え、ID・親基準の座標は変わらない。レイヤー一覧は前面の要素を上に表示する。
 - `text` も子を持たず、要素名 `name` とは別の文字列 `content` を持つ。`style` 内の `fontSize` は正の有限値、`color` は `#RRGGBB` または `#RRGGBBAA` 形式、`textAlign` は `left`・`center`・`right` で、いずれも必須。本文には空文字や改行も使用できる。テキスト枠は幅に応じて折り返し、高さを超えた内容は表示しない。幅と高さはサイズモードで内容に合わせられる（自動幅：幅も高さも `hug`、幅固定・高さ自動：幅 `fixed`・高さ `hug`、固定：どちらも `fixed`）。
 - 折り返しは単語境界を優先し、枠に入らない長い単語は文字単位で分ける。明示改行と空行は維持し、編集画面と PNG は同じ行構成を使う。
@@ -105,6 +105,10 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
   { "id": "nd_01JICN", "name": "次へ", "type": "icon", "x": 0, "y": 0, "width": 24, "height": 24, "library": "lucide", "icon": "arrow-right", "style": { "color": "#2c3a3d" } }
   ```
   形は名前からアイコン集の形を引き、幅と高さに縦横比を保って収め、中央に置く（SVG の viewBox と同じ）。線の太さも同じ割合で太くし、線の端と角は丸める。lucide で塗る指定の部分（小さな点など）は線に加えて同じ色で塗る。編集画面（SVG）と PNG 書き出し（Canvas）は同じ形（`src/document/iconLibrary.ts` の `iconShape`）から描く。アイコン集の形は `scripts/build-lucide-icons.ts` が lucide のパッケージから `src/document/icons/lucide.json` に書き出したもので、lucide を更新したらこのスクリプトで作り直す。
+- メモ（付箋）は `type: "note"` の要素で、`content`（本文）と、省略可能な `exportable`（`true` のとき、重なるフレームの PNG 書き出しにも描く。既定は描かず、既定値は保存時に省く）を持つ。デザインの要素ではないので文書の最上位（`children` の直下）にだけ置け、フレーム・コンポーネントの定義・slot の中にあれば保存・読み込み時にエラーにする。見た目は固定で（幅は格納した `width`、淡い紫の地、角丸 8px、余白 12px、12px の本文）、`heightConstraint` を `hug` にすると高さを本文に合わせる（作成時の既定）。編集画面ではキャンバスに描き、レイヤーとプロパティでは本文の1行目を名前の代わりに出す。プレビューには出さない。
+  ```json
+  { "id": "nd_01JNOTE", "name": "メモ 1", "type": "note", "x": 400, "y": 0, "width": 240, "height": 76, "heightConstraint": { "mode": "hug" }, "content": "カードの内側の余白は 24px。" }
+  ```
 - `image.style.filters` は `brightness`・`contrast`・`saturate`（0 以上の有限値、既定 1）、`grayscale`・`sepia`（0〜1、既定 0）、`hueRotate`（有限の度数、既定 0）を指定できる。適用順はこの記載順。Wire 形式では全項目省略可能で、保存時は既定値の項目だけを除去する。画像の `fit`・`focalPoint`・`cornerRadii` と組み合わせられる。
 
 ## コンポーネントとインスタンス

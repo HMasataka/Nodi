@@ -148,6 +148,7 @@ function mapNode(node: DocumentNode, map: (color: Color) => Color): DocumentNode
       return style === node.style && shadows === node.shadows && marks === node.marks ? node : { ...node, style, shadows, ...(marks === undefined ? {} : { marks }) };
     }
     case "image":
+    case "note":
       return shadows === node.shadows ? node : { ...node, shadows };
     case "icon": {
       const color = map(node.style.color);

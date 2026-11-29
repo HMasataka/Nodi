@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { type Color, type ComponentDefinition, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type EllipseNode, type FrameNode, type IconNode, type ImageNode, type InstanceNode, type PaletteColor, type PathNode, type RectangleNode, type TextNode } from "../../src/document/types.ts";
+import { type Color, type ComponentDefinition, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type EllipseNode, type FrameNode, type IconNode, type ImageNode, type InstanceNode, type NoteNode, type PaletteColor, type PathNode, type RectangleNode, type TextNode } from "../../src/document/types.ts";
 
 type NodeOverrides<T extends DocumentNode> = Omit<Partial<T>, "style"> & { style?: Partial<T["style"]> };
 export const corners = (radius: number) => ({ topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius });
@@ -91,6 +91,14 @@ export function icon({ style, ...overrides }: NodeOverrides<IconNode> = {}): Ico
     id: "icon", name: "アイコン", type: "icon", x: 0, y: 0, width: 24, height: 24, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
     widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" }, animations: [],
     library: "lucide", icon: "house", style: { ...DEFAULT_ICON_STYLE, ...style }, ...overrides,
+  };
+}
+
+export function note(overrides: Partial<NoteNode> = {}): NoteNode {
+  return {
+    id: "note", name: "メモ", type: "note", x: 0, y: 0, width: 240, height: 40, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
+    widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "hug" }, animations: [],
+    content: "メモ", exportable: false, ...overrides,
   };
 }
 

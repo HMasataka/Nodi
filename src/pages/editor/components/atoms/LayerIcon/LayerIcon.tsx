@@ -11,6 +11,7 @@ const layerIcons: Record<DocumentNode["type"], IconName> = {
   // 専用の印は #416 で決める。それまでは画像と同じ印にする。
   icon: "image",
   instance: "component",
+  note: "note",
 };
 
 export function LayerIcon({ type }: { type: DocumentNode["type"] }) {

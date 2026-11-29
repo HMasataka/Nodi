@@ -329,7 +329,26 @@ export interface InstanceNode extends NodeGeometry {
   slots?: Record<string, DocumentNode[]>;
 }
 
-export type DocumentNode = FrameNode | RectangleNode | EllipseNode | PathNode | TextNode | ImageNode | IconNode | InstanceNode;
+/**
+ * キャンバスに置くメモ（付箋）。デザインの要素ではなく、文書の最上位にだけ置ける（フレーム・コンポーネント・slot の中には置けない）。
+ * 見た目は固定で、本文だけを持つ。高さは既定で本文に合わせる（heightConstraint が hug）。
+ */
+export interface NoteNode extends NodeGeometry {
+  id: string;
+  name: string;
+  type: "note";
+  content: string;
+  /** true のとき、重なるフレームの PNG 書き出しにも描く。false なら編集中のキャンバスにだけ出す。 */
+  exportable: boolean;
+}
+
+/** メモの見た目。編集画面と PNG 書き出しで同じ値を使う。 */
+export const NOTE_STYLE = { padding: 12, fontSize: 12, lineHeight: 16 / 12, cornerRadius: 8, background: "#eae2f8", color: "#3b3b3b" } as const;
+export const DEFAULT_NOTE_WIDTH = 240;
+/** メモの格納する高さの既定値。表示では本文に合わせて測り直す。 */
+export const DEFAULT_NOTE_HEIGHT = 40;
+
+export type DocumentNode = FrameNode | RectangleNode | EllipseNode | PathNode | TextNode | ImageNode | IconNode | InstanceNode | NoteNode;
 
 export interface ComponentDefinition {
   id: string;

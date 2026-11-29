@@ -72,6 +72,7 @@ export function reparentNode(document: Document, id: string, options: ReparentOp
     if (collectNodes([node]).some((item) => item.id === parentId)) return Result.fail(new Error("自分自身や子孫の中には移せません"));
     if (parent.type === "instance") return Result.fail(new Error("インスタンスの中には移せません（slot の中身は fill_slot で差し替えます）"));
     if (parent.type !== "frame") return Result.fail(new Error(`フレームの中にだけ移せます: ${parent.name}`));
+    if (node.type === "note") return Result.fail(new Error("メモは文書の最上位にだけ置けます"));
   }
 
   let moved: DocumentNode = node;

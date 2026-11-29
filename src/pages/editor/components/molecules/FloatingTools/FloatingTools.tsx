@@ -28,6 +28,7 @@ export function FloatingTools({ drawTool, onDrawToolChange, onImportImage, timel
     {tools.map(({ tool, icon, label }) => <IconButton key={tool} icon={icon} label={label} pressed={drawTool === tool}
       onClick={() => onDrawToolChange(drawTool === tool && tool !== "select" ? "select" : tool)} />)}
     <IconButton icon="image" label="画像" onClick={() => imageInput.current?.click()} />
+    <IconButton icon="note" label="メモ" pressed={drawTool === "note"} onClick={() => onDrawToolChange(drawTool === "note" ? "select" : "note")} />
     <span className="floating-tools-divider" aria-hidden="true" />
     <IconButton icon="timeline" label={timelineOpen ? "タイムラインを閉じる" : "タイムラインを開く"} pressed={timelineOpen} onClick={onToggleTimeline} />
     <input ref={imageInput} className="image-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" tabIndex={-1}

@@ -201,6 +201,7 @@ export function fillSlot(document: Document, instanceId: string, slotId: string,
   for (const id of nodeIds) {
     const node = findNode(document, id);
     if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
+    if (node.type === "note") return Result.fail(new Error("メモは slot に入れられません"));
     const descendants = new Set(collectNodes([node]).map((item) => item.id));
     if (descendants.has(instanceId)) return Result.fail(new Error(`インスタンス自身やその親は slot に入れられません: ${id}`));
     if (nodeIds.some((other) => other !== id && descendants.has(other))) return Result.fail(new Error(`親と子を同時に指定できません: ${id}`));
