@@ -202,7 +202,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     },
     inspector: {
       onRename: renameSelected,
-      onGeometry: (value: Geometry) => changeSelected(value, setNodeGeometry),
+      onGeometry: (value: Geometry, shown: Geometry) => { if (selected) applyDocument(setNodeGeometry(designRef.current, selected.id, value, shown)); },
       onRotation: (value: number) => changeSelected(value, setRotation),
       onOpacity: (value: number) => changeSelected(value, setOpacity),
       onShadow: (value: Shadow | null) => changeSelected(value, setShadow),
@@ -215,8 +215,8 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onPath: (value: { commands?: VectorPathCommand[]; fillRule?: PathFillRule }) => changeSelected(value, setPath),
       onFrameStyle: (value: Partial<FrameStyle>) => changeSelected(value, setFrameStyle),
       onFrameLayout: (value: FrameLayoutPatch) => changeSelected(value, setFrameLayout),
-      onSizeConstraint: (axis: SizeAxis, patch: SizeConstraintPatch) => {
-        if (selected) applyDocument(setNodeSizeConstraint(designRef.current, selected.id, axis, patch));
+      onSizeConstraint: (axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }) => {
+        if (selected) applyDocument(setNodeSizeConstraint(designRef.current, selected.id, axis, patch, shown));
       },
       onImageStyle: (value: Partial<ImageStyle>) => changeSelected(value, setImageStyle),
       onDuplicate: duplicateSelected,

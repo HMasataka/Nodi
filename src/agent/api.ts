@@ -2,13 +2,15 @@ import { Result } from "@praha/byethrow";
 
 import { childNodes } from "@/document/childGroups.ts";
 import { importSvgIcon } from "@/document/commands/svgImport.ts";
+import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, moveNode, removeComponent, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setMask, setNodeGeometry, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible } from "@/document/commands/index.ts";
-import { type Border, type Document, type DocumentNode, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
+import { addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, moveNode, removeComponent, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { type Border, type Document, type DocumentNode, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
+import { type LayoutMeasure, resolveDocumentLayout } from "@/document/layout.ts";
 
 export interface ElementReference {
   id: string;
@@ -47,6 +49,11 @@ export interface ElementReference {
   /** slot に差し替えた中身の、直下の要素の ID。中身の要素は要素一覧にも並び、parentId はこのインスタンス。 */
   slots?: Record<string, string[]>;
   slot?: true;
+  /** 既定（固定）以外のサイズモード。 */
+  widthConstraint?: SizeConstraint;
+  heightConstraint?: SizeConstraint;
+  /** 自動レイアウトや内容に合わせたあとの、親基準の位置と大きさ。格納値と違うときだけ入る。 */
+  resolved?: Geometry;
 }
 
 export interface EditorPort {
@@ -56,6 +63,8 @@ export interface EditorPort {
   apply(document: Document): void;
   canEdit?(): Result.Result<void, Error>;
   focus?(id: string): Result.Result<FocusedViewport, Error>;
+  /** テキストの寸法を測る関数。省略時はテキストも格納サイズのまま解決する。 */
+  measure?: LayoutMeasure;
 }
 
 export interface FocusedViewport {
@@ -72,8 +81,26 @@ function paletteSnapshot(document: Document): PaletteColor[] {
   return (document.palette ?? []).map((color) => ({ ...color }));
 }
 
-export function listElements(document: Document, includeImageSource = false): ElementReference[] {
+function customConstraint(constraint: SizeConstraint): SizeConstraint | undefined {
+  return constraint.mode === "fixed" && constraint.min === undefined && constraint.max === undefined ? undefined : { ...constraint };
+}
+
+// 解決後の文書の要素を ID で引く。インスタンスの中の定義の要素より、文書の要素を先に見つける（先に入れたものを優先する）。
+function resolvedGeometries(document: Document, measure?: LayoutMeasure): Map<string, Geometry> {
+  const map = new Map<string, Geometry>();
+  const visit = (nodes: DocumentNode[]) => {
+    for (const node of nodes) {
+      if (!map.has(node.id)) map.set(node.id, { x: node.x, y: node.y, width: node.width, height: node.height });
+      visit(childNodes(node));
+    }
+  };
+  visit(resolveDocumentLayout(resolveDocumentInstances(document), { measure }).children);
+  return map;
+}
+
+export function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure): ElementReference[] {
   const elements: ElementReference[] = [];
+  const resolved = resolvedGeometries(document, measure);
   function visit(nodes: DocumentNode[], names: string[], parentId: string | null) {
     for (const node of nodes) {
       const path = [...names, node.name];
@@ -97,6 +124,12 @@ export function listElements(document: Document, includeImageSource = false): El
         ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: structuredClone(node.overrides),
           ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
         ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
+        ...(customConstraint(node.widthConstraint) ? { widthConstraint: customConstraint(node.widthConstraint) } : {}),
+        ...(customConstraint(node.heightConstraint) ? { heightConstraint: customConstraint(node.heightConstraint) } : {}),
+        ...(() => {
+          const geometry = resolved.get(node.id);
+          return geometry && (geometry.x !== node.x || geometry.y !== node.y || geometry.width !== node.width || geometry.height !== node.height) ? { resolved: geometry } : {};
+        })(),
       });
       visit(childNodes(node), path, node.id);
     }
@@ -107,7 +140,7 @@ export function listElements(document: Document, includeImageSource = false): El
 
 export function createAgentApi(port: EditorPort) {
   function getElement(id: string): Result.Result<ElementReference & { palette: PaletteColor[] }, Error> {
-    const element = listElements(port.getDocument(), true).find((item) => item.id === id);
+    const element = listElements(port.getDocument(), true, port.measure).find((item) => item.id === id);
     return element ? Result.succeed({ ...element, palette: paletteSnapshot(port.getDocument()) }) : Result.fail(new Error(`要素が見つかりません: ${id}`));
   }
 
@@ -138,7 +171,7 @@ export function createAgentApi(port: EditorPort) {
   return {
     getState() {
       const document = port.getDocument();
-      const elements = listElements(document);
+      const elements = listElements(document, false, port.measure);
       const selected = elements.find((item) => item.id === port.getSelectedId()) ?? null;
       return Result.succeed({ document: structuredClone(document), palette: paletteSnapshot(document), themes: [...(document.themes ?? [])], selected, elements });
     },
@@ -178,7 +211,9 @@ export function createAgentApi(port: EditorPort) {
       return applyToElement(id, moveNode(port.getDocument(), id, x, y));
     },
     setGeometry(id: string, geometry: Geometry) {
-      return applyToElement(id, setNodeGeometry(port.getDocument(), id, geometry));
+      // 内容に合わせた解決後の値を基準にし、変えた向きだけを反映する（内容に合わせる向きは固定に切り替わる）。
+      const shown = resolvedGeometries(port.getDocument(), port.measure).get(id);
+      return applyToElement(id, setNodeGeometry(port.getDocument(), id, geometry, shown));
     },
     setRotation(id: string, rotation: number) {
       return applyToElement(id, setRotation(port.getDocument(), id, rotation));
@@ -213,6 +248,12 @@ export function createAgentApi(port: EditorPort) {
     },
     setFrameStyle(id: string, style: Partial<FrameStyle>) {
       return applyToElement(id, setFrameStyle(port.getDocument(), id, style));
+    },
+    setSizeConstraint(id: string, axis: SizeAxis, patch: { mode?: SizeConstraint["mode"]; min?: number | null; max?: number | null }) {
+      // null は最小・最大を外す指定。固定へ切り替えるときは、解決後の大きさを格納値にして見た目を保つ。
+      const converted = Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value === null ? undefined : value]));
+      const shown = resolvedGeometries(port.getDocument(), port.measure).get(id);
+      return applyToElement(id, setNodeSizeConstraint(port.getDocument(), id, axis, converted, shown));
     },
     setFrameLayout(id: string, patch: FrameLayoutPatch) {
       return applyToElement(id, setFrameLayout(port.getDocument(), id, patch));

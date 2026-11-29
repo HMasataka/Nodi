@@ -60,6 +60,9 @@ function EditorPage() {
   const resolveTriggers = (node: DocumentNode) => activeAnimationTriggers(node, interactionState);
   const { history, design, selectedId, selectedIds, selected, error, setError, filePath, isBusy, isDirty,
     confirmation, recoveryStatus, restoreRecovery, discardRecovery, openFile, saveFile } = session;
+  const resolvedDesign = useMemo(() => resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), [design]);
+  const resolvedSelected = selectedId ? findNode(resolvedDesign, selectedId) : undefined;
+  const shownSize = resolvedSelected ? { width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
   const colorResolver = useMemo(() => createColorResolver(design.palette), [design.palette]);
   const spacingUsages = Object.fromEntries(design.spacing.map((token) => [token.id, spacingTokenUsage(design, token.id)]));
   const fileName = filePath?.split(/[\\/]/).pop() ?? "無題のドキュメント";
@@ -133,7 +136,7 @@ function EditorPage() {
       </div>}
       <div className="editor-center">
         <div className="canvas-stage">
-          <Canvas design={applyScrollAnimations(applyAnimations(resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), playback.playhead, resolveTriggers), scrollProgress)} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
+          <Canvas design={applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress)} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
             drawTool={drawTool} drawing={drawing} pen={pen} selectedPathPoint={selectedPathPoint} selection={selection} guides={guides} camera={camera}
             onNodePointerDown={startDrag} onResizePointerDown={startResize} onNodePointerMove={continueDrag} onNodePointerUp={finishDrag}
             onNodeEnter={(id) => setHoveredId(id)}
@@ -165,7 +168,7 @@ function EditorPage() {
         {panels.layout.timeline && <Timeline node={selected} playback={playback} scrollProgress={scrollProgress} onScrollProgress={setScrollProgress} {...actions.timeline}
           activeAnimationId={activeAnimationId} onSelectAnimation={setActiveAnimationId} onClose={() => panels.toggle("timeline")} />}
       </div>
-      {panels.layout.right && <Inspector selected={selected} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
+      {panels.layout.right && <Inspector selected={selected} shownSize={shownSize} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
         onCreateComponent={actions.components.onCreateFromSelected}

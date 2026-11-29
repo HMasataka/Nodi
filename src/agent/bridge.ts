@@ -37,6 +37,7 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "set_shape_style": return withInput(agentInputs.set_shape_style, args, ({ id, ...style }) => api.setShapeStyle(id, style));
       case "set_path": return withInput(agentInputs.set_path, args, ({ id, ...path }) => api.setPath(id, path));
       case "set_frame_style": return withInput(agentInputs.set_frame_style, args, ({ id, ...style }) => api.setFrameStyle(id, style));
+      case "set_size_constraint": return withInput(agentInputs.set_size_constraint, args, ({ id, axis, ...patch }) => api.setSizeConstraint(id, axis, patch));
       case "set_frame_layout": return withInput(agentInputs.set_frame_layout, args, ({ id, ...patch }) => api.setFrameLayout(id, patch));
       case "add_spacing_token": return withInput(agentInputs.add_spacing_token, args, ({ name, value }) => api.addSpacingToken(name, value));
       case "rename_spacing_token": return withInput(agentInputs.rename_spacing_token, args, ({ id, name }) => api.changeSpacingToken(id, { name }));

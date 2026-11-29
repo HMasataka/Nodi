@@ -61,6 +61,9 @@ export const agentInputs = {
   set_shape_style: z.strictObject({ id, ...boxStyle }).refine(hasChange, "変更するスタイルを指定してください"),
   set_path: z.strictObject({ id, commands: pathCommands.optional(), fillRule: pathFillRule.optional() }).refine(hasChange, "変更するパスを指定してください"),
   set_frame_style: z.strictObject({ id, ...boxStyle, clipContent: z.boolean().optional() }).refine(hasChange, "変更するスタイルを指定してください"),
+  set_size_constraint: z.strictObject({ id, axis: z.enum(["width", "height"]), mode: z.enum(["fixed", "fill", "hug"]).optional(),
+    min: z.number().finite().positive().nullable().optional(), max: z.number().finite().positive().nullable().optional() })
+    .refine((value) => Object.keys(value).some((key) => key !== "id" && key !== "axis"), "変更するサイズモードか最小・最大を指定してください"),
   set_frame_layout: z.strictObject({ id, layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: z.number().finite().nonnegative().optional(), gap: z.number().finite().nonnegative().optional(),
     paddingRef: id.nullable().optional(), gapRef: id.nullable().optional(), alignItems: z.enum(["start", "center", "end"]).optional(),
     justifyContent: z.enum(["start", "center", "end", "space-between"]).optional() }).refine(hasChange, "変更するレイアウトを指定してください"),
