@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
@@ -9,11 +9,12 @@ import { definitionSlots } from "@/document/instances.ts";
 import type { DocumentNode } from "@/document/types.ts";
 import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
+import { fontFamilyUsage } from "@/document/fonts.ts";
+import { fontFilesOf } from "@/pages/editor/components/organisms/AssetsPanel";
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { Inspector } from "@/pages/editor/components/organisms/Inspector";
 import { instanceChildGeometry } from "@/document/geometry.ts";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
-import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { measureNode } from "@/rendering/measure.ts";
 import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
 import { pushRecentIcon } from "@/pages/editor/components/molecules/IconPicker";
@@ -31,6 +32,7 @@ import { usePanelLayout } from "@/pages/editor/hooks/usePanelLayout";
 import { usePlayback } from "@/pages/editor/hooks/usePlayback";
 import { activeAnimationTriggers, applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
+import { failedEmbeddedFontIds, loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { findNode, findParent, inheritedTheme } from "@/document/commands/index.ts";
 import { measureSelectionSpacing, measureTextIconAlignment } from "@/document/commands/index.ts";
 import "@/App.css";
@@ -83,11 +85,16 @@ function EditorPage() {
     confirmation, recoveryStatus, restoreRecovery, discardRecovery, openFile, saveFile } = session;
   // 埋め込んだフォントを読み込み、終わったら文字を測り直す（読み込み前は代わりの書体の寸法になる）。
   const [fontsLoaded, setFontsLoaded] = useState(0);
+  // 読み込めなかったフォントファイル。アセットのフォントファイルの行で示す。
+  const [failedFontIds, setFailedFontIds] = useState<string[]>([]);
   useEffect(() => {
     let active = true;
-    void loadEmbeddedFonts(design.fonts).then((result) => {
+    void loadEmbeddedFonts(design.fonts).then(async (result) => {
       if (!active) return;
       if (Result.isFailure(result)) setError(result.error.message);
+      const failed = await failedEmbeddedFontIds(design.fonts);
+      if (!active) return;
+      setFailedFontIds(failed);
       setFontsLoaded((count) => count + 1);
     });
     return () => { active = false; };
@@ -121,6 +128,23 @@ function EditorPage() {
     onWorldPointerDown, updateDrawing, finishDrawing, cancelDrawing, updatePenCursor, finishPen,
     startPathPointDrag, continuePathPointDrag, finishPathPointDrag, cancelPathPointDrag,
     updateSelection, finishSelection, cancelSelection } = interaction;
+  // ttf・otf のファイルをキャンバスへドロップすると、フォントファイルとして取り込む。
+  const importFontsRef = useRef<(files: File[]) => void>(() => {});
+  importFontsRef.current = actions.fonts.onImport;
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const onDragOver = (event: DragEvent) => { if (event.dataTransfer?.types.includes("Files")) event.preventDefault(); };
+    const onDrop = (event: DragEvent) => {
+      const files = event.dataTransfer ? fontFilesOf(event.dataTransfer.files) : [];
+      if (files.length === 0) return;
+      event.preventDefault();
+      importFontsRef.current(files);
+    };
+    viewport.addEventListener("dragover", onDragOver);
+    viewport.addEventListener("drop", onDrop);
+    return () => { viewport.removeEventListener("dragover", onDragOver); viewport.removeEventListener("drop", onDrop); };
+  }, [viewportRef]);
   const canUndo = history.past.length > 0 && !drag.current && !pathDrag.current;
   const canRedo = history.future.length > 0 && !drag.current && !pathDrag.current;
   useEditorShortcuts({
@@ -177,6 +201,8 @@ function EditorPage() {
             onCreateVariable={actions.variables.onCreate} onRenameVariable={actions.variables.onRename} onDuplicateVariable={actions.variables.onDuplicate}
             onRemoveVariable={actions.variables.onRemove} onSetNumberVariable={actions.variables.onSetNumber}
             onSetNumberVariableTheme={actions.variables.onSetNumberTheme} onSetFontVariable={actions.variables.onSetFont}
+            fonts={design.fonts ?? []} failedFontIds={failedFontIds} fontUsage={(family) => fontFamilyUsage(design, family)}
+            onImportFonts={actions.fonts.onImport} onRemoveFont={actions.fonts.onRemove}
             spacing={design.spacing} spacingUsages={spacingUsages}
             onCreateSpacing={actions.spacingTokens.onCreate} onRenameSpacing={actions.spacingTokens.onRename}
             onSetSpacing={actions.spacingTokens.onValue} onRemoveSpacing={actions.spacingTokens.onRemove} />}

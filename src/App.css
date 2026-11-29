@@ -255,6 +255,21 @@ button {
 .icon-picker-tile.is-selected { color: var(--accent-ink); background: var(--accent-soft); }
 .icon-picker-footer { display: flex; flex: none; justify-content: space-between; gap: var(--space-8); border-top: 1px solid var(--line); padding-top: var(--space-8); color: var(--text-body); font-size: var(--font-size-11); line-height: var(--line-height-11); }
 .icon-picker-library { color: var(--text-label); }
+/* 書体の欄と選択肢。欄は選ぶ欄と同じ形で、選択肢を開いているあいだは淡い紫の地にする。 */
+.font-picker-anchor { min-width: 0; }
+.font-picker-field { width: 100%; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.font-picker-field.is-open { background: var(--accent-soft); color: var(--accent-ink); }
+.font-picker-value { overflow: hidden; flex: 1; min-width: 0; font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
+.font-picker-field > .icon:last-child { color: var(--text-label); }
+.font-picker { z-index: 20; display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box; width: 260px; max-height: 420px; overflow-y: auto;
+  border: 1px solid var(--line); border-radius: var(--radius-12); padding: var(--space-8); background: var(--surface); box-shadow: 0 8px 24px var(--menu-shadow); }
+.font-picker .icon-picker-heading { margin-top: var(--space-4); }
+.properties .font-picker .icon-picker-search input,
+.properties .icon-picker .icon-picker-search input { height: auto; border: 0; border-radius: 0; padding: 0; background: transparent; box-shadow: none; }
+.font-choice { display: flex; flex: none; align-items: center; gap: var(--space-8); height: 28px; border: 0; border-radius: var(--radius-6); padding: 0 var(--space-8); color: var(--ink); background: transparent; font-size: 13px; text-align: left; cursor: pointer; }
+.font-choice:hover, .font-choice:focus-visible { outline: none; background: var(--surface-muted); }
+.font-choice-check { display: flex; flex: none; width: 16px; color: var(--accent-strong); }
+.font-choice-name { overflow: hidden; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 /* アイコンの欄。今のアイコンと名前を出し、右端に下向きの矢印を置く。 */
 .icon-picker-field { display: flex; align-items: center; gap: var(--space-8); width: 100%; height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; font-size: var(--font-size-12); text-align: left; cursor: pointer; }
 .icon-picker-field-name { overflow: hidden; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
@@ -913,6 +928,13 @@ button {
 /* コンポーネントの定義の中のフレームの行。右端の切り換えで slot の印を付け外しする。 */
 .definition-frame-row .asset-row-name { cursor: default; color: var(--text-body); }
 .definition-frame-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+/* フォントファイル。ファミリの行は名前をそのフォントで出し、ファイルの行を字下げして並べる。読み込めなかったファイルは名前を薄くする。 */
+.font-family-row { height: 28px; }
+.font-family-row:hover { background: transparent; }
+.font-family-name { cursor: default; font-size: 13px; font-weight: 600; }
+.font-file-row { height: 28px; padding-left: var(--space-16); }
+.font-file-row > .icon { color: var(--text-label); }
+.font-file-row.is-failed .asset-row-name { color: var(--text-hidden); }
 /* 数値とフォントの変数。選んだ行の直下で値を編集する。 */
 .number-row, .font-row { height: 28px; }
 .asset-variable-editor { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }

@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { embeddedFontCssName } from "@/document/fonts.ts";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
@@ -7,7 +8,7 @@ import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { variableValueLabel } from "@/pages/editor/components/molecules/VariableBinding";
 import { alphaByte, rgbColor, withAlphaByte, withRgbColor } from "@/document/color.ts";
-import type { ComponentDefinition, DocumentNode, PaletteColor, SpacingToken, Variable, VariableType } from "@/document/types";
+import type { ComponentDefinition, DocumentNode, EmbeddedFont, PaletteColor, SpacingToken, Variable, VariableType } from "@/document/types";
 import { fontFamilyOptions, WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
 
@@ -47,6 +48,14 @@ export type AssetsPanelProps = {
   /** 数値の変数の既定以外のテーマの値。null で外す。 */
   onSetNumberVariableTheme?(id: string, theme: string, value: number | null): void;
   onSetFontVariable?(id: string, patch: { family?: string; weight?: number }): void;
+  /** 埋め込んだフォントファイル。 */
+  fonts?: readonly EmbeddedFont[];
+  /** 読み込めなかったフォントファイルの ID。 */
+  failedFontIds?: readonly string[];
+  /** そのファミリを使っているテキストの数。ファミリの最後のファイルを外せるかに使う。 */
+  fontUsage?(family: string): number;
+  onImportFonts?(files: File[]): void;
+  onRemoveFont?(id: string): void;
   spacing: readonly SpacingToken[];
   // 余白ごとの参照数。削除したときに px 値で固定される箇所の数として示す。
   spacingUsages: Record<string, number>;
@@ -83,13 +92,22 @@ export function componentMenuEntries(actions: { place(): void; rename(): void; d
 
 // 左パネルのアセット。文書全体で共有する定義を、コンポーネント、テーマ、色、余白の順に並べる。
 export function AssetsPanel(props: AssetsPanelProps) {
-  return <aside className="sidebar assets" aria-label="アセット">
+  // ttf・otf のファイルをパネルへドロップすると、フォントファイルとして取り込む。
+  return <aside className="sidebar assets" aria-label="アセット"
+    onDragOver={(event) => { if (props.onImportFonts && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+    onDrop={(event) => {
+      const files = fontFilesOf(event.dataTransfer.files);
+      if (!props.onImportFonts || files.length === 0) return;
+      event.preventDefault();
+      props.onImportFonts(files);
+    }}>
     <ComponentsSection {...props} />
     <ThemesSection {...props} />
     <ColorsSection {...props} />
     <SpacingSection {...props} />
     <VariablesSection {...props} type="number" />
     <VariablesSection {...props} type="font" />
+    <FontFilesSection {...props} />
   </aside>;
 }
 
@@ -415,4 +433,79 @@ function NumberVariableEditor({ variable, themes, theme, onTheme, onValue, onThe
       {own && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onThemeValue(theme!, null)} />}
     </div>
   </div>;
+}
+
+/** ドロップや選んだファイルのうち、ttf・otf のもの。 */
+export function fontFilesOf(files: FileList | readonly File[]): File[] {
+  return [...files].filter((file) => /\.(ttf|otf)$/i.test(file.name));
+}
+
+const WEIGHT_NAMES: Record<number, string> = { 100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
+
+/** ファイルの行の名前。太さの名前と値（可変フォントは範囲）、斜体なら Italic を添える。 */
+export function fontFileLabel(font: Pick<EmbeddedFont, "style" | "weight">): string {
+  const [min, max] = font.weight;
+  const italic = font.style === "italic" ? "Italic" : "";
+  if (min !== max) return [`${min}–${max}`, italic].filter(Boolean).join(" ");
+  return [WEIGHT_NAMES[min] ?? "", italic, String(min)].filter(Boolean).join(" ");
+}
+
+/** data URI のフォントデータの大きさ（バイトを KB・MB で）。 */
+export function fontFileSize(source: string): string {
+  const base64 = source.slice(source.indexOf(",") + 1);
+  const bytes = Math.floor(base64.length * 3 / 4) - (base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0);
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** フォントファイルをファミリごとにまとめる（文書の順）。 */
+export function fontFamiliesOf(fonts: readonly EmbeddedFont[]): { family: string; files: EmbeddedFont[] }[] {
+  const groups: { family: string; files: EmbeddedFont[] }[] = [];
+  for (const font of fonts) {
+    const group = groups.find((item) => item.family === font.family);
+    if (group) group.files.push(font);
+    else groups.push({ family: font.family, files: [font] });
+  }
+  return groups;
+}
+
+// フォントファイルの行の「⋯」メニュー。ファミリの最後のファイルを使っているテキストがあるときは外せなくし、使っている数を添える。
+export function fontFileMenuEntries(usage: number, actions: { remove(): void }): MenuEntry[] {
+  return [{ type: "item", label: "外す", disabled: usage > 0, detail: usage > 0 ? `${usage} 箇所で使用` : undefined, onSelect: actions.remove }];
+}
+
+// フォントファイルの節。ファミリごとにまとめ、ファミリの行に名前（そのフォントで）とファイルの数、ファイルの行に太さと大きさを出す。
+// 読み込めなかったファイルは警告のアイコンと薄い名前に「読み込み失敗」の札を付ける。見出しの取り込みで ttf・otf を選ぶ。
+function FontFilesSection({ fonts = [], failedFontIds = [], fontUsage, onImportFonts, onRemoveFont }: AssetsPanelProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  if (!onImportFonts) return null;
+  return <section className="asset-section" aria-label="フォントファイル">
+    <AssetHeader title="フォントファイル" count={fonts.length} actions={<IconButton icon="import" label="フォントファイルを取り込む" onClick={() => input.current?.click()} />} />
+    <input ref={input} className="image-file-input" type="file" accept=".ttf,.otf,font/ttf,font/otf" multiple tabIndex={-1} aria-label="フォントファイル"
+      onChange={(event) => {
+        const files = fontFilesOf(event.currentTarget.files ?? []);
+        event.currentTarget.value = "";
+        if (files.length > 0) onImportFonts(files);
+      }} />
+    {fontFamiliesOf(fonts).map(({ family, files }) => <Fragment key={family}>
+      <div className="asset-row font-family-row">
+        <span className="asset-row-name font-family-name" style={{ fontFamily: `"${embeddedFontCssName(family)}", sans-serif` }}>{family}</span>
+        <span className="asset-row-value">{files.length}</span>
+      </div>
+      {files.map((font) => {
+        const active = font.id === selectedId;
+        const failed = failedFontIds.includes(font.id);
+        const usage = files.length === 1 ? fontUsage?.(family) ?? 0 : 0;
+        return <div key={font.id} className={`asset-row font-file-row${active ? " is-active" : ""}${failed ? " is-failed" : ""}`}>
+          {failed && <Icon name="alert" />}
+          <button type="button" className="asset-row-name" aria-pressed={active} onClick={() => setSelectedId(active ? null : font.id)}>{fontFileLabel(font)}</button>
+          {failed ? <span className="asset-tag">読み込み失敗</span> : <span className="asset-row-value">{fontFileSize(font.source)}</span>}
+          {active ? <div className="asset-row-actions">
+            <Menu label={`${family} ${fontFileLabel(font)}の操作`} fixedTo={besidePanel} entries={fontFileMenuEntries(usage, { remove: () => onRemoveFont?.(font.id) })}
+              trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${family} ${fontFileLabel(font)}の操作`} />} />
+          </div> : null}
+        </div>;
+      })}
+    </Fragment>)}
+  </section>;
 }

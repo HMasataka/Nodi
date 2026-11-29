@@ -11,7 +11,7 @@ test("書体・サイズと太さ・行高と字間・揃えを並べ、選択�
   const markup = renderToStaticMarkup(<TextAppearance node={node} onTextContent={noOp} onTextStyle={noOp} onTextMarkRange={noOp} />);
   const labels = [...markup.matchAll(/class="field-label-text"[^>]*>([^<]+)</g)].map(([, label]) => label);
   assert.deepEqual(labels.slice(0, 5), ["書体", "サイズ", "太さ", "行高", "字間"]);
-  assert.match(markup, /value="serif" selected=""/);
+  assert.match(markup, /<span class="font-picker-value">セリフ<\/span>/);
   assert.match(markup, /value="600" selected=""/);
   assert.match(markup, /aria-checked="true"[^>]*>中央</);
   for (const label of ["太字", "下線", "コード", "選択範囲の文字色を戻す"]) assert.match(markup, new RegExp(`<button disabled=""[^>]*aria-label="${label}"`));

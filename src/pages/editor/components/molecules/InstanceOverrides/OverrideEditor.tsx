@@ -4,6 +4,7 @@ import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { CornerRadiiEditor } from "@/pages/editor/components/molecules/CornerRadiiEditor/CornerRadiiEditor";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { FillEditor } from "@/pages/editor/components/molecules/FillEditor";
+import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { IconPickerField } from "@/pages/editor/components/molecules/IconPicker";
 import { OVERRIDE_KEYS } from "@/document/instances.ts";
@@ -11,8 +12,8 @@ import type { OverrideTarget } from "@/pages/editor/components/molecules/Instanc
 import { SectionHeader } from "@/pages/editor/components/molecules/SectionHeader";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
+import { WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
 import type { Color, CornerRadii, DocumentNode, Fill, InstanceOverride, Stroke } from "@/document/types";
-import { fontFamilyOptions, WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
 
 type Key = keyof InstanceOverride;
 
@@ -65,7 +66,7 @@ export function OverrideEditor({ target, override = {}, fontFamilies = [], recen
   if (has("content")) sections.push({ id: "content", title: "文言", fields: [slot("content", "文言",
     <Field key={`content:${value("content")}`} className="is-wide-label" label="文言" value={value<string>("content")} onCommit={(raw) => { if (raw !== value("content")) onSet({ content: raw }); }} />)] });
   if (has("fontSize")) sections.push({ id: "text", title: "テキスト", fields: [
-    slot("fontFamily", "書体", <SelectField<string> className="is-wide-label" label="書体" value={value("fontFamily")} options={fontFamilyOptions(fontFamilies)} onChange={(fontFamily) => onSet({ fontFamily })} />),
+    slot("fontFamily", "書体", <FontPickerField label="書体" value={value("fontFamily")} families={fontFamilies} onChange={(fontFamily) => onSet({ fontFamily })} />),
     <div key="size-weight" className="field-pair">
       {number("fontSize", "サイズ", "is-wider-label")}
       {slot("fontWeight", "太さ", <SelectField className="is-wide-label" label="太さ" value={String(value("fontWeight"))} options={WEIGHT_OPTIONS} onChange={(weight) => onSet({ fontWeight: Number(weight) })} />)}
