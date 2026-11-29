@@ -864,6 +864,18 @@ button {
   padding: var(--space-4);
 }
 .asset-color-editor .field-label-text { min-width: 28px; }
+/* テーマを持つ文書では、色の行の直下でテーマを切り換えてから値を編集する。既定以外のテーマの値は右端の戻すで外す。 */
+.asset-color-editing { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
+.asset-color-editing .asset-color-editor { grid-template-columns: 104px 72px 24px; align-items: center; gap: var(--space-4); padding: 0; }
+.asset-color-editing .asset-color-editor .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+.asset-swatches { display: flex; flex: none; gap: var(--space-4); margin-right: var(--space-4); }
+.asset-swatches .asset-swatch { margin-right: 0; }
+/* テーマの行。既定のテーマに札を付け、「⋯」は常に出す。 */
+.theme-row { height: 28px; }
+.theme-row .asset-row-name { cursor: default; }
+.theme-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+.theme-row .icon-button[aria-expanded="true"] { background: var(--surface); }
+.asset-tag { flex: none; border-radius: var(--radius-4); padding: 0 var(--space-4); color: var(--text-label); background: var(--surface-muted); font-size: var(--font-size-11); line-height: 20px; }
 .asset-rename {
   flex: 1;
   min-width: 0;
@@ -1096,6 +1108,20 @@ button {
 .resize-handle.is-top-right { top: 0; right: 0; cursor: nesw-resize; }
 .resize-handle.is-bottom-left { bottom: 0; left: 0; cursor: nesw-resize; }
 .resize-handle.is-bottom-right { right: 0; bottom: 0; cursor: nwse-resize; }
+/* 最上位のフレームの名前。倍率によらず同じ大きさで、フレームの左上の 4px 上に出す。 */
+.canvas-frame-caption {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-label);
+  font: 400 var(--font-size-11) / var(--line-height-11) "Avenir Next", "Hiragino Kaku Gothic ProN", sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transform: scale(calc(1 / var(--canvas-zoom))) translateY(calc(-100% - 4px));
+}
+.canvas-theme-tag { display: flex; align-items: center; box-sizing: border-box; height: 20px; border: 1px solid var(--input-border); border-radius: var(--radius-4); padding: 0 var(--space-4); background: var(--surface); }
 /* 隠した要素の選択枠。不透明度 48% の紫の線だけを出し、札は濃いまま出す。 */
 .canvas-hidden-selection { position: absolute; outline: calc(1px / var(--canvas-zoom)) solid color-mix(in srgb, var(--accent) 48%, transparent); pointer-events: none; }
 /* 寸法の札は、選択枠の 8px 下の中央に、紫の地に白い文字で出す。 */

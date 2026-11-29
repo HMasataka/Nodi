@@ -15,8 +15,8 @@ import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
 import {
-  addAnimation, addKeyframe, addPaletteColor, addSpacingToken, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch,
-  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, renameComponent, renamePaletteColor, renameSpacingToken, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setOpacity, setPaletteColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility,
+  addAnimation, addKeyframe, addPaletteColor, addSpacingToken, addTheme, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch,
+  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility,
 } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
 
@@ -222,6 +222,16 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onDelete: deletePalette,
       onDuplicate: duplicatePalette,
       onImport: () => { void importPaletteFromFile(); },
+      onSetThemeColor: (id: string, theme: string, color: string | null) => applyDocument(setPaletteThemeColor(designRef.current, id, theme, color)),
+    },
+    themes: {
+      onCreate: () => {
+        const result = addTheme(designRef.current);
+        if (Result.isFailure(result)) { setError(result.error.message); return; }
+        recordDocument(result.value.document);
+      },
+      onRename: (from: string, to: string) => applyDocument(renameTheme(designRef.current, from, to)),
+      onRemove: (theme: string) => applyDocument(removeTheme(designRef.current, theme)),
     },
     inspector: {
       onRename: renameSelected,
@@ -254,6 +264,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onDistribute: (axis: SpacingAxis, mode: "equal" | number) => applyDocument(distributeNodes(designRef.current, selectedIds, axis, mode)),
       onExportFrame: () => { void exportSelectedFrame(); },
       onToggleVisible: () => { toggleVisible(selectedIds); },
+      onFrameTheme: (theme: string | null) => { if (selected) applyDocument(setFrameTheme(designRef.current, selected.id, theme)); },
       isExporting,
     },
     components: {

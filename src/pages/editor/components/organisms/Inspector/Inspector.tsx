@@ -19,6 +19,7 @@ import { LayerIcon } from "@/pages/editor/components/atoms/LayerIcon";
 import { NameEditor } from "@/pages/editor/components/atoms/NameEditor";
 import { PathPointEditor } from "@/pages/editor/components/molecules/PathPointEditor";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
+import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeConstraintEditor";
 import { TextAppearance } from "@/pages/editor/components/molecules/TextAppearance";
 import { TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader";
@@ -53,6 +54,12 @@ interface InspectorProps {
   onTextContent(content: string): void;
   /** 選んでいる要素の表示を切り換える（「⋯」メニューの「隠す／表示する」）。 */
   onToggleVisible?(): void;
+  /** 文書のテーマ名。空ならフレームのテーマの節を出さない。 */
+  themes?: readonly string[];
+  /** 選んでいる要素が指定しないときに従うテーマ。 */
+  inheritedTheme?: string;
+  /** フレームのテーマ。null で指定を外す（親に従う）。 */
+  onFrameTheme?(theme: string | null): void;
   /** インスタンスの要素の表示の上書きを外す。 */
   onResetOverrideVisibility?(childId: string): void;
   /** メモの本文と、PNG 書き出しに含めるか。 */
@@ -292,6 +299,10 @@ export function Inspector(props: InspectorProps) {
         {node.type === "frame" && <Section id="layout" title="自動レイアウト">
           <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${node.padding}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
             node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
+        </Section>}
+        {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title="テーマ">
+          <SelectField<string> label="テーマ" value={node.theme ?? ""} onChange={(value) => props.onFrameTheme?.(value === "" ? null : value)}
+            options={[{ value: "", label: `親に従う（${props.inheritedTheme ?? props.themes[0]}）` }, ...props.themes.map((theme) => ({ value: theme, label: theme }))]} />
         </Section>}
         {node.type === "text" && <Section id="text" title="テキスト">
           <TextAppearance key={node.id} node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} />

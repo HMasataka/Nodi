@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { alphaByte, rgbColor, withAlphaByte, withRgbColor } from "@/document/color.ts";
 import type { ComponentDefinition, PaletteColor, SpacingToken } from "@/document/types";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
@@ -22,6 +23,13 @@ export type AssetsPanelProps = {
   onRecolorPalette(id: string, color: string): void;
   onDuplicatePalette(id: string): void;
   onDeletePalette(id: string): void;
+  /** 文書のテーマ名。最初のテーマが既定。 */
+  themes?: readonly string[];
+  onCreateTheme?(): void;
+  onRenameTheme?(from: string, to: string): void;
+  onRemoveTheme?(theme: string): void;
+  /** 既定以外のテーマの色の値。null で外し、既定のテーマの値を使う。 */
+  onSetPaletteThemeColor?(id: string, theme: string, color: string | null): void;
   spacing: readonly SpacingToken[];
   // 余白ごとの参照数。削除したときに px 値で固定される箇所の数として示す。
   spacingUsages: Record<string, number>;
@@ -56,10 +64,11 @@ export function componentMenuEntries(actions: { place(): void; rename(): void; d
   ];
 }
 
-// 左パネルのアセット。文書全体で共有する定義を、コンポーネント、色、余白の順に並べる。
+// 左パネルのアセット。文書全体で共有する定義を、コンポーネント、テーマ、色、余白の順に並べる。
 export function AssetsPanel(props: AssetsPanelProps) {
   return <aside className="sidebar assets" aria-label="アセット">
     <ComponentsSection {...props} />
+    <ThemesSection {...props} />
     <ColorsSection {...props} />
     <SpacingSection {...props} />
   </aside>;
@@ -126,6 +135,37 @@ export function colorMenuEntries(actions: { rename(): void; duplicate(): void; r
   ];
 }
 
+// テーマの行の「⋯」メニュー。
+export function themeMenuEntries(actions: { rename(): void; remove(): void }): MenuEntry[] {
+  return [
+    { type: "item", label: "名前を変更", onSelect: actions.rename },
+    { type: "separator" },
+    { type: "item", label: "削除", onSelect: actions.remove },
+  ];
+}
+
+// テーマの節。名前を並べ、既定（最初）のテーマに札を付ける。テーマを持たない文書では見出しと「＋」だけを出す。
+function ThemesSection({ themes = [], onCreateTheme, onRenameTheme, onRemoveTheme }: AssetsPanelProps) {
+  const [renaming, setRenaming] = useState<string | null>(null);
+  return <section className="asset-section" aria-label="テーマ">
+    <AssetHeader title="テーマ" count={themes.length} actions={<IconButton icon="plus" label="テーマを追加" onClick={() => onCreateTheme?.()} />} />
+    {themes.map((theme, index) => <div key={theme} className="asset-row theme-row">
+      {renaming === theme
+        ? <RenameInput value={theme} label="テーマの名前"
+          onDone={(name) => { setRenaming(null); if (name !== null && name.trim() && name.trim() !== theme) onRenameTheme?.(theme, name.trim()); }} />
+        : <span className="asset-row-name" onDoubleClick={() => setRenaming(theme)}>{theme}</span>}
+      {index === 0 && <span className="asset-tag">既定</span>}
+      <Menu label={`${theme}の操作`} fixedTo={besidePanel} entries={themeMenuEntries({ rename: () => setRenaming(theme), remove: () => onRemoveTheme?.(theme) })}
+        trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${theme}の操作`} />} />
+    </div>)}
+  </section>;
+}
+
+/** テーマごとの色の値。既定のテーマと、値を持たないテーマでは色そのものの値を使う。 */
+export function themeColorValue(color: PaletteColor, theme: string, themes: readonly string[]): string {
+  return theme === themes[0] ? color.color : color.themes?.[theme] ?? color.color;
+}
+
 // HEX 欄の入力を色に当てる。# の有無を問わず6桁の16進数だけを受け付け、アルファは元の色のまま残す。
 export function parseHexInput(color: string, input: string): string | null {
   const hex = input.trim().replace(/^#/, "");
@@ -139,9 +179,12 @@ export function parseAlphaInput(color: string, input: string): string | null {
   return /^\d+$/.test(raw) && value <= 255 ? withAlphaByte(color, value) : null;
 }
 
-function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePalette, onRecolorPalette, onDuplicatePalette, onDeletePalette }: AssetsPanelProps) {
+function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePalette, onRecolorPalette, onDuplicatePalette, onDeletePalette, themes = [], onSetPaletteThemeColor }: AssetsPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  // 選んだ色の行で編集しているテーマ。テーマがなくなったら既定に戻す。
+  const [editingTheme, setEditingTheme] = useState<string | null>(null);
+  const theme = editingTheme !== null && themes.includes(editingTheme) ? editingTheme : themes[0];
   return <section className="asset-section" aria-label="色">
     <AssetHeader title="色" count={palette.length} actions={<>
       <IconButton icon="import" label="色を取り込む" onClick={onImportPalette} />
@@ -151,10 +194,21 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
       ? <p className="asset-empty">名前付きの色を登録すると、塗り・線・文字などの色入力から再利用できます。</p>
       : palette.map((color) => {
         const active = color.id === selectedId;
-        const recolor = (next: string | null) => { if (next && next !== color.color) onRecolorPalette(color.id, next); };
+        // 既定のテーマは色そのもの、ほかのテーマはそのテーマの値を変える。
+        const isDefault = theme === undefined || theme === themes[0];
+        const value = theme === undefined ? color.color : themeColorValue(color, theme, themes);
+        const ownValue = !isDefault && theme !== undefined && color.themes?.[theme] !== undefined;
+        const recolor = (next: string | null) => {
+          if (!next || next === value) return;
+          if (isDefault) onRecolorPalette(color.id, next);
+          else onSetPaletteThemeColor?.(color.id, theme!, next);
+        };
         return <div key={color.id} className="asset-color">
           <div className={`asset-row color-row${active ? " is-active" : ""}`}>
-            <span className="asset-swatch" style={{ background: color.color }} aria-hidden="true" />
+            {themes.length > 0
+              ? <span className="asset-swatches" aria-hidden="true">{themes.map((item) =>
+                <span key={item} className="asset-swatch" style={{ background: themeColorValue(color, item, themes) }} />)}</span>
+              : <span className="asset-swatch" style={{ background: color.color }} aria-hidden="true" />}
             {renamingId === color.id
               ? <RenameInput value={color.name} label="色の名前"
                 onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name !== color.name) onRenamePalette(color.id, name.trim()); }} />
@@ -167,11 +221,16 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
               })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${color.name}の操作`} />} />
             </div> : null}
           </div>
-          {active ? <div className="asset-color-editor">
-            <Field label="HEX" className="asset-color-hex" value={rgbColor(color.color).slice(1).toUpperCase()}
-              onCommit={(value) => recolor(parseHexInput(color.color, value))} />
-            <Field label="A" className="asset-color-alpha" inputMode="numeric" value={String(alphaByte(color.color))}
-              onCommit={(value) => recolor(parseAlphaInput(color.color, value))} />
+          {active ? <div className="asset-color-editing">
+            {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme}
+              options={themes.map((item) => ({ value: item, label: item }))} onChange={setEditingTheme} />}
+            <div className="asset-color-editor">
+              <Field key={`hex:${theme}:${value}`} label="HEX" className="asset-color-hex" value={rgbColor(value).slice(1).toUpperCase()}
+                onCommit={(input) => recolor(parseHexInput(value, input))} />
+              <Field key={`alpha:${theme}:${value}`} label="A" className="asset-color-alpha" inputMode="numeric" value={String(alphaByte(value))}
+                onCommit={(input) => recolor(parseAlphaInput(value, input))} />
+              {ownValue && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onSetPaletteThemeColor?.(color.id, theme!, null)} />}
+            </div>
           </div> : null}
         </div>;
       })}

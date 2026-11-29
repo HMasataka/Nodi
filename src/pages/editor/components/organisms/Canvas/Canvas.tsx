@@ -80,6 +80,12 @@ export function Canvas(props: CanvasProps) {
           <div className="canvas-world" style={canvasWorldStyle(camera)}>
             {design.children.length === 0 && <div className="canvas-hint" aria-hidden="true"><span className="hint-symbol">＋</span><span>ここから、かたちをつくる。</span></div>}
             <CanvasNodes nodes={design.children} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />
+            {/* 最上位のフレームの名前を左上の上に出し、テーマを指定したフレームには名前の右にテーマ名の札を付ける。 */}
+            {design.children.map((node) => node.type === "frame" && node.visible && <div key={`caption-${node.id}`} className="canvas-frame-caption" aria-hidden="true"
+              style={{ left: node.x, top: node.y }}>
+              <span className="canvas-frame-name">{node.name}</span>
+              {node.theme !== undefined && <span className="canvas-theme-tag">{node.theme}</span>}
+            </div>)}
             {groupBounds && <div className="selection-bounds" style={{ left: groupBounds.x, top: groupBounds.y, width: groupBounds.width, height: groupBounds.height }}>
               {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
               <span className="canvas-size-label" aria-hidden="true">{sizeLabel(groupBounds.width, groupBounds.height)}</span>
