@@ -2,12 +2,13 @@ import { blurPixels } from "@/document/blur.ts";
 import { graphemeSegments } from "@/document/textLayout.ts";
 import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
+import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
 import { Result } from "@praha/byethrow";
 import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
-import type { Border, Color, ComponentDefinition, Document, DocumentNode, FrameNode, IconNode, PaletteColor, SpacingToken } from "@/document/types.ts";
+import type { Border, Color, ComponentDefinition, Document, DocumentNode, EmbeddedFont, FrameNode, IconNode, PaletteColor, SpacingToken } from "@/document/types.ts";
 import { borderPaths, boxShape, ellipseShape, roundedRectPath, type ShapePaths, tracePath, vectorShape } from "@/document/shapePath.ts";
 import { createColorResolver, type ThemedColorResolver } from "@/document/colorRef.ts";
 import { createLayoutMeasure, layoutTextLines, textFragmentStyle } from "@/rendering/textLayout.ts";
@@ -17,6 +18,8 @@ import { maskGroups, maskPath } from "@/document/masks.ts";
 export interface PngRenderEnvironment {
   createCanvas(): HTMLCanvasElement;
   loadImage(source: string): Promise<HTMLImageElement>;
+  /** 埋め込んだフォントを読み込み終わるまで待つ。省略時は待たない。 */
+  loadFonts?(fonts: readonly EmbeddedFont[]): Promise<Result.Result<void, Error>>;
 }
 
 const browserEnvironment: PngRenderEnvironment = {
@@ -27,6 +30,7 @@ const browserEnvironment: PngRenderEnvironment = {
     await image.decode();
     return image;
   },
+  loadFonts: loadEmbeddedFonts,
 };
 
 function drawSpacedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: CanvasTextAlign) {
@@ -267,6 +271,8 @@ export interface PngRenderOptions {
   scrollProgress?: number;
   components?: ComponentDefinition[];
   spacing?: SpacingToken[];
+  /** 文書に埋め込んだフォント。測る前に読み込み、編集画面と同じ字形・寸法で描く。 */
+  fonts?: EmbeddedFont[];
 }
 
 export async function renderFramePng(frame: FrameNode, environment: PngRenderEnvironment = browserEnvironment, options: PngRenderOptions = {}, palette: PaletteColor[] = []): Promise<Result.Result<Blob, Error>> {
@@ -276,6 +282,10 @@ export async function renderFramePng(frame: FrameNode, environment: PngRenderEnv
     canvas.height = Math.round(frame.height);
     const ctx = canvas.getContext("2d");
     if (!ctx) return Result.fail(new Error("PNG の描画領域を作成できません"));
+    if (options.fonts?.length && environment.loadFonts) {
+      const loaded = await environment.loadFonts(options.fonts);
+      if (Result.isFailure(loaded)) return loaded;
+    }
     const resolve = createColorResolver(palette);
     // 編集画面と同じ解決エンジンを通し、インスタンスと自動レイアウトを解決してから描画する。
     const document: Document = { version: 1, children: [{ ...frame, x: 0, y: 0 }], palette, spacing: options.spacing ?? [], components: options.components ?? [] };

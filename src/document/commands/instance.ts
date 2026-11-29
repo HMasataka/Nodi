@@ -1,9 +1,10 @@
 import { Result } from "@praha/byethrow";
 
+import { knownFontFamily } from "@/document/fonts.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { overrideTarget } from "@/document/overridePath.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
-import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, TEXT_FONT_FAMILIES } from "@/document/types.ts";
+import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES } from "@/document/types.ts";
 import { iconIssue, validateName } from "@/document/commands/validation.ts";
 import { resolveInstanceNode, unsupportedOverrideKeys } from "@/document/instances.ts";
 
@@ -71,7 +72,7 @@ function overrideValueIssue(patch: InstanceOverride): string | null {
   if (!nonNegative(patch.padding) || !nonNegative(patch.gap)) return "余白と間隔は 0 以上で指定してください";
   if (!positive(patch.fontSize) || !positive(patch.lineHeight)) return "文字サイズと行高は正の数で指定してください";
   if (patch.fontWeight !== undefined && !(Number.isInteger(patch.fontWeight) && patch.fontWeight >= 100 && patch.fontWeight <= 900 && patch.fontWeight % 100 === 0)) return "太さは 100〜900 の 100 刻みで指定してください";
-  if (!oneOf(patch.fontFamily, TEXT_FONT_FAMILIES) || !oneOf(patch.textAlign, ["left", "center", "right"] as const)) return "書体または揃えの指定が不正です";
+  if (!oneOf(patch.textAlign, ["left", "center", "right"] as const)) return "揃えの指定が不正です";
   if (patch.letterSpacing !== undefined && !Number.isFinite(patch.letterSpacing)) return "字間は有限の数で指定してください";
   return null;
 }
@@ -89,6 +90,7 @@ export function setInstanceOverride(document: Document, instanceId: string, chil
   if (!target) return Result.fail(new Error(`オーバーライド対象が見つかりません: ${childId}`));
   const unsupported = unsupportedOverrideKeys(target.type, patch);
   if (unsupported.length > 0) return Result.fail(new Error(`${target.type} には上書きできない属性です: ${unsupported.join(", ")}`));
+  if (patch.fontFamily !== undefined && (typeof patch.fontFamily !== "string" || !knownFontFamily(document.fonts, patch.fontFamily))) return Result.fail(new Error(`書体が見つかりません: ${String(patch.fontFamily)}`));
   const iconProblem = target.type === "icon" && patch.icon !== undefined ? iconIssue(target.library, patch.icon) : null;
   if (iconProblem) return Result.fail(new Error(iconProblem));
   const overrides = { ...instance.overrides, [childId]: { ...instance.overrides[childId], ...patch } };

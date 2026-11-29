@@ -178,9 +178,33 @@ export interface FrameStyle extends BoxStyle {
 
 export const DEFAULT_FRAME_STYLE: BoxStyle = { fill: "#ffffff", stroke: null, cornerRadii: ZERO_CORNER_RADII, border: {} };
 
+/** 組み込みの書体。OS のフォントの候補を並べたもので、文書に埋め込まずに使える。 */
 export const TEXT_FONT_FAMILIES = ["default", "system", "serif", "monospace"] as const;
-export type TextFontFamily = (typeof TEXT_FONT_FAMILIES)[number];
-export const DEFAULT_TEXT_FONT_FAMILY: TextFontFamily = "default";
+export type BuiltinFontFamily = (typeof TEXT_FONT_FAMILIES)[number];
+/** テキストの書体。組み込みの書体か、文書に埋め込んだフォントのファミリ名。 */
+export type TextFontFamily = string;
+export const DEFAULT_TEXT_FONT_FAMILY: BuiltinFontFamily = "default";
+
+export const FONT_STYLES = ["normal", "italic"] as const;
+export type FontStyle = (typeof FONT_STYLES)[number];
+
+/**
+ * 文書に埋め込んだフォントファイル（ttf・otf）。同じ `family` に太さ・斜体の違うファイルを複数持てる。
+ * 可変フォントは `weight` に対応する太さの範囲を持つ。
+ */
+export interface EmbeddedFont {
+  id: string;
+  family: string;
+  style: FontStyle;
+  /** 対応する太さの範囲 [最小, 最大]。太さごとのファイルは同じ値。 */
+  weight: [number, number];
+  /** `data:font/ttf;base64,…` か `data:font/otf;base64,…`。 */
+  source: string;
+}
+
+export const FONT_SOURCE_PATTERN = /^data:font\/(?:ttf|otf);base64,[A-Za-z0-9+/]+={0,2}$/;
+/** 埋め込むフォントデータの上限（文字数）。和文の可変フォント（10MB 程度）まで入る。 */
+export const MAX_FONT_SOURCE_LENGTH = 16_000_000;
 export const DEFAULT_TEXT_FONT_WEIGHT = 400;
 export const DEFAULT_TEXT_LINE_HEIGHT = 1.4;
 export const DEFAULT_TEXT_LETTER_SPACING = 0;
@@ -309,4 +333,6 @@ export interface Document {
   components: ComponentDefinition[];
   /** テーマ名の一覧。最初のテーマが既定。空または未指定ならテーマを持たない。 */
   themes?: string[];
+  /** 埋め込んだフォント。空または未指定なら組み込みの書体だけを使う。 */
+  fonts?: EmbeddedFont[];
 }

@@ -5,8 +5,8 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, moveNode, removeComponent, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
-import { type Border, type Document, type DocumentNode, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
+import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, moveNode, removeComponent, removeFont, removePaletteColor, removeSpacingToken, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -76,6 +76,15 @@ export interface FocusedViewport {
 }
 
 const coordinates = { unit: "px", localOrigin: "parent", absoluteOrigin: "document" } as const;
+
+/** フォントの情報。データ（source）は大きいので返さず、バイト数だけ返す。 */
+export interface FontReference { id: string; family: string; style: EmbeddedFont["style"]; weight: [number, number]; bytes: number }
+
+function fontReference(font: EmbeddedFont): FontReference {
+  const base64 = font.source.slice(font.source.indexOf(",") + 1);
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  return { id: font.id, family: font.family, style: font.style, weight: [font.weight[0], font.weight[1]], bytes: base64.length / 4 * 3 - padding };
+}
 
 function paletteSnapshot(document: Document): PaletteColor[] {
   return (document.palette ?? []).map((color) => ({ ...color }));
@@ -173,7 +182,10 @@ export function createAgentApi(port: EditorPort) {
       const document = port.getDocument();
       const elements = listElements(document, false, port.measure);
       const selected = elements.find((item) => item.id === port.getSelectedId()) ?? null;
-      return Result.succeed({ document: structuredClone(document), palette: paletteSnapshot(document), themes: [...(document.themes ?? [])], selected, elements });
+      // 埋め込んだフォントのデータは大きいので、文書からは外して fonts にバイト数だけ返す。
+      const { fonts, ...rest } = document;
+      return Result.succeed({ document: structuredClone(rest), palette: paletteSnapshot(document), themes: [...(document.themes ?? [])],
+        fonts: (fonts ?? []).map(fontReference), selected, elements });
     },
     getElement,
     select(id: string) {
@@ -297,6 +309,26 @@ export function createAgentApi(port: EditorPort) {
     },
     setFrameTheme(id: string, theme: string | null) {
       return applyToElement(id, setFrameTheme(port.getDocument(), id, theme));
+    },
+    listFonts() {
+      return Result.succeed({ builtin: [...TEXT_FONT_FAMILIES], fonts: (port.getDocument().fonts ?? []).map(fontReference) });
+    },
+    addFont(source: string) {
+      const result = addFont(port.getDocument(), source);
+      if (Result.isFailure(result)) return result;
+      const editable = port.canEdit?.();
+      if (editable && Result.isFailure(editable)) return editable;
+      port.apply(result.value.document);
+      return Result.succeed(fontReference(result.value.font));
+    },
+    removeFont(id: string) {
+      const font = port.getDocument().fonts?.find((item) => item.id === id);
+      const result = removeFont(port.getDocument(), id);
+      if (Result.isFailure(result) || !font) return Result.isFailure(result) ? result : Result.fail(new Error(`フォントが見つかりません: ${id}`));
+      const editable = port.canEdit?.();
+      if (editable && Result.isFailure(editable)) return editable;
+      port.apply(result.value);
+      return Result.succeed({ ...fontReference(font), deleted: true });
     },
     listPalette() {
       return Result.succeed(paletteSnapshot(port.getDocument()));
