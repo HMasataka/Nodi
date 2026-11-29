@@ -86,27 +86,25 @@ function ComponentsSection({ components, highlightedComponentId, onPlaceInstance
 
   return <section className="asset-section" aria-label="コンポーネント">
     <AssetHeader title="コンポーネント" count={components.length} />
-    {components.length === 0
-      ? <p className="asset-empty">フレームの「⋯」メニューの「コンポーネントを作成」で、ここに定義が並びます。</p>
-      : components.map((component) => {
-        const active = component.id === activeId;
-        return <div key={component.id} ref={component.id === highlightedComponentId ? highlightedRef : undefined}
-          className={`asset-row component-row${active ? " is-active" : ""}`}>
-          <Icon name="component" />
-          {renamingId === component.id
-            ? <RenameInput value={component.name} label="コンポーネント名"
-              onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name !== component.name) onRenameComponent(component.id, name); }} />
-            : <button type="button" className="asset-row-name" aria-pressed={active} onClick={() => setSelectedId(component.id)}
-              onDoubleClick={() => setRenamingId(component.id)}>{component.name}</button>}
-          {active ? <div className="asset-row-actions">
-            <IconButton icon="plus" label={`${component.name}をキャンバスに配置`} onClick={() => onPlaceInstance(component.id)} />
-            <Menu label={`${component.name}の操作`} entries={componentMenuEntries({
-              place: () => onPlaceInstance(component.id), rename: () => setRenamingId(component.id),
-              duplicate: () => onDuplicateComponent(component.id), remove: () => onRemoveComponent(component.id),
-            })} fixedTo={besidePanel} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${component.name}の操作`} />} />
-          </div> : null}
-        </div>;
-      })}
+    {components.map((component) => {
+      const active = component.id === activeId;
+      return <div key={component.id} ref={component.id === highlightedComponentId ? highlightedRef : undefined}
+        className={`asset-row component-row${active ? " is-active" : ""}`}>
+        <Icon name="component" />
+        {renamingId === component.id
+          ? <RenameInput value={component.name} label="コンポーネント名"
+            onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name !== component.name) onRenameComponent(component.id, name); }} />
+          : <button type="button" className="asset-row-name" aria-pressed={active} onClick={() => setSelectedId(component.id)}
+            onDoubleClick={() => setRenamingId(component.id)}>{component.name}</button>}
+        {active ? <div className="asset-row-actions">
+          <IconButton icon="plus" label={`${component.name}をキャンバスに配置`} onClick={() => onPlaceInstance(component.id)} />
+          <Menu label={`${component.name}の操作`} entries={componentMenuEntries({
+            place: () => onPlaceInstance(component.id), rename: () => setRenamingId(component.id),
+            duplicate: () => onDuplicateComponent(component.id), remove: () => onRemoveComponent(component.id),
+          })} fixedTo={besidePanel} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${component.name}の操作`} />} />
+        </div> : null}
+      </div>;
+    })}
   </section>;
 }
 
@@ -190,50 +188,48 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
       <IconButton icon="import" label="色を取り込む" onClick={onImportPalette} />
       <IconButton icon="plus" label="色を追加" onClick={onCreatePalette} />
     </>} />
-    {palette.length === 0
-      ? <p className="asset-empty">名前付きの色を登録すると、塗り・線・文字などの色入力から再利用できます。</p>
-      : palette.map((color) => {
-        const active = color.id === selectedId;
-        // 既定のテーマは色そのもの、ほかのテーマはそのテーマの値を変える。
-        const isDefault = theme === undefined || theme === themes[0];
-        const value = theme === undefined ? color.color : themeColorValue(color, theme, themes);
-        const ownValue = !isDefault && theme !== undefined && color.themes?.[theme] !== undefined;
-        const recolor = (next: string | null) => {
-          if (!next || next === value) return;
-          if (isDefault) onRecolorPalette(color.id, next);
-          else onSetPaletteThemeColor?.(color.id, theme!, next);
-        };
-        return <div key={color.id} className="asset-color">
-          <div className={`asset-row color-row${active ? " is-active" : ""}`}>
-            {themes.length > 0
-              ? <span className="asset-swatches" aria-hidden="true">{themes.map((item) =>
-                <span key={item} className="asset-swatch" style={{ background: themeColorValue(color, item, themes) }} />)}</span>
-              : <span className="asset-swatch" style={{ background: color.color }} aria-hidden="true" />}
-            {renamingId === color.id
-              ? <RenameInput value={color.name} label="色の名前"
-                onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name !== color.name) onRenamePalette(color.id, name.trim()); }} />
-              : <button type="button" className="asset-row-name" aria-pressed={active}
-                onClick={() => setSelectedId(active ? null : color.id)} onDoubleClick={() => setRenamingId(color.id)}>{color.name}</button>}
-            <span className="asset-row-value">{rgbColor(color.color).toUpperCase()}</span>
-            {active ? <div className="asset-row-actions">
-              <Menu label={`${color.name}の操作`} fixedTo={besidePanel} entries={colorMenuEntries({
-                rename: () => setRenamingId(color.id), duplicate: () => onDuplicatePalette(color.id), remove: () => onDeletePalette(color.id),
-              })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${color.name}の操作`} />} />
-            </div> : null}
-          </div>
-          {active ? <div className="asset-color-editing">
-            {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme}
-              options={themes.map((item) => ({ value: item, label: item }))} onChange={setEditingTheme} />}
-            <div className="asset-color-editor">
-              <Field key={`hex:${theme}:${value}`} label="HEX" className="asset-color-hex" value={rgbColor(value).slice(1).toUpperCase()}
-                onCommit={(input) => recolor(parseHexInput(value, input))} />
-              <Field key={`alpha:${theme}:${value}`} label="A" className="asset-color-alpha" inputMode="numeric" value={String(alphaByte(value))}
-                onCommit={(input) => recolor(parseAlphaInput(value, input))} />
-              {ownValue && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onSetPaletteThemeColor?.(color.id, theme!, null)} />}
-            </div>
+    {palette.map((color) => {
+      const active = color.id === selectedId;
+      // 既定のテーマは色そのもの、ほかのテーマはそのテーマの値を変える。
+      const isDefault = theme === undefined || theme === themes[0];
+      const value = theme === undefined ? color.color : themeColorValue(color, theme, themes);
+      const ownValue = !isDefault && theme !== undefined && color.themes?.[theme] !== undefined;
+      const recolor = (next: string | null) => {
+        if (!next || next === value) return;
+        if (isDefault) onRecolorPalette(color.id, next);
+        else onSetPaletteThemeColor?.(color.id, theme!, next);
+      };
+      return <div key={color.id} className="asset-color">
+        <div className={`asset-row color-row${active ? " is-active" : ""}`}>
+          {themes.length > 0
+            ? <span className="asset-swatches" aria-hidden="true">{themes.map((item) =>
+              <span key={item} className="asset-swatch" style={{ background: themeColorValue(color, item, themes) }} />)}</span>
+            : <span className="asset-swatch" style={{ background: color.color }} aria-hidden="true" />}
+          {renamingId === color.id
+            ? <RenameInput value={color.name} label="色の名前"
+              onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name !== color.name) onRenamePalette(color.id, name.trim()); }} />
+            : <button type="button" className="asset-row-name" aria-pressed={active}
+              onClick={() => setSelectedId(active ? null : color.id)} onDoubleClick={() => setRenamingId(color.id)}>{color.name}</button>}
+          <span className="asset-row-value">{rgbColor(color.color).toUpperCase()}</span>
+          {active ? <div className="asset-row-actions">
+            <Menu label={`${color.name}の操作`} fixedTo={besidePanel} entries={colorMenuEntries({
+              rename: () => setRenamingId(color.id), duplicate: () => onDuplicatePalette(color.id), remove: () => onDeletePalette(color.id),
+            })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${color.name}の操作`} />} />
           </div> : null}
-        </div>;
-      })}
+        </div>
+        {active ? <div className="asset-color-editing">
+          {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme}
+            options={themes.map((item) => ({ value: item, label: item }))} onChange={setEditingTheme} />}
+          <div className="asset-color-editor">
+            <Field key={`hex:${theme}:${value}`} label="HEX" className="asset-color-hex" value={rgbColor(value).slice(1).toUpperCase()}
+              onCommit={(input) => recolor(parseHexInput(value, input))} />
+            <Field key={`alpha:${theme}:${value}`} label="A" className="asset-color-alpha" inputMode="numeric" value={String(alphaByte(value))}
+              onCommit={(input) => recolor(parseAlphaInput(value, input))} />
+            {ownValue && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onSetPaletteThemeColor?.(color.id, theme!, null)} />}
+          </div>
+        </div> : null}
+      </div>;
+    })}
   </section>;
 }
 
@@ -274,33 +270,31 @@ function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpaci
   return <section className="asset-section" aria-label="余白">
     <AssetHeader title="余白" count={spacing.length}
       actions={<IconButton icon="plus" label="余白を追加" onClick={() => onCreateSpacing(nextSpacingName(spacing), 8)} />} />
-    {spacing.length === 0
-      ? <p className="asset-empty">共通の余白を作ると、複数のフレームの余白や間隔に同じ px 値を当てられます。</p>
-      : spacing.map((token) => {
-        const active = token.id === selectedId;
-        const usage = spacingUsages[token.id] ?? 0;
-        return <div key={token.id} className="asset-spacing">
-          <div className={`asset-row spacing-row${active ? " is-active" : ""}`}>
-            {renamingId === token.id
-              ? <RenameInput value={token.name} label="余白の名前"
-                onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name.trim() !== token.name) onRenameSpacing(token.id, name.trim()); }} />
-              : <button type="button" className="asset-row-name" aria-pressed={active}
-                onClick={() => setSelectedId(active ? null : token.id)} onDoubleClick={() => setRenamingId(token.id)}>{token.name}</button>}
-            <span className="asset-row-value">{token.value}</span>
-            {active ? <div className="asset-row-actions">
-              <Menu label={`${token.name}の操作`} fixedTo={besidePanel} entries={spacingMenuEntries(usage, {
-                rename: () => setRenamingId(token.id), remove: () => onRemoveSpacing(token.id),
-              })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${token.name}の操作`} />} />
-            </div> : null}
-          </div>
-          {active ? <div className="asset-spacing-editor">
-            <Field label="px" inputMode="decimal" value={String(token.value)} onCommit={(value) => {
-              const next = parseSpacingInput(value);
-              if (next !== null && next !== token.value) onSetSpacing(token.id, next);
-            }} />
-            <span className="asset-spacing-usage">{usage} 箇所で使用</span>
+    {spacing.map((token) => {
+      const active = token.id === selectedId;
+      const usage = spacingUsages[token.id] ?? 0;
+      return <div key={token.id} className="asset-spacing">
+        <div className={`asset-row spacing-row${active ? " is-active" : ""}`}>
+          {renamingId === token.id
+            ? <RenameInput value={token.name} label="余白の名前"
+              onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name.trim() !== token.name) onRenameSpacing(token.id, name.trim()); }} />
+            : <button type="button" className="asset-row-name" aria-pressed={active}
+              onClick={() => setSelectedId(active ? null : token.id)} onDoubleClick={() => setRenamingId(token.id)}>{token.name}</button>}
+          <span className="asset-row-value">{token.value}</span>
+          {active ? <div className="asset-row-actions">
+            <Menu label={`${token.name}の操作`} fixedTo={besidePanel} entries={spacingMenuEntries(usage, {
+              rename: () => setRenamingId(token.id), remove: () => onRemoveSpacing(token.id),
+            })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${token.name}の操作`} />} />
           </div> : null}
-        </div>;
-      })}
+        </div>
+        {active ? <div className="asset-spacing-editor">
+          <Field label="px" inputMode="decimal" value={String(token.value)} onCommit={(value) => {
+            const next = parseSpacingInput(value);
+            if (next !== null && next !== token.value) onSetSpacing(token.id, next);
+          }} />
+          <span className="asset-spacing-usage">{usage} 箇所で使用</span>
+        </div> : null}
+      </div>;
+    })}
   </section>;
 }
