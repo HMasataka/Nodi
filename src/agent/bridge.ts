@@ -27,6 +27,8 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "measure_elements": return withInput(agentInputs.measure_elements, args, ({ revisionId, firstId, secondId }) => api.measureElements(revisionId, firstId, secondId));
       case "add_element": return withInput(agentInputs.add_element, args, (input) => api.add(input));
       case "rename_element": return withInput(agentInputs.rename_element, args, ({ id, name }) => api.rename(id, name));
+      case "reparent_element": return withInput(agentInputs.reparent_element, args, ({ id, ...options }) => api.reparent(id, options));
+      case "reorder_element": return withInput(agentInputs.reorder_element, args, ({ id, direction }) => api.reorder(id, direction));
       case "move_element": return withInput(agentInputs.move_element, args, ({ id, x, y }) => api.move(id, x, y));
       case "set_text_content": return withInput(agentInputs.set_text_content, args, ({ id, content }) => api.setTextContent(id, content));
       case "set_element_geometry": return withInput(agentInputs.set_element_geometry, args, ({ id, ...geometry }) => api.setGeometry(id, geometry));

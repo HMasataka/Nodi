@@ -50,6 +50,8 @@ export const agentInputs = {
   ]),
   rename_element: z.strictObject({ id, name: z.string() }),
   move_element: z.strictObject({ id, x: z.number(), y: z.number() }),
+  reparent_element: z.strictObject({ id, parentId: id.nullable(), index: z.number().int().nonnegative().optional(), keep: z.enum(["visual", "local"]).optional() }),
+  reorder_element: z.strictObject({ id, direction: z.enum(["front", "back", "forward", "backward"]) }),
   set_text_content: z.strictObject({ id, content: z.string() }),
   set_element_geometry: z.strictObject({ id, ...geometry }),
   set_rotation: z.strictObject({ id, rotation: z.number().finite() }),

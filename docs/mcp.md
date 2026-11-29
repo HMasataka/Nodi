@@ -57,6 +57,10 @@ get_state {}
 - `add_element`: `type`（`frame`・`rectangle`・`ellipse`・`text`）、`name`、`x`、`y`、`width`、`height`（必要なら `parentId`）を指定して追加。テキストの場合は `content` も必須。
 - `rename_element`: ID と新しい名前で改名。
 - `move_element`: ID と親基準の X・Y で移動。
+- `reparent_element`: `id` の要素を `parentId`（フレームの ID、`null` で最上位）へ移し、兄弟の中の位置 `index`（0 が最背面、省略時は最前面）を決める。同じ親を指定すると重なり順だけが変わる。
+  - `keep: "visual"`（既定）は見た目の位置と回転を保つ。自動レイアウトや内容に合わせたあとの位置・大きさ・回転を、新しい親の座標に直して格納する（回転した親の中へ移しても四隅は動かない）。`keep: "local"` は親基準の `x`・`y`・回転をそのまま使う。
+  - 自分自身や子孫の中、フレームでない要素の中、インスタンスの中へは移せない。slot の中身から外へは出せるが、slot の中へ入れるときは `fill_slot` を使う。
+- `reorder_element`: `id` の要素の重なり順を、同じ親の中で `direction`（`front`・`back`・`forward`・`backward`）に変える。
 - `set_text_content`: ID と本文でテキストを変更。
 - `set_element_geometry`: ID と親基準の `x`・`y`・`width`・`height`（px）で位置と寸法を変更。サイズモードが `hug` の向きの大きさを変えると、その向きは `fixed` になる（変えたかどうかは解決後の大きさと比べる）。
 - `set_layout_positioning`: `id` と `positioning`（`auto`・`absolute`）で、自動レイアウトのフレームの子を並びから外して親基準の `x`・`y` に置くか切り替える。`absolute` にするときは、並びで決まっていた位置と大きさに置く。要素の情報には `layoutPositioning: "absolute"` が入る。

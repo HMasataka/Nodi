@@ -42,6 +42,8 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("add_element", "名前付き要素を追加。type: \"icon\" はアイコン集（library、既定 lucide）の名前 icon で置き、存在しない名前はエラー", agentInputs.add_element, true);
   tool("rename_element", "ID で要素を改名", agentInputs.rename_element, true);
   tool("move_element", "ID で要素を移動", agentInputs.move_element, true);
+  tool("reparent_element", "要素を別の親（フレームの ID、null で最上位）へ移し、兄弟の中の位置 index（0 が最背面、省略時は最前面）を決める。同じ親なら重なり順だけ変わる。keep: visual（既定）は見た目の位置・回転を保つよう親基準の座標を直し、local は親基準の x・y・回転をそのまま使う。自分自身や子孫の中、フレームでない要素・インスタンスの中へは移せない（slot の中身は fill_slot）", agentInputs.reparent_element, true);
+  tool("reorder_element", "要素の重なり順を同じ親の中で変える。direction: front（最前面）・back（最背面）・forward（1つ前）・backward（1つ後ろ）", agentInputs.reorder_element, true);
   tool("set_text_content", "ID でテキスト本文を変更", agentInputs.set_text_content, true);
   tool("set_element_geometry", "ID で要素の親基準 x・y・width・height を変更（px）。hug の向きの大きさを変えるとその向きは fixed になる", agentInputs.set_element_geometry, true);
   tool("set_rotation", "ID で要素を中心基準で時計回りに回転（度）", agentInputs.set_rotation, true);
