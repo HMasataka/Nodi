@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
-import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
+import { collectNodes, findNode, findParent, updateNode } from "@/document/commands/tree.ts";
 import { type Document, type DocumentNode, HEX_COLOR_PATTERN, type PaletteColor } from "@/document/types.ts";
 
 function frameThemes(document: Document): Set<string> {
@@ -92,4 +92,49 @@ export function setFrameTheme(document: Document, id: string, theme: string | nu
     const { theme: _removed, ...rest } = current;
     return theme === null ? rest : { ...rest, theme };
   });
+}
+
+/** 追加するテーマの名前。「テーマ 1」から順に、使われていない番号を選ぶ。 */
+export function nextThemeName(themes: readonly string[]): string {
+  let number = 1;
+  while (themes.includes(`テーマ ${number}`)) number++;
+  return `テーマ ${number}`;
+}
+
+/** テーマを末尾に足す。最初のテーマなら既定になり、パレット色の値はそのまま既定のテーマの値になる。 */
+export function addTheme(document: Document, name: string = nextThemeName(document.themes ?? [])): Result.Result<{ document: Document; theme: string }, Error> {
+  const added = setThemes(document, [...(document.themes ?? []), name]);
+  return Result.isFailure(added) ? added : Result.succeed({ document: added.value, theme: name });
+}
+
+/**
+ * テーマを外す。そのテーマを指定していたフレームは親のテーマに従わせ、パレット色のそのテーマの値も外す。
+ * 既定（最初）のテーマを外すときは次のテーマが既定になり、その値（なければ今の既定の値）をパレット色そのものの値にする。
+ */
+export function removeTheme(document: Document, theme: string): Result.Result<Document, Error> {
+  const themes = document.themes ?? [];
+  if (!themes.includes(theme)) return Result.fail(new Error(`テーマが見つかりません: ${theme}`));
+  const rest = themes.filter((item) => item !== theme);
+  const promoted = themes[0] === theme ? rest[0] : undefined;
+  const clear = (node: DocumentNode): DocumentNode => {
+    if (node.type !== "frame" || node.theme !== theme) return mapChildGroups(node, (nodes) => nodes.map(clear));
+    const { theme: _removed, ...frame } = node;
+    return mapChildGroups(frame, (nodes) => nodes.map(clear));
+  };
+  const palette = document.palette.map((color) => {
+    const value = promoted === undefined ? color.color : color.themes?.[promoted] ?? color.color;
+    return value === color.color ? color : { ...color, color: value };
+  });
+  return setThemes({ ...document, palette, children: document.children.map(clear),
+    components: document.components.map((component) => ({ ...component, node: clear(component.node) })) }, rest);
+}
+
+/** 要素がテーマを指定しないときに従うテーマ。祖先のフレームの指定をたどり、なければ既定（最初）のテーマ。テーマがなければ undefined。 */
+export function inheritedTheme(document: Document, id: string): string | undefined {
+  let parent = findParent(document, id);
+  while (parent) {
+    if (parent.type === "frame" && parent.theme !== undefined) return parent.theme;
+    parent = findParent(document, parent.id);
+  }
+  return document.themes?.[0];
 }

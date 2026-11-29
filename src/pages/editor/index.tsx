@@ -25,7 +25,7 @@ import { usePanelLayout } from "@/pages/editor/hooks/usePanelLayout";
 import { usePlayback } from "@/pages/editor/hooks/usePlayback";
 import { activeAnimationTriggers, applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
-import { findNode, findParent } from "@/document/commands/index.ts";
+import { findNode, findParent, inheritedTheme } from "@/document/commands/index.ts";
 import { measureSelectionSpacing, measureTextIconAlignment } from "@/document/commands/index.ts";
 import "@/App.css";
 
@@ -147,6 +147,8 @@ function EditorPage() {
             palette={design.palette} onCreatePalette={actions.palette.onCreate} onImportPalette={actions.palette.onImport}
             onRenamePalette={actions.palette.onRename} onRecolorPalette={actions.palette.onRecolor}
             onDuplicatePalette={actions.palette.onDuplicate} onDeletePalette={actions.palette.onDelete}
+            themes={design.themes ?? []} onCreateTheme={actions.themes.onCreate} onRenameTheme={actions.themes.onRename} onRemoveTheme={actions.themes.onRemove}
+            onSetPaletteThemeColor={actions.palette.onSetThemeColor}
             spacing={design.spacing} spacingUsages={spacingUsages}
             onCreateSpacing={actions.spacingTokens.onCreate} onRenameSpacing={actions.spacingTokens.onRename}
             onSetSpacing={actions.spacingTokens.onValue} onRemoveSpacing={actions.spacingTokens.onRemove} />}
@@ -187,6 +189,7 @@ function EditorPage() {
       </div>
       {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
+        themes={design.themes ?? []} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
         onCreateComponent={actions.components.onCreateFromSelected}
         onOpenAnimation={(id) => { setActiveAnimationId(id); if (!panels.layout.timeline) panels.toggle("timeline"); }}
