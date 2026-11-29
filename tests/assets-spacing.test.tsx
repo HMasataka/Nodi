@@ -37,15 +37,12 @@ test("px 値は 0 以上の数だけを受け付ける", () => {
   assert.equal(parseSpacingInput("abc"), null);
 });
 
-test("「⋯」メニューに名前を変更・削除を並べ、参照されている余白には固定されることを添える", () => {
+test("「⋯」メニューに名前を変更・削除を並べ、それぞれの操作を呼ぶ", () => {
   const calls: string[] = [];
-  const used = spacingMenuEntries(3, { rename: () => calls.push("rename"), remove: () => calls.push("remove") });
-  assert.deepEqual(used.map((entry) => entry.type === "item" ? entry.label : entry.type), ["名前を変更", "separator", "削除", "note"]);
-  const note = used.at(-1);
-  assert.ok(note?.type === "note" && String(note.content).includes("3 箇所で使用中"));
-  for (const entry of used) if (entry.type === "item") entry.onSelect();
+  const entries = spacingMenuEntries({ rename: () => calls.push("rename"), remove: () => calls.push("remove") });
+  assert.deepEqual(entries.map((entry) => entry.type === "item" ? entry.label : entry.type), ["名前を変更", "separator", "削除"]);
+  for (const entry of entries) if (entry.type === "item") entry.onSelect();
   assert.deepEqual(calls, ["rename", "remove"]);
-  assert.equal(spacingMenuEntries(0, { rename: noop, remove: noop }).some((entry) => entry.type === "note"), false);
 });
 
 test("プロパティから余白の編集を外す", async () => {
