@@ -84,6 +84,10 @@ get_state {}
 - `set_palette_color`: ID と6/8桁HEXの `color` で色を変更し、参照する要素へ一括反映。
 - `remove_palette_color`: ID で削除。参照している要素は解決済みの直接 HEX に変換してから削除する。
 - `duplicate_palette_color`: ID で複製し、新しい ID を割り当てる（名前は「◯ のコピー」）。テーマごとの値も写す。
+- `list_fonts`: 組み込みの書体 `builtin` と、埋め込んだフォント `fonts`（`id`・`family`・`style`・`weight`・`bytes`）を返す。フォントのデータは返さない。
+- `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。
+- `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキストがあればエラーになる。
+- テキストの `fontFamily`（`set_text_style`・`set_instance_override`）には、組み込みの書体名か埋め込んだフォントのファミリ名を指定する。`get_state` の `document` からはフォントのデータを外し、代わりに `fonts`（`list_fonts` と同じ形）を返す。
 - `list_themes`: テーマ名の一覧 `{ themes }` を取得する。最初のテーマが既定。
 - `set_themes`: `themes`（テーマ名の配列）で一覧を置き換える。パレット色の `color` は最初のテーマの値になる。外したテーマと新しい最初のテーマの、パレット色の値は消える。フレームが使っているテーマは外せない。空の配列でテーマをなくす。
 - `rename_theme`: `from`・`to` でテーマの名前を変え、パレット色の値とフレームの `theme` も付け替える。

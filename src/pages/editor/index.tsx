@@ -1,14 +1,16 @@
 import { Result } from "@praha/byethrow";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { createColorResolver } from "@/document/colorRef.ts";
 import type { DocumentNode } from "@/document/types.ts";
+import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
 import { findNode } from "@/document/commands/index.ts";
 import { Inspector } from "@/pages/editor/components/organisms/Inspector";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
+import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { measureNode } from "@/rendering/measure.ts";
 import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
 import { RecoveryDialog } from "@/pages/editor/components/organisms/RecoveryDialog";
@@ -60,7 +62,19 @@ function EditorPage() {
   const resolveTriggers = (node: DocumentNode) => activeAnimationTriggers(node, interactionState);
   const { history, design, selectedId, selectedIds, selected, error, setError, filePath, isBusy, isDirty,
     confirmation, recoveryStatus, restoreRecovery, discardRecovery, openFile, saveFile } = session;
-  const resolvedDesign = useMemo(() => resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), [design]);
+  // 埋め込んだフォントを読み込み、終わったら文字を測り直す（読み込み前は代わりの書体の寸法になる）。
+  const [fontsLoaded, setFontsLoaded] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void loadEmbeddedFonts(design.fonts).then((result) => {
+      if (!active) return;
+      if (Result.isFailure(result)) setError(result.error.message);
+      setFontsLoaded((count) => count + 1);
+    });
+    return () => { active = false; };
+  }, [design.fonts, setError]);
+  // fontsLoaded は読み込み後に測り直すための依存。
+  const resolvedDesign = useMemo(() => resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), [design, fontsLoaded]);
   const resolvedSelected = selectedId ? findNode(resolvedDesign, selectedId) : undefined;
   const shownSize = resolvedSelected ? { width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
   const colorResolver = useMemo(() => createColorResolver(design.palette), [design.palette]);
@@ -168,7 +182,7 @@ function EditorPage() {
         {panels.layout.timeline && <Timeline node={selected} playback={playback} scrollProgress={scrollProgress} onScrollProgress={setScrollProgress} {...actions.timeline}
           activeAnimationId={activeAnimationId} onSelectAnimation={setActiveAnimationId} onClose={() => panels.toggle("timeline")} />}
       </div>
-      {panels.layout.right && <Inspector selected={selected} shownSize={shownSize} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
+      {panels.layout.right && <Inspector selected={selected} shownSize={shownSize} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
         onCreateComponent={actions.components.onCreateFromSelected}

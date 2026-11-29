@@ -1,6 +1,9 @@
 import { agentInputs } from "../src/agent/contracts.ts";
 import { McpServer } from "@modelcontextprotocol/server";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { z } from "zod";
 import { createNodiRequest, instanceInputs, type NodiBridgeResponse, type NodiRequest } from "./nodi-instances.ts";
 
 type ToolSchema = (typeof agentInputs)[keyof typeof agentInputs] | (typeof instanceInputs)[keyof typeof instanceInputs];
@@ -62,6 +65,22 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_palette_color", "カラーパレットの色の6/8桁HEXを変更し、参照する要素へ一括反映", agentInputs.set_palette_color, true);
   tool("remove_palette_color", "カラーパレットの色を削除し、参照先を直接HEXへ変換", agentInputs.remove_palette_color, true);
   tool("duplicate_palette_color", "カラーパレットの色を複製し新しいIDを付ける", agentInputs.duplicate_palette_color, true);
+  tool("list_fonts", "組み込みの書体と、文書に埋め込んだフォント（ID・ファミリ名・斜体・太さの範囲・バイト数）を一覧取得。テキストの fontFamily には組み込みの書体名かファミリ名を指定する", agentInputs.list_fonts);
+  // フォントは MCP サーバー側でファイルを読み、data URI にしてアプリへ渡す（アプリはファイルのパスを読まない）。
+  server.registerTool("add_font", {
+    description: "ttf・otf のフォントファイルを path で指定して文書に埋め込む（woff・woff2・ttc は不可）。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf などを渡す。同じファミリ・斜体・太さが既にあればエラー。PR 作成時は実画面の Before/After 画像を本文に添付し、正しさは数値とテストでも確認する。",
+    inputSchema: z.strictObject({ path: z.string().min(1) }),
+  }, async (args: unknown) => {
+    const { path } = args as { path: string };
+    const response: NodiBridgeResponse = await readFile(resolve(path))
+      .then((bytes) => request("add_font", { source: `data:font/ttf;base64,${bytes.toString("base64")}` }))
+      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: String(error) }));
+    return {
+      content: [{ type: "text" as const, text: JSON.stringify(response.ok ? response.data : { error: response.error }) }],
+      isError: !response.ok,
+    };
+  });
+  tool("remove_font", "埋め込んだフォントを ID で外す。そのファミリの最後のファイルで、使っているテキストがあればエラー（先に書体を変える）", agentInputs.remove_font, true);
   tool("list_themes", "テーマ名の一覧（ライト・ダークなど、最初が既定）を取得", agentInputs.list_themes);
   tool("set_themes", "テーマ名の一覧を置き換える。最初のテーマが既定で、パレットの色の color がその値になる。外したテーマの色の値は消え、フレームが使っているテーマは外せない", agentInputs.set_themes, true);
   tool("rename_theme", "テーマの名前を変え、パレットの色の値とフレームのテーマ指定も付け替える", agentInputs.rename_theme, true);

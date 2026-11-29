@@ -37,6 +37,8 @@ interface InspectorProps {
   onGeometry(geometry: Geometry, shown: Geometry): void;
   /** 選択要素の解決後の大きさ（内容に合わせた幅・高さ）。 */
   shownSize?: { width: number; height: number };
+  /** 文書に埋め込んだフォントのファミリ名。 */
+  fontFamilies?: readonly string[];
   onRotation(rotation: number): void;
   onOpacity(opacity: number): void;
   onShadow(shadow: Shadow | null): void;
@@ -256,7 +258,7 @@ export function Inspector(props: InspectorProps) {
             node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
         </Section>}
         {node.type === "text" && <Section id="text" title="テキスト">
-          <TextAppearance key={node.id} node={node} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} />
+          <TextAppearance key={node.id} node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} />
         </Section>}
         {node.type === "text" && <Section id="textcolor" title="文字色">
           <ColorField label="色" value={node.style.color} fallback="#222222" onChange={(color) => onTextStyle({ color })} />

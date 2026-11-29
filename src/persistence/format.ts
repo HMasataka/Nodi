@@ -5,8 +5,9 @@ import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import { unsupportedOverrideKeys } from "@/document/instances.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_IMAGE_SOURCE_LENGTH, type PaletteColor, SIZE_MODES, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type PaletteColor, SIZE_MODES, type SizeConstraint, type SpacingToken, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { childGroups, childNodes } from "@/document/childGroups.ts";
+import { fontFamilyNameIssue, isBuiltinFontFamily } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget } from "@/document/overridePath.ts";
 
@@ -87,7 +88,13 @@ const normalizedBoxStyle = z.strictObject({ ...normalizedShapeStyle.shape, corne
   compatibleBorder, { message: "辺線と角丸は併用できません", path: ["border"] },
 );
 const fontWeight = z.number().int().min(100).max(900).refine((value) => value % 100 === 0);
-const fontFamily = z.enum(TEXT_FONT_FAMILIES);
+// 組み込みの書体か、文書に埋め込んだフォントのファミリ名。どちらかは checkFonts で確かめる。
+const fontFamily = z.string().min(1);
+const fontWeightRange = z.number().finite().min(1).max(1000);
+const embeddedFont = z.strictObject({ id, family: z.string(), style: z.enum(FONT_STYLES), weight: z.tuple([fontWeightRange, fontWeightRange]),
+  source: z.string().max(MAX_FONT_SOURCE_LENGTH).regex(FONT_SOURCE_PATTERN) });
+const wireEmbeddedFont = z.strictObject({ id, family: z.string(), style: z.enum(FONT_STYLES).optional(), weight: z.union([fontWeightRange, z.tuple([fontWeightRange, fontWeightRange])]),
+  source: z.string().max(MAX_FONT_SOURCE_LENGTH).regex(FONT_SOURCE_PATTERN) });
 const lineHeight = z.number().finite().positive();
 const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(["left", "center", "right"]) };
 const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional() });
@@ -155,7 +162,8 @@ export type WireNode = WireCommonFields & (
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
 );
 export interface WireComponentDefinition { id: string; name: string; node: WireNode }
-export interface WireDocument { version: 1; children: WireNode[]; palette?: PaletteColor[]; spacing?: SpacingToken[]; components?: WireComponentDefinition[]; themes?: string[] }
+export type WireEmbeddedFont = z.infer<typeof wireEmbeddedFont>;
+export interface WireDocument { version: 1; children: WireNode[]; palette?: PaletteColor[]; spacing?: SpacingToken[]; components?: WireComponentDefinition[]; themes?: string[]; fonts?: WireEmbeddedFont[] }
 
 const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
   z.discriminatedUnion("type", [
@@ -254,6 +262,44 @@ function checkIcons(
   function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
     nodes.forEach((node, index) => {
       if (node.type === "icon" && !hasIcon(node.library, node.icon)) context.addIssue({ code: "custom", path: [...path, index, "icon"], message: `アイコンが見つかりません: ${node.library}/${node.icon}` });
+      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
+    });
+  }
+  visit(document.children, ["children"]);
+  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+}
+
+// 埋め込んだフォントの ID とファミリ名・太さの範囲を確かめ、テキストの書体は組み込みか埋め込んだファミリ名に限る。
+function checkFonts(
+  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[]; fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[] },
+  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
+) {
+  const ids = new Set<string>();
+  const faces = new Set<string>();
+  const families = new Set<string>();
+  (document.fonts ?? []).forEach((font, index) => {
+    if (ids.has(font.id)) context.addIssue({ code: "custom", path: ["fonts", index, "id"], message: `ID が重複しています: ${font.id}` });
+    ids.add(font.id);
+    const nameIssue = fontFamilyNameIssue(font.family);
+    if (nameIssue) context.addIssue({ code: "custom", path: ["fonts", index, "family"], message: nameIssue });
+    const [min, max] = typeof font.weight === "number" ? [font.weight, font.weight] : font.weight;
+    if (min > max) context.addIssue({ code: "custom", path: ["fonts", index, "weight"], message: "太さの範囲は最小から最大の順に指定してください" });
+    const face = `${font.family}\u0000${font.style ?? "normal"}\u0000${min}\u0000${max}`;
+    if (faces.has(face)) context.addIssue({ code: "custom", path: ["fonts", index], message: `同じファミリ・斜体・太さのフォントが重複しています: ${font.family}` });
+    faces.add(face);
+    families.add(font.family);
+  });
+  const known = (family: string) => isBuiltinFontFamily(family) || families.has(family);
+  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
+    nodes.forEach((node, index) => {
+      if (node.type === "text" && node.style.fontFamily !== undefined && !known(node.style.fontFamily)) {
+        context.addIssue({ code: "custom", path: [...path, index, "style", "fontFamily"], message: `書体が見つかりません: ${node.style.fontFamily}` });
+      }
+      if (node.type === "instance") {
+        for (const [key, override] of Object.entries(node.overrides ?? {})) {
+          if (override.fontFamily !== undefined && !known(override.fontFamily)) context.addIssue({ code: "custom", path: [...path, index, "overrides", key, "fontFamily"], message: `書体が見つかりません: ${override.fontFamily}` });
+        }
+      }
       for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
     });
   }
@@ -458,7 +504,7 @@ function checkPaletteReferences(
   (document.components ?? []).forEach((component, index) => visitNode(component.node, ["components", index, "node"]));
 }
 
-export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional() }).superRefine(checkThemes).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional() }).superRefine(checkThemes).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 const internalGeometry = { x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, visible: z.boolean(), opacity, shadow: shadow.nullable(), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", [
@@ -474,7 +520,7 @@ const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminated
 
 const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema });
 
-export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional() }).superRefine(checkThemes).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional() }).superRefine(checkThemes).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   return {
@@ -693,6 +739,9 @@ export function parseDocument(json: string) {
     spacing: validated.value.spacing ?? [],
     components: (validated.value.components ?? []).map((component) => ({ id: component.id, name: component.name, node: normalizeNode(component.node) })),
     ...(validated.value.themes?.length ? { themes: validated.value.themes } : {}),
+    ...(validated.value.fonts?.length ? { fonts: validated.value.fonts.map((font): EmbeddedFont => ({
+      id: font.id, family: font.family, style: font.style ?? "normal",
+      weight: typeof font.weight === "number" ? [font.weight, font.weight] : [font.weight[0], font.weight[1]], source: font.source })) } : {}),
   });
 }
 
@@ -706,6 +755,9 @@ export function serializeDocument(document: Document) {
     ...(parsed.value.spacing.length === 0 ? {} : { spacing: parsed.value.spacing }),
     ...(parsed.value.components.length === 0 ? {} : { components: parsed.value.components.map((component) => ({ id: component.id, name: component.name, node: compactNode(component.node) })) }),
     ...(parsed.value.themes?.length ? { themes: parsed.value.themes } : {}),
+    ...(parsed.value.fonts?.length ? { fonts: parsed.value.fonts.map((font) => ({
+      id: font.id, family: font.family, ...(font.style === "normal" ? {} : { style: font.style }),
+      weight: font.weight[0] === font.weight[1] ? font.weight[0] : font.weight, source: font.source })) } : {}),
   });
   if (Result.isFailure(wire)) return wire;
   return Result.succeed(JSON.stringify(wire.value, null, 2));

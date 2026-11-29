@@ -7,7 +7,7 @@ import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 type FontFamily = TextStyle["fontFamily"];
 type TextAlign = TextStyle["textAlign"];
 
-const FAMILIES: readonly { value: FontFamily; label: string }[] = [
+const BUILTIN_FAMILIES: readonly { value: FontFamily; label: string }[] = [
   { value: "default", label: "標準" }, { value: "system", label: "システム" }, { value: "serif", label: "セリフ" }, { value: "monospace", label: "等幅" },
 ];
 const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900].map((weight) => ({ value: String(weight), label: String(weight) }));
@@ -15,10 +15,15 @@ const ALIGNS: readonly { value: TextAlign; label: string }[] = [{ value: "left",
 
 const parse = (raw: string) => raw.trim() === "" ? NaN : Number(raw);
 
+// 書体の候補。組み込みの書体のあとに、文書に埋め込んだフォントのファミリ名を並べる。
+export function fontFamilyOptions(embedded: readonly string[]): { value: FontFamily; label: string }[] {
+  return [...BUILTIN_FAMILIES, ...embedded.map((family) => ({ value: family, label: family }))];
+}
+
 // 書体、サイズと太さ、行高と字間、揃えを並べる。値の検証は確定する側に任せる。
-export function TextStyleEditor({ node: { style }, onChange }: { node: TextNode; onChange(style: Partial<TextStyle>): void }) {
+export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange }: { node: TextNode; fontFamilies?: readonly string[]; onChange(style: Partial<TextStyle>): void }) {
   return <div className="text-style-fields">
-    <SelectField<FontFamily> className="is-wide-label" label="書体" value={style.fontFamily} options={FAMILIES} onChange={(fontFamily) => onChange({ fontFamily })} />
+    <SelectField<FontFamily> className="is-wide-label" label="書体" value={style.fontFamily} options={fontFamilyOptions(fontFamilies)} onChange={(fontFamily) => onChange({ fontFamily })} />
     <div className="field-pair">
       <Field className="is-wider-label" label="サイズ" type="number" min="1" step="any" value={String(style.fontSize)}
         onCommit={(raw) => onChange({ fontSize: parse(raw) })} />

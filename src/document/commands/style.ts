@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { knownFontFamily } from "@/document/fonts.ts";
 import { validColor } from "@/document/colorRef.ts";
 import { validFill } from "@/document/fill.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
@@ -175,7 +176,7 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
   if (!Number.isFinite(style.fontSize) || style.fontSize <= 0) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
   if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
   if (!["left", "center", "right"].includes(style.textAlign)) return Result.fail(new Error("文字揃えが不正です"));
-  if (!TEXT_FONT_FAMILIES.includes(style.fontFamily)) return Result.fail(new Error("フォントが不正です"));
+  if (typeof style.fontFamily !== "string" || !knownFontFamily(document.fonts, style.fontFamily)) return Result.fail(new Error(`書体が見つかりません: ${String(style.fontFamily)}（組み込みの ${TEXT_FONT_FAMILIES.join("・")} か、埋め込んだフォントのファミリ名）`));
   if (!Number.isInteger(style.fontWeight) || style.fontWeight < 100 || style.fontWeight > 900 || style.fontWeight % 100 !== 0) {
     return Result.fail(new Error("文字の太さは 100 から 900 までの 100 刻みで指定してください"));
   }

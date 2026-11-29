@@ -7,6 +7,9 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager};
 use tiny_http::{Method, Response, Server, StatusCode};
 
+/// MCP からのリクエスト本文の上限。埋め込むフォント（data URI で 16,000,000 文字まで）を送れるよう余裕を持たせる。
+const MAX_REQUEST_BYTES: usize = 20_000_000;
+
 #[derive(Clone)]
 pub struct BridgeState {
     pending: Arc<Mutex<HashMap<String, mpsc::Sender<serde_json::Value>>>>,
@@ -68,10 +71,10 @@ impl BridgeState {
         let mut body = String::new();
         if request
             .as_reader()
-            .take(1_000_001)
+            .take(MAX_REQUEST_BYTES as u64 + 1)
             .read_to_string(&mut body)
             .is_err()
-            || body.len() > 1_000_000
+            || body.len() > MAX_REQUEST_BYTES
         {
             return (
                 400,

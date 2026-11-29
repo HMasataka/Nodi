@@ -11,12 +11,14 @@ import type { TextMarkPatch, TextMarkRangeEdit, TextNode, TextStyle } from "@/do
 
 interface TextAppearanceProps {
   node: TextNode;
+  /** 文書に埋め込んだフォントのファミリ名。書体の候補に並べる。 */
+  fontFamilies?: readonly string[];
   onTextContent(content: string): void;
   onTextStyle(style: Partial<TextStyle>): void;
   onTextMarkRange(edit: TextMarkRangeEdit): void;
 }
 
-export function TextAppearance({ node, onTextContent, onTextStyle, onTextMarkRange }: TextAppearanceProps) {
+export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle, onTextMarkRange }: TextAppearanceProps) {
   const [draft, setDraft] = useState(node.content);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   useEffect(() => {
@@ -56,7 +58,7 @@ export function TextAppearance({ node, onTextContent, onTextStyle, onTextMarkRan
         if (mark === "bold") apply({ fontWeight: bold ? (baseWeight >= 600 ? 400 : null) : 700 });
         else apply({ underline: !underline });
       }} />
-    <TextStyleEditor key={`${node.id}:${JSON.stringify(node.style)}`} node={node} onChange={onTextStyle} />
+    <TextStyleEditor key={`${node.id}:${JSON.stringify(node.style)}`} node={node} fontFamilies={fontFamilies} onChange={onTextStyle} />
     <div className="text-mark-controls" role="group" aria-label="選択範囲の装飾">
       <div className="text-mark-row">
         <span className="text-mark-caption">{canStyle ? `選択範囲（${graphemeSegments(draft.slice(selection.start, selection.end)).length} 文字）` : "選択範囲"}</span>
