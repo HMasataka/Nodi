@@ -4,6 +4,7 @@ import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNo
 import { type ReactNode, useState } from "react";
 
 import { noteLabel } from "@/document/notes.ts";
+import { shortcutLabel } from "@/pages/editor/shortcuts.ts";
 
 import { Button } from "@/pages/editor/components/atoms/Button";
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
@@ -14,7 +15,6 @@ import { FrameLayoutEditor } from "@/pages/editor/components/molecules/FrameLayo
 import { GeometryEditor } from "@/pages/editor/components/molecules/GeometryEditor";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
-import { InstanceOverrides } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { LayerIcon } from "@/pages/editor/components/atoms/LayerIcon";
 import { NameEditor } from "@/pages/editor/components/atoms/NameEditor";
 import { PathPointEditor } from "@/pages/editor/components/molecules/PathPointEditor";
@@ -27,6 +27,7 @@ import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
 import { EffectsEditor, nextEffect } from "@/pages/editor/components/molecules/EffectsEditor";
 import { ImageAdjustments, ImageStyleEditor } from "@/pages/editor/components/molecules/ImageStyleEditor";
+import { InstanceOverrides, VisibilityOverrides } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
 import { SectionHeader, type SectionHeaderAction } from "@/pages/editor/components/molecules/SectionHeader";
 
@@ -50,6 +51,10 @@ interface InspectorProps {
   onBlur(blur: number): void;
   onMask(isMask: boolean): void;
   onTextContent(content: string): void;
+  /** 選んでいる要素の表示を切り換える（「⋯」メニューの「隠す／表示する」）。 */
+  onToggleVisible?(): void;
+  /** インスタンスの要素の表示の上書きを外す。 */
+  onResetOverrideVisibility?(childId: string): void;
   /** メモの本文と、PNG 書き出しに含めるか。 */
   onNote?(patch: NotePatch): void;
   onTextStyle(style: Partial<TextStyle>): void;
@@ -89,13 +94,14 @@ const KIND_LABELS: Record<DocumentNode["type"], string> = {
 
 // 見出しの「⋯」メニュー。編集のたびには使わない操作をまとめる。フレームだけが持つ操作は、ほかの種類では押せなくする。
 export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExporting: boolean, actions: {
-  rename(): void; duplicate(): void; remove(): void; reorder(direction: LayerDirection): void; createComponent(): void; exportFrame(): void; copyId(): void;
+  rename(): void; duplicate(): void; remove(): void; reorder(direction: LayerDirection): void; createComponent(): void; exportFrame(): void; copyId(): void; toggleVisible?(): void;
 }): MenuEntry[] {
   const isFrame = node.type === "frame";
   return [
     // メモは本文の1行目を名前の代わりに出すので、名前を変えない。
     { type: "item", label: "名前を変更", disabled: node.type === "note", onSelect: actions.rename },
     { type: "item", label: "複製", onSelect: actions.duplicate },
+    { type: "item", label: node.visible ? "隠す" : "表示する", shortcut: shortcutLabel("toggleVisible"), disabled: !actions.toggleVisible, onSelect: () => actions.toggleVisible?.() },
     { type: "item", label: selectedCount > 1 ? "選択中を削除" : "削除", onSelect: actions.remove },
     { type: "separator" },
     { type: "item", label: "最前面へ", onSelect: () => actions.reorder("front") },
@@ -254,7 +260,7 @@ export function Inspector(props: InspectorProps) {
           <Menu label="要素の操作" align="end" fixedTo={belowAlignedEnd} entries={moreMenuEntries(node, selectedCount, isExporting, {
             rename: () => { const input = window.document.getElementById("node-name") as HTMLInputElement | null; input?.focus(); input?.select(); },
             duplicate: onDuplicate, remove: onDelete, reorder: onReorder, createComponent: onCreateComponent, exportFrame: onExportFrame,
-            copyId: () => onCopyId(node.id),
+            copyId: () => onCopyId(node.id), toggleVisible: props.onToggleVisible,
           })} trigger={(trigger) => <IconButton {...trigger} icon="more" label="要素の操作" />} />
         </div>
         {node.type === "image" && subScreen?.id === node.id && subScreen.kind === "adjustments" ? <ImageAdjustments filters={node.style.filters}
@@ -316,6 +322,10 @@ export function Inspector(props: InspectorProps) {
           </Section>
           {componentNode && <Section id="overrides" title="上書き">
             <InstanceOverrides node={componentNode} overrides={node.overrides} components={components} onSetOverride={onSetOverride} onResetOverride={onResetOverride} />
+          </Section>}
+          {componentNode && componentNode.type === "frame" && componentNode.children.length > 0 && <Section id="visibility" title="要素の表示">
+            <VisibilityOverrides node={componentNode} overrides={node.overrides} components={components} onSetOverride={onSetOverride}
+              onResetVisibility={(childId) => props.onResetOverrideVisibility?.(childId)} />
           </Section>}
         </>}
         {(node.type === "frame" || node.type === "rectangle" || node.type === "ellipse" || node.type === "path") && <AppearanceSections node={node}

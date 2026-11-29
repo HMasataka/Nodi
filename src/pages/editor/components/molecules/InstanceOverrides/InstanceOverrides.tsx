@@ -47,7 +47,8 @@ const OVERRIDE_LABELS: Record<Exclude<keyof InstanceOverride, "content">, string
 export function overriddenAttributes(node: DocumentNode, components: readonly ComponentDefinition[], overrides: Record<string, InstanceOverride>) {
   const labels = new Map(overrideTargets(node, components).map(({ key, label }) => [key, label]));
   return Object.entries(overrides).flatMap(([key, override]) => {
-    const names = (Object.keys(override) as (keyof InstanceOverride)[]).flatMap((attribute) => attribute === "content" ? [] : [OVERRIDE_LABELS[attribute]]);
+    // 文言と表示は専用の行で扱うので、ここには並べない。
+    const names = (Object.keys(override) as (keyof InstanceOverride)[]).flatMap((attribute) => attribute === "content" || attribute === "visible" ? [] : [OVERRIDE_LABELS[attribute]]);
     return names.length === 0 ? [] : [{ key, label: labels.get(key) ?? key, names }];
   });
 }
@@ -85,5 +86,44 @@ export function InstanceOverrides({ node, overrides, components = [], onSetOverr
       <span className="override-row-value override-row-summary">{names.join("・")}</span>
       <IconButton icon="reset" label={`${label}の上書きを元に戻す`} onClick={() => onResetOverride(key)} />
     </div>)}
+  </div>;
+}
+
+export interface VisibilityTarget { key: string; label: string; base: boolean; visible: boolean; overridden: boolean }
+
+/** 参照元の要素（ルートを除く）ごとの表示。`base` は参照元（入れ子の上書きを含む）の値、`visible` は上書きを反映した値。 */
+export function visibilityTargets(node: DocumentNode, components: readonly ComponentDefinition[], overrides: Record<string, InstanceOverride>): VisibilityTarget[] {
+  return overrideTargets(node, components).slice(1).map(({ key, label, node: target, inner }) => {
+    const base = inner?.visible ?? target.visible;
+    const own = overrides[key]?.visible;
+    return { key, label, base, visible: own ?? base, overridden: own !== undefined };
+  });
+}
+
+/** 目を押したときの変更。参照元と同じ値に戻るなら上書きを外し、そうでなければ反対の値で上書きする。 */
+export function nextVisibility(item: VisibilityTarget): "reset" | InstanceOverride {
+  return item.overridden && !item.visible === item.base ? "reset" : { visible: !item.visible };
+}
+
+interface VisibilityOverridesProps {
+  node: DocumentNode;
+  overrides: Record<string, InstanceOverride>;
+  components?: readonly ComponentDefinition[];
+  onSetOverride(childId: string, patch: InstanceOverride): void;
+  onResetVisibility(childId: string): void;
+}
+
+// インスタンスの要素の表示。参照元のツリーの順に並べ、右端の目で切り換える。上書きした行には戻すを出し、
+// コンポーネントで隠したままの要素は名前を薄くする。参照元と同じ値に戻す切り換えは、上書きを外して行う。
+export function VisibilityOverrides({ node, overrides, components = [], onSetOverride, onResetVisibility }: VisibilityOverridesProps) {
+  const targets = visibilityTargets(node, components, overrides);
+  return <div className="override-rows">
+    {targets.map((item) => <div key={item.key} className={`visibility-row${!item.base && !item.visible ? " is-hidden-in-component" : ""}${item.overridden ? " is-overridden" : ""}`}>
+      <span className="visibility-row-name" title={item.label}>{item.label}</span>
+      {item.overridden && <IconButton icon="reset" label={`${item.label}の表示を元に戻す`} onClick={() => onResetVisibility(item.key)} />}
+      <IconButton icon={item.visible ? "eye" : "eyeOff"} label={item.visible ? `${item.label}を隠す` : `${item.label}を表示する`}
+        onClick={() => { const next = nextVisibility(item); if (next === "reset") onResetVisibility(item.key); else onSetOverride(item.key, next); }} />
+    </div>)}
+    {targets.some((item) => !item.base && !item.visible) && <p className="property-help">薄い行は、コンポーネントで隠した要素です。</p>}
   </div>;
 }

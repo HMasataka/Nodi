@@ -95,6 +95,12 @@ export function textNodeStyle(node: TextNode, resolve: (color: Color) => string,
   };
 }
 
+/** 隠した要素の選択枠の位置。回転も要素と同じにする。 */
+export function hiddenSelectionStyle(node: NodeGeometry): CSSProperties {
+  return { left: node.x, top: node.y, width: node.width, height: node.height,
+    ...(node.rotation === 0 ? {} : { transform: `rotate(${node.rotation}deg)`, transformOrigin: "center center" }) };
+}
+
 /** メモの札。見た目は固定で、PNG 書き出しと同じ値を使う。 */
 export function noteNodeStyle(node: NoteNode, shadowFilterId?: string): CSSProperties {
   return { ...nodeBoxStyle(node, shadowFilterId), background: NOTE_STYLE.background, borderRadius: NOTE_STYLE.cornerRadius };

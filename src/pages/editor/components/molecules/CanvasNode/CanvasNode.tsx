@@ -7,7 +7,7 @@ import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import type { Border, Color, DocumentNode, IconNode, PathNode, Shadow, TextNode } from "@/document/types";
 import { borderPaths, boxShape, ellipseShape, pathToString, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
-import { frameContentsStyle, frameNodeStyle, imageContentStyle, imageNodeStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
+import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
 import { layoutTextLines, type TextLine } from "@/rendering/textLayout";
 import { maskGroups, maskPath } from "@/document/masks.ts";
 import { noteLabel, noteText } from "@/document/notes.ts";
@@ -187,7 +187,12 @@ export function CanvasNodes({ nodes, selectedId, selectedIds = selectedId ? [sel
     {group.mask ? <div className="canvas-mask-group" style={{ clipPath: `path("${pathToString(maskPath(group.mask))}")` }}>
       {group.children.map((child) => <CanvasNode key={child.id} node={child} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />)}
     </div> : group.children.map((child) => <CanvasNode key={child.id} node={child} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />)}
-  </Fragment>)}</>;
+  </Fragment>)}
+  {/* 隠した要素を選んでいるときは、格納している位置と大きさに薄い枠と「非表示」の札だけを出す。見えない要素を動かさないよう、つまみは出さず操作も受けない。 */}
+  {nodes.filter((node) => !node.visible && selectedIds.includes(node.id)).map((node) =>
+    <div key={`hidden-${node.id}`} className="canvas-hidden-selection" aria-hidden="true" style={hiddenSelectionStyle(node)}>
+      <span className="canvas-size-label">非表示</span>
+    </div>)}</>;
 }
 
 export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selectedId] : [], interaction, zoom = 1 }: CanvasNodeProps) {

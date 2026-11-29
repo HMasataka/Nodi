@@ -3,7 +3,7 @@
 import type { DrawTool } from "@/pages/editor/types";
 
 export type Shortcut =
-  | { id: "save" | "open" | "undo" | "redo" | "delete" | "duplicate" | "selectAll" | "deselect" }
+  | { id: "save" | "open" | "undo" | "redo" | "delete" | "duplicate" | "selectAll" | "deselect" | "toggleVisible" }
   | { id: "tool"; tool: DrawTool }
   | { id: "nudge"; dx: number; dy: number }
   | { id: "reorder"; direction: "front" | "back" | "forward" | "backward" }
@@ -55,6 +55,7 @@ export function matchShortcut(event: ShortcutKey, mac: boolean = isMacPlatform()
   // ⌘+ は配列によって Shift を伴うため、Shift の有無を問わない。
   if (key === "=" || key === "+") return { id: "zoomIn" };
   if (key === "-") return event.shiftKey ? null : { id: "zoomOut" };
+  if (key === "h") return event.shiftKey ? { id: "toggleVisible" } : null;
   if (event.shiftKey) return null;
   if (key === "s") return { id: "save" };
   if (key === "o") return { id: "open" };
@@ -104,7 +105,7 @@ export function runsWhileEditing(id: ShortcutId): boolean {
 }
 
 // メニューなどに出す表記。macOS は記号、それ以外は Ctrl+ の形にする。
-export function shortcutLabel(id: "save" | "open" | "undo" | "redo" | "duplicate" | "selectAll", mac: boolean = isMacPlatform()): string {
+export function shortcutLabel(id: "save" | "open" | "undo" | "redo" | "duplicate" | "selectAll" | "toggleVisible", mac: boolean = isMacPlatform()): string {
   const keys = {
     save: { shift: false, key: "S" },
     open: { shift: false, key: "O" },
@@ -112,6 +113,7 @@ export function shortcutLabel(id: "save" | "open" | "undo" | "redo" | "duplicate
     redo: { shift: true, key: "Z" },
     duplicate: { shift: false, key: "D" },
     selectAll: { shift: false, key: "A" },
+    toggleVisible: { shift: true, key: "H" },
   };
   const { shift, key } = keys[id];
   return mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;

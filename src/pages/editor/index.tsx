@@ -110,6 +110,7 @@ function EditorPage() {
     delete: actions.edit.deleteSelected,
     duplicate: () => { actions.edit.duplicateSelected(); },
     selectAll: actions.edit.selectAll,
+    toggleVisible: actions.edit.toggleSelectedVisible,
     // 作成ツールを選んでいるときは選択ツールに戻し、選択ツールのときは選択を外す。
     deselect: () => {
       if (drawTool !== "select") { setDrawTool("select"); return true; }
@@ -139,7 +140,7 @@ function EditorPage() {
         </div>
         {leftTab === "layers"
           ? <LayersPanel nodes={design.children} selectedId={selectedId} selectedIds={selectedIds}
-            onSelect={actions.selectLayer} onReorder={actions.reorderLayer} />
+            onSelect={actions.selectLayer} onReorder={actions.reorderLayer} onToggleVisible={actions.toggleLayerVisible} />
           : <AssetsPanel components={design.components} highlightedComponentId={selected?.type === "instance" ? selected.componentRef : null}
             onPlaceInstance={actions.components.onPlaceInstance} onRenameComponent={actions.components.onRename}
             onDuplicateComponent={actions.components.onDuplicate} onRemoveComponent={actions.components.onRemove}
@@ -199,6 +200,7 @@ function EditorPage() {
         onGoToDefinition={() => { setLeftTab("assets"); if (!panels.layout.left) panels.toggle("left"); }}
         onSetOverride={(childId, patch) => { if (selectedId) actions.components.onSetOverride(selectedId, childId, patch); }}
         onResetOverride={(childId) => { if (selectedId) actions.components.onResetOverride(selectedId, childId); }}
+        onResetOverrideVisibility={(childId) => { if (selectedId) actions.components.onResetOverrideVisibility(selectedId, childId); }}
         onDetach={() => actions.components.onDetach()} />}
     </div>
     {confirmation && <Dialog title={confirmation.title} path={confirmation.path}

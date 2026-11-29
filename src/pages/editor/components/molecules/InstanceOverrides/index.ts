@@ -1,1 +1,1 @@
-export { InstanceOverrides } from "@/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides";
+export { InstanceOverrides, nextVisibility, VisibilityOverrides, visibilityTargets } from "@/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides";

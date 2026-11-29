@@ -97,12 +97,16 @@ export function setInstanceOverride(document: Document, instanceId: string, chil
   return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides } : node);
 }
 
-export function resetInstanceOverride(document: Document, instanceId: string, childId: string): Result.Result<Document, Error> {
+/** 要素の上書きを外す。`keys` を渡すとその属性だけを外し、ほかの属性の上書きは残す（残りがなければ要素ごと外す）。 */
+export function resetInstanceOverride(document: Document, instanceId: string, childId: string, keys?: (keyof InstanceOverride)[]): Result.Result<Document, Error> {
   const instance = findNode(document, instanceId);
   if (!instance || instance.type !== "instance") return Result.fail(new Error(`インスタンスが見つかりません: ${instanceId}`));
   if (!(childId in instance.overrides)) return Result.fail(new Error(`オーバーライドがありません: ${childId}`));
   const overrides = { ...instance.overrides };
-  delete overrides[childId];
+  const rest = keys ? Object.fromEntries(Object.entries(overrides[childId]).filter(([key]) => !keys.includes(key as keyof InstanceOverride))) : {};
+  if (keys && Object.keys(rest).length === Object.keys(overrides[childId]).length) return Result.fail(new Error(`上書きしていない属性です: ${keys.join(", ")}`));
+  if (Object.keys(rest).length > 0) overrides[childId] = rest;
+  else delete overrides[childId];
   return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides } : node);
 }
 

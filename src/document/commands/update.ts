@@ -88,6 +88,26 @@ export function setVisible(document: Document, id: string, visible: boolean): Re
   return updateNode(document, id, (node) => node.visible === visible ? node : { ...node, visible });
 }
 
+/**
+ * 選んだ要素の表示をまとめて切り換える。1つでも表示中なら全部を隠し、全部が隠れていれば全部を表示する。
+ * 1回の文書の変更にまとめるので、Undo 1回で戻る。
+ */
+export function toggleVisibility(document: Document, ids: string[]): Result.Result<Document, Error> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return Result.fail(new Error("表示を切り換える要素を指定してください"));
+  const nodes = unique.map((id) => findNode(document, id));
+  const missing = unique.find((_, index) => !nodes[index]);
+  if (missing !== undefined) return Result.fail(new Error(`要素が見つかりません: ${missing}`));
+  const visible = !nodes.some((node) => node!.visible);
+  let current = document;
+  for (const node of nodes) {
+    const next = setVisible(current, node!.id, visible);
+    if (Result.isFailure(next)) return next;
+    current = next.value;
+  }
+  return Result.succeed(current);
+}
+
 export type LayoutPositioning = "auto" | "absolute";
 
 /**
