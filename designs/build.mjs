@@ -224,11 +224,22 @@ function linkRow(label, kind) {
   return use(ref, { [slot(ref, 0)]: { content: label } });
 }
 
-function overrideRow(name, value) {
+// インスタンスの「上書き」の行。定義の要素を順に並べ、上書きしている属性の名前を薄く添える。押すとその要素の上書きを編集する画面に入る。
+function overrideRow(name, attributes) {
   const ref = define("overrideRow", "Inspector / Override row", () =>
-    row("Override row", 248, [text("Name", 64, { size: 11, tone: 5 }), text("Value", 136, { tone: 8 }), icon("reset", 5)], { height: 28, pad: 8, gap: 8, fill: 1, radius: 4 }));
-  return use(ref, { [slot(ref, 0)]: { content: name }, [slot(ref, 1)]: { content: value } });
+    row("Override row", 248, [text("Name", 72, { tone: 8 }), text("Attributes", 128, { size: 11, tone: 5 }), icon("chevronRight", 6)], { height: 28, pad: 8, gap: 8, fill: 1, radius: 4 }));
+  return use(ref, { [slot(ref, 0)]: { content: name }, [slot(ref, 1)]: { content: attributes } });
 }
+
+// 上書きの編集画面の入力欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く（属性ごとに戻す）。
+function definitionValue(node) {
+  const ref = node.componentRef;
+  node.overrides[slot(ref, 1)] = { ...node.overrides[slot(ref, 1)], color: gray(5) };
+  return node;
+}
+const definitionField = (label, value, options) => definitionValue(field(label, value, options));
+const definitionSelect = (label, value, options) => definitionValue(selectField(label, value, options));
+const overridden = (control) => row("Overridden", 248, [control, iconButton("reset")], { gap: 8 });
 
 // インスタンスの要素の表示。定義のツリーの順に並べ、右端の目で切り換える。上書きした行には戻すを出し、
 // コンポーネントで隠した要素は名前を薄くする（上書きで出せば濃く戻る）。
@@ -303,7 +314,7 @@ const inspectorKinds = {
   ], [optional("塗り"), optional("線", [colorField("Ink", "100%"), field("太さ", "1.5", { width: 248, labelWidth: 28 })])]),
   instance: () => inspector("インスタンス", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
     fixed("コンポーネント", [linkRow("Project card", "arrowRight")]),
-    fixed("上書き", [overrideRow("Title", "Everyday forms"), overrideRow("Meta", "Art direction / 2026")]),
+    fixed("上書き", [overrideRow("Cover", ""), overrideRow("Title", "文言・文字色"), overrideRow("Meta", "文言")]),
     fixed("要素の表示", [visibilityRow("Cover", "shown"), visibilityRow("Title", "shown"), visibilityRow("Meta", "hiddenByOverride"), visibilityRow("Badge", "hiddenInComponent")]),
   ], []),
 };
@@ -415,7 +426,11 @@ function themeTag(name) {
   const ref = define("themeTag", "Canvas / Theme tag", () => row("Theme tag", 40, [text("Theme", 32, { size: 11, tone: 6, align: "center" })], { height: 20, pad: 4, justify: "center", fill: 0, stroke: 3, radius: 4 }));
   return use(ref, { [slot(ref, 0)]: { content: name } });
 }
-function canvasArea(x, y, { withNote = false, withHidden = false, withTheme = false } = {}) {
+// 上書きを編集しているあいだは、インスタンスの中のその要素に選択枠と寸法を出す（2枚目のカードの Title）。
+const overrideTarget = { x: 364 + 24, y: 104 + 24 + 176 + 16, width: 252, height: 32 };
+function canvasArea(x, y, { withNote = false, withHidden = false, withTheme = false, withOverride = false } = {}) {
+  if (withOverride) return [at(text("Desktop / Selected work", 240, { size: 11, tone: 5 }), x, y - 24), at(use("artboard"), x, y),
+    ...selection({ ...overrideTarget, x: x + overrideTarget.x, y: y + overrideTarget.y })];
   if (withTheme) {
     const label = text("Desktop / Selected work", 136, { size: 11, tone: 5 });
     return [at(label, x, y - 24), at(themeTag("Dark"), x + label.width + 4, y - 24), at(use("artboard_dark"), x, y), ...selection({ x, y, width: 780, height: 460 })];
@@ -619,6 +634,32 @@ define("inspector_frame_theme", "Inspector / フレーム", () => inspector("フ
   fixed("テーマ", [selectField("テーマ", "Dark", { width: 248, labelWidth: 40 })]),
 ], [optional("塗り", [colorField("Surface", "100%")]), optional("線"), fixed("角丸", [cornerField("0")])]));
 define("inspectorPanel_theme", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame_theme")], { pad: 16, fill: 0, border: ["left"] }));
+// インスタンスの中の要素の上書きを編集する画面。見出しで戻り、見出しの右端でこの要素の上書きをすべて戻す。
+// 要素の種類ごとに、上書きできる属性だけを普段のプロパティと同じ並びで出す。
+define("inspector_override_title", "Inspector / 上書き / テキスト", () => column("Override editor", 248, [
+  row("Heading", 248, [row("Back", 200, [icon("chevronLeft", 6), text("Title", 176, { size: 11, tone: 8, weight: 600 })], { height: 24, gap: 4 }), icon("reset", 5)],
+    { height: 24, justify: "space-between" }),
+  divider(248),
+  fixed("文言", [overridden(field("文言", "Everyday forms", { width: 208, labelWidth: 28 }))]),
+  divider(248),
+  fixed("テキスト", [definitionSelect("書体", "System", { width: 248, labelWidth: 28 }),
+    pair(definitionField("サイズ", "22", { labelWidth: 40 }), definitionSelect("太さ", "600", { labelWidth: 28 })),
+    pair(definitionField("行高", "1.3", { labelWidth: 28 }), definitionField("字間", "0", { labelWidth: 28 })), segmented(["左", "中央", "右"], 0, 248)]),
+  divider(248),
+  fixed("文字色", [overridden(colorField("Body", "100%", 208))]),
+  divider(248),
+  fixed("サイズと不透明度", [pair(definitionField("W", "252"), definitionField("H", "32")), definitionField("不透明度", "100%", { width: 248, labelWidth: 48 })]),
+], { gap: 12 }));
+// 上書きを編集しているあいだは、レイヤーでインスタンス（2枚目のカード）を選んだままにする。
+const overrideLayerTree = [
+  ["Desktop / Selected work", "frame", 0], ["Title", "text", 1], ["Project card", "frame", 1],
+  ["Cover", "rectangle", 2], ["Title", "text", 2], ["Meta", "text", 2],
+  ["Project card", "component", 1, true], ["About", "frame", 0], ["Contact", "frame", 0],
+];
+define("layersPanel_override", "Shell / Layers panel", () => column("Layers panel", 240, [
+  segmented(["レイヤー", "アセット"], 0, 224), layerList(224, overrideLayerTree),
+], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
+define("inspectorPanel_override", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_override_title")], { pad: 16, fill: 0, border: ["left"] }));
 define("inspector_text_hidden", "Inspector / テキスト", () => textInspector("Meta", ["24", "264", "252", "20"], "12", "400"));
 define("inspectorPanel_hidden", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_text_hidden")], { pad: 16, fill: 0, border: ["left"] }));
 define("inspectorPanel_note", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, border: ["left"] }));
@@ -763,7 +804,7 @@ define("timeline_scroll", "Timeline / Scroll", () => timelineFor("スクロー�
 const overlayInset = 12;
 // パネルの中に開くと下の節を隠すため、パネルの右隣に行の上端をそろえて開く。縦はパネル余白8 + タブ32 + 間隔8 + 見出し32。
 const componentMenuAnchor = { x: 240 + 4, y: 8 + 32 + 8 + 32 };
-function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false }) {
+function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false, withOverride = false }) {
   const canvasLeft = panelsOpen ? 240 : 0;
   const canvasRight = panelsOpen ? 1160 : 1440;
   const centerOf = (width) => canvasLeft + (canvasRight - canvasLeft - width) / 2;
@@ -782,7 +823,7 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
     at(previewBar, centerOf(previewBar.width), overlayInset),
   ] : [
     // メモを置いた画面では、アートボードの下にメモの場所を空けるため、アートボードを上に寄せる。
-    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden, withTheme }),
+    ...canvasArea(centerOf(780), withNote ? 160 : (canvasBottom - 460) / 2, { withNote, withHidden, withTheme, withOverride }),
     at(fileChip, canvasLeft + overlayInset, overlayInset),
     at(actionChip, canvasRight - overlayInset - actionChip.width, overlayInset),
     at(tools, centerOf(tools.width), canvasBottom - overlayInset - tools.height),
@@ -790,8 +831,8 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
   if (timelineOpen) children.push(at(use("timeline"), canvasLeft, canvasBottom));
   if (fileMenuOpen) children.push(at(use("fileMenu"), canvasLeft + overlayInset, overlayInset + fileChip.height + 8));
   if (panelsOpen) {
-    const left = withVariables ? "assetsPanel_variables" : withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
-    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : withVariables ? "inspectorPanel_variables" : "inspectorPanel";
+    const left = withOverride ? "layersPanel_override" : withVariables ? "assetsPanel_variables" : withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
+    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : withVariables ? "inspectorPanel_variables" : withOverride ? "inspectorPanel_override" : "inspectorPanel";
     children.push(at({ ...use(left), height: 960 }, 0, 0), at({ ...use(right), height: 960 }, 1160, 0));
   }
   // 「⋯」メニューは、見出しの「⋯」の右端にそろえて 8px 下に開く（パネル余白16 + 見出しの「⋯」32）。
@@ -822,6 +863,7 @@ const screens = [
   editor("screen_hidden", "A / 隠した要素を選んだ状態", 9, { panelsOpen: true, withHidden: true }),
   editor("screen_themes", "A / テーマを編集している状態", 10, { panelsOpen: true, withTheme: true }),
   editor("screen_variables", "A / 数値とフォントの変数を使っている状態", 11, { panelsOpen: true, withVariables: true }),
+  editor("screen_override", "A / インスタンスの上書きを編集している状態", 12, { panelsOpen: true, withOverride: true }),
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
@@ -1006,7 +1048,7 @@ const previousSheet = screens.at(-1);
 screens.push({ ...frame("Controls / 値を動かす入力", controlX + timelineSize.width + 40, controlHeight, controlChildren, { fill: 2 }),
   id: "sheet_controls", x: 80, y: previousSheet.y + previousSheet.height + 80 });
 
-for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "assetsPanel_variables", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme", "inspectorPanel_variables"]) components.find((item) => item.id === ref).node.height = 960;
+for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "assetsPanel_variables", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme", "inspectorPanel_variables", "inspectorPanel_override", "layersPanel_override"]) components.find((item) => item.id === ref).node.height = 960;
 
 // 主役の紫は、選択、再生位置、主となる操作に絞って載せる。それ以外は灰色のまま残す。
 const accentNames = new Set(["Selection outline", "Handle", "Playhead", "Playhead handle", "Keyframe", "Keyframe / Selected", "Unsaved", "Rail filled", "Anchor", "Anchor / Selected", "Stop / Selected", "Guide", "Distance", "Marquee"]);

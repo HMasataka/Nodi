@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -341,4 +341,30 @@ test("数値とフォントの変数は余白と別の節に並べ、参照し�
   }
   const menus = (await load()).components.filter(({ name }) => name === "Inspector / Variable menu");
   assert.equal(menus.length, 2);
+});
+
+test("インスタンスの上書きは要素ごとの画面で編集し、上書きした属性だけを濃くして属性ごとに戻せる", async () => {
+  const raw = await load();
+  const editorNode = raw.components.find(({ id }) => id === "inspector_override_title")?.node;
+  if (editorNode?.type !== "frame") assert.fail("inspector_override_title がありません");
+  const nodes: DocumentNode[] = [];
+  const visit = (node: DocumentNode) => { nodes.push(node); if (node.type === "frame") node.children.forEach(visit); };
+  visit(editorNode);
+  const overriddenRows = nodes.filter(({ name }) => name === "Overridden");
+  assert.equal(overriddenRows.length, 2, "文言と文字色だけを上書きしている");
+  for (const row of overriddenRows) assert.ok(row.type === "frame" && row.children.at(-1)?.name === "Control / Icon button / reset", "上書きした属性の右に戻すがない");
+  const muted = nodes.filter((node) => node.type === "instance" && Object.values(node.overrides).some((override) => override.color !== undefined));
+  assert.ok(muted.length >= 5, "上書きしていない属性を薄く出していない");
+
+  const document = resolveDocumentLayout(resolveDocumentInstances(raw));
+  const screen = document.children.find((child) => child.id === "screen_override");
+  if (screen?.type !== "frame") assert.fail("screen_override がありません");
+  const artboard = screen.children.find(({ name }) => name === "Canvas / Selected work")!;
+  const outline = screen.children.find(({ name }) => name === "Selection outline")!;
+  assert.deepEqual([outline.x - artboard.x, outline.y - artboard.y, outline.width, outline.height], [388, 320, 252, 32], "2枚目のカードの Title を選んでいない");
+
+  const instanceInspector = raw.components.find(({ id }) => id === "inspector_instance")?.node;
+  if (instanceInspector?.type !== "frame") assert.fail("inspector_instance がありません");
+  const section = instanceInspector.children.find(({ name }) => name === "上書き");
+  assert.ok(section?.type === "frame" && section.children.filter(({ name }) => name === "Inspector / Override row").length === 3);
 });
