@@ -24,8 +24,11 @@ test("見出しに名前・件数・取り込み・追加を置き、行に見�
   assert.doesNotMatch(section, /asset-color-editor/);
 });
 
-test("色がないときは使い方を案内する", () => {
-  assert.match(renderToStaticMarkup(createElement(AssetsPanel, { ...props, palette: [] })), /<span class="asset-header-count">0<\/span>[^]*名前付きの色を登録すると/);
+test("色がないときは件数 0 の見出しと追加・取り込みだけを出す", () => {
+  const markup = renderToStaticMarkup(createElement(AssetsPanel, { ...props, palette: [] }));
+  assert.match(markup, /<h2 class="asset-header-title">色<span class="asset-header-count">0<\/span><\/h2>/);
+  assert.match(markup, /aria-label="色を追加"/);
+  assert.doesNotMatch(markup, /asset-empty|color-row/);
 });
 
 test("HEX は # の有無を問わず6桁だけを受け付け、アルファを残す", () => {

@@ -35,8 +35,10 @@ test("インスタンスの参照元の行を強調し、配置のボタンと�
   assert.equal(markup.match(/is-active/g)?.length, 1);
 });
 
-test("コンポーネントがないときは作り方を案内する", () => {
-  assert.match(render({ components: [] }), /<span class="asset-header-count">0<\/span>[^]*コンポーネントを作成/);
+test("コンポーネントがないときは件数 0 の見出しだけを出す", () => {
+  const markup = render({ components: [] });
+  assert.match(markup, /<h2 class="asset-header-title">コンポーネント<span class="asset-header-count">0<\/span><\/h2>/);
+  assert.doesNotMatch(markup, /asset-empty|component-row/);
 });
 
 test("「⋯」メニューにキャンバスに配置・名前を変更・複製・削除を並べ、それぞれの操作を呼ぶ", () => {
