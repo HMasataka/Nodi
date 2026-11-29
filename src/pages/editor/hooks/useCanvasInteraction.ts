@@ -2,19 +2,23 @@ import { Result } from "@praha/byethrow";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
-import { listLocatedNodes } from "@/document/geometry.ts";
+import { measureNode } from "@/rendering/measure.ts";
 import { movePathPoint } from "@/document/pathEdit.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
+import { resolveDocumentInstances } from "@/document/instances.ts";
+import { resolveDocumentLayout } from "@/document/layout.ts";
 import { screenDeltaToDocument } from "@/pages/editor/viewport";
 import { toggleSelection } from "@/pages/editor/selection";
 import { useCanvasViewport } from "@/pages/editor/hooks/useCanvasViewport";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
+import { absoluteGeometry, listLocatedNodes } from "@/document/geometry.ts";
 import type { Document, DocumentNode, PathNode } from "@/document/types";
 import type { DragState, DrawingState, DrawTool, PenState, SelectionRegion } from "@/pages/editor/types";
 import { drawingGeometry, frameTransform, MIN_MARQUEE_SIZE, nodesInBounds, type ResizeCorner, resizeFromWorldDelta } from "@/pages/editor/geometry";
 import { extendPen, finishPenInput, penLocalPoint } from "@/pages/editor/pen.ts";
-import { findNode, moveNodes, setNodeGeometry, setPath } from "@/document/commands/index.ts";
+import { fillSlot, findNode, moveNode, moveNodes, setNodeGeometry, setPath } from "@/document/commands/index.ts";
 import { IDENTITY_TRANSFORM, invertTransform, transformPoint, transformVector } from "@/document/transform.ts";
+import { type SlotArea, slotAreas, slotDropTarget } from "@/pages/editor/slots.ts";
 import { type SnapGuide, snapMove, snapResize } from "@/pages/editor/snapping";
 
 import { drawnElementInput } from "@/pages/editor/creation";
@@ -29,6 +33,9 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
   const pathDrag = useRef<{ original: Document; node: PathNode; index: number; part: PathPointPart; pointerId: number } | null>(null);
   const { camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, pan, spacePressed, startPan, continuePan, finishPan } = useCanvasViewport(session, drag, pathDrag);
   const [drawTool, setDrawToolState] = useState<DrawTool>("select");
+  // 要素を slot の範囲へドラッグしているときの、入る先の slot。
+  const [slotDrop, setSlotDrop] = useState<SlotArea | null>(null);
+  const slotDrag = useRef<{ areas: SlotArea[]; target: SlotArea | null; dx: number; dy: number } | null>(null);
   const [pen, setPen] = useState<PenState | null>(null);
   const penRef = useRef<PenState | null>(null);
   const [drawing, setDrawing] = useState<DrawingState | null>(null);
@@ -153,6 +160,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
         clientX: event.clientX, clientY: event.clientY, zoom };
       return;
     }
+    // 要素を slot の範囲へドラッグして入れられるよう、ドラッグを始めたときの slot の範囲を求めておく。
+    slotDrag.current = { areas: slotAreas(designRef.current, resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode })), target: null, dx: 0, dy: 0 };
     drag.current = {
       mode: "move", id: node.id, pointerId: event.pointerId,
       original: designRef.current,
@@ -192,6 +201,11 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       if (moved.value !== designRef.current) previewDocument(moved.value);
       return;
     }
+    if (active.mode === "move" && slotDrag.current) {
+      const target = slotDropTarget(active.original, slotDrag.current.areas, worldPoint(event), active.id) ?? null;
+      slotDrag.current = { ...slotDrag.current, target, dx, dy };
+      setSlotDrop(target);
+    }
     const proposed = active.mode === "resize"
       ? resizeFromWorldDelta(active, active.parentTransform, { x: dx, y: dy }, active.corner)
       : { x: active.x, y: active.y, width: active.width, height: active.height };
@@ -219,6 +233,21 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     drag.current = null;
     setGuides([]);
     if (active.mode === "group") { finishPreview(designRef.current !== active.original); return; }
+    const dropped = active.mode === "move" ? slotDrag.current?.target : null;
+    const moved = slotDrag.current;
+    slotDrag.current = null;
+    setSlotDrop(null);
+    if (dropped && moved) {
+      // slot に入れるときは、要素を元の場所から移し、落とした位置が slot の中で同じ見た目の位置になるよう座標を直す。
+      const start = absoluteGeometry(active.original, active.id);
+      const filled = fillSlot(active.original, dropped.instanceId, dropped.key, [active.id]);
+      const placed = Result.isFailure(filled) || !start ? filled
+        : moveNode(filled.value, active.id, Math.round(start.x + moved.dx - dropped.bounds.x), Math.round(start.y + moved.dy - dropped.bounds.y));
+      if (Result.isFailure(placed)) { setError(placed.error.message); finishPreview(designRef.current !== active.original); return; }
+      previewDocument(placed.value);
+      finishPreview(true);
+      return;
+    }
     // 掴んだときの大きさは解決後の値で格納値と違うことがあるため、文書が変わったかで判断する。
     finishPreview(designRef.current !== active.original);
   }
@@ -334,7 +363,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
   });
 
   return {
-    drag, pathDrag, camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, drawTool, setDrawTool, drawing, pen, selection, guides, selectedPathPoint,
+    drag, pathDrag, camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, drawTool, setDrawTool, drawing, pen, selection, guides, selectedPathPoint, slotDrop,
     startDrag, startResize, continueDrag, finishDrag, stepHistory,
     startPan, continuePan, finishPan,
     onWorldPointerDown, updateDrawing, finishDrawing, cancelDrawing, updatePenCursor, finishPen,

@@ -384,6 +384,10 @@ button {
   color: var(--text-label);
   cursor: pointer;
 }
+/* インスタンスの slot の行。要素の行をドラッグして重ねると、入る先として地を淡い紫にする。 */
+.slot-row { cursor: default; }
+.slot-row:hover { background: transparent; }
+.slot-item.is-drop-target .slot-row { background: var(--accent-soft); outline: 1px solid var(--accent); }
 .layer-visibility.is-selected { color: var(--accent-strong); }
 .layer-visibility.is-hidden { color: var(--text-secondary); }
 .layer-item:hover .layer-visibility,
@@ -875,6 +879,9 @@ button {
 .asset-color-editing { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
 .asset-color-editing .asset-color-editor { grid-template-columns: 104px 72px 24px; align-items: center; gap: var(--space-4); padding: 0; }
 .asset-color-editing .asset-color-editor .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+/* コンポーネントの定義の中のフレームの行。右端の切り換えで slot の印を付け外しする。 */
+.definition-frame-row .asset-row-name { cursor: default; color: var(--text-body); }
+.definition-frame-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 /* 数値とフォントの変数。選んだ行の直下で値を編集する。 */
 .number-row, .font-row { height: 28px; }
 .asset-variable-editor { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
@@ -916,6 +923,12 @@ button {
 .override-control { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .override-row-name { overflow: hidden; color: var(--ink); font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
 .override-row-summary { overflow: hidden; color: var(--text-label); font-size: var(--font-size-11); text-overflow: ellipsis; white-space: nowrap; }
+/* インスタンスの slot の状態。差し替えているときは戻す、差し替えていないときは「既定」の札。 */
+.slot-state-row { display: flex; align-items: center; gap: var(--space-8); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-4) 0 var(--space-8); background: var(--surface-muted); }
+.slot-state-row > .icon { color: var(--text-label); }
+.slot-state-name { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
+.slot-state-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+.slot-state-row .asset-tag { margin-right: var(--space-4); }
 /* インスタンスの要素の表示。名前・（上書きしていれば）戻す・目の順に並べ、コンポーネントで隠したままの要素は名前を薄くする。 */
 .visibility-row { display: flex; align-items: center; gap: var(--space-4); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-4) 0 var(--space-8); background: var(--surface-muted); }
 .visibility-row-name { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
@@ -1119,6 +1132,9 @@ button {
   transform: scale(calc(1 / var(--canvas-zoom))) translateY(calc(-100% - 4px));
 }
 .canvas-theme-tag { display: flex; align-items: center; box-sizing: border-box; height: 20px; border: 1px solid var(--input-border); border-radius: var(--radius-4); padding: 0 var(--space-4); background: var(--surface); }
+/* インスタンスの slot の範囲。選んでいるインスタンスの slot は 48% の紫、ドラッグで入れる先は濃い紫の枠で示す。 */
+.slot-outline { position: absolute; outline: calc(1px / var(--canvas-zoom)) solid color-mix(in srgb, var(--accent) 48%, transparent); pointer-events: none; }
+.slot-outline.is-drop-target { outline: calc(2px / var(--canvas-zoom)) solid var(--accent); }
 /* 隠した要素の選択枠。不透明度 48% の紫の線だけを出し、札は濃いまま出す。 */
 .canvas-hidden-selection { position: absolute; outline: calc(1px / var(--canvas-zoom)) solid color-mix(in srgb, var(--accent) 48%, transparent); pointer-events: none; }
 /* 寸法の札は、選択枠の 8px 下の中央に、紫の地に白い文字で出す。 */

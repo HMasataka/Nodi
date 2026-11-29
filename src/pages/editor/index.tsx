@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { createColorResolver } from "@/document/colorRef.ts";
+import { definitionSlots } from "@/document/instances.ts";
 import type { DocumentNode } from "@/document/types.ts";
 import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
@@ -16,6 +17,7 @@ import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
 import { RecoveryDialog } from "@/pages/editor/components/organisms/RecoveryDialog";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
+import { slotAreas } from "@/pages/editor/slots.ts";
 import { spacingTokenUsage } from "@/document/spacing.ts";
 import { Timeline } from "@/pages/editor/components/organisms/Timeline";
 import { useCanvasInteraction } from "@/pages/editor/hooks/useCanvasInteraction";
@@ -79,6 +81,7 @@ function EditorPage() {
   // fontsLoaded は読み込み後に測り直すための依存。
   const resolvedDesign = useMemo(() => resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), [design, fontsLoaded]);
   const overrideKey = overrideTarget && selected?.type === "instance" && overrideTarget.instanceId === selected.id ? overrideTarget.key : null;
+  const slotOutlines = useMemo(() => selected?.type === "instance" ? slotAreas(design, resolvedDesign, new Set([selected.id])).map(({ bounds }) => bounds) : [], [design, resolvedDesign, selected]);
   const overrideBounds = useMemo(() => overrideKey && selectedId ? instanceChildGeometry(resolvedDesign, selectedId, overrideKey) : null, [overrideKey, selectedId, resolvedDesign]);
   const resolvedSelected = selectedId ? findNode(resolvedDesign, selectedId) : undefined;
   const shownGeometry = resolvedSelected ? { x: resolvedSelected.x, y: resolvedSelected.y, width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
@@ -145,10 +148,12 @@ function EditorPage() {
         </div>
         {leftTab === "layers"
           ? <LayersPanel nodes={design.children} selectedId={selectedId} selectedIds={selectedIds}
-            onSelect={actions.selectLayer} onReorder={actions.reorderLayer} onToggleVisible={actions.toggleLayerVisible} />
+            onSelect={actions.selectLayer} onReorder={actions.reorderLayer} onToggleVisible={actions.toggleLayerVisible}
+            slotsOf={(node) => { const definition = node.type === "instance" ? design.components.find((component) => component.id === node.componentRef) : undefined; return definition ? definitionSlots(definition.node) : []; }}
+            onFillSlot={actions.components.onFillSlot} />
           : <AssetsPanel components={design.components} highlightedComponentId={selected?.type === "instance" ? selected.componentRef : null}
             onPlaceInstance={actions.components.onPlaceInstance} onRenameComponent={actions.components.onRename}
-            onDuplicateComponent={actions.components.onDuplicate} onRemoveComponent={actions.components.onRemove}
+            onDuplicateComponent={actions.components.onDuplicate} onRemoveComponent={actions.components.onRemove} onSetComponentSlot={actions.components.onSetSlot}
             palette={design.palette} onCreatePalette={actions.palette.onCreate} onImportPalette={actions.palette.onImport}
             onRenamePalette={actions.palette.onRename} onRecolorPalette={actions.palette.onRecolor}
             onDuplicatePalette={actions.palette.onDuplicate} onDeletePalette={actions.palette.onDelete}
@@ -164,7 +169,7 @@ function EditorPage() {
       </div>}
       <div className="editor-center">
         <div className="canvas-stage">
-          <Canvas design={applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress)} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
+          <Canvas design={applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress)} slotOutlines={slotOutlines} slotDropBounds={interaction.slotDrop?.bounds ?? null} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
             drawTool={drawTool} drawing={drawing} pen={pen} selectedPathPoint={selectedPathPoint} selection={selection} guides={guides} camera={camera}
             onNodePointerDown={startDrag} onResizePointerDown={startResize} onNodePointerMove={continueDrag} onNodePointerUp={finishDrag}
             onNodeEnter={(id) => setHoveredId(id)}
@@ -215,6 +220,7 @@ function EditorPage() {
         onResetOverride={(childId) => { if (selectedId) actions.components.onResetOverride(selectedId, childId); }}
         onResetOverrideVisibility={(childId) => { if (selectedId) actions.components.onResetOverrideVisibility(selectedId, childId); }}
         onResetOverrideKeys={(childId, keys) => { if (selectedId) actions.components.onResetOverrideKeys(selectedId, childId, keys); }}
+        onResetSlot={(key) => { if (selectedId) actions.components.onResetSlot(selectedId, key); }}
         overrideKey={overrideKey ?? undefined}
         onOverrideKey={(key) => setOverrideTarget(key && selectedId ? { instanceId: selectedId, key } : null)}
         onDetach={() => actions.components.onDetach()} />}

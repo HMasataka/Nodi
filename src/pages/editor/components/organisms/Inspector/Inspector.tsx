@@ -3,6 +3,7 @@ import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNo
 
 import { type ReactNode, useState } from "react";
 
+import { definitionSlots } from "@/document/instances.ts";
 import { noteLabel } from "@/document/notes.ts";
 import { shortcutLabel } from "@/pages/editor/shortcuts.ts";
 
@@ -102,6 +103,8 @@ interface InspectorProps {
   /** 開いている上書きの画面の要素（定義の要素の ID か、入れ子は「インスタンスID/子のID」）。 */
   overrideKey?: string;
   onOverrideKey?(key: string | null): void;
+  /** インスタンスの slot を既定の中身に戻す。 */
+  onResetSlot?(key: string): void;
   onDetach(): void;
 }
 
@@ -353,6 +356,17 @@ export function Inspector(props: InspectorProps) {
           </Section>
           {componentNode && <Section id="overrides" title="上書き">
             <InstanceOverrides node={componentNode} overrides={node.overrides} components={components} onOpen={(key) => props.onOverrideKey?.(key)} />
+          </Section>}
+          {/* slot ごとに名前を並べ、差し替えているときは戻す、差し替えていないときは「既定」の札を置く。 */}
+          {componentNode && definitionSlots(componentNode).length > 0 && <Section id="slots" title="slot">
+            <div className="override-rows">
+              {definitionSlots(componentNode).map(({ key, name }) => <div key={key} className="slot-state-row">
+                <Icon name="slot" />
+                <span className="slot-state-name">{name}</span>
+                {node.slots?.[key] ? <IconButton icon="reset" label={`${name}を既定の中身に戻す`} onClick={() => props.onResetSlot?.(key)} />
+                  : <span className="asset-tag">既定</span>}
+              </div>)}
+            </div>
           </Section>}
           {componentNode && componentNode.type === "frame" && componentNode.children.length > 0 && <Section id="visibility" title="要素の表示">
             <VisibilityOverrides node={componentNode} overrides={node.overrides} components={components} onSetOverride={onSetOverride}

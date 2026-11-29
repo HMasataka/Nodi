@@ -29,6 +29,10 @@ interface CanvasProps extends NodeInteraction {
   textIcon?: { measurement?: TextIconAlignment; error?: string };
   /** インスタンスの中で上書きを編集している要素の範囲。選択枠と寸法を出す。 */
   focusBounds?: Geometry | null;
+  /** 選んでいるインスタンスの slot の範囲。薄い紫の枠で示す。 */
+  slotOutlines?: readonly Geometry[];
+  /** 要素をドラッグして入れようとしている slot の範囲。濃い枠で示す。 */
+  slotDropBounds?: Geometry | null;
   onPanPointerDown(event: PointerEvent<HTMLElement>): void;
   onPanPointerMove(event: PointerEvent<HTMLElement>): void;
   onPanPointerUp(pointerId: number): void;
@@ -87,6 +91,10 @@ export function Canvas(props: CanvasProps) {
               <span className="canvas-frame-name">{node.name}</span>
               {node.theme !== undefined && <span className="canvas-theme-tag">{node.theme}</span>}
             </div>)}
+            {props.slotOutlines?.map((bounds, index) => <div key={`slot-${index}`} className="slot-outline" aria-hidden="true"
+              style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }} />)}
+            {props.slotDropBounds && <div className="slot-outline is-drop-target" aria-hidden="true"
+              style={{ left: props.slotDropBounds.x, top: props.slotDropBounds.y, width: props.slotDropBounds.width, height: props.slotDropBounds.height }} />}
             {props.focusBounds && <div className="selection-bounds" style={{ left: props.focusBounds.x, top: props.focusBounds.y, width: props.focusBounds.width, height: props.focusBounds.height }}>
               {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
               <span className="canvas-size-label" aria-hidden="true">{sizeLabel(props.focusBounds.width, props.focusBounds.height)}</span>
