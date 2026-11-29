@@ -114,6 +114,8 @@ const iconPaths = {
   alert: [...octagon, "close", null, [0.5, 0.3], [0.5, 0.56], null, [0.5, 0.68], [0.5, 0.72]],
   note: [[0.18, 0.12], [0.62, 0.12], [0.82, 0.32], [0.82, 0.88], [0.18, 0.88], "close", null, [0.62, 0.12], [0.62, 0.32], [0.82, 0.32], null,
     [0.32, 0.52], [0.68, 0.52], null, [0.32, 0.7], [0.56, 0.7]],
+  // 変数。六角形で、参照している値であることを示す。
+  variable: [[0.5, 0.1], [0.85, 0.3], [0.85, 0.7], [0.5, 0.9], [0.15, 0.7], [0.15, 0.3], "close"],
   import: [[0.5, 0.12], [0.5, 0.62], null, [0.3, 0.42], [0.5, 0.62], [0.7, 0.42], null, [0.15, 0.62], [0.15, 0.85], [0.85, 0.85], [0.85, 0.62]],
 };
 function icon(kind, tone = 6) {
@@ -245,6 +247,16 @@ function checkboxRow(label, checked) {
     return row("Checkbox", 248, [box, text("Label", 224, { tone: 7 })], { height: 28, gap: 8 });
   });
   return use(ref, { [slot(ref, 1)]: { content: label } });
+}
+
+// 変数を参照している入力欄。値の代わりに、変数のアイコンと名前を枠付きの札で出す。札を押すと変数の選択肢が開く。
+function boundField(label, name, { width = 248, labelWidth = 28 } = {}) {
+  const ref = define(`boundField_${width}_${labelWidth}`, "Control / Field / Variable", () =>
+    row("Field", width, [text("X", labelWidth, { size: 11, tone: 5 }),
+      row("Variable", width - 20 - labelWidth, [icon("variable", 6), text("Name", width - 20 - labelWidth - 32, { tone: 8 })], { height: 20, pad: 4, gap: 4, fill: 0, stroke: 3, radius: 4 })],
+    { height: 28, pad: 8, gap: 4, fill: 1, radius: 4 }));
+  const chip = components.find((item) => item.id === ref).node.children[1];
+  return use(ref, { [slot(ref, 0)]: { content: label }, [chip.children[1].id]: { content: name } });
 }
 
 function cornerField(value) {
@@ -533,7 +545,74 @@ define("themeSelectMenu", "Inspector / Theme select menu", () => column("Theme s
   checkRow("親に従う（Light）", false), divider(184), checkRow("Light", false), checkRow("Dark", true),
 ], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
 
+// 数値とフォントの変数。余白とは別の節に分け、余白の節は自動レイアウトの余白・間隔のためのものとして残す。
+// 数値の変数は名前と値を並べ、テーマを持つ文書では選んだ行の直下でテーマを切り換えて値を編集する（色と同じ形）。
+function numberRow(name, value, selected = false) {
+  const ref = define(`numberRow_${selected}`, `Assets / Number row${selected ? " / Selected" : ""}`, () =>
+    row("Number row", 224, [text("Name", selected ? 136 : 160, { tone: 8, weight: selected ? 600 : 400 }), text("0", 40, { size: 11, tone: 5, align: "right" }),
+      ...(selected ? [icon("more", 6)] : [])], { height: 28, pad: 8, gap: 8, fill: selected ? 2 : null, radius: 6 }));
+  return use(ref, { [slot(ref, 0)]: { content: name }, [slot(ref, 1)]: { content: value } });
+}
+define("numberEditorThemed", "Assets / Number editor", () => column("Number editor", 216, [
+  segmented(themeNames, 1, 216),
+  row("Values", 216, [field("値", "8", { width: 180, labelWidth: 28 }), iconButton("reset")], { gap: 4 }),
+], { gap: 8 }));
+// フォントの変数は、名前と書体・太さを並べる。選んだ行の直下で書体と太さを選ぶ。
+function fontRow(name, value, selected = false) {
+  const ref = define(`fontRow_${selected}`, `Assets / Font row${selected ? " / Selected" : ""}`, () =>
+    row("Font row", 224, [text("Name", selected ? 88 : 112, { tone: 8, weight: selected ? 600 : 400 }), text("Family", 88, { size: 11, tone: 5, align: "right" }),
+      ...(selected ? [icon("more", 6)] : [])], { height: 28, pad: 8, gap: 8, fill: selected ? 2 : null, radius: 6 }));
+  return use(ref, { [slot(ref, 0)]: { content: name }, [slot(ref, 1)]: { content: value } });
+}
+define("fontEditor", "Assets / Font editor", () => column("Font editor", 216, [
+  selectField("書体", "Inter", { width: 216, labelWidth: 28 }), selectField("太さ", "600", { width: 216, labelWidth: 28 }),
+], { gap: 8 }));
+const numberVariables = [["Radius / Card", "12"], ["Radius / Small", "4"], ["Stroke / Hairline", "1"], ["Text / Title", "22"]];
+const fontVariables = [["Heading", "Inter 600"], ["Body", "Inter 400"]];
+define("assetsPanel_variables", "Shell / Assets panel", () => column("Assets panel", 240, [
+  segmented(["レイヤー", "アセット"], 1, 224),
+  column("コンポーネント", 224, [assetHeader("コンポーネント", "3", []), componentRow("Project card"), componentRow("Nav link"), componentRow("Button / Primary")]),
+  divider(224),
+  column("テーマ", 224, [assetHeader("テーマ", "2", ["plus"]), ...themeNames.map((name, index) => themeRow(name, index === 0))]),
+  divider(224),
+  column("色", 224, [assetHeader("色", "6", ["import", "plus"]), ...themedColors.slice(0, 3).map(([name, hex, tones]) => themedColorRow(name, hex, tones))]),
+  divider(224),
+  column("余白", 224, [assetHeader("余白", "3", ["plus"]), ...assetSpacing.map(([name, value]) => spacingRow(name, value))]),
+  divider(224),
+  column("数値", 224, [assetHeader("数値", String(numberVariables.length), ["plus"]),
+    ...numberVariables.flatMap(([name, value], index) => index === 0 ? [numberRow(name, value, true), column("Selected number", 224, [use("numberEditorThemed")], { pad: 4 })] : [numberRow(name, value)])]),
+  divider(224),
+  column("フォント", 224, [assetHeader("フォント", String(fontVariables.length), ["plus"]), ...fontVariables.map(([name, value]) => fontRow(name, value))]),
+], { pad: 8, gap: 8, fill: 0, border: ["right"] }));
+// 入力欄の変数の選択肢。種類に合う変数を値とともに並べ、参照中の変数に印を付ける。末尾で参照を外す（今の値は残す）。
+function valueRow(name, value, checked, valueWidth = 32) {
+  const ref = define(`valueRow_${checked}_${valueWidth}`, "Control / Menu row with value", () =>
+    row("Menu row", 184, [checked ? icon("check", "primary") : frame("Check", 16, 16), text("Item", 184 - 16 - 16 - 16 - valueWidth, { tone: 7 }), text("0", valueWidth, { size: 11, tone: 5, align: "right" })],
+      { height: 28, pad: 8, gap: 8, radius: 6 }));
+  return use(ref, { [slot(ref, 1)]: { content: name }, [slot(ref, 2)]: { content: value } });
+}
+define("numberVariableMenu", "Inspector / Variable menu", () => column("Variable menu", 200, [
+  ...numberVariables.map(([name, value], index) => valueRow(name, value, index === 0)), divider(184), menuRow("参照を外す"),
+], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
+define("fontVariableMenu", "Inspector / Variable menu", () => column("Variable menu", 200, [
+  ...fontVariables.map(([name, value], index) => valueRow(name, value, index === 0, 64)), divider(184), menuRow("参照を外す"),
+], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
+
 define("inspectorPanel", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame")], { pad: 16, fill: 0, border: ["left"] }));
+// 変数を参照しているフレーム。角丸と線の太さが数値の変数を参照している。
+define("inspector_frame_variables", "Inspector / フレーム", () => inspector("フレーム", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
+  fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 1, 248), pair(field("間隔", "16", { labelWidth: 28 }), field("余白", "24", { labelWidth: 28 })),
+    segmented(["始点", "中央", "終点"], 0, 248), checkboxRow("はみ出しを隠す", true)]),
+], [optional("塗り", [colorField("Canvas", "100%")]), optional("線", [colorField("Line", "100%"), boundField("太さ", "Stroke / Hairline")]),
+  fixed("角丸", [row("Corner radius", 248, [boundField("角丸", "Radius / Card", { width: 208 }), iconButton("corners")], { gap: 8 })])]));
+define("inspectorPanel_variables", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame_variables")], { pad: 16, fill: 0, border: ["left"] }));
+// 書体とサイズがフォント・数値の変数を参照しているテキスト。
+define("inspector_text_variables", "Inspector / テキスト", () => inspector("テキスト", "Title", ["24", "232", "252", "32"], ["伸縮", "内容"], [
+  fixed("テキスト", [boundField("書体", "Heading", { labelWidth: 28 }), boundField("サイズ", "Text / Title", { labelWidth: 40 }),
+    // フォントの変数は書体と太さを一組で持つので、太さの欄も同じ変数を参照する。
+    pair(boundField("太さ", "Heading", { width: 120, labelWidth: 28 }), field("行高", "1.3", { labelWidth: 28 })), field("字間", "0", { width: 248, labelWidth: 28 }), segmented(["左", "中央", "右"], 0, 248),
+    row("Marks", 248, [text("選択範囲", 136, { size: 11, tone: 5 }), iconButton("bold"), iconButton("underline"), iconButton("code")], { gap: 4 })]),
+], [optional("文字色", [colorField("Ink", "100%")])]));
 // テーマを持つ文書のフレームは、種類ごとの節に「テーマ」を置く。未指定は「親に従う」と、そのとき使うテーマを薄く添える。
 define("inspector_frame_theme", "Inspector / フレーム", () => inspector("フレーム", "Desktop / Selected work", ["310", "250", "780", "460"], ["固定", "固定"], [
   fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 0, 248), checkboxRow("はみ出しを隠す", true)]),
@@ -684,7 +763,7 @@ define("timeline_scroll", "Timeline / Scroll", () => timelineFor("スクロー�
 const overlayInset = 12;
 // パネルの中に開くと下の節を隠すため、パネルの右隣に行の上端をそろえて開く。縦はパネル余白8 + タブ32 + 間隔8 + 見出し32。
 const componentMenuAnchor = { x: 240 + 4, y: 8 + 32 + 8 + 32 };
-function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false }) {
+function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = false, fileMenuOpen = false, assetsOpen = false, dialogRef = null, toast = false, preview = false, withNote = false, withHidden = false, withTheme = false, withVariables = false }) {
   const canvasLeft = panelsOpen ? 240 : 0;
   const canvasRight = panelsOpen ? 1160 : 1440;
   const centerOf = (width) => canvasLeft + (canvasRight - canvasLeft - width) / 2;
@@ -711,8 +790,8 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
   if (timelineOpen) children.push(at(use("timeline"), canvasLeft, canvasBottom));
   if (fileMenuOpen) children.push(at(use("fileMenu"), canvasLeft + overlayInset, overlayInset + fileChip.height + 8));
   if (panelsOpen) {
-    const left = withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
-    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : "inspectorPanel";
+    const left = withVariables ? "assetsPanel_variables" : withTheme ? "assetsPanel_themes" : assetsOpen ? "assetsPanel" : withNote ? "layersPanel_note" : withHidden ? "layersPanel_hidden" : "layersPanel";
+    const right = withNote ? "inspectorPanel_note" : withHidden ? "inspectorPanel_hidden" : withTheme ? "inspectorPanel_theme" : withVariables ? "inspectorPanel_variables" : "inspectorPanel";
     children.push(at({ ...use(left), height: 960 }, 0, 0), at({ ...use(right), height: 960 }, 1160, 0));
   }
   // 「⋯」メニューは、見出しの「⋯」の右端にそろえて 8px 下に開く（パネル余白16 + 見出しの「⋯」32）。
@@ -742,11 +821,15 @@ const screens = [
   editor("screen_note", "A / メモを置いた状態", 8, { panelsOpen: true, withNote: true }),
   editor("screen_hidden", "A / 隠した要素を選んだ状態", 9, { panelsOpen: true, withHidden: true }),
   editor("screen_themes", "A / テーマを編集している状態", 10, { panelsOpen: true, withTheme: true }),
+  editor("screen_variables", "A / 数値とフォントの変数を使っている状態", 11, { panelsOpen: true, withVariables: true }),
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
-  { title: "テーマの選択肢", node: use("themeSelectMenu") }, { title: "アセットのテーマの ⋯ メニュー", node: use("themeMenu") }, { title: "アセットの色の ⋯ メニュー", node: use("colorMenu") }];
+  { title: "テーマの選択肢", node: use("themeSelectMenu") },
+  { title: "変数を参照するテキスト", node: column("Inspector panel", 280, [use("inspector_text_variables")], { pad: 16, fill: 0, radius: 12 }) },
+  { title: "フォントの変数を選んだ行", node: column("Font variable", 240, [fontRow("Heading", "Inter 600", true), column("Selected font", 224, [use("fontEditor")], { pad: 4 })], { pad: 8, gap: 4, fill: 0, radius: 12 }) },
+  { title: "数値の変数の選択肢", node: use("numberVariableMenu") }, { title: "フォントの変数の選択肢", node: use("fontVariableMenu") }, { title: "アセットのテーマの ⋯ メニュー", node: use("themeMenu") }, { title: "アセットの色の ⋯ メニュー", node: use("colorMenu") }];
 const sheetHeight = 76 + Math.max(...sheetColumns.map(({ node }) => node.height)) + 40;
 let sheetX = 40;
 const sheetChildren = sheetColumns.flatMap(({ title, node }) => {
@@ -923,7 +1006,7 @@ const previousSheet = screens.at(-1);
 screens.push({ ...frame("Controls / 値を動かす入力", controlX + timelineSize.width + 40, controlHeight, controlChildren, { fill: 2 }),
   id: "sheet_controls", x: 80, y: previousSheet.y + previousSheet.height + 80 });
 
-for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme"]) components.find((item) => item.id === ref).node.height = 960;
+for (const ref of ["layersPanel", "layersPanel_note", "layersPanel_hidden", "assetsPanel", "assetsPanel_themes", "assetsPanel_variables", "inspectorPanel", "inspectorPanel_note", "inspectorPanel_hidden", "inspectorPanel_theme", "inspectorPanel_variables"]) components.find((item) => item.id === ref).node.height = 960;
 
 // 主役の紫は、選択、再生位置、主となる操作に絞って載せる。それ以外は灰色のまま残す。
 const accentNames = new Set(["Selection outline", "Handle", "Playhead", "Playhead handle", "Keyframe", "Keyframe / Selected", "Unsaved", "Rail filled", "Anchor", "Anchor / Selected", "Stop / Selected", "Guide", "Distance", "Marquee"]);
@@ -934,7 +1017,7 @@ function accent(node, name = node.name, tinted = false) {
   let childTinted = tinted;
   if (style) {
     // 選択中の行と押されたボタンは、地を淡い紫にし、中の文字と線を濃い紫にする。
-    const selectedRow = (/Selected|Highlighted/.test(name) && /Layer row|Component row|Color row/.test(name)) || name === "Canvas / Note";
+    const selectedRow = (/Selected|Highlighted/.test(name) && /Layer row|Component row|Color row|Number row|Font row/.test(name)) || name === "Canvas / Note";
     const activeButton = name.startsWith("Control / Icon button") && isRef(style.fill, "neutral_100");
     if (selectedRow || activeButton) {
       if (isRef(style.fill, "neutral_100")) style.fill = primary("050");

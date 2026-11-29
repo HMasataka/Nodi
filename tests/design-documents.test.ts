@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -321,4 +321,24 @@ test("テーマを持つ文書では、アセットにテーマの節と色の�
   if (inspector?.node.type !== "frame") assert.fail("inspector_frame_theme がありません");
   const sections = inspector.node.children.filter(({ name }) => name !== "Divider").map(({ name }) => name);
   assert.deepEqual(sections.slice(0, 5), ["Selection", "位置とサイズ", "自動レイアウト", "テーマ", "塗り"]);
+});
+
+test("数値とフォントの変数は余白と別の節に並べ、参照している欄は値の代わりに変数の札を出す", async () => {
+  const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
+  const screen = document.children.find((child) => child.id === "screen_variables");
+  if (screen?.type !== "frame") assert.fail("screen_variables がありません");
+  const panel = screen.children.find(({ name }) => name === "Shell / Assets panel");
+  if (panel?.type !== "frame") assert.fail("アセットのパネルがありません");
+  assert.deepEqual(panel.children.filter(({ name }) => name !== "Divider").slice(1).map(({ name }) => name), ["コンポーネント", "テーマ", "色", "余白", "数値", "フォント"]);
+  const fields: DocumentNode[] = [];
+  const visit = (node: DocumentNode) => { if (node.name === "Control / Field / Variable") fields.push(node); if (node.type === "frame") node.children.forEach(visit); };
+  visit(screen);
+  assert.equal(fields.length, 2, "角丸と線の太さが変数を参照していません");
+  for (const field of fields) {
+    if (field.type !== "frame") assert.fail(field.name);
+    const chip = field.children.find(({ name }) => name === "Variable");
+    assert.ok(chip?.type === "frame" && chip.children.some(({ name }) => name === "Icon / variable"), "変数の札にアイコンがありません");
+  }
+  const menus = (await load()).components.filter(({ name }) => name === "Inspector / Variable menu");
+  assert.equal(menus.length, 2);
 });
