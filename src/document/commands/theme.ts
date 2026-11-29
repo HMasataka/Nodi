@@ -1,8 +1,9 @@
 import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
+import { syncVariableValues } from "@/document/variables.ts";
 import { collectNodes, findNode, findParent, updateNode } from "@/document/commands/tree.ts";
-import { type Document, type DocumentNode, HEX_COLOR_PATTERN, type PaletteColor } from "@/document/types.ts";
+import { type Document, type DocumentNode, HEX_COLOR_PATTERN, type PaletteColor, type Variable } from "@/document/types.ts";
 
 function frameThemes(document: Document): Set<string> {
   const nodes = [...collectNodes(document.children), ...collectNodes(document.components.map((component) => component.node))];
@@ -16,6 +17,17 @@ function keepThemeValues(color: PaletteColor, others: Set<string>): PaletteColor
   if (entries.length === Object.keys(color.themes).length) return color;
   const { themes: _removed, ...rest } = color;
   return entries.length === 0 ? rest : { ...rest, themes: Object.fromEntries(entries) };
+}
+
+// 数値の変数のテーマごとの値も、パレット色と同じく最初以外のテーマのものだけを残す。
+function keepVariableThemeValues(variables: Variable[] | undefined, others: Set<string>): Variable[] | undefined {
+  return variables?.map((variable) => {
+    if (variable.type !== "number" || !variable.themes) return variable;
+    const entries = Object.entries(variable.themes).filter(([theme]) => others.has(theme));
+    if (entries.length === Object.keys(variable.themes).length) return variable;
+    const { themes: _removed, ...rest } = variable;
+    return entries.length === 0 ? rest : { ...rest, themes: Object.fromEntries(entries) };
+  });
 }
 
 function withThemes(document: Document, themes: string[]): Document {
@@ -35,7 +47,8 @@ export function setThemes(document: Document, themes: string[]): Result.Result<D
   const used = [...frameThemes(document)].filter((theme) => !themes.includes(theme));
   if (used.length > 0) return Result.fail(new Error(`フレームが使っているテーマは外せません: ${used.join(", ")}`));
   const others = new Set(themes.slice(1));
-  return Result.succeed({ ...withThemes(document, themes), palette: document.palette.map((color) => keepThemeValues(color, others)) });
+  const variables = keepVariableThemeValues(document.variables, others);
+  return Result.succeed({ ...withThemes(document, themes), palette: document.palette.map((color) => keepThemeValues(color, others)), ...(variables ? { variables } : {}) });
 }
 
 /** テーマの名前を変え、パレット色の値とフレームのテーマ指定も新しい名前に付け替える。 */
@@ -55,6 +68,9 @@ export function renameTheme(document: Document, from: string, to: string): Resul
       : color),
     children: document.children.map(rename),
     components: document.components.map((component) => ({ ...component, node: rename(component.node) })),
+    ...(document.variables ? { variables: document.variables.map((variable) => variable.type === "number" && variable.themes && from in variable.themes
+      ? { ...variable, themes: Object.fromEntries(Object.entries(variable.themes).map(([theme, value]) => [theme === from ? to : theme, value])) }
+      : variable) } : {}),
   });
 }
 
@@ -125,8 +141,15 @@ export function removeTheme(document: Document, theme: string): Result.Result<Do
     const value = promoted === undefined ? color.color : color.themes?.[promoted] ?? color.color;
     return value === color.color ? color : { ...color, color: value };
   });
-  return setThemes({ ...document, palette, children: document.children.map(clear),
+  const variables = document.variables?.map((variable) => {
+    if (variable.type !== "number" || promoted === undefined) return variable;
+    const value = variable.themes?.[promoted] ?? variable.value;
+    return value === variable.value ? variable : { ...variable, value };
+  });
+  const updated = setThemes({ ...document, palette, ...(variables ? { variables } : {}), children: document.children.map(clear),
     components: document.components.map((component) => ({ ...component, node: clear(component.node) })) }, rest);
+  // 既定のテーマが変わると数値の変数の値も変わるので、格納している値をそろえる。
+  return Result.isFailure(updated) ? updated : Result.succeed(syncVariableValues(updated.value));
 }
 
 /** 要素がテーマを指定しないときに従うテーマ。祖先のフレームの指定をたどり、なければ既定（最初）のテーマ。テーマがなければ undefined。 */

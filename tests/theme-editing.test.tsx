@@ -52,7 +52,7 @@ test("アセットにテーマの節を置き、既定に札を付け、色の�
   const markup = renderToStaticMarkup(<AssetsPanel components={[]} onPlaceInstance={noOp} onRenameComponent={noOp} onDuplicateComponent={noOp} onRemoveComponent={noOp}
     palette={design.palette} onCreatePalette={noOp} onImportPalette={noOp} onRenamePalette={noOp} onRecolorPalette={noOp} onDuplicatePalette={noOp} onDeletePalette={noOp}
     themes={design.themes} spacing={[]} spacingUsages={{}} onCreateSpacing={noOp} onRenameSpacing={noOp} onSetSpacing={noOp} onRemoveSpacing={noOp} />);
-  assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label), ["コンポーネント", "テーマ", "色", "余白"]);
+  assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label), ["コンポーネント", "テーマ", "色", "余白", "数値", "フォント"]);
   assert.match(markup, /<span class="asset-row-name">Light<\/span><span class="asset-tag">既定<\/span>/);
   assert.doesNotMatch(markup, /Dark<\/span><span class="asset-tag">/);
   assert.match(markup, /<span class="asset-swatches" aria-hidden="true"><span class="asset-swatch" style="background:#111111"><\/span><span class="asset-swatch" style="background:#eeeeee"><\/span><\/span>/);

@@ -1,5 +1,6 @@
 import { scopedOverrides } from "@/document/overridePath.ts";
-import type { Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
+import { withoutVariableRefs } from "@/document/variables.ts";
+import type { Document, DocumentNode, InstanceNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
 
 const COMMON_KEYS = ["width", "height", "visible", "opacity"] as const;
 const SHAPE_KEYS = ["fill", "stroke"] as const;
@@ -76,7 +77,12 @@ export function applyOverride(node: DocumentNode, override: InstanceOverride | u
       result = node;
       break;
   }
-  return { ...result, ...pick(override, COMMON_KEYS) };
+  // 上書きした属性は、定義で参照していた変数より上書きの値を使う。
+  const detached: VariableTarget[] = [
+    ...(override.cornerRadii !== undefined ? ["cornerRadius" as const] : []), ...(override.stroke !== undefined ? ["strokeWidth" as const] : []),
+    ...(override.fontSize !== undefined ? ["fontSize" as const] : []), ...(override.fontFamily !== undefined || override.fontWeight !== undefined ? ["font" as const] : []),
+  ];
+  return withoutVariableRefs({ ...result, ...pick(override, COMMON_KEYS) }, detached);
 }
 
 function pick<K extends keyof InstanceOverride>(override: InstanceOverride, keys: readonly K[]): Partial<Pick<InstanceOverride, K>> {

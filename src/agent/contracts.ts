@@ -87,6 +87,16 @@ export const agentInputs = {
   list_fonts: z.strictObject({}),
   add_font: z.strictObject({ source: z.string().min(1) }),
   remove_font: idInput,
+  list_variables: z.strictObject({}),
+  add_variable: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("number"), name: z.string().min(1).optional(), value: z.number().finite().nonnegative().optional() }),
+    z.strictObject({ type: z.literal("font"), name: z.string().min(1).optional(), family: z.string().min(1).optional(), weight: z.number().int().optional() }),
+  ]),
+  update_variable: z.strictObject({ id, name: z.string().min(1).optional(), value: z.number().finite().nonnegative().optional(),
+    themes: z.record(z.string().min(1), z.number().finite().nonnegative().nullable()).optional(), family: z.string().min(1).optional(), weight: z.number().int().optional() })
+    .refine(hasChange, "変更する属性を指定してください"),
+  remove_variable: idInput,
+  bind_variable: z.strictObject({ id, target: z.enum(["cornerRadius", "strokeWidth", "fontSize", "font"]), variableId: id.nullable() }),
   list_themes: z.strictObject({}),
   set_themes: z.strictObject({ themes: z.array(z.string().trim().min(1)) }),
   rename_theme: z.strictObject({ from: z.string().min(1), to: z.string().trim().min(1) }),

@@ -149,6 +149,10 @@ function EditorPage() {
             onDuplicatePalette={actions.palette.onDuplicate} onDeletePalette={actions.palette.onDelete}
             themes={design.themes ?? []} onCreateTheme={actions.themes.onCreate} onRenameTheme={actions.themes.onRename} onRemoveTheme={actions.themes.onRemove}
             onSetPaletteThemeColor={actions.palette.onSetThemeColor}
+            variables={design.variables ?? []} fontFamilies={embeddedFontFamilies(design.fonts)}
+            onCreateVariable={actions.variables.onCreate} onRenameVariable={actions.variables.onRename} onDuplicateVariable={actions.variables.onDuplicate}
+            onRemoveVariable={actions.variables.onRemove} onSetNumberVariable={actions.variables.onSetNumber}
+            onSetNumberVariableTheme={actions.variables.onSetNumberTheme} onSetFontVariable={actions.variables.onSetFont}
             spacing={design.spacing} spacingUsages={spacingUsages}
             onCreateSpacing={actions.spacingTokens.onCreate} onRenameSpacing={actions.spacingTokens.onRename}
             onSetSpacing={actions.spacingTokens.onValue} onRemoveSpacing={actions.spacingTokens.onRemove} />}
@@ -189,6 +193,7 @@ function EditorPage() {
       </div>
       {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
+        variables={design.variables ?? []}
         themes={design.themes ?? []} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
         onCreateComponent={actions.components.onCreateFromSelected}

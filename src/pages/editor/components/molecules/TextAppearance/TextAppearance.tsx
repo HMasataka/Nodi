@@ -5,6 +5,7 @@ import { ContentEditor } from "@/pages/editor/components/atoms/ContentEditor";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { matchTextMarkKey } from "@/pages/editor/shortcuts.ts";
 import { TextStyleEditor } from "@/pages/editor/components/molecules/TextStyleEditor";
+import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout";
 import { rangeHasMark, remapTextMarks } from "@/document/textMarks";
 import type { TextMarkPatch, TextMarkRangeEdit, TextNode, TextStyle } from "@/document/types";
@@ -16,9 +17,10 @@ interface TextAppearanceProps {
   onTextContent(content: string): void;
   onTextStyle(style: Partial<TextStyle>): void;
   onTextMarkRange(edit: TextMarkRangeEdit): void;
+  binding?: VariableBindings;
 }
 
-export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle, onTextMarkRange }: TextAppearanceProps) {
+export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle, onTextMarkRange, binding }: TextAppearanceProps) {
   const [draft, setDraft] = useState(node.content);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   useEffect(() => {
@@ -58,7 +60,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
         if (mark === "bold") apply({ fontWeight: bold ? (baseWeight >= 600 ? 400 : null) : 700 });
         else apply({ underline: !underline });
       }} />
-    <TextStyleEditor key={`${node.id}:${JSON.stringify(node.style)}`} node={node} fontFamilies={fontFamilies} onChange={onTextStyle} />
+    <TextStyleEditor key={`${node.id}:${JSON.stringify(node.style)}`} node={node} fontFamilies={fontFamilies} onChange={onTextStyle} binding={binding} />
     <div className="text-mark-controls" role="group" aria-label="選択範囲の装飾">
       <div className="text-mark-row">
         <span className="text-mark-caption">{canStyle ? `選択範囲（${graphemeSegments(draft.slice(selection.start, selection.end)).length} 文字）` : "選択範囲"}</span>
