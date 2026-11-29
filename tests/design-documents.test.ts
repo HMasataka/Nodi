@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -264,4 +264,34 @@ test("メモはアートボードの外に置いて選び、作成ツール・�
   const inspector = (await load()).components.find(({ id }) => id === "inspector_note");
   if (inspector?.node.type !== "frame") assert.fail("inspector_note がありません");
   assert.deepEqual(inspector.node.children.filter(({ name }) => name !== "Divider").map(({ name }) => name), ["Selection", "位置とサイズ", "メモ"]);
+});
+
+test("隠した要素は、レイヤーで薄くして斜線の目を出し、選ぶとつまみのない薄い枠と「非表示」の札を出す", async () => {
+  const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
+  const screen = document.children.find((child) => child.id === "screen_hidden");
+  if (screen?.type !== "frame") assert.fail("screen_hidden がありません");
+  const names: string[] = [];
+  const contents: string[] = [];
+  const visit = (node: DocumentNode) => {
+    names.push(node.name);
+    if (node.type === "text") contents.push(node.content);
+    if (node.type === "frame") node.children.forEach(visit);
+  };
+  visit(screen);
+  assert.ok(names.includes("Navigation / Layer row / Selected / Hidden") && names.includes("Navigation / Layer row / Hidden"));
+  assert.ok(names.includes("Icon / eyeOff"), "隠した行に斜線の目がありません");
+  const outline = screen.children.find(({ name }) => name === "Selection outline")!;
+  assert.ok(outline.opacity < 1, "隠した要素の選択枠を薄くしていません");
+  assert.ok(!screen.children.some(({ name }) => name === "Handle"), "隠した要素につまみを出しています");
+  const chip = screen.children.find(({ name }) => name === "Canvas / Size label")!;
+  assert.deepEqual([chip.y, Math.round(chip.x + chip.width / 2)], [outline.y + outline.height + 8, Math.round(outline.x + outline.width / 2)]);
+  assert.ok(contents.includes("非表示") && contents.includes("表示する") && contents.includes("⇧⌘H"));
+  const menu = screen.children.find(({ name }) => name === "Inspector / More menu")!;
+  assert.deepEqual([menu.x + menu.width, menu.y], [1440 - 16, 16 + 32 + 8]);
+
+  const instanceInspector = (await load()).components.find(({ id }) => id === "inspector_instance");
+  if (instanceInspector?.node.type !== "frame") assert.fail("inspector_instance がありません");
+  const section = instanceInspector.node.children.find(({ name }) => name === "要素の表示");
+  if (section?.type !== "frame") assert.fail("要素の表示の節がありません");
+  assert.equal(section.children.filter(({ name }) => name === "Inspector / Visibility row").length, 4);
 });
