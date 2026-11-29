@@ -59,7 +59,7 @@ test("インスタンスの要素の表示を並べ、参照元と同じ値に�
     onSetOverride={() => {}} onResetVisibility={() => {}} />);
   assert.match(markup, /class="visibility-row is-overridden".*?Title.*?Titleの表示を元に戻す.*?Titleを表示する/);
   assert.match(markup, /class="visibility-row is-hidden-in-component".*?Badge.*?Badgeを表示する/);
-  assert.match(markup, /薄い行は、コンポーネントで隠した要素です。/);
+  assert.doesNotMatch(markup, /property-help/, "UI の中で機能を文字で説明しない");
 
   // 表示の上書きだけを外し、文言の上書きは残す。
   const overridden = success(setInstanceOverride(design, "use", "title", { visible: false, content: "x" }));

@@ -124,6 +124,5 @@ export function VisibilityOverrides({ node, overrides, components = [], onSetOve
       <IconButton icon={item.visible ? "eye" : "eyeOff"} label={item.visible ? `${item.label}を隠す` : `${item.label}を表示する`}
         onClick={() => { const next = nextVisibility(item); if (next === "reset") onResetVisibility(item.key); else onSetOverride(item.key, next); }} />
     </div>)}
-    {targets.some((item) => !item.base && !item.visible) && <p className="property-help">薄い行は、コンポーネントで隠した要素です。</p>}
   </div>;
 }

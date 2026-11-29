@@ -135,7 +135,6 @@ export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onCh
       {gradient.type === "linear" ? <>
         <PointFields label="始点" point={gradient.start} onChange={(start) => update({ start })} />
         <PointFields label="終点" point={gradient.end} onChange={(end) => update({ end })} />
-        <p className="property-help">帯をクリックすると色の位置を足します。</p>
       </> : <>
         <PointFields label="中心" point={gradient.center} onChange={(center) => update({ center })} />
         <Field className="is-wide-label" label="半径" type="number" min="0" max="100" step="any" value={percent(gradient.radius)}
