@@ -248,13 +248,12 @@ export function parseSpacingInput(input: string): number | null {
   return raw !== "" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-// 余白の行の「⋯」メニュー。参照されている余白は、削除すると参照先が px 値で固定されることを添える。
-export function spacingMenuEntries(usage: number, actions: { rename(): void; remove(): void }): MenuEntry[] {
+// 余白の行の「⋯」メニュー。参照されている余白を削除すると、参照先は削除前の px 値で固定される。
+export function spacingMenuEntries(actions: { rename(): void; remove(): void }): MenuEntry[] {
   return [
     { type: "item", label: "名前を変更", onSelect: actions.rename },
     { type: "separator" },
     { type: "item", label: "削除", onSelect: actions.remove },
-    ...(usage > 0 ? [{ type: "note" as const, content: `${usage} 箇所で使用中。削除すると参照先は現在の px 値で固定されます。` }] : []),
   ];
 }
 
@@ -282,7 +281,7 @@ function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpaci
               onClick={() => setSelectedId(active ? null : token.id)} onDoubleClick={() => setRenamingId(token.id)}>{token.name}</button>}
           <span className="asset-row-value">{token.value}</span>
           {active ? <div className="asset-row-actions">
-            <Menu label={`${token.name}の操作`} fixedTo={besidePanel} entries={spacingMenuEntries(usage, {
+            <Menu label={`${token.name}の操作`} fixedTo={besidePanel} entries={spacingMenuEntries({
               rename: () => setRenamingId(token.id), remove: () => onRemoveSpacing(token.id),
             })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${token.name}の操作`} />} />
           </div> : null}
