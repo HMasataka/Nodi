@@ -63,27 +63,29 @@ export function distanceStyle(guide: SnapGuide): CSSProperties {
     : { top: at, left: from, width: to - from };
 }
 
-function nodeBoxStyle(node: NodeGeometry, resolve: (color: Color) => string): CSSProperties {
+// 影は SVG のフィルター（CanvasNode の ShadowFilter、ID は `shadowFilterId`）で描く。全体のぼかしのあとに掛ける（PNG と同じ順）。
+function nodeBoxStyle(node: NodeGeometry, shadowFilterId?: string): CSSProperties {
+  const shadows = node.shadows.length > 0 && shadowFilterId !== undefined;
   return { left: node.x, top: node.y, width: node.width, height: node.height,
     ...(node.opacity === 1 ? {} : { opacity: node.opacity }),
-    ...(node.blur > 0 || node.shadow ? { filter: [
+    ...(node.blur > 0 || shadows ? { filter: [
       ...(node.blur > 0 ? [`blur(${node.blur}px)`] : []),
-      ...(node.shadow ? [`drop-shadow(${node.shadow.offsetX}px ${node.shadow.offsetY}px ${node.shadow.blur}px ${resolve(node.shadow.color)})`] : []),
+      ...(shadows ? [`url(#${shadowFilterId})`] : []),
     ].join(" ") } : {}),
     ...(node.rotation === 0 ? {} : { transform: `rotate(${node.rotation}deg)`, transformOrigin: "center center" }) };
 }
 
-export function frameNodeStyle(node: FrameNode, resolve: (color: Color) => string): CSSProperties {
-  return { ...nodeBoxStyle(node, resolve), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
+export function frameNodeStyle(node: FrameNode, _resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
+  return { ...nodeBoxStyle(node, shadowFilterId), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
 }
 
 export function frameContentsStyle(node: FrameNode): CSSProperties {
   return { overflow: node.clipContent ? "hidden" : "visible", borderRadius: "inherit" };
 }
 
-export function textNodeStyle(node: TextNode, resolve: (color: Color) => string): CSSProperties {
+export function textNodeStyle(node: TextNode, resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
   return {
-    ...nodeBoxStyle(node, resolve),
+    ...nodeBoxStyle(node, shadowFilterId),
     fontSize: node.style.fontSize,
     color: resolve(node.style.color),
     textAlign: node.style.textAlign,
@@ -109,16 +111,16 @@ export function textMarkStyle(node: TextNode, mark: TextMark, resolve: (color: C
   };
 }
 
-export function shapeNodeStyle(node: RectangleNode | EllipseNode | PathNode | IconNode, resolve: (color: Color) => string): CSSProperties {
-  return nodeBoxStyle(node, resolve);
+export function shapeNodeStyle(node: RectangleNode | EllipseNode | PathNode | IconNode, _resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
+  return nodeBoxStyle(node, shadowFilterId);
 }
 
 function cornerRadiiCss(radii: CornerRadii): string {
   return `${radii.topLeft}px ${radii.topRight}px ${radii.bottomRight}px ${radii.bottomLeft}px`;
 }
 
-export function imageNodeStyle(node: ImageNode, resolve: (color: Color) => string): CSSProperties {
-  return { ...nodeBoxStyle(node, resolve), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
+export function imageNodeStyle(node: ImageNode, _resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
+  return { ...nodeBoxStyle(node, shadowFilterId), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
 }
 
 export function imageContentStyle(node: ImageNode): CSSProperties {

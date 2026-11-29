@@ -11,7 +11,7 @@ import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
 import {
   addAnimation, addKeyframe, addPaletteColor, addSpacingToken, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, type FrameLayoutPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes,
-  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, renameComponent, renamePaletteColor, renameSpacingToken, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPath, setRotation, setShadow, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis,
+  removeAnimation, removeComponent, removeKeyframe, removePaletteColor, removeSpacingToken, renameComponent, renamePaletteColor, renameSpacingToken, reorderNode, resetInstanceOverride, setAnimationTiming, setBlur, setFrameLayout, setFrameStyle, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPaletteColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis,
 } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
 
@@ -205,7 +205,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onGeometry: (value: Geometry, shown: Geometry) => { if (selected) applyDocument(setNodeGeometry(designRef.current, selected.id, value, shown)); },
       onRotation: (value: number) => changeSelected(value, setRotation),
       onOpacity: (value: number) => changeSelected(value, setOpacity),
-      onShadow: (value: Shadow | null) => changeSelected(value, setShadow),
+      onShadows: (value: Shadow[]) => changeSelected(value, setShadows),
       onBlur: (value: number) => changeSelected(value, setBlur),
       onMask: (value: boolean) => changeSelected(value, setMask),
       onTextContent: (value: string) => changeSelected(value, setTextContent),

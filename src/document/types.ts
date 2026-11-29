@@ -6,7 +6,13 @@ export interface Geometry {
 }
 
 export interface RotatedGeometry extends Geometry { rotation: number }
-export interface Shadow { color: Color; offsetX: number; offsetY: number; blur: number }
+export const SHADOW_KINDS = ["outer", "inner"] as const;
+export type ShadowKind = (typeof SHADOW_KINDS)[number];
+/**
+ * 影。outer は描いた形の外側、inner は内側に落とす。`blur` はぼかしの半径（標準偏差の2倍、CSS の drop-shadow と同じ）、
+ * `spread` は影の形を広げる量（負なら縮める）。いずれも px。
+ */
+export interface Shadow { kind: ShadowKind; color: Color; offsetX: number; offsetY: number; blur: number; spread: number }
 export type LayoutMode = "none" | "horizontal" | "vertical";
 export const LAYOUT_MODES = ["none", "horizontal", "vertical"] as const;
 export type LayoutAlignment = "start" | "center" | "end";
@@ -48,7 +54,8 @@ export interface NodeGeometry extends RotatedGeometry {
   /** false のとき描画・PNG 書き出し・自動レイアウトから外す。レイヤー一覧には残す。 */
   visible: boolean;
   opacity: number;
-  shadow: Shadow | null;
+  /** 影。前のものほど上に描く（CSS の box-shadow と同じ）。 */
+  shadows: Shadow[];
   blur: number;
   widthConstraint: SizeConstraint;
   heightConstraint: SizeConstraint;

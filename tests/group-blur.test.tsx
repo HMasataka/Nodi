@@ -34,8 +34,8 @@ test("全体ぼかしは既定0を省略し、全種別で保存・Undo/Redo・M
     apply(next) { current = next; } });
   assert.equal(dispatchAgentRequest(api, "set_blur", { id: "frame", blur: 3 }).ok, true);
   assert.equal(current.children[0].blur, 3);
-  assert.equal(frameNodeStyle(frame({ blur: 2, shadow: { color: "#00000080", offsetX: 1, offsetY: 2, blur: 4 } }), resolveHex).filter,
-    "blur(2px) drop-shadow(1px 2px 4px #00000080)");
+  assert.equal(frameNodeStyle(frame({ blur: 2, shadows: [{ kind: "outer", color: "#00000080", offsetX: 1, offsetY: 2, blur: 4, spread: 0 }] }), resolveHex, "shadows-1").filter,
+    "blur(2px) url(#shadows-1)");
 });
 
 test("ガウスぼかしは乗算済みアルファで透明な縁を処理する", () => {
@@ -74,6 +74,7 @@ test("PNGはフレームと子を先にぼかし、続いて影・親クリッ�
         data.set([255, 0, 0, 255], (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4);
         return { data };
       },
+      createImageData(width: number, height: number) { return { data: new Uint8ClampedArray(width * height * 4) }; },
       putImageData(data: { data: Uint8ClampedArray }) {
         calls.push({ canvas: id, kind: data.data.some((value) => value > 0 && value < 255) ? "blurred" : "unblurred" });
       },
@@ -82,7 +83,7 @@ test("PNGはフレームと子を先にぼかし、続いて影・親クリッ�
     return canvas;
   }
   const nested = frame({ id: "nested", width: 12, height: 12, blur: 1, opacity: 0.5,
-    shadow: { color: "#11223380", offsetX: 2, offsetY: 1, blur: 3 }, children: [
+    shadows: [{ kind: "outer", color: "#11223380", offsetX: 2, offsetY: 1, blur: 3, spread: 0 }], children: [
       rectangle({ id: "mask", isMask: true, blur: 9 }), text({ id: "label", content: "Hi", width: 8, height: 8 }),
       image({ id: "picture", width: 6, height: 6 }),
     ] });
@@ -91,6 +92,9 @@ test("PNGはフレームと子を先にぼかし、続いて影・親クリッ�
   assert.ok(calls.some((call) => call.canvas === 2 && call.kind === "text"));
   assert.ok(calls.some((call) => call.canvas === 2 && call.kind === "blurred"));
   assert.ok(calls.findIndex((call) => call.kind === "blurred") < calls.findIndex((call) => call.canvas === 1 && call.kind === "composite"));
-  assert.ok(calls.some((call) => call.canvas === 1 && call.kind === "composite" && call.alpha === 0.5 && call.filter === "drop-shadow(2px 1px 3px #11223380)"));
+  // 影は別のキャンバス（3: 影と要素を重ねる、4: 影の形）で作ってから、不透明度を掛けて一度だけ描く。
+  assert.equal(calls.filter((call) => call.canvas === 3 && call.kind === "composite").length, 2);
+  assert.ok(calls.findIndex((call) => call.canvas === 3) < calls.findIndex((call) => call.canvas === 1 && call.kind === "composite"));
+  assert.ok(calls.some((call) => call.canvas === 1 && call.kind === "composite" && call.alpha === 0.5 && call.filter === "none"));
   assert.ok(!calls.some((call) => call.filter?.includes("blur(1px)")));
 });

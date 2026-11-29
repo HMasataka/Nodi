@@ -7,8 +7,9 @@ import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
 import { Result } from "@praha/byethrow";
+import { alphaChannel, innerShadowAlpha, opaqueBounds, outerShadowAlpha, tintAlpha } from "@/rendering/shadowPixels.ts";
 import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
-import type { Border, Color, ComponentDefinition, Document, DocumentNode, EmbeddedFont, FrameNode, IconNode, PaletteColor, SpacingToken } from "@/document/types.ts";
+import type { Border, Color, ComponentDefinition, Document, DocumentNode, EmbeddedFont, FrameNode, IconNode, PaletteColor, Shadow, SpacingToken } from "@/document/types.ts";
 import { borderPaths, boxShape, ellipseShape, roundedRectPath, type ShapePaths, tracePath, vectorShape } from "@/document/shapePath.ts";
 import { createColorResolver, type ThemedColorResolver } from "@/document/colorRef.ts";
 import { createLayoutMeasure, layoutTextLines, textFragmentStyle } from "@/rendering/textLayout.ts";
@@ -112,15 +113,83 @@ async function paintChildren(ctx: CanvasRenderingContext2D, nodes: DocumentNode[
   return Result.succeed();
 }
 
+/**
+ * 描いた要素（`layer`）に影を重ねたキャンバスを返す。外側の影は要素の下、内側の影は要素の上に描き、
+ * 前の影ほど上に重ねる（編集画面の SVG フィルターと同じ順）。影の位置は要素の回転に合わせて回す。
+ */
+function composeShadows(layer: HTMLCanvasElement, layerContext: CanvasRenderingContext2D, node: DocumentNode, transform: DOMMatrix,
+  resolve: (color: Color) => string, environment: PngRenderEnvironment): Result.Result<HTMLCanvasElement, Error> {
+  const pixels = layerContext.getImageData(0, 0, layer.width, layer.height);
+  const alpha = alphaChannel(pixels.data);
+  const bounds = opaqueBounds(alpha, layer.width, layer.height);
+  if (!bounds) return Result.succeed(layer);
+  const group = environment.createCanvas();
+  group.width = layer.width;
+  group.height = layer.height;
+  const groupContext = group.getContext("2d");
+  if (!groupContext) return Result.fail(new Error("影の描画領域を作成できません"));
+  const scale = Math.sqrt(Math.abs(transform.a * transform.d - transform.b * transform.c));
+  const angle = node.rotation * Math.PI / 180;
+  // 要素の座標での量を、書き出しの画素の量に直す。
+  const offsetOf = (shadow: Shadow) => {
+    const x = shadow.offsetX * Math.cos(angle) - shadow.offsetY * Math.sin(angle);
+    const y = shadow.offsetX * Math.sin(angle) + shadow.offsetY * Math.cos(angle);
+    return { dx: x * transform.a + y * transform.c, dy: x * transform.b + y * transform.d };
+  };
+  // 影の形を、範囲 `region` だけ切り出して計算し、色を付けて `at` に描く。
+  const paintRegion = (region: { left: number; top: number; right: number; bottom: number }, shape: (cropped: Float32Array, width: number, height: number) => Float32Array, color: string, at: { x: number; y: number }) => {
+    const width = region.right - region.left;
+    const height = region.bottom - region.top;
+    if (width <= 0 || height <= 0) return true;
+    const cropped = new Float32Array(width * height);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+      const sx = region.left + x;
+      const sy = region.top + y;
+      cropped[y * width + x] = sx >= 0 && sy >= 0 && sx < layer.width && sy < layer.height ? alpha[sy * layer.width + sx] : 0;
+    }
+    const tile = environment.createCanvas();
+    tile.width = width;
+    tile.height = height;
+    const tileContext = tile.getContext("2d");
+    if (!tileContext) return false;
+    const image = tileContext.createImageData(width, height);
+    image.data.set(tintAlpha(shape(cropped, width, height), color));
+    tileContext.putImageData(image, 0, 0);
+    groupContext.drawImage(tile, at.x, at.y);
+    return true;
+  };
+  const outers = node.shadows.filter((shadow) => shadow.kind === "outer").reverse();
+  const inners = node.shadows.filter((shadow) => shadow.kind === "inner").reverse();
+  for (const shadow of outers) {
+    const sigma = shadow.blur / 2 * scale;
+    const spread = shadow.spread * scale;
+    const reach = Math.ceil(sigma * 3 + Math.max(0, spread)) + 1;
+    const region = { left: bounds.left - reach, top: bounds.top - reach, right: bounds.right + reach, bottom: bounds.bottom + reach };
+    const { dx, dy } = offsetOf(shadow);
+    if (!paintRegion(region, (cropped, width, height) => outerShadowAlpha(cropped, width, height, sigma, spread), resolve(shadow.color), { x: region.left + dx, y: region.top + dy })) {
+      return Result.fail(new Error("影の描画領域を作成できません"));
+    }
+  }
+  groupContext.drawImage(layer, 0, 0);
+  for (const shadow of inners) {
+    const { dx, dy } = offsetOf(shadow);
+    const sigma = shadow.blur / 2 * scale;
+    if (!paintRegion(bounds, (cropped, width, height) => innerShadowAlpha(cropped, width, height, dx, dy, sigma, shadow.spread * scale), resolve(shadow.color), { x: bounds.left, y: bounds.top })) {
+      return Result.fail(new Error("影の描画領域を作成できません"));
+    }
+  }
+  return Result.succeed(group);
+}
+
 async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, inherited: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   // テーマを指定したフレームは、自身と子孫の色参照をそのテーマで解決する（編集画面と同じ規則）。
   const resolve = node.type === "frame" ? inherited.withTheme(node.theme) : inherited;
   if (node.opacity === 0) return Result.succeed();
-  if (node.opacity < 1 || node.shadow || node.blur > 0) {
+  if (node.opacity < 1 || node.shadows.length > 0 || node.blur > 0) {
     // 描画済みのグループをぼかしてから影を付け、最後に透明度を一度だけ掛ける。
     // 画面外の投影元やぼかしの縁が失われないように余白を設ける。
-    const padding = Math.ceil(node.blur * 3 + (node.shadow
-      ? Math.abs(node.shadow.offsetX) + Math.abs(node.shadow.offsetY) + node.shadow.blur * 3 : 0) + (node.blur > 0 || node.shadow ? 2 : 0));
+    const shadowReach = Math.max(0, ...node.shadows.map((shadow) => Math.abs(shadow.offsetX) + Math.abs(shadow.offsetY) + shadow.blur * 1.5 + Math.max(0, shadow.spread)));
+    const padding = Math.ceil(node.blur * 3 + shadowReach + (node.blur > 0 || node.shadows.length > 0 ? 2 : 0));
     const layer = environment.createCanvas();
     layer.width = ctx.canvas.width + padding * 2;
     layer.height = ctx.canvas.height + padding * 2;
@@ -128,26 +197,20 @@ async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, envi
     if (!layerContext) return Result.fail(new Error("不透明度の描画領域を作成できません"));
     const transform = ctx.getTransform();
     layerContext.setTransform(transform.a, transform.b, transform.c, transform.d, transform.e + padding, transform.f + padding);
-    const painted = await paintNode(layerContext, { ...node, opacity: 1, shadow: null, blur: 0 }, environment, resolve);
+    const painted = await paintNode(layerContext, { ...node, opacity: 1, shadows: [], blur: 0 }, environment, resolve);
     if (Result.isFailure(painted)) return painted;
     if (node.blur > 0) {
       const pixels = layerContext.getImageData(0, 0, layer.width, layer.height);
       pixels.data.set(blurPixels(pixels.data, layer.width, layer.height, node.blur));
       layerContext.putImageData(pixels, 0, 0);
     }
+    const composed = node.shadows.length > 0 ? composeShadows(layer, layerContext, node, transform, resolve, environment) : Result.succeed(layer);
+    if (Result.isFailure(composed)) return composed;
     ctx.save();
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (node.shadow) {
-        const angle = node.rotation * Math.PI / 180;
-        const x = node.shadow.offsetX * Math.cos(angle) - node.shadow.offsetY * Math.sin(angle);
-        const y = node.shadow.offsetX * Math.sin(angle) + node.shadow.offsetY * Math.cos(angle);
-        const offsetX = Number((x * transform.a + y * transform.c).toFixed(6));
-        const offsetY = Number((x * transform.b + y * transform.d).toFixed(6));
-        ctx.filter = `drop-shadow(${offsetX}px ${offsetY}px ${node.shadow.blur}px ${resolve(node.shadow.color)})`;
-      }
       ctx.globalAlpha *= node.opacity;
-      ctx.drawImage(layer, -padding, -padding);
+      ctx.drawImage(composed.value, -padding, -padding);
     } finally {
       ctx.restore();
     }

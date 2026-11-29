@@ -53,10 +53,15 @@ function mapStroke(stroke: Stroke | null, map: (color: Color) => Color): Stroke 
   return color === stroke.color ? stroke : { ...stroke, color };
 }
 
-function mapShadow(shadow: Shadow | null, map: (color: Color) => Color): Shadow | null {
-  if (shadow === null) return null;
-  const color = map(shadow.color);
-  return color === shadow.color ? shadow : { ...shadow, color };
+function mapShadows(shadows: Shadow[], map: (color: Color) => Color): Shadow[] {
+  let changed = false;
+  const result = shadows.map((shadow) => {
+    const color = map(shadow.color);
+    if (color === shadow.color) return shadow;
+    changed = true;
+    return { ...shadow, color };
+  });
+  return changed ? result : shadows;
 }
 
 function mapBorder(border: Border, map: (color: Color) => Color): Border {
@@ -121,32 +126,32 @@ function mapChildren(nodes: DocumentNode[], map: (color: Color) => Color): Docum
 }
 
 function mapNode(node: DocumentNode, map: (color: Color) => Color): DocumentNode {
-  const shadow = mapShadow(node.shadow, map);
+  const shadows = mapShadows(node.shadows, map);
   switch (node.type) {
     case "rectangle": {
       const style = mapBoxStyle(node.style, map);
-      return style === node.style && shadow === node.shadow ? node : { ...node, style, shadow };
+      return style === node.style && shadows === node.shadows ? node : { ...node, style, shadows };
     }
     case "ellipse":
     case "path": {
       const style = mapShapeStyle(node.style, map);
-      return style === node.style && shadow === node.shadow ? node : { ...node, style, shadow };
+      return style === node.style && shadows === node.shadows ? node : { ...node, style, shadows };
     }
     case "frame": {
       const style = mapBoxStyle(node.style, map);
       const children = mapChildren(node.children, map);
-      return style === node.style && shadow === node.shadow && children === node.children ? node : { ...node, style, shadow, children };
+      return style === node.style && shadows === node.shadows && children === node.children ? node : { ...node, style, shadows, children };
     }
     case "text": {
       const style = mapTextStyle(node.style, map);
       const marks = mapMarks(node.marks, map);
-      return style === node.style && shadow === node.shadow && marks === node.marks ? node : { ...node, style, shadow, ...(marks === undefined ? {} : { marks }) };
+      return style === node.style && shadows === node.shadows && marks === node.marks ? node : { ...node, style, shadows, ...(marks === undefined ? {} : { marks }) };
     }
     case "image":
-      return shadow === node.shadow ? node : { ...node, shadow };
+      return shadows === node.shadows ? node : { ...node, shadows };
     case "icon": {
       const color = map(node.style.color);
-      return color === node.style.color && shadow === node.shadow ? node : { ...node, shadow, style: { ...node.style, color } };
+      return color === node.style.color && shadows === node.shadows ? node : { ...node, shadows, style: { ...node.style, color } };
     }
     case "instance": {
       let changed = false;
@@ -156,7 +161,7 @@ function mapNode(node: DocumentNode, map: (color: Color) => Color): DocumentNode
         if (next !== override) changed = true;
         overrides[key] = next;
       }
-      const mapped = !changed && shadow === node.shadow ? node : { ...node, shadow, ...(changed ? { overrides } : {}) };
+      const mapped = !changed && shadows === node.shadows ? node : { ...node, shadows, ...(changed ? { overrides } : {}) };
       // slot に差し替えた中身の色も文書の一部として変える。
       return mapChildGroups(mapped, (nodes) => mapChildren(nodes, map));
     }
