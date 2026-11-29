@@ -6,9 +6,9 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { listLocatedNodes } from "../src/document/geometry.ts";
 import { reparentNode } from "../src/document/commands/index.ts";
 import { transformedCorners } from "../src/document/transform.ts";
-import type { Document, FrameNode } from "../src/document/types.ts";
 import { commit, createHistory, undo } from "../src/document/history.ts";
 import { component, document, frame, instance, rectangle, success, text } from "./support/factories.ts";
+import type { Document, FrameNode } from "../src/document/types.ts";
 
 // 回転した親の中へ移しても、四隅の位置が変わらないことを確かめる。
 function corners(doc: Document, id: string) {
