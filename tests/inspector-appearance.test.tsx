@@ -42,7 +42,7 @@ test("線は矩形とフレームで全辺・上・右・下・左を切り換�
   const rounded = rectangle({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: { topLeft: 4, topRight: 4, bottomRight: 4, bottomLeft: 4 } } });
   const roundedMarkup = renderToStaticMarkup(<StrokeEditor style={rounded.style} onChange={noOp} />);
   assert.doesNotMatch(roundedMarkup, /role="radiogroup"/);
-  assert.match(roundedMarkup, /角丸が 0 のときだけ/);
+  assert.doesNotMatch(roundedMarkup, /property-help/, "UI の中で機能を文字で説明しない");
   assert.doesNotMatch(renderToStaticMarkup(<StrokeEditor style={ellipse({ style: { stroke: { color: "#000000", width: 1 } } }).style} onChange={noOp} />), /role="radiogroup"/);
   assert.match(inspect(frame({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: square } })), /aria-label="線を引く辺"/);
 });

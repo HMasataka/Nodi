@@ -174,7 +174,6 @@ function NoteFields({ node, onNote }: { node: NoteNode; onNote(patch: NotePatch)
       onChange={(event) => setDraft(event.currentTarget.value)}
       onBlur={() => { if (draft !== node.content) onNote({ content: draft }); }} />
     <Checkbox label="PNG 書き出しに含める" checked={node.exportable} onChange={(exportable) => onNote({ exportable })} />
-    <p className="property-help">含めないメモは、編集中のキャンバスにだけ出します。</p>
   </>;
 }
 
@@ -189,7 +188,6 @@ function Section({ id, title, action, children }: { id: string; title: string; a
 // 複数を選んでいるときの整列と間隔。見出しのすぐ下に置く。
 function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spacing, onDistribute }: Pick<InspectorProps, "onAlign" | "textIcon" | "onAlignTextIcon" | "spacing" | "onDistribute"> & { selectedCount: number }) {
   return <Section id="selection" title={`${selectedCount} 個を選択中`}>
-    <p className="property-help">ドラッグで一括移動できます。</p>
     {onAlign && <div className="alignment-actions" aria-label="選択要素の整列">
       {([ ["左", "left"], ["横中央", "centerX"], ["右", "right"], ["上", "top"], ["縦中央", "centerY"], ["下", "bottom"] ] as const).map(([label, alignment]) =>
         <button key={alignment} type="button" className="file-button" onClick={() => onAlign(alignment)}>{label}</button>)}

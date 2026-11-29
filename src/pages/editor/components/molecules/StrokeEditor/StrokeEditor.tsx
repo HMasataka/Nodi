@@ -46,6 +46,5 @@ export function StrokeEditor({ style, onChange }: { style: ShapeStyle | BoxStyle
       onChange={(color: Color) => update({ ...current, color })} />
     <Field className="is-wide-label" label="太さ" type="number" min="0" step="any" value={String(current.width)}
       onCommit={(raw) => update({ ...current, width: parseWidth(raw) })} />
-    {border && rounded && <p className="property-help">辺ごとの線は、角丸が 0 のときだけ引けます。</p>}
   </div>;
 }
