@@ -47,6 +47,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_rotation", "ID で要素を中心基準で時計回りに回転（度）", agentInputs.set_rotation, true);
   tool("set_mask", "矩形・楕円をマスクに設定または解除", agentInputs.set_mask, true);
   tool("set_visible", "要素を表示するか隠すかを切り替える。隠した要素は描画・PNG 書き出し・自動レイアウトから外れ、レイヤー一覧には残る", agentInputs.set_visible, true);
+  tool("set_layout_positioning", "自動レイアウトのフレームの子を、並びに従う（auto）か、並びから外して親基準の x・y に置く（absolute）かを切り替える。absolute の子は親の並びと hug の大きさの計算に入らない（バッジ・重ねるメニューなど）。absolute にするときは並びで決まっていた位置と大きさに置く", agentInputs.set_layout_positioning, true);
   tool("set_opacity", "要素全体の不透明度を0〜1で設定", agentInputs.set_opacity, true);
   tool("set_shadow", "要素全体の外側影を設定または解除（色は直接HEXまたはパレット参照）", agentInputs.set_shadow, true);
   tool("set_blur", "要素全体のぼかし量をpxで設定", agentInputs.set_blur, true);

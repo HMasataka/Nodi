@@ -88,6 +88,29 @@ export function setVisible(document: Document, id: string, visible: boolean): Re
   return updateNode(document, id, (node) => node.visible === visible ? node : { ...node, visible });
 }
 
+export type LayoutPositioning = "auto" | "absolute";
+
+/**
+ * 自動レイアウトの中で並びに従う（auto）か、並びから外して絶対位置に置く（absolute）かを変える。
+ * `shown` は見ていた解決後の位置と大きさで、絶対位置にするときはそこへ置いて見た目を跳ねさせない（内容に合わせる向きの大きさは除く）。
+ */
+export function setLayoutPositioning(document: Document, id: string, positioning: LayoutPositioning, shown?: Geometry): Result.Result<Document, Error> {
+  if (positioning !== "auto" && positioning !== "absolute") return Result.fail(new Error("配置は auto か absolute で指定してください"));
+  return updateNode(document, id, (node) => {
+    if ((node.layoutPositioning ?? "auto") === positioning) return node;
+    if (positioning === "auto") {
+      const { layoutPositioning: _removed, ...rest } = node;
+      return rest as typeof node;
+    }
+    const placed = shown ? {
+      x: shown.x, y: shown.y,
+      ...(node.widthConstraint.mode === "hug" ? {} : { width: shown.width }),
+      ...(node.heightConstraint.mode === "hug" ? {} : { height: shown.height }),
+    } : {};
+    return { ...node, ...placed, layoutPositioning: "absolute" as const };
+  });
+}
+
 export function setShadow(document: Document, id: string, shadow: Shadow | null): Result.Result<Document, Error> {
   if (shadow !== null && (!shadow || typeof shadow !== "object" || Array.isArray(shadow) ||
     Object.keys(shadow).sort().join() !== "blur,color,offsetX,offsetY" ||

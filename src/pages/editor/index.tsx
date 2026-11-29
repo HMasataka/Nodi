@@ -7,7 +7,6 @@ import { createColorResolver } from "@/document/colorRef.ts";
 import type { DocumentNode } from "@/document/types.ts";
 import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
-import { findNode } from "@/document/commands/index.ts";
 import { Inspector } from "@/pages/editor/components/organisms/Inspector";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
@@ -26,6 +25,7 @@ import { usePanelLayout } from "@/pages/editor/hooks/usePanelLayout";
 import { usePlayback } from "@/pages/editor/hooks/usePlayback";
 import { activeAnimationTriggers, applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
+import { findNode, findParent } from "@/document/commands/index.ts";
 import { measureSelectionSpacing, measureTextIconAlignment } from "@/document/commands/index.ts";
 import "@/App.css";
 
@@ -76,7 +76,9 @@ function EditorPage() {
   // fontsLoaded は読み込み後に測り直すための依存。
   const resolvedDesign = useMemo(() => resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), [design, fontsLoaded]);
   const resolvedSelected = selectedId ? findNode(resolvedDesign, selectedId) : undefined;
-  const shownSize = resolvedSelected ? { width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
+  const shownGeometry = resolvedSelected ? { x: resolvedSelected.x, y: resolvedSelected.y, width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
+  const selectedParent = selectedId ? findParent(design, selectedId) : undefined;
+  const inAutoLayout = selectedParent?.type === "frame" && selectedParent.layoutMode !== "none";
   const colorResolver = useMemo(() => createColorResolver(design.palette), [design.palette]);
   const spacingUsages = Object.fromEntries(design.spacing.map((token) => [token.id, spacingTokenUsage(design, token.id)]));
   const fileName = filePath?.split(/[\\/]/).pop() ?? "無題のドキュメント";
@@ -182,7 +184,7 @@ function EditorPage() {
         {panels.layout.timeline && <Timeline node={selected} playback={playback} scrollProgress={scrollProgress} onScrollProgress={setScrollProgress} {...actions.timeline}
           activeAnimationId={activeAnimationId} onSelectAnimation={setActiveAnimationId} onClose={() => panels.toggle("timeline")} />}
       </div>
-      {panels.layout.right && <Inspector selected={selected} shownSize={shownSize} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
+      {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
         onCreateComponent={actions.components.onCreateFromSelected}

@@ -14,5 +14,5 @@ export { type IconPatch, setIcon } from "@/document/commands/icon.ts";
 export { addFont, removeFont } from "@/document/commands/font.ts";
 export { importSvgIcon } from "@/document/commands/svgImport.ts";
 export { renameTheme, setFrameTheme, setPaletteThemeColor, setThemes } from "@/document/commands/theme.ts";
-export { findNode } from "@/document/commands/tree.ts";
-export { moveNode, moveNodes, renameNode, setBlur, setMask, setNodeGeometry, setOpacity, setRotation, setShadow, setVisible } from "@/document/commands/update.ts";
+export { findNode, findParent } from "@/document/commands/tree.ts";
+export { type LayoutPositioning, moveNode, moveNodes, renameNode, setBlur, setLayoutPositioning, setMask, setNodeGeometry, setOpacity, setRotation, setShadow, setVisible } from "@/document/commands/update.ts";

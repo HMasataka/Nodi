@@ -1,4 +1,4 @@
-import type { Alignment, FrameLayoutPatch, LayerDirection, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
+import type { Alignment, FrameLayoutPatch, LayerDirection, LayoutPositioning, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, VectorPathCommand } from "@/document/types";
 
 import { type ReactNode, useState } from "react";
@@ -35,8 +35,11 @@ interface InspectorProps {
   onRename(name: string): void;
   /** `shown` は欄に出していた位置と大きさ。内容に合わせる向きは解決後の大きさを出す。 */
   onGeometry(geometry: Geometry, shown: Geometry): void;
-  /** 選択要素の解決後の大きさ（内容に合わせた幅・高さ）。 */
-  shownSize?: { width: number; height: number };
+  /** 選択要素の解決後の位置と大きさ（自動レイアウトや内容に合わせたあとの値）。 */
+  shownGeometry?: Geometry;
+  /** 選択要素の親が自動レイアウトのフレームか。絶対位置の切り替えを出す。 */
+  inAutoLayout?: boolean;
+  onLayoutPositioning?(positioning: LayoutPositioning, shown?: Geometry): void;
   /** 文書に埋め込んだフォントのファミリ名。 */
   fontFamilies?: readonly string[];
   onRotation(rotation: number): void;
@@ -215,7 +218,7 @@ export function Inspector(props: InspectorProps) {
   }
   const node = selected;
   // 内容に合わせる向きは、格納値ではなく解決後の大きさを出す。
-  const { shownSize } = props;
+  const { shownGeometry: shownSize } = props;
   const shown: Geometry = { x: node.x, y: node.y,
     width: node.widthConstraint.mode === "hug" && shownSize ? shownSize.width : node.width,
     height: node.heightConstraint.mode === "hug" && shownSize ? shownSize.height : node.height };
@@ -246,6 +249,8 @@ export function Inspector(props: InspectorProps) {
           <GeometryEditor key={`${node.id}:${shown.x}:${shown.y}:${shown.width}:${shown.height}`} node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
           <SizeConstraintEditor key={`${node.id}:${JSON.stringify(node.widthConstraint)}:${JSON.stringify(node.heightConstraint)}`}
             node={node} onChange={(axis, patch) => onSizeConstraint(axis, patch, shownSize)} />
+          {props.inAutoLayout && props.onLayoutPositioning && <Checkbox label="絶対位置（並びから外す）" checked={node.layoutPositioning === "absolute"}
+            onChange={(checked) => props.onLayoutPositioning?.(checked ? "absolute" : "auto", shownSize)} />}
           <div className="field-pair">
             <Field className="is-wide-label" label="回転" type="number" step="any" value={String(node.rotation)}
               onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />

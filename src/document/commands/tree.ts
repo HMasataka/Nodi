@@ -14,6 +14,19 @@ export function findNode(document: Document, id: string): DocumentNode | undefin
   return search(document.children);
 }
 
+/** 要素の親（フレームか、slot の中身ならインスタンス）。最上位の要素や見つからないときは undefined。 */
+export function findParent(document: Document, id: string): DocumentNode | undefined {
+  function search(nodes: DocumentNode[], parent: DocumentNode | undefined): DocumentNode | undefined | null {
+    for (const node of nodes) {
+      if (node.id === id) return parent ?? null;
+      const found = search(childNodes(node), node);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  return search(document.children, undefined) ?? undefined;
+}
+
 export function collectNodes(nodes: DocumentNode[]): DocumentNode[] {
   return nodes.flatMap((node) => [node, ...collectNodes(childNodes(node))]);
 }
