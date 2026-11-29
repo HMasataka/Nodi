@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "screen_slot", "screen_icon", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "screen_slot", "screen_icon", "screen_fonts", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -415,4 +415,42 @@ test("アイコンは作成ツールから選択肢を開いて置き、プロ�
   assert.deepEqual(inspector.children.filter(({ name }) => name !== "Divider").map(({ name }) => name).slice(0, 4), ["Selection", "位置とサイズ", "アイコン", "色"]);
   const override = raw.components.find(({ id }) => id === "inspector_override_icon")?.node;
   assert.ok(override?.type === "frame" && override.children.some(({ name }) => name === "アイコン"));
+});
+
+test("フォントファイルはアセットでファミリごとにまとめ、書体は検索付きの選択肢から選ぶ", async () => {
+  const raw = await load();
+  const document = resolveDocumentLayout(resolveDocumentInstances(raw));
+  const screen = document.children.find((child) => child.id === "screen_fonts");
+  if (screen?.type !== "frame") assert.fail("screen_fonts がありません");
+  const panel = screen.children.find(({ name }) => name === "Shell / Assets panel");
+  if (panel?.type !== "frame") assert.fail("アセットのパネルがありません");
+  assert.deepEqual(panel.children.filter(({ name }) => name !== "Divider").slice(1).map(({ name }) => name).slice(-2), ["フォント", "フォントファイル"]);
+  const files = panel.children.find(({ name }) => name === "フォントファイル");
+  if (files?.type !== "frame") assert.fail("フォントファイルの節がありません");
+  const rows = files.children.map(({ name }) => name);
+  assert.equal(rows.filter((name) => name === "Assets / Font family row").length, 3);
+  assert.ok(rows.includes("Assets / Font file row / Selected"));
+  const contents: string[] = [];
+  const visit = (node: DocumentNode, out: DocumentNode[] = []) => { out.push(node); if (node.type === "text") contents.push(node.content); if (node.type === "frame") node.children.forEach((child) => visit(child, out)); return out; };
+  visit(files);
+  assert.ok(contents.includes("読み込み失敗"), "読み込めなかったファイルの札がありません");
+
+  const picker = screen.children.find(({ name }) => name === "Inspector / Font picker")!;
+  assert.equal(picker.x + picker.width, 1160 - 8, "書体の選択肢はプロパティの左隣に開く");
+  const inspector = screen.children.find(({ name }) => name === "Shell / Inspector panel")!;
+  const fields = visit(inspector).map((node) => ({ node, y: 0 }));
+  const findY = (node: DocumentNode, name: string, offset: number): number | null => {
+    if (node.type === "text" && node.content === name) return offset;
+    if (node.type !== "frame") return null;
+    for (const child of node.children) { const found = findY(child, name, offset + child.y); if (found !== null) return found; }
+    return null;
+  };
+  assert.ok(fields.length > 0);
+  const familyLabelY = findY(inspector, "書体", inspector.y);
+  assert.ok(familyLabelY !== null && Math.abs(familyLabelY - 4 - picker.y) <= 4, `書体の欄の上端にそろっていません（${familyLabelY} と ${picker.y}）`);
+  const open = visit(inspector).find(({ name }) => name === "Control / Select field / Open");
+  assert.ok(open && "style" in open && open.style && "fill" in open.style, "選択肢を開いた書体の欄を押された状態にしていません");
+  assert.deepEqual(open.style.fill, { type: "palette", id: "primary_050" });
+    const used = raw.components.find(({ id }) => id === "fontFileMenu_used")?.node;
+  assert.ok(used?.type === "frame" && used.children.some(({ name }) => name === "Control / Menu row with detail"));
 });
