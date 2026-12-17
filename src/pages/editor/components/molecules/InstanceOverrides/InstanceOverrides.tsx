@@ -44,7 +44,7 @@ const OVERRIDE_LABELS: Record<string, string> = {
   "style.fill": "塗り", "style.stroke": "線", "style.color": "色", source: "画像", width: "幅", height: "高さ", visible: "表示", opacity: "不透明度",
   "style.cornerRadii": "角丸", layoutMode: "並べ方", padding: "余白", gap: "間隔", alignItems: "揃え", justifyContent: "配置",
   "style.fontSize": "文字サイズ", "style.fontWeight": "太さ", "style.fontFamily": "書体", "style.lineHeight": "行高", "style.letterSpacing": "字間", "style.textAlign": "文字揃え", icon: "アイコン",
-  x: "X", y: "Y", rotation: "回転", layoutPositioning: "自由配置", shadows: "影", blur: "ぼかし", "style.border": "辺の線", name: "名前",
+  x: "X", y: "Y", rotation: "回転", layoutPositioning: "自由配置", shadows: "影", blur: "ぼかし", "style.border": "辺の線", name: "名前", annotation: "注記",
 };
 
 /** 文言以外に上書きしている属性の一覧。キーごとに、名前と属性名を返す。 */

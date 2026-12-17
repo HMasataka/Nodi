@@ -131,6 +131,22 @@ export function setVisible(document: Document, id: string, visible: boolean): Re
 }
 
 /**
+ * 要素の注記を付け替える。null で外す。注記は空でない文字列で、空文字では外さない（外すときは null を渡す）。
+ * メモはそれ自体が注記の役割を持つので、注記を付けられない。
+ */
+export function setAnnotation(document: Document, id: string, annotation: string | null): Result.Result<Document, Error> {
+  if (annotation !== null && (typeof annotation !== "string" || annotation.length === 0)) return Result.fail(new Error("注記は空でない文字列か null で指定してください"));
+  const node = findNode(document, id);
+  if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
+  if (node.type === "note") return Result.fail(new Error("メモには注記を付けられません"));
+  return updateNode(document, id, (current) => {
+    if ((current.annotation ?? null) === annotation) return current;
+    const { annotation: _previous, ...rest } = current;
+    return annotation === null ? rest : { ...rest, annotation };
+  });
+}
+
+/**
  * 選んだ要素の表示をまとめて切り換える。1つでも表示中なら全部を隠し、全部が隠れていれば全部を表示する。
  * 1回の文書の変更にまとめるので、Undo 1回で戻る。
  */

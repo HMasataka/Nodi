@@ -38,14 +38,15 @@ function renderOverride(key: string, override?: InstanceOverride) {
   const editing: OverrideEditing = { instanceName: "Project card", node: applyOverride(applyOverride(target.node, target.inner), override), override,
     inAutoLayout: target.inAutoLayout, onBack: noOp, onResetAll: noOp, onReset: noOp };
   const selected = design(override ? { [key]: override } : {}).children[1];
-  return renderToStaticMarkup(<Inspector {...handlers} selected={selected} componentName="Card" componentNode={card.node} components={[card]} override={editing} />);
+  return renderToStaticMarkup(<Inspector {...handlers} onAnnotation={noOp} selected={selected} componentName="Card" componentNode={card.node} components={[card]} override={editing} />);
 }
 
 const sectionTitles = (markup: string) => [...markup.matchAll(/<h3 id="inspector-[a-z]+" class="section-header-title">([^<]+)<\/h3>/g)].map(([, title]) => title);
 
 test("上書きの状態は、ふだんのプロパティと同じ節と並びで、上書きできないマスクの節は出さない", () => {
-  assert.deepEqual(sectionTitles(renderOverride("title")), ["位置とサイズ", "テキスト", "文字色", "効果", "アニメーション"]);
-  assert.deepEqual(sectionTitles(renderOverride("cover")), ["位置とサイズ", "塗り", "線", "角丸", "効果", "アニメーション"]);
+  // 注記は、定義に注記がなくても上書きできるよう、見出しの直下に常に出す。
+  assert.deepEqual(sectionTitles(renderOverride("title")), ["注記", "位置とサイズ", "テキスト", "文字色", "効果", "アニメーション"]);
+  assert.deepEqual(sectionTitles(renderOverride("cover")), ["注記", "位置とサイズ", "塗り", "線", "角丸", "効果", "アニメーション"]);
 });
 
 test("見出しは、インスタンスへ戻る行・種類と要素の名前・要素の上書きをすべて戻す操作にする", () => {

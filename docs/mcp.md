@@ -71,6 +71,7 @@ get_state {}
 - `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width, dash? }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。`dash` は線と隙間の長さ（px）を交互に並べた 1〜8 個の配列で、省略すると実線（[文書形式](document-format.md)の `stroke`）。
 - `set_mask`: 矩形・楕円の `isMask` を真偽値で切り替える。マスクは後続の同じ親の兄弟を、次のマスクまでクリップする。未選択時のマスクはレイヤー一覧から選択する。
 - `set_visible`: 要素の表示 `visible` を真偽値で切り替える。隠した要素は編集画面・PNG 書き出しに描かず、範囲選択・スナップ・自動レイアウトの計算からも外す。レイヤー一覧と `get_state` の要素一覧には残る。隠したマスクは兄弟を切り抜かない。
+- `set_annotation`: `id` と `annotation`（空でない文字列、`null` で外す）で、要素に注記（デザインの意図や実装の注意）を付け替える。注記は見た目に影響せず、編集画面・プレビュー・PNG 書き出しには出さない。メモには付けられない。要素の情報には、要素自身に付けた注記があるときだけ `annotation` が入る。インスタンスの中の要素の注記は `set_instance_override` の `override` の `annotation` で上書きし、`null` で定義の注記を外す。
 - `set_opacity`: 要素全体の不透明度 `opacity` を0〜1で設定する。フレームは子を含むグループに適用する。
 - `set_shadows`: 要素の影を `shadows`（配列）でまとめて置き換える。空の配列で影をなくす。各影は `kind`（`outer`・`inner`、省略時 `outer`）・`color`・`offsetX`・`offsetY`・`blur`（0 以上）・`spread`（省略時 0、負で縮める）。前の影ほど上に描く。色は6桁／8桁HEXかパレット参照。
 - `set_blur`: 要素全体のぼかしの標準偏差 `blur` を0以上のpx値で指定する。0で解除する。画像の色調整フィルターとは別。
@@ -118,7 +119,7 @@ get_state {}
 - `remove_component`: 未使用の定義を削除する。インスタンスが参照している定義は拒否する（先に `detach_instance` または削除が必要）。
 - `duplicate_component`: 定義を複製し、定義と子ツリーに新しい ID を割り当てる。
 - `add_instance`: `componentRef`・`x`・`y`（省略可能な `variant`・`width`・`height`・`parentId`・`name`）でインスタンスを配置する。`variant` は組み合わせ（全属性の値、例 `{ "state": "active" }`）で、省くと定義の最初の組み合わせで描く。幅・高さの省略時は、選んだ組み合わせで描いたときの定義の寸法を使う。インスタンスの要素参照は選んだ組み合わせ `variant` を返す。
-- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）・`override`（指した要素と同じ形の部分的な差分）で上書きを重ねる。例：`{ "layoutPositioning": "absolute", "x": 12, "style": { "fill": "#ff0000", "stroke": { "dash": [4, 2] } } }`。`style`・`style.stroke`・`style.border`・`style.filters`・`variableRefs` は今の上書きに属性ごとに重ね、それ以外は丸ごと置き換える。省略可能な指定は `null` で外す（`theme`・`paddingRef`・`gapRef`・`variableRefs` の各属性・`style.stroke.dash`・`style.border` の各辺）。`id`・`type`・`children`・フレームの `slot`・矩形と楕円の `isMask`・入れ子のインスタンスの `componentRef`・`overrides`・`slots` は上書きできず、定義のルートは指せない。重ねた結果が要素として正しくなければ（範囲外の値、種類に合わない属性、ないテーマ・変数・共通余白・書体・アイコンの参照など）エラーになり、何も変えない。形と重ね方の規則は [文書形式](document-format.md) のとおり。
+- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）・`override`（指した要素と同じ形の部分的な差分）で上書きを重ねる。例：`{ "layoutPositioning": "absolute", "x": 12, "style": { "fill": "#ff0000", "stroke": { "dash": [4, 2] } } }`。`style`・`style.stroke`・`style.border`・`style.filters`・`variableRefs` は今の上書きに属性ごとに重ね、それ以外は丸ごと置き換える。省略可能な指定は `null` で外す（`theme`・`annotation`・`paddingRef`・`gapRef`・`variableRefs` の各属性・`style.stroke.dash`・`style.border` の各辺）。`id`・`type`・`children`・フレームの `slot`・矩形と楕円の `isMask`・入れ子のインスタンスの `componentRef`・`overrides`・`slots` は上書きできず、定義のルートは指せない。重ねた結果が要素として正しくなければ（範囲外の値、種類に合わない属性、ないテーマ・変数・共通余白・書体・アイコンの参照など）エラーになり、何も変えない。形と重ね方の規則は [文書形式](document-format.md) のとおり。
 - `reset_instance_override`: 指定した子（パスも可）の上書きを外し、定義側の値へ戻す。`paths`（`.` 区切りの属性パスの配列。例：`["style.stroke.color", "x"]`）を渡すと、その属性の上書きだけを外し、ほかの上書きは残す。空になったオブジェクトは外す。上書きしていない属性や存在しない子はエラーになる。
 - `detach_instance`: インスタンスをその時点の解決済み表示のまま通常要素へ切り離す。切り離したツリーには新しい ID を割り当てる。
 - `set_component_slot`: `componentId`・`nodeId`（定義の中のフレーム）・`slot`（真偽値）で、定義のフレームに slot の印を付ける・外す。子は既定の中身になる。外すと、そのフレームを指していたインスタンスの差し替えも外れる。

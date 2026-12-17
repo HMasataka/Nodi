@@ -49,7 +49,7 @@ test("「⋯」メニューから各操作を実行でき、フレームだけ�
   const entries = moreMenuEntries(frame({ id: "node_8f3a2c" }), 1, false, actions);
   const items = entries.flatMap((entry) => entry.type === "item" ? [entry] : []);
   assert.deepEqual(items.map((item) => item.label),
-    ["名前を変更", "複製", "隠す", "削除", "最前面へ", "最背面へ", "左右に反転", "上下に反転", "コンポーネントを作成", "PNG に書き出す", "ID をコピー"]);
+    ["名前を変更", "注記を付ける", "複製", "隠す", "削除", "最前面へ", "最背面へ", "左右に反転", "上下に反転", "コンポーネントを作成", "PNG に書き出す", "ID をコピー"]);
   for (const item of items) item.onSelect();
   assert.deepEqual(called, ["rename", "duplicate", "visible", "remove", "front", "back", "flip-x", "flip-y", "component", "png", "copy"]);
   const hidden = moreMenuEntries(frame({ visible: false }), 1, false, actions).find((entry) => entry.type === "item" && entry.label === "表示する");
@@ -58,7 +58,7 @@ test("「⋯」メニューから各操作を実行でき、フレームだけ�
   assert.equal(note?.type, "note");
   assert.match(renderToStaticMarkup(<>{note?.type === "note" ? note.content : null}</>), /node_8f3a2c/);
   const rect = moreMenuEntries(rectangle(), 2, false, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
-  assert.deepEqual(rect.filter((item) => item.disabled).map((item) => item.label), ["コンポーネントを作成", "PNG に書き出す"]);
+  assert.deepEqual(rect.filter((item) => item.disabled).map((item) => item.label), ["注記を付ける", "コンポーネントを作成", "PNG に書き出す"]);
   assert.ok(rect.some((item) => item.label === "選択中を削除"));
   assert.ok(moreMenuEntries(frame(), 1, true, actions).some((item) => item.type === "item" && item.label === "PNG を生成中…" && item.disabled));
 });

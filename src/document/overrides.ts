@@ -26,7 +26,7 @@ const MERGED_PATHS = new Set(["style", "style.stroke", "style.border", "style.fi
 
 /** `null` で外す、省略可能な指定の属性パス。 */
 function removable(path: string): boolean {
-  return path === "theme" || path === "paddingRef" || path === "gapRef" || path === "style.stroke.dash"
+  return path === "theme" || path === "annotation" || path === "paddingRef" || path === "gapRef" || path === "style.stroke.dash"
     || /^variableRefs\.[^.]+$/.test(path) || /^style\.border\.(top|right|bottom|left)$/.test(path);
 }
 

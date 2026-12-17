@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { internalNodeAttributes } from "../src/persistence/format.ts";
 import { OVERRIDE_EXCLUDED_KEYS } from "../src/document/overrides.ts";
 
-const GEOMETRY = ["name", "variableRefs", "x", "y", "width", "height", "rotation", "flipX", "flipY", "visible", "layoutPositioning", "opacity", "shadows", "blur",
+const GEOMETRY = ["name", "variableRefs", "x", "y", "width", "height", "rotation", "flipX", "flipY", "annotation", "visible", "layoutPositioning", "opacity", "shadows", "blur",
   "widthConstraint", "heightConstraint", "animations"];
 
 // 上書きできる属性の一覧。要素に属性を足して検査が落ちたら、上書きできるならここに、できないなら OVERRIDE_EXCLUDED_KEYS に理由とともに足す。
