@@ -123,6 +123,9 @@ const iconPaths = {
   // アイコンを置くツール。星の形で、アイコン集から選ぶことを示す。
   star: [[0.5, 0.1], [0.62, 0.38], [0.92, 0.4], [0.69, 0.6], [0.76, 0.9], [0.5, 0.74], [0.24, 0.9], [0.31, 0.6], [0.08, 0.4], [0.38, 0.38], "close"],
   import: [[0.5, 0.12], [0.5, 0.62], null, [0.3, 0.42], [0.5, 0.62], [0.7, 0.42], null, [0.15, 0.62], [0.15, 0.85], [0.85, 0.85], [0.85, 0.62]],
+  // 反転。中心の軸と、軸を挟んで向かい合う2つの三角で、どちらの向きに裏返すかを示す。
+  flipHorizontal: [[0.5, 0.1], [0.5, 0.9], null, [0.4, 0.22], [0.4, 0.78], [0.1, 0.78], "close", null, [0.6, 0.22], [0.6, 0.78], [0.9, 0.78], "close"],
+  flipVertical: [[0.1, 0.5], [0.9, 0.5], null, [0.78, 0.4], [0.22, 0.4], [0.22, 0.1], "close", null, [0.78, 0.6], [0.22, 0.6], [0.22, 0.9], "close"],
 };
 function icon(kind, tone = 6) {
   return use(define(`icon_${kind}_${tone}`, `Icon / ${kind}`, () => iconPathNode(kind, tone)));
@@ -302,11 +305,19 @@ function inspectorHeading(kind, name) {
   return row("Selection", 248, [column("Name", 208, [caption(kind, 208), text(name, 208, { size: 14, tone: 8, weight: 600 })]), iconButton("more")], { justify: "space-between" });
 }
 
-function geometry([x, y, width, height], [widthMode, heightMode]) {
+// 反転の切り換え。押すたびに裏返し、反転しているあいだは押したボタンと同じ淡い紫の地にする。
+function flipToggle(label, kind, active) {
+  return use(define(`flipToggle_${kind}_${active}`, `Control / Flip toggle / ${active ? "On" : "Off"}`, () =>
+    row(label, 120, [icon(kind, active ? "primary" : 6), text(label, 120 - 16 - 16 - 8, { tone: active ? 8 : 7, weight: active ? 600 : 400 })],
+      { height: 28, pad: 8, gap: 8, fill: active ? 2 : 1, radius: 4 })));
+}
+
+function geometry([x, y, width, height], [widthMode, heightMode], flip = { x: false, y: false }) {
   return fixed("位置とサイズ", [
     pair(field("X", x), field("Y", y)), pair(field("W", width), field("H", height)),
     pair(selectField("幅", widthMode, { labelWidth: 28 }), selectField("高さ", heightMode, { labelWidth: 28 })),
     pair(field("回転", "0°", { labelWidth: 28 }), field("不透明度", "100%", { labelWidth: 48 })),
+    pair(flipToggle("左右に反転", "flipHorizontal", flip.x), flipToggle("上下に反転", "flipVertical", flip.y)),
   ]);
 }
 
@@ -435,6 +446,7 @@ for (const hidden of [false, true]) {
   define(hidden ? "moreMenu_hidden" : "moreMenu", "Inspector / More menu", () => column("More menu", 200, [
     menuRow("名前を変更"), menuRow("複製"), menuRowWithShortcut(hidden ? "表示する" : "隠す", "⇧⌘H"), menuRow("削除"), divider(184),
     menuRow("最前面へ"), menuRow("最背面へ"), divider(184),
+    menuRowWithShortcut("左右に反転", "⇧H"), menuRowWithShortcut("上下に反転", "⇧V"), divider(184),
     menuRow("コンポーネントを作成"), menuRow("PNG に書き出す"), divider(184),
     menuRow("ID をコピー"), row("Node ID", 184, [text("node_8f3a2c", 168, { size: 11, tone: 5 })], { height: 24, pad: 8 }),
   ], { pad: 8, gap: 4, fill: 0, stroke: 2, radius: 12 }));
@@ -1054,10 +1066,10 @@ function editor(id, name, index, { panelsOpen, timelineOpen = false, unsaved = f
   }
   // 「⋯」メニューは、見出しの「⋯」の右端にそろえて 8px 下に開く（パネル余白16 + 見出しの「⋯」32）。
   if (withHidden) children.push(at(use("moreMenu_hidden"), 1440 - 16 - 200, 16 + 32 + 8));
-  // 書体の選択肢は、プロパティの左隣（8px 外）に書体の欄の上端（画面の上から 310px）をそろえて開く。
+  // 書体の選択肢は、プロパティの左隣（8px 外）に書体の欄の上端（画面の上から 346px）をそろえて開く。
   if (withFonts) {
     const picker = use("fontPicker");
-    children.push(at(picker, 1160 - 8 - picker.width, 310));
+    children.push(at(picker, 1160 - 8 - picker.width, 346));
   }
   // アイコンの選択肢は、作成ツールの左端にそろえて 8px 上に開く。
   if (withIconPicker) {
@@ -1098,6 +1110,7 @@ const screens = [
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "左右に反転した要素", node: column("Inspector panel", 280, [geometry(["228", "12", "16", "16"], ["固定", "固定"], { x: true, y: false })], { pad: 16, fill: 0, radius: 12 }) },
   { title: "破線の線", node: column("Inspector panel", 280, [use("inspector_rectangle_dashed")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "余白を辺ごとに入力したフレーム", node: column("Inspector panel", 280, [use("inspector_frame_padding")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコン", node: column("Inspector panel", 280, [use("inspector_icon")], { pad: 16, fill: 0, radius: 12 }) },
@@ -1298,7 +1311,7 @@ function accent(node, name = node.name, tinted = false) {
   if (style) {
     // 選択中の行と押されたボタンは、地を淡い紫にし、中の文字と線を濃い紫にする。
     const selectedRow = (/Selected|Highlighted/.test(name) && /Layer row|Component row|Color row|Number row|Font row|Font file row/.test(name)) || name === "Canvas / Note";
-    const activeButton = (name.startsWith("Control / Icon button") || name === "Control / Select field / Open") && isRef(style.fill, "neutral_100");
+    const activeButton = (name.startsWith("Control / Icon button") || name === "Control / Select field / Open" || name === "Control / Flip toggle / On") && isRef(style.fill, "neutral_100");
     if (selectedRow || activeButton) {
       if (isRef(style.fill, "neutral_100")) style.fill = primary("050");
       childTinted = true;
