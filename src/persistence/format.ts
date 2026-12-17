@@ -3,10 +3,12 @@ import { z } from "zod";
 
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
+import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import { unsupportedOverrideKeys } from "@/document/instances.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { childGroups, childNodes } from "@/document/childGroups.ts";
+import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { fontFamilyNameIssue, isBuiltinFontFamily } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget } from "@/document/overridePath.ts";
@@ -37,7 +39,10 @@ const sizeConstraint = z.strictObject({ mode: sizeMode, min: dimension.optional(
 const layoutMode = z.enum(LAYOUT_MODES);
 const layoutAlignment = z.enum(LAYOUT_ALIGNMENTS);
 const layoutJustify = z.enum(LAYOUT_JUSTIFIES);
-const layoutPadding = z.number().finite().nonnegative();
+const paddingValue = z.number().finite().nonnegative();
+// 内部では常に4辺を持つ。保存形式では、4辺が同じなら1つの数値（全辺共通）に畳む。
+const layoutPadding = z.strictObject({ top: paddingValue, right: paddingValue, bottom: paddingValue, left: paddingValue });
+const wireLayoutPadding = z.union([paddingValue, layoutPadding]);
 const layoutGap = z.number().finite().nonnegative();
 const animatableProperty = z.enum(ANIMATABLE_PROPERTIES);
 const animationTrigger = z.enum(ANIMATION_TRIGGERS);
@@ -69,7 +74,11 @@ const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.
   underline: z.literal(true).optional(), code: z.literal(true).optional() });
 const radius = z.number().finite().nonnegative();
 const cornerRadii = z.strictObject({ topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius });
-const stroke = z.strictObject({ color, width: radius }).nullable();
+const strokeDash = z.array(z.number()).superRefine((value, context) => {
+  const issue = strokeDashIssue(value);
+  if (issue) context.addIssue({ code: "custom", message: issue });
+});
+const stroke = z.strictObject({ color, width: radius, dash: strokeDash.optional() }).nullable();
 const shapeStyle = z.strictObject({ fill, stroke: stroke.optional() });
 const normalizedShapeStyle = z.strictObject({ fill, stroke });
 const vectorCommand = z.discriminatedUnion("kind", [
@@ -149,12 +158,14 @@ const instanceOverride = z.strictObject({
   textAlign: z.enum(["left", "center", "right"]).optional(),
   icon: iconName.optional(),
 });
+const wireInstanceOverride = instanceOverride.extend({ padding: wireLayoutPadding.optional() });
+
 
 // 共通項目の省略可否はスキーマを型の情報源にする。
 type WireCommonFields = { id: string; name: string } & z.infer<z.ZodObject<typeof wireGeometry>>;
 type WireFrameLayout = {
   layoutMode?: z.infer<typeof layoutMode>;
-  padding?: number;
+  padding?: z.infer<typeof wireLayoutPadding>;
   gap?: number;
   paddingRef?: string;
   gapRef?: string;
@@ -169,7 +180,7 @@ export type WireNode = WireCommonFields & (
   | { type: "image"; style: z.infer<typeof imageStyle>; source: string }
   | { type: "icon"; library: z.infer<typeof iconLibrary>; icon: string; style?: z.infer<typeof iconStyle> }
   | { type: "text"; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
-  | { type: "instance"; componentRef: string; overrides?: Record<string, z.infer<typeof instanceOverride>>; slots?: Record<string, WireNode[]> }
+  | { type: "instance"; componentRef: string; overrides?: Record<string, z.infer<typeof wireInstanceOverride>>; slots?: Record<string, WireNode[]> }
   | { type: "note"; content: string; exportable?: true }
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
 );
@@ -185,10 +196,10 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
     z.strictObject({ id: nodeId, name, type: z.literal("image"), ...wireGeometry, style: imageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
     z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...wireGeometry, library: iconLibrary, icon: iconName, style: iconStyle.optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...wireGeometry, style: boxStyle, clipContent: z.boolean().optional(),
-      layoutMode: layoutMode.optional(), padding: layoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
+      layoutMode: layoutMode.optional(), padding: wireLayoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
       children: z.array(nodeSchema) }),
     z.strictObject({ id: nodeId, name, type: z.literal("text"), ...wireGeometry, content: z.string(), style: textStyle, marks: z.array(textMark).optional() }),
-    z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional() }),
+    z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), wireInstanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("note"), ...wireGeometry, content: z.string(), exportable: z.literal(true).optional() }),
   ]),
 );
@@ -603,6 +614,11 @@ function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   };
 }
 
+function normalizePadding(padding: z.infer<typeof wireLayoutPadding> | undefined): Padding {
+  if (padding === undefined) return { ...DEFAULT_LAYOUT_PADDING };
+  return typeof padding === "number" ? uniformPadding(padding) : { ...padding };
+}
+
 function normalizeNode(node: WireNode): DocumentNode {
   const common = {
     rotation: normalizeRotation(node.rotation ?? 0),
@@ -653,7 +669,7 @@ function normalizeNode(node: WireNode): DocumentNode {
       ...node, ...common, style: normalizeBoxStyle(node.style),
       clipContent: node.clipContent ?? true,
       layoutMode: node.layoutMode ?? DEFAULT_LAYOUT_MODE,
-      padding: node.padding ?? DEFAULT_LAYOUT_PADDING,
+      padding: normalizePadding(node.padding),
       gap: node.gap ?? DEFAULT_LAYOUT_GAP,
       alignItems: node.alignItems ?? DEFAULT_LAYOUT_ALIGNMENT,
       justifyContent: node.justifyContent ?? DEFAULT_LAYOUT_JUSTIFY,
@@ -663,7 +679,9 @@ function normalizeNode(node: WireNode): DocumentNode {
     case "instance": {
       const { slots, ...rest } = node;
       const entries = Object.entries(slots ?? {});
-      return { ...rest, ...common, overrides: node.overrides ?? {},
+      const overrides = Object.fromEntries(Object.entries(node.overrides ?? {}).map(([key, { padding, ...override }]) =>
+        [key, padding === undefined ? override : { ...override, padding: normalizePadding(padding) }]));
+      return { ...rest, ...common, overrides,
         ...(entries.length === 0 ? {} : { slots: Object.fromEntries(entries.map(([key, nodes]) => [key, nodes.map(normalizeNode)])) }) };
     }
   }
@@ -777,7 +795,7 @@ function compactNode(node: DocumentNode): WireNode {
       ...common, type: "frame", style: compactBoxStyle(node.style),
       ...(node.clipContent ? {} : { clipContent: false }),
       ...(node.layoutMode === DEFAULT_LAYOUT_MODE ? {} : { layoutMode: node.layoutMode }),
-      ...(node.padding === DEFAULT_LAYOUT_PADDING ? {} : { padding: node.padding }),
+      ...(compactPadding(node.padding) === 0 ? {} : { padding: compactPadding(node.padding) }),
       ...(node.gap === DEFAULT_LAYOUT_GAP ? {} : { gap: node.gap }),
       ...(node.paddingRef === undefined ? {} : { paddingRef: node.paddingRef }),
       ...(node.gapRef === undefined ? {} : { gapRef: node.gapRef }),
@@ -790,7 +808,8 @@ function compactNode(node: DocumentNode): WireNode {
     case "note": return { ...common, type: "note", content: node.content, ...(node.exportable ? { exportable: true as const } : {}) };
     case "instance": return {
       ...common, type: "instance", componentRef: node.componentRef,
-      ...(Object.keys(node.overrides).length === 0 ? {} : { overrides: node.overrides }),
+      ...(Object.keys(node.overrides).length === 0 ? {} : { overrides: Object.fromEntries(Object.entries(node.overrides).map(([key, override]) =>
+        [key, override.padding === undefined ? override : { ...override, padding: compactPadding(override.padding) }])) }),
       ...(node.slots && Object.keys(node.slots).length > 0 ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map(compactNode)])) } : {}),
     };
   }

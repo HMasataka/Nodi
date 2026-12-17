@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
-import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
+import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_PADDING, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
 import { iconIssue, iconStyleIssue, validateGeometry, validateName } from "@/document/commands/validation.ts";
 
 export type AddNodeInput = Geometry & { parentId?: string; name?: string } & (
@@ -63,7 +63,7 @@ export function addNode(
     widthConstraint: { mode: "fixed" as const }, heightConstraint: { mode: "fixed" as const }, animations: [] };
   const node: DocumentNode = input.type === "frame"
     ? { id, name, type: "frame", ...geometry, style: structuredClone(DEFAULT_FRAME_STYLE), clipContent: true,
-      layoutMode: "none" as const, padding: 0, gap: 0, alignItems: "start" as const, justifyContent: "start" as const, children: [] }
+      layoutMode: "none" as const, padding: { ...DEFAULT_LAYOUT_PADDING }, gap: 0, alignItems: "start" as const, justifyContent: "start" as const, children: [] }
     : input.type === "text"
       ? { id, name, type: "text", ...geometry, content: input.content ?? "テキスト", style: { ...DEFAULT_TEXT_STYLE } }
       : input.type === "image"

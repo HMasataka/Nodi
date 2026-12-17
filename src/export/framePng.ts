@@ -66,7 +66,12 @@ function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: num
     tracePath(ctx, shape.stroke);
     ctx.strokeStyle = shape.strokeColor;
     ctx.lineWidth = shape.strokeWidth;
-    ctx.stroke();
+    if (shape.strokeDash) {
+      // 破線は線ごとに設定し、次の線へ持ち越さないよう描いたらすぐ実線に戻す。
+      ctx.setLineDash(shape.strokeDash);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else ctx.stroke();
   }
 }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { document, frame, rectangle, success } from "./support/factories.ts";
+import { document, frame, rectangle, sides, success } from "./support/factories.ts";
 import { type FrameLayoutPatch, setFrameLayout } from "../src/document/commands/index.ts";
 
 test("フレームのレイアウト設定を変更でき、Undo / Redo できる", () => {
@@ -12,7 +12,7 @@ test("フレームのレイアウト設定を変更でき、Undo / Redo でき�
   const node = edited.children[0];
   assert.equal(node.type, "frame");
   assert.deepEqual({ layoutMode: node.layoutMode, padding: node.padding, gap: node.gap, alignItems: node.alignItems, justifyContent: node.justifyContent },
-    { layoutMode: "vertical", padding: 16, gap: 8, alignItems: "center", justifyContent: "space-between" });
+    { layoutMode: "vertical", padding: sides(16), gap: 8, alignItems: "center", justifyContent: "space-between" });
   const history = commit(createHistory(original), edited);
   assert.deepEqual(undo(history).present, original);
   assert.deepEqual(redo(undo(history)).present, edited);

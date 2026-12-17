@@ -19,13 +19,17 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  storage:
-    runs-on: macos-latest
+  rust:
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: src-tauri
     steps:
       - uses: actions/checkout@v4
+      # Tauri を Linux でビルドするためのシステムライブラリ。一覧は https://v2.tauri.app/start/prerequisites/ の Debian の手順に合わせる。
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

@@ -73,13 +73,20 @@ test("SVGの複数パスを一つの透明フレームとして取り込み、Un
   assert.equal(current.children[0].type === "frame" && current.children[0].children.length, 1);
 });
 
-test("未対応要素・属性・色・弧を欠けたアイコンにせず拒否する", () => {
+test("円弧の命令を3次ベジェにして取り込み、viewBoxで正規化する", () => {
+  const icon = success(importSvgPaths(svg('<path d="M10 30 A10 10 0 0 1 30 30 a10 10 0 0 0 20 0"/>'), parse));
+  assert.deepEqual(icon.paths[0].commands.map((command) => command.kind), ["move", "cubic", "cubic", "cubic", "cubic"]);
+  const last = icon.paths[0].commands.at(-1);
+  assert.ok(last?.kind === "cubic");
+  assert.deepEqual([last.x, last.y], [1, 0.5]);
+});
+
+test("未対応要素・属性・色を欠けたアイコンにせず拒否する", () => {
   for (const source of [
     svg('<circle cx="1" cy="2" r="4"/>'),
     svg('<g><path d="M10 20 L20 20"/></g>'),
     svg('<path d="M10 20 L20 20" transform="rotate(20)"/>'),
     svg('<path d="M10 20 L20 20" class="icon"/>'),
-    svg('<path d="M10 20 A10 10 0 0 0 20 20"/>'),
     svg('<path d="M10 20 L20 20" fill="url(#gradient)"/>'),
     svg('<path d="M10 20 L20 20"/><image href="https://example.com/icon.png"/>'),
     svg('<path d="M10 20 L20 20"/>', 'transform="scale(2)"'),

@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { knownFontFamily } from "@/document/fonts.ts";
+import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validColor } from "@/document/colorRef.ts";
 import { validFill } from "@/document/fill.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
@@ -77,7 +78,11 @@ function boxStyleIssue(patch: Partial<RectangleStyle>): string | undefined {
   if (Object.keys(patch).some((key) => !["fill", "stroke", "cornerRadii", "border"].includes(key))) return "未知のスタイル項目です";
   if (patch.fill !== undefined && !validFill(patch.fill)) return "塗りの色またはグラデーションが不正です";
   if (patch.stroke !== undefined && patch.stroke !== null &&
-    (typeof patch.stroke !== "object" || Object.keys(patch.stroke).some((key) => !["color", "width"].includes(key)) || !validColor(patch.stroke.color) || !Number.isFinite(patch.stroke.width) || patch.stroke.width < 0)) return "線の色と幅が不正です";
+    (typeof patch.stroke !== "object" || Object.keys(patch.stroke).some((key) => !["color", "width", "dash"].includes(key)) || !validColor(patch.stroke.color) || !Number.isFinite(patch.stroke.width) || patch.stroke.width < 0)) return "線の色と幅が不正です";
+  if (patch.stroke && patch.stroke.dash !== undefined) {
+    const issue = strokeDashIssue(patch.stroke.dash);
+    if (issue) return issue;
+  }
   if (patch.cornerRadii !== undefined && cornerRadiiIssue(patch.cornerRadii)) return "角丸は 0 以上の有限の数値で指定してください";
   if (patch.border !== undefined && (patch.border === null || typeof patch.border !== "object" || Array.isArray(patch.border) ||
     Object.entries(patch.border).some(([side, edge]) => !["top", "right", "bottom", "left"].includes(side) || !edge || typeof edge !== "object" ||
