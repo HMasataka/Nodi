@@ -37,7 +37,7 @@ test("デザイン文書の共通定義・参照・上書きを保存して再�
 
 test("メイン画面の案だけを並べ、プレビュー以外はすべて同じ選択状態を示す", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
-  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "screen_slot", "screen_icon", "screen_fonts", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
+  assert.deepEqual(document.children.map(({ id }) => id), [...screenIds, "screen_note", "screen_hidden", "screen_themes", "screen_variables", "screen_override", "screen_slot", "screen_icon", "screen_fonts", "screen_variants", "screen_variant_edit", "sheet_inspector", "sheet_dialogs", "sheet_canvas", "sheet_controls"]);
   for (const screen of document.children.filter(({ id }) => screenIds.includes(id))) {
     assert.equal(screen.type, "frame");
     if (screen.id === "screen_preview") continue;
@@ -560,4 +560,45 @@ test("余白は角丸と同じく切り換えで4辺に分け、辺ごとに違�
   if (open?.type !== "frame") assert.fail("4辺の入力がありません");
   const labels = contents(open);
   for (const label of ["混在", "上", "下", "左", "右"]) assert.ok(labels.includes(label), `${label} がありません`);
+});
+
+test("組み合わせはインスタンスのプロパティで属性ごとに選び、定義の無い組み合わせになる値は薄くする。差分はアセットから組み合わせを選んで編集する", async () => {
+  const raw = await load();
+  const document = resolveDocumentLayout(resolveDocumentInstances(raw));
+  const screen = document.children.find((child) => child.id === "screen_variants");
+  if (screen?.type !== "frame") assert.fail("screen_variants がありません");
+  const inspector = raw.components.find(({ id }) => id === "inspector_instance_variants")?.node;
+  if (inspector?.type !== "frame") assert.fail("inspector_instance_variants がありません");
+  const sections = inspector.children.map(({ name }) => name);
+  assert.ok(sections.indexOf("組み合わせ") === sections.indexOf("コンポーネント") + 2, "組み合わせの節をコンポーネントの次に置いていません");
+  const section = inspector.children.find(({ name }) => name === "組み合わせ");
+  assert.ok(section?.type === "frame" && section.children.filter(({ name }) => name.startsWith("Control / Select field")).length === 2, "属性ごとの選ぶ欄がありません");
+
+  const menu = screen.children.find(({ name }) => name === "Inspector / Variant value menu");
+  if (menu?.type !== "frame") assert.fail("値の選択肢がありません");
+  assert.equal(menu.x + menu.width, 1160 - 8, "選択肢をプロパティの左隣に開いていません");
+  const open: { y: number } | undefined = (() => {
+    let found: { y: number } | undefined;
+    const visit = (node: DocumentNode, offsetY: number) => {
+      const y = offsetY + node.y;
+      if (node.name === "Control / Select field / Open") found = { y };
+      if (node.type === "frame") node.children.forEach((child) => visit(child, y));
+    };
+    screen.children.forEach((child) => visit(child, 0));
+    return found;
+  })();
+  assert.equal(menu.y, open?.y, "選択肢を開いた欄の上端にそろえていません");
+  const texts = (node: DocumentNode): { content: string; color: unknown }[] => node.type === "text" ? [{ content: node.content, color: node.style.color }] : node.type === "frame" ? node.children.flatMap(texts) : [];
+  const [regular, compact] = ["Regular", "Compact"].map((label) => texts(menu).find(({ content }) => content === label));
+  assert.notDeepEqual(compact?.color, regular?.color, "定義の無い組み合わせになる値を薄くしていません");
+
+  const edit = document.children.find((child) => child.id === "screen_variant_edit");
+  if (edit?.type !== "frame") assert.fail("screen_variant_edit がありません");
+  assert.ok(!edit.children.some(({ name }) => name === "Selection outline"), "組み合わせの編集中にキャンバスの要素を選んでいます");
+  const variantInspector = raw.components.find(({ id }) => id === "inspector_variant")?.node;
+  if (variantInspector?.type !== "frame") assert.fail("inspector_variant がありません");
+  const diff = variantInspector.children.find(({ name }) => name === "差分");
+  assert.ok(diff?.type === "frame" && diff.children.filter(({ name }) => name === "Inspector / Override row").length === 4, "差分の節に定義の要素を並べていません");
+  const assets = raw.components.find(({ id }) => id === "assetsComponentVariants")?.node;
+  assert.ok(assets?.type === "frame" && assets.children.filter(({ name }) => name.startsWith("Assets / Variant row")).length === 3, "アセットに組み合わせの行がありません");
 });
