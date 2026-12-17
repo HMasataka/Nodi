@@ -7,13 +7,14 @@ const paletteRef = z.strictObject({ type: z.literal("palette"), id });
 const color = z.union([hexColor, paletteRef]);
 const geometry = { x: z.number(), y: z.number(), width: z.number(), height: z.number() };
 const cornerRadii = z.strictObject({ topLeft: z.number(), topRight: z.number(), bottomRight: z.number(), bottomLeft: z.number() });
-const stroke = z.strictObject({ color, width: z.number() });
+const borderEdge = z.strictObject({ color, width: z.number() });
+const stroke = z.strictObject({ color, width: z.number(), dash: z.array(z.number()).optional() });
 const unit = z.number().finite().min(0).max(1);
 const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObject({ x: unit, y: unit }), end: z.strictObject({ x: unit, y: unit }),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const radialGradient = z.strictObject({ type: z.literal("radial"), center: z.strictObject({ x: unit, y: unit }), radius: unit.positive(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
-const border = z.strictObject({ top: stroke.optional(), right: stroke.optional(), bottom: stroke.optional(), left: stroke.optional() });
+const border = z.strictObject({ top: borderEdge.optional(), right: borderEdge.optional(), bottom: borderEdge.optional(), left: borderEdge.optional() });
 const focalPoint = z.strictObject({ x: z.number().finite().min(0).max(1), y: z.number().finite().min(0).max(1) });
 const filters = z.strictObject({ brightness: z.number().finite().nonnegative().optional(), contrast: z.number().finite().nonnegative().optional(),
   saturate: z.number().finite().nonnegative().optional(), grayscale: z.number().finite().min(0).max(1).optional(),

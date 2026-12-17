@@ -84,8 +84,11 @@ export interface CornerRadii {
   bottomLeft: number;
 }
 
-export interface Stroke { color: Color; width: number }
-export type Border = Partial<Record<"top" | "right" | "bottom" | "left", Stroke>>;
+export interface BorderEdge { color: Color; width: number }
+/** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。 */
+export interface Stroke extends BorderEdge { dash?: number[] }
+export type Border = Partial<Record<"top" | "right" | "bottom" | "left", BorderEdge>>;
+export const MAX_STROKE_DASH_LENGTH = 8;
 export interface FillStop { position: number; color: Color }
 export interface LinearFill { type: "linear"; start: { x: number; y: number }; end: { x: number; y: number }; stops: FillStop[] }
 export interface RadialFill { type: "radial"; center: { x: number; y: number }; radius: number; stops: FillStop[] }

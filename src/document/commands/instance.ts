@@ -3,6 +3,7 @@ import { Result } from "@praha/byethrow";
 import { knownFontFamily } from "@/document/fonts.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { overrideTarget } from "@/document/overridePath.ts";
+import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
 import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES } from "@/document/types.ts";
 import { iconIssue, validateName } from "@/document/commands/validation.ts";
@@ -67,6 +68,10 @@ function overrideValueIssue(patch: InstanceOverride): string | null {
   if (!positive(patch.width) || !positive(patch.height)) return "幅と高さは正の数で指定してください";
   if (patch.visible !== undefined && typeof patch.visible !== "boolean") return "表示は true か false で指定してください";
   if (patch.opacity !== undefined && !(Number.isFinite(patch.opacity) && patch.opacity >= 0 && patch.opacity <= 1)) return "不透明度は 0 から 1 で指定してください";
+  if (patch.stroke) {
+    const issue = patch.stroke.dash === undefined ? null : strokeDashIssue(patch.stroke.dash);
+    if (issue) return issue;
+  }
   if (patch.cornerRadii !== undefined && !Object.values(patch.cornerRadii).every((value) => nonNegative(value))) return "角丸は 0 以上で指定してください";
   if (!oneOf(patch.layoutMode, LAYOUT_MODES) || !oneOf(patch.alignItems, LAYOUT_ALIGNMENTS) || !oneOf(patch.justifyContent, LAYOUT_JUSTIFIES)) return "レイアウトの指定が不正です";
   if (!nonNegative(patch.padding) || !nonNegative(patch.gap)) return "余白と間隔は 0 以上で指定してください";

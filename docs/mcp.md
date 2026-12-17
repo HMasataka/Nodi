@@ -66,7 +66,7 @@ get_state {}
 - `set_layout_positioning`: `id` と `positioning`（`auto`・`absolute`）で、自動レイアウトのフレームの子を並びから外して親基準の `x`・`y` に置くか切り替える。`absolute` にするときは、並びで決まっていた位置と大きさに置く。要素の情報には `layoutPositioning: "absolute"` が入る。
 - `set_size_constraint`: `id`・`axis`（`width`・`height`）と、`mode`（`fixed`・`fill`・`hug`）・`min`・`max`（`null` で外す）でサイズモードを変更。テキストの自動幅は幅も高さも `hug`、幅固定・高さ自動は高さだけ `hug`。自動レイアウトのフレームを `hug` にすると、子・余白・間隔から大きさが決まる。`hug`・`fill` から `fixed` にすると、解決後の大きさを格納する。
 - 要素の情報には、既定（`fixed`）以外の `widthConstraint`・`heightConstraint` と、自動レイアウトや内容に合わせたあとの位置と大きさ `resolved`（格納値と違うときだけ）が入る。
-- `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。
+- `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width, dash? }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。`dash` は線と隙間の長さ（px）を交互に並べた 1〜8 個の配列で、省略すると実線（[文書形式](document-format.md)の `stroke`）。
 - `set_mask`: 矩形・楕円の `isMask` を真偽値で切り替える。マスクは後続の同じ親の兄弟を、次のマスクまでクリップする。未選択時のマスクはレイヤー一覧から選択する。
 - `set_visible`: 要素の表示 `visible` を真偽値で切り替える。隠した要素は編集画面・PNG 書き出しに描かず、範囲選択・スナップ・自動レイアウトの計算からも外す。レイヤー一覧と `get_state` の要素一覧には残る。隠したマスクは兄弟を切り抜かない。
 - `set_opacity`: 要素全体の不透明度 `opacity` を0〜1で設定する。フレームは子を含むグループに適用する。
@@ -156,6 +156,7 @@ get_state {}
 
 ```text
 set_shape_style {"id":"nd_...","fill":null,"stroke":{"color":"#123456","width":2}}
+set_shape_style {"id":"nd_...","stroke":{"color":"#123456","width":1,"dash":[4,2]}}
 set_mask {"id":"nd_...","isMask":true}
 set_visible {"id":"nd_...","visible":false}
 set_frame_style {"id":"nd_...","fill":"#ffffff","stroke":null,"clipContent":false}
