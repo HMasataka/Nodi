@@ -112,8 +112,8 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("remove_component", "未使用のコンポーネント定義を削除（使用中は拒否）", agentInputs.remove_component, true);
   tool("duplicate_component", "コンポーネント定義を複製し、新しい ID を割り当てる", agentInputs.duplicate_component, true);
   tool("add_instance", "コンポーネント定義を参照するインスタンスを配置。variant で組み合わせ（全属性の値）を選べる", agentInputs.add_instance, true);
-  tool("set_instance_override", "インスタンスの子要素にオーバーライド（文言・色・画像・アイコン名・サイズ・表示・不透明度・角丸・フレームのレイアウト・文字のスタイル）を設定。要素の種類に合わない属性はエラー。線の cap・join はパスの子だけに指定できる。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する", agentInputs.set_instance_override, true);
-  tool("reset_instance_override", "インスタンスのオーバーライドを解除して定義の値へ戻す。keys を渡すとその属性の上書きだけを外し、ほかの属性の上書きは残す", agentInputs.reset_instance_override, true);
+  tool("set_instance_override", "インスタンスの子要素に上書きを重ねる。override は指した要素と同じ形の部分的な差分（例 {\"layoutPositioning\":\"absolute\",\"x\":12,\"style\":{\"fill\":\"#ff0000\"}}）。style・style.stroke・style.border・style.filters・variableRefs は属性ごとに重ね、それ以外は丸ごと置き換える。id・type・children・slot・isMask・入れ子のインスタンスの componentRef・overrides・slots は上書きできず、定義のルートは指せない。重ねた結果が要素として正しくなければエラー。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する", agentInputs.set_instance_override, true);
+  tool("reset_instance_override", "インスタンスの子の上書きを外して定義の値へ戻す。paths（. 区切りの属性パス。例 style.stroke.color）を渡すとその属性の上書きだけを外し、ほかの上書きは残す", agentInputs.reset_instance_override, true);
   tool("detach_instance", "インスタンスをその時点の表示のまま通常の要素へ切り離す", agentInputs.detach_instance, true);
   tool("set_component_slot", "コンポーネントの定義のフレームに slot の印を付ける・外す。子は既定の中身。外すとそのフレームへの差し替えも外れる", agentInputs.set_component_slot, true);
   tool("fill_slot", "インスタンスの slot の中身を、文書の要素 nodeIds に差し替える（要素は元の場所から移し ID は保つ）。slotId は定義の slot のフレームの ID、入れ子は「入れ子のインスタンスID/slotのID」。空の配列で空にする", agentInputs.fill_slot, true);
@@ -123,8 +123,8 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("remove_component_property", "属性を外す。外すと同じになる組み合わせがあればエラー。最後の属性は組み合わせが1つで差分が無いときだけ外せる", agentInputs.remove_component_property, true);
   tool("add_component_variant", "組み合わせ（values に全属性の値）を足す。差分は空で既定のツリーと同じ見た目から始まる", agentInputs.add_component_variant, true);
   tool("remove_component_variant", "組み合わせを外す。使っているインスタンスがある組み合わせと、最後の組み合わせは外せない", agentInputs.remove_component_variant, true);
-  tool("set_component_variant_override", "組み合わせ（values）の見た目を、定義のツリーへの差分で設定する。childId と属性は set_instance_override と同じ", agentInputs.set_component_variant_override, true);
-  tool("reset_component_variant_override", "組み合わせの差分を外す。keys でその属性だけを外す", agentInputs.reset_component_variant_override, true);
+  tool("set_component_variant_override", "組み合わせ（values）の見た目を、定義のツリーへの差分で設定する。childId と override の形は set_instance_override と同じ（組み合わせの差分は定義のルートも指せる）", agentInputs.set_component_variant_override, true);
+  tool("reset_component_variant_override", "組み合わせの差分を外す。paths（. 区切りの属性パス）でその属性だけを外す", agentInputs.reset_component_variant_override, true);
   tool("set_instance_variant", "インスタンスの組み合わせを切り換える。values は今の組み合わせに重ねるので変える属性だけ指定できる。インスタンスの上書きは残る", agentInputs.set_instance_variant, true);
   return server;
 }

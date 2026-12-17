@@ -4,11 +4,11 @@ import { test } from "vitest";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
-import { serializeDocument } from "../src/persistence/format.ts";
 import { addComponentProperty, addComponentVariant, createInstance, removeComponentProperty, removeComponentVariant, resetComponentVariantOverride, setComponentVariantOverride, setInstanceOverride, setInstanceVariant, updateComponentProperty } from "../src/document/commands/index.ts";
 import { commit, createHistory, type DocumentHistory, undo } from "../src/document/history.ts";
 import { component, document, failure, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, FrameNode, InstanceNode, TextNode } from "../src/document/types.ts";
+import { overrideValueIssues, serializeDocument } from "../src/persistence/format.ts";
 
 const tab = component({ id: "cp_tab", name: "Tab", node: frame({ id: "tab-root", width: 88, height: 30, style: { fill: "#eeeeee" }, children: [text({ id: "tab-label", name: "Label", content: "Tab", style: { color: "#555555" } })] }) });
 
@@ -33,10 +33,10 @@ function withVariants(): Document {
   let doc = success(addComponentProperty(design(), "cp_tab", "state", ["inactive", "active"]));
   doc = success(addComponentProperty(doc, "cp_tab", "variant", ["dock", "segment"]));
   for (const values of [{ state: "active", variant: "dock" }, { state: "inactive", variant: "segment" }, { state: "active", variant: "segment" }]) doc = success(addComponentVariant(doc, "cp_tab", values));
-  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-root", { fill: "#2563eb" }));
-  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-label", { color: "#ffffff", fontWeight: 700 }));
-  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "inactive", variant: "segment" }, "tab-root", { height: 24 }));
-  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "segment" }, "tab-root", { height: 24, fill: "#2563eb" }));
+  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-root", { style: { fill: "#2563eb" } }, overrideValueIssues));
+  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-label", { style: { color: "#ffffff", fontWeight: 700 } }, overrideValueIssues));
+  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "inactive", variant: "segment" }, "tab-root", { height: 24 }, overrideValueIssues));
+  doc = success(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "segment" }, "tab-root", { height: 24, style: { fill: "#2563eb" } }, overrideValueIssues));
   return valid(doc);
 }
 
@@ -54,17 +54,17 @@ test("属性を足すと今の見た目が最初の組み合わせになり、�
   failure(createInstance(doc, { componentRef: "cp_tab", x: 0, y: 0, variant: { state: "hover", variant: "dock" } }));
   failure(createInstance(design(), { componentRef: "cp_tab", x: 0, y: 0, variant: { state: "active" } }));
 
-  const reset = success(resetComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-label", ["fontWeight"]));
-  assert.deepEqual(reset.components[0].variants![1].overrides["tab-label"], { color: "#ffffff" });
+  const reset = success(resetComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-label", overrideValueIssues, ["style.fontWeight"]));
+  assert.deepEqual(reset.components[0].variants![1].overrides["tab-label"], { style: { color: "#ffffff" } });
   failure(addComponentVariant(doc, "cp_tab", { state: "active", variant: "dock" }));
   failure(addComponentVariant(doc, "cp_tab", { state: "active" }));
-  failure(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-label", { cornerRadii: { topLeft: 1, topRight: 1, bottomRight: 1, bottomLeft: 1 } }));
-  failure(setComponentVariantOverride(doc, "cp_tab", { state: "hover", variant: "dock" }, "tab-label", { color: "#000000" }));
+  failure(setComponentVariantOverride(doc, "cp_tab", { state: "active", variant: "dock" }, "tab-label", { style: { cornerRadii: { topLeft: 1, topRight: 1, bottomRight: 1, bottomLeft: 1 } } }, overrideValueIssues));
+  failure(setComponentVariantOverride(doc, "cp_tab", { state: "hover", variant: "dock" }, "tab-label", { style: { color: "#000000" } }, overrideValueIssues));
 });
 
 test("インスタンスの組み合わせを属性ごとに切り換え、上書きは残り、寸法は組み合わせに合わせる", () => {
   let doc = withVariants();
-  doc = success(setInstanceOverride(doc, "tab", "tab-label", { content: "Demod" }));
+  doc = success(setInstanceOverride(doc, "tab", "tab-label", { content: "Demod" }, overrideValueIssues));
   doc = valid(success(setInstanceVariant(doc, "tab", { state: "active" })));
   assert.deepEqual(instanceOf(doc).variant, { state: "active", variant: "dock" });
   assert.equal(rendered(doc).root.style.fill, "#2563eb");
@@ -126,9 +126,9 @@ test("MCP から属性・組み合わせ・差分を編集してインスタン�
   const call = (method: string, args: unknown) => dispatchAgentRequest(api, method, args);
   assert.equal(call("add_component_property", { componentId: "cp_tab", name: "state", values: ["inactive", "active"] }).ok, true);
   assert.equal(call("add_component_variant", { componentId: "cp_tab", values: { state: "active" } }).ok, true);
-  const set = call("set_component_variant_override", { componentId: "cp_tab", values: { state: "active" }, childId: "tab-root", fill: "#2563eb", padding: 4 });
+  const set = call("set_component_variant_override", { componentId: "cp_tab", values: { state: "active" }, childId: "tab-root", override: { style: { fill: "#2563eb" }, padding: 4 } });
   assert.equal(set.ok, true);
-  assert.deepEqual((set as { data: { variants: { overrides: Record<string, unknown> }[] } }).data.variants[1].overrides["tab-root"], { fill: "#2563eb", padding: 4 });
+  assert.deepEqual((set as { data: { variants: { overrides: Record<string, unknown> }[] } }).data.variants[1].overrides["tab-root"], { style: { fill: "#2563eb" }, padding: 4 });
   assert.equal(call("set_component_variant_override", { componentId: "cp_tab", values: { state: "active" }, childId: "tab-root" }).ok, false);
   const switched = call("set_instance_variant", { id: "tab", values: { state: "active" } });
   assert.equal(switched.ok, true);
@@ -147,9 +147,9 @@ test("MCP から属性・組み合わせ・差分を編集してインスタン�
 
   assert.equal(call("batch", { operations: [
     { method: "set_instance_variant", args: { id: "tab", values: { state: "active" } } },
-    { method: "reset_component_variant_override", args: { componentId: "cp_tab", values: { state: "active" }, childId: "tab-root", keys: ["padding"] } },
+    { method: "reset_component_variant_override", args: { componentId: "cp_tab", values: { state: "active" }, childId: "tab-root", paths: ["padding"] } },
   ] }).ok, true);
-  assert.deepEqual(history.present.components[0].variants![1].overrides["tab-root"], { fill: "#2563eb" });
+  assert.deepEqual(history.present.components[0].variants![1].overrides["tab-root"], { style: { fill: "#2563eb" } });
   assert.equal(call("remove_component_variant", { componentId: "cp_tab", values: { state: "active" } }).ok, false);
   assert.equal(call("update_component_property", { componentId: "cp_tab", name: "state", renames: { active: "on" } }).ok, true);
   assert.deepEqual(instanceOf(history.present).variant, { state: "on" });

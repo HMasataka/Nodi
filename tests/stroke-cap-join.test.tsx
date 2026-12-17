@@ -13,7 +13,7 @@ import { renderFramePng } from "../src/export/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { component, document, frame, instance, path, rectangle, success } from "./support/factories.ts";
 import type { Document, DocumentNode } from "../src/document/types.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setFrameStyle, setInstanceOverride, setNodeStyle } from "../src/document/commands/index.ts";
 
 const line = [{ kind: "move" as const, x: 0, y: 0 }, { kind: "line" as const, x: 1, y: 0.5 }, { kind: "line" as const, x: 0, y: 1 }];
@@ -87,13 +87,13 @@ test("インスタンスでパスの線を上書きすると端と角も変え�
   ] }) });
   let current: Document = { ...document(instance({ id: "use", componentRef: "cp", width: 40, height: 40 })), components: [icon] };
   const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
-  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "arrow", stroke: { color: "#000000", width: 2, cap: "round", join: "round" } }).ok, true);
-  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "plate", stroke: { color: "#000000", width: 1, cap: "round" } }).ok, false);
+  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "arrow", override: { style: { stroke: { color: "#000000", width: 2, cap: "round", join: "round" } } } }).ok, true);
+  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "plate", override: { style: { stroke: { color: "#000000", width: 1, cap: "round" } } } }).ok, false);
   const resolved = resolveDocumentInstances(current).children[0];
   const arrow = resolved.type === "frame" ? resolved.children[0] : null;
   assert.deepEqual(arrow?.type === "path" ? arrow.style.stroke : null, { color: "#000000", width: 2, cap: "round", join: "round" });
   assert.deepEqual(success(parseDocument(success(serializeDocument(current)))), current);
-  assert.equal(setInstanceOverride(current, "use", "arrow", { stroke: { color: "#000000", width: 2, cap: "flat" as never } }).type, "Failure");
+  assert.equal(setInstanceOverride(current, "use", "arrow", { style: { stroke: { color: "#000000", width: 2, cap: "flat" } } }, overrideValueIssues).type, "Failure");
 
   const markup = renderToStaticMarkup(<OverrideEditor target={overrideTargetOf(icon.node, [icon], "arrow")!} onSet={noOp} onReset={noOp} />);
   assert.match(markup, /aria-label="線の端"/);

@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { findVariant } from "@/document/instances.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
+import type { OverrideValidator } from "@/document/overrides.ts";
 import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { type InstanceOverridePatch, overridePatch, withoutOverride } from "@/document/commands/instance.ts";
@@ -198,24 +199,25 @@ function updateVariant(document: Document, component: ComponentDefinition, targe
 }
 
 /** 組み合わせの差分を設定する。指定の形と規則はインスタンスの上書き（`setInstanceOverride`）と同じ。 */
-export function setComponentVariantOverride(document: Document, componentId: string, values: Values, childId: string, input: InstanceOverridePatch): Result.Result<Document, Error> {
+export function setComponentVariantOverride(document: Document, componentId: string, values: Values, childId: string, input: InstanceOverridePatch, validate: OverrideValidator): Result.Result<Document, Error> {
   const component = findComponent(document, componentId);
   if (Result.isFailure(component)) return component;
   const variant = variantOf(component.value, values);
   if (Result.isFailure(variant)) return variant;
-  const value = overridePatch(document, component.value.node, childId, input);
+  // 組み合わせの差分は、定義のルート（組み合わせごとの寸法や地の色）も指せる。
+  const value = overridePatch(document, component.value.node, childId, variant.value.overrides[childId], input, validate, { allowRoot: true });
   if (Result.isFailure(value)) return value;
-  const overrides = { ...variant.value.overrides, [childId]: { ...variant.value.overrides[childId], ...value.value } };
+  const overrides = { ...variant.value.overrides, [childId]: value.value };
   return Result.succeed(updateVariant(document, component.value, variant.value, overrides));
 }
 
-/** 組み合わせの差分を外す。`keys` を渡すとその属性だけを外す。 */
-export function resetComponentVariantOverride(document: Document, componentId: string, values: Values, childId: string, keys?: (keyof InstanceOverride)[]): Result.Result<Document, Error> {
+/** 組み合わせの差分を外す。`paths`（`.` 区切りの属性パス）を渡すとその属性だけを外す。 */
+export function resetComponentVariantOverride(document: Document, componentId: string, values: Values, childId: string, validate: OverrideValidator, paths?: string[]): Result.Result<Document, Error> {
   const component = findComponent(document, componentId);
   if (Result.isFailure(component)) return component;
   const variant = variantOf(component.value, values);
   if (Result.isFailure(variant)) return variant;
-  const overrides = withoutOverride(variant.value.overrides, childId, keys);
+  const overrides = withoutOverride(document, component.value.node, variant.value.overrides, childId, validate, paths, { allowRoot: true });
   if (Result.isFailure(overrides)) return overrides;
   return Result.succeed(updateVariant(document, component.value, variant.value, overrides.value));
 }
@@ -223,7 +225,7 @@ export function resetComponentVariantOverride(document: Document, componentId: s
 /** 組み合わせで描いたときの定義のルートの寸法（差分がルートの幅・高さを変えていればその値）。 */
 export function variantSize(component: ComponentDefinition, variant: ComponentVariant | undefined): { width: number; height: number } {
   const root = variant?.overrides[component.node.id];
-  return { width: root?.width ?? component.node.width, height: root?.height ?? component.node.height };
+  return { width: typeof root?.width === "number" ? root.width : component.node.width, height: typeof root?.height === "number" ? root.height : component.node.height };
 }
 
 /**

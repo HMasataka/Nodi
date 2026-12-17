@@ -21,9 +21,9 @@ const tab: ComponentDefinition = component({
   properties: [{ name: "variant", values: ["dock", "segment"] }, { name: "state", values: ["inactive", "active"] }],
   variants: [
     { values: { variant: "dock", state: "inactive" }, overrides: {} },
-    { values: { variant: "dock", state: "active" }, overrides: { "tab-root": { fill: "#2563eb" }, "tab-label": { color: "#ffffff", fontWeight: 700 } } },
-    { values: { variant: "segment", state: "inactive" }, overrides: { "tab-root": { height: 24 }, "tab-label": { fontSize: 10 } } },
-    { values: { variant: "segment", state: "active" }, overrides: { "tab-root": { height: 24, fill: "#2563eb" }, "tab-label": { color: "#ffffff", fontSize: 10 } } },
+    { values: { variant: "dock", state: "active" }, overrides: { "tab-root": { style: { fill: "#2563eb" } }, "tab-label": { style: { color: "#ffffff", fontWeight: 700 } } } },
+    { values: { variant: "segment", state: "inactive" }, overrides: { "tab-root": { height: 24 }, "tab-label": { style: { fontSize: 10 } } } },
+    { values: { variant: "segment", state: "active" }, overrides: { "tab-root": { height: 24, style: { fill: "#2563eb" } }, "tab-label": { style: { color: "#ffffff", fontSize: 10 } } } },
   ],
 });
 
@@ -61,7 +61,7 @@ test("選んだ組み合わせの差分で描き、編集画面と PNG で同じ
 
 test("組み合わせを省くと最初の組み合わせで描き、インスタンスの上書きは組み合わせより優先して切り換えても残る", () => {
   assert.equal(resolved(design()).root.style.fill, "#eeeeee");
-  const overrides = { "tab-label": { content: "Demod", color: "#ff0000" } };
+  const overrides = { "tab-label": { content: "Demod", style: { color: "#ff0000" } } };
   for (const variant of [{ variant: "dock", state: "active" }, { variant: "segment", state: "inactive" }]) {
     const { label } = resolved(design(variant, overrides));
     assert.equal(label.content, "Demod");
@@ -102,9 +102,10 @@ test("定義に無い組み合わせ・不正な属性と組み合わせ・差�
     [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive", size: "lg" } }] }] }, /属性が見つかりません: size/],
     [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "hover" } }] }] }, /属性の値が見つかりません: state=hover/],
     [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { missing: { visible: false } } }] }] }, /オーバーライド対象が見つかりません/],
-    [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { "tab-label": { cornerRadii: { topLeft: 1, topRight: 1, bottomRight: 1, bottomLeft: 1 } } } }] }] }, /上書きできない属性/],
-    [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { "tab-label": { fontFamily: "Unknown Sans" } } }] }] }, /書体が見つかりません/],
-    [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { "tab-label": { color: { type: "palette", id: "missing" } } } }] }] }, /パレット色が見つかりません/],
+    [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { "tab-label": { id: "other" } } }] }] }, /上書きできない属性/],
+    [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { "tab-label": { style: { cornerRadii: { topLeft: 1, topRight: 1, bottomRight: 1, bottomLeft: 1 } } } } }] }] }, /cornerRadii/],
+    [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { "tab-label": { style: { fontFamily: "Unknown Sans" } } } }] }] }, /書体が見つかりません/],
+    [{ ...wire, components: [{ ...wire.components[0], variants: [{ values: { variant: "dock", state: "inactive" }, overrides: { "tab-label": { style: { color: { type: "palette", id: "missing" } } } } }] }] }, /パレット色が見つかりません/],
     [{ ...wire, components: [{ ...wire.components[0], properties: [], variants: [] }] }, /at least 1|>=1|too_small|Too small/],
   ];
   for (const [value, message] of broken) assert.match(JSON.stringify(failure(parseDocument(JSON.stringify(value)))), message);
@@ -120,11 +121,11 @@ test("コンポーネントの複製は差分のキーを複製した要素へ�
 
   const accent = paletteColor({ id: "accent", color: "#2563eb" });
   const withRef: Document = { ...design({ variant: "dock", state: "active" }), palette: [accent],
-    components: [{ ...tab, variants: tab.variants!.map((variant, index) => index === 1 ? { ...variant, overrides: { ...variant.overrides, "tab-root": { fill: { type: "palette", id: "accent" } } } } : variant) }] };
+    components: [{ ...tab, variants: tab.variants!.map((variant, index) => index === 1 ? { ...variant, overrides: { ...variant.overrides, "tab-root": { style: { fill: { type: "palette", id: "accent" } } } } } : variant) }] };
   assert.equal(serializeDocument(withRef).type, "Success");
   const detached = detachPaletteReferences(withRef, "accent");
-  assert.equal(detached.components[0].variants![1].overrides["tab-root"].fill, "#2563eb");
+  assert.equal((detached.components[0].variants![1].overrides["tab-root"].style as { fill?: unknown }).fill, "#2563eb");
 
-  const withFont: Document = { ...design(), components: [{ ...tab, variants: [{ ...tab.variants![0], overrides: { "tab-label": { fontFamily: "monospace" } } }, ...tab.variants!.slice(1)] }] };
+  const withFont: Document = { ...design(), components: [{ ...tab, variants: [{ ...tab.variants![0], overrides: { "tab-label": { style: { fontFamily: "monospace" } } } }, ...tab.variants!.slice(1)] }] };
   assert.equal(fontFamilyUsage(withFont, "monospace"), 1);
 });

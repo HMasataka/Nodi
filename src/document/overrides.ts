@@ -1,0 +1,153 @@
+import { mapChildGroups } from "@/document/childGroups.ts";
+import { withoutVariableRefs } from "@/document/variables.ts";
+import type { Document, DocumentNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
+
+/**
+ * 種類ごとの、上書きできない属性。これ以外の属性はすべて上書きできる。
+ * 新しい属性を足すときは、上書きできるか、ここで除くかを決める（tests/override-attributes.test.ts が確かめる）。
+ */
+export const OVERRIDE_EXCLUDED_KEYS: Record<DocumentNode["type"], readonly string[]> = {
+  frame: ["id", "type", "children", "slot"],
+  rectangle: ["id", "type", "isMask"],
+  ellipse: ["id", "type", "isMask"],
+  path: ["id", "type"],
+  text: ["id", "type"],
+  image: ["id", "type"],
+  icon: ["id", "type"],
+  instance: ["id", "type", "componentRef", "overrides", "slots"],
+  // メモはコンポーネントの中に置けないので、上書きの対象にならない。
+  note: ["id", "type", "name", "content", "exportable"],
+};
+
+/** 中の属性ごとに重ねるオブジェクトの属性パス。それ以外の値は丸ごと置き換える。 */
+const MERGED_PATHS = new Set(["style", "style.stroke", "style.border", "style.filters", "variableRefs"]);
+
+/** `null` で外す、省略可能な指定の属性パス。 */
+function removable(path: string): boolean {
+  return path === "theme" || path === "paddingRef" || path === "gapRef" || path === "style.stroke.dash"
+    || /^variableRefs\.[^.]+$/.test(path) || /^style\.border\.(top|right|bottom|left)$/.test(path);
+}
+
+/** 上書きの問題。`path` は重ねた要素の中の位置。 */
+export interface OverrideIssue { path: (string | number)[]; message: string }
+
+/**
+ * 上書きを定義の要素へ重ねた結果が要素として正しいかを確かめる関数。要素の検証は保存形式の側にあるので、
+ * 編集コマンドは呼び出し側（画面・MCP）からこれを受け取る（src/persistence/format.ts の overrideValueIssues）。
+ */
+export type OverrideValidator = (document: Document, target: DocumentNode, override: InstanceOverride) => OverrideIssue[];
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const join = (path: string, key: string) => path === "" ? key : `${path}.${key}`;
+
+/** 種類に合わない（上書きできない）属性の名前。 */
+export function excludedOverrideKeys(type: DocumentNode["type"], override: InstanceOverride): string[] {
+  const excluded = new Set(OVERRIDE_EXCLUDED_KEYS[type]);
+  return Object.keys(override).filter((key) => excluded.has(key));
+}
+
+/**
+ * 上書き同士を重ねる。`patch` の属性を優先し、中の属性ごとに重ねるオブジェクトは属性ごとに重ねる。
+ * 外側のインスタンスの上書きを内側に重ねるときと、上書きを足すときに使う。
+ */
+export function mergeOverrides(base: InstanceOverride, patch: InstanceOverride, path = ""): InstanceOverride {
+  const result: InstanceOverride = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    const at = join(path, key);
+    const current = result[key];
+    result[key] = MERGED_PATHS.has(at) && isPlainObject(value) && isPlainObject(current) ? mergeOverrides(current, value, at) : value;
+  }
+  return result;
+}
+
+function applyPatch(target: Record<string, unknown>, patch: InstanceOverride, path: string): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...target };
+  for (const [key, value] of Object.entries(patch)) {
+    const at = join(path, key);
+    if (value === null && removable(at)) delete result[key];
+    // 上書きでは既定値も明示する。並びに従う・裏返さない向きは、要素では属性を持たないことで表す。
+    else if (at === "layoutPositioning" && value === "auto") delete result[key];
+    else if ((at === "flipX" || at === "flipY") && value === false) delete result[key];
+    else if (MERGED_PATHS.has(at) && isPlainObject(value)) {
+      const merged = applyPatch(isPlainObject(result[key]) ? result[key] as Record<string, unknown> : {}, value, at);
+      if (at === "variableRefs" && Object.keys(merged).length === 0) delete result[key];
+      else result[key] = merged;
+    } else result[key] = value;
+  }
+  return result;
+}
+
+function hasPath(override: InstanceOverride, path: string): boolean {
+  let current: unknown = override;
+  for (const key of path.split(".")) {
+    if (!isPlainObject(current) || !(key in current)) return false;
+    current = current[key];
+  }
+  return true;
+}
+
+/** 上書きの属性パスの値。上書きしていなければ undefined。 */
+export function overrideValueAt(override: InstanceOverride | undefined, path: string): unknown {
+  let current: unknown = override;
+  for (const key of path.split(".")) {
+    if (!isPlainObject(current) || !(key in current)) return undefined;
+    current = current[key];
+  }
+  return current;
+}
+
+/**
+ * インスタンスの上書きを定義の要素へ重ねる。重ねた結果の検証は呼び出し側（保存形式・編集コマンド）で行う。
+ * 値を上書きした属性は、上書きで参照も指定しない限り、定義での変数・共通余白の参照を外す。
+ */
+export function applyOverride(node: DocumentNode, override: InstanceOverride | undefined): DocumentNode {
+  if (!override || Object.keys(override).length === 0) return node;
+  const result = applyPatch(node as unknown as Record<string, unknown>, override, "");
+  // 装飾範囲は本文の位置に結び付くので、本文だけを上書きしたときは定義の装飾範囲を外す。
+  if ("content" in override && !("marks" in override)) delete result.marks;
+  if ("padding" in override && !("paddingRef" in override)) delete result.paddingRef;
+  if ("gap" in override && !("gapRef" in override)) delete result.gapRef;
+  const stroke = overrideValueAt(override, "style.stroke");
+  const valued: [VariableTarget, boolean][] = [
+    ["cornerRadius", hasPath(override, "style.cornerRadii")],
+    ["strokeWidth", stroke === null || hasPath(override, "style.stroke.width")],
+    ["fontSize", hasPath(override, "style.fontSize")],
+    ["font", hasPath(override, "style.fontFamily") || hasPath(override, "style.fontWeight")],
+  ];
+  const detached = valued.flatMap(([target, overridden]) => overridden && !hasPath(override, `variableRefs.${target}`) ? [target] : []);
+  return withoutVariableRefs(result as unknown as DocumentNode, detached);
+}
+
+/**
+ * 上書きから属性パス（`.` 区切り）の値を外す。空になったオブジェクトも外す。上書きしていないパスなら undefined。
+ */
+export function removeOverridePath(override: InstanceOverride, path: string): InstanceOverride | undefined {
+  if (!hasPath(override, path)) return undefined;
+  const [key, ...rest] = path.split(".");
+  if (rest.length === 0) {
+    const { [key]: _removed, ...remaining } = override;
+    return remaining;
+  }
+  const inner = removeOverridePath(override[key] as InstanceOverride, rest.join("."))!;
+  const { [key]: _removed, ...remaining } = override;
+  return Object.keys(inner).length === 0 ? remaining : { ...remaining, [key]: inner };
+}
+
+/** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きに `map` を適用する。`undefined` を返した上書きは外す。 */
+export function mapDocumentOverrides(document: Document, map: (override: InstanceOverride) => InstanceOverride | undefined): Document {
+  const visit = (node: DocumentNode): DocumentNode => {
+    const mapped = mapChildGroups(node, (nodes) => nodes.map(visit));
+    if (mapped.type !== "instance") return mapped;
+    let changed = false;
+    const overrides: Record<string, InstanceOverride> = {};
+    for (const [key, override] of Object.entries(mapped.overrides)) {
+      const next = map(override);
+      if (next !== override) changed = true;
+      if (next && Object.keys(next).length > 0) overrides[key] = next;
+    }
+    return changed ? { ...mapped, overrides } : mapped;
+  };
+  return { ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node) })) };
+}

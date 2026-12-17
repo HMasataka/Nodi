@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { overrideValueIssues } from "../src/persistence/format.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
@@ -62,10 +63,10 @@ test("インスタンスの要素の表示を並べ、参照元と同じ値に�
   assert.doesNotMatch(markup, /property-help/, "UI の中で機能を文字で説明しない");
 
   // 表示の上書きだけを外し、文言の上書きは残す。
-  const overridden = success(setInstanceOverride(design, "use", "title", { visible: false, content: "x" }));
-  const reset = success(resetInstanceOverride(overridden, "use", "title", ["visible"]));
+  const overridden = success(setInstanceOverride(design, "use", "title", { visible: false, content: "x" }, overrideValueIssues));
+  const reset = success(resetInstanceOverride(overridden, "use", "title", overrideValueIssues, ["visible"]));
   assert.deepEqual(reset.children[0].type === "instance" ? reset.children[0].overrides : undefined, { title: { content: "x" } });
-  const cleared = success(resetInstanceOverride(success(setInstanceOverride(design, "use", "badge", { visible: true })), "use", "badge", ["visible"]));
+  const cleared = success(resetInstanceOverride(success(setInstanceOverride(design, "use", "badge", { visible: true }, overrideValueIssues)), "use", "badge", overrideValueIssues, ["visible"]));
   assert.deepEqual(cleared.children[0].type === "instance" ? cleared.children[0].overrides : undefined, {});
-  assert.equal(resetInstanceOverride(reset, "use", "title", ["visible"]).type, "Failure");
+  assert.equal(resetInstanceOverride(reset, "use", "title", overrideValueIssues, ["visible"]).type, "Failure");
 });

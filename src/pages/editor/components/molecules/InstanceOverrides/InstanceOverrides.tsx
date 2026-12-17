@@ -1,3 +1,5 @@
+import { mergeOverrides } from "@/document/overrides.ts";
+import { overriddenPaths } from "@/pages/editor/components/molecules/InstanceOverrides/editorOverride";
 import type { ComponentDefinition, DocumentNode, InstanceOverride, TextNode } from "@/document/types";
 import { OVERRIDE_PATH_SEPARATOR, scopedOverrides } from "@/document/overridePath.ts";
 
@@ -18,20 +20,22 @@ export function overrideTargets(node: DocumentNode, components: readonly Compone
   const definition = components.find((component) => component.id === node.componentRef);
   if (!definition) return [self];
   const merged: Record<string, InstanceOverride> = { ...node.overrides };
-  for (const [key, value] of Object.entries(scopedOverrides(inner, node.id))) merged[key] = { ...merged[key], ...value };
+  for (const [key, value] of Object.entries(scopedOverrides(inner, node.id))) merged[key] = mergeOverrides(merged[key] ?? {}, value);
   return [self, ...overrideTargets(definition.node, components, prefix + node.id + OVERRIDE_PATH_SEPARATOR, [...labels, node.name], merged, new Set([...stack, node.componentRef]))];
 }
 
 /** 文言を上書きできるテキストの一覧。 */
 export function overrideTexts(node: DocumentNode, components: readonly ComponentDefinition[]): OverrideText[] {
   return overrideTargets(node, components).flatMap(({ key, label, node: target, inner }) =>
-    target.type === "text" ? [{ key, label, text: target, base: inner?.content ?? target.content }] : []);
+    target.type === "text" ? [{ key, label, text: target, base: typeof inner?.content === "string" ? inner.content : target.content }] : []);
 }
 
-const OVERRIDE_LABELS: Record<Exclude<keyof InstanceOverride, "content">, string> = {
-  fill: "塗り", stroke: "線", color: "色", source: "画像", width: "幅", height: "高さ", visible: "表示", opacity: "不透明度",
-  cornerRadii: "角丸", layoutMode: "並べ方", padding: "余白", gap: "間隔", alignItems: "揃え", justifyContent: "配置",
-  fontSize: "文字サイズ", fontWeight: "太さ", fontFamily: "書体", lineHeight: "行高", letterSpacing: "字間", textAlign: "文字揃え", icon: "アイコン",
+// 上書きしている属性パスの表示名。ここにない属性はパスのまま出す。
+const OVERRIDE_LABELS: Record<string, string> = {
+  "style.fill": "塗り", "style.stroke": "線", "style.color": "色", source: "画像", width: "幅", height: "高さ", visible: "表示", opacity: "不透明度",
+  "style.cornerRadii": "角丸", layoutMode: "並べ方", padding: "余白", gap: "間隔", alignItems: "揃え", justifyContent: "配置",
+  "style.fontSize": "文字サイズ", "style.fontWeight": "太さ", "style.fontFamily": "書体", "style.lineHeight": "行高", "style.letterSpacing": "字間", "style.textAlign": "文字揃え", icon: "アイコン",
+  x: "X", y: "Y", rotation: "回転", layoutPositioning: "自由配置", shadows: "影", blur: "ぼかし", "style.border": "辺の線", name: "名前",
 };
 
 /** 文言以外に上書きしている属性の一覧。キーごとに、名前と属性名を返す。 */
@@ -39,7 +43,7 @@ export function overriddenAttributes(node: DocumentNode, components: readonly Co
   const labels = new Map(overrideTargets(node, components).map(({ key, label }) => [key, label]));
   return Object.entries(overrides).flatMap(([key, override]) => {
     // 文言と表示は専用の行で扱うので、ここには並べない。
-    const names = (Object.keys(override) as (keyof InstanceOverride)[]).flatMap((attribute) => attribute === "content" || attribute === "visible" ? [] : [OVERRIDE_LABELS[attribute]]);
+    const names = overriddenPaths(override).flatMap((path) => path === "content" || path === "visible" ? [] : [OVERRIDE_LABELS[path] ?? path]);
     return names.length === 0 ? [] : [{ key, label: labels.get(key) ?? key, names }];
   });
 }
@@ -54,8 +58,8 @@ interface InstanceOverridesProps {
 
 /** 要素ごとに、上書きしている属性の名前（文言・文字色など）。表示は「要素の表示」で扱うので含めない。 */
 export function overrideSummary(override: InstanceOverride | undefined, type: DocumentNode["type"]): string[] {
-  return (Object.keys(override ?? {}) as (keyof InstanceOverride)[]).flatMap((attribute) =>
-    attribute === "visible" ? [] : attribute === "content" ? ["文言"] : attribute === "color" ? [type === "text" ? "文字色" : "色"] : [OVERRIDE_LABELS[attribute]]);
+  return overriddenPaths(override).flatMap((path) =>
+    path === "visible" ? [] : path === "content" ? ["文言"] : path === "style.color" ? [type === "text" ? "文字色" : "色"] : [OVERRIDE_LABELS[path] ?? path]);
 }
 
 // インスタンスの「上書き」の行。定義の要素を順に並べ、上書きしている属性の名前を添え、押すとその要素の上書きの画面を開く。
@@ -85,8 +89,8 @@ export interface VisibilityTarget { key: string; label: string; base: boolean; v
 /** 参照元の要素（ルートを除く）ごとの表示。`base` は参照元（入れ子の上書きを含む）の値、`visible` は上書きを反映した値。 */
 export function visibilityTargets(node: DocumentNode, components: readonly ComponentDefinition[], overrides: Record<string, InstanceOverride>): VisibilityTarget[] {
   return overrideTargets(node, components).slice(1).map(({ key, label, node: target, inner }) => {
-    const base = inner?.visible ?? target.visible;
-    const own = overrides[key]?.visible;
+    const base = typeof inner?.visible === "boolean" ? inner.visible : target.visible;
+    const own = typeof overrides[key]?.visible === "boolean" ? overrides[key].visible as boolean : undefined;
     return { key, label, base, visible: own ?? base, overridden: own !== undefined };
   });
 }

@@ -1,3 +1,4 @@
+import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 
 import { childNodes } from "@/document/childGroups.ts";
@@ -70,8 +71,8 @@ export interface ElementReference {
 }
 
 function overridesSnapshot(overrides: Record<string, InstanceOverride>): Record<string, InstanceOverridePatch> {
-  return Object.fromEntries(Object.entries(overrides).map(([key, { padding, ...override }]) =>
-    [key, structuredClone(padding === undefined ? override : { ...override, padding: compactPadding(padding) })]));
+  return Object.fromEntries(Object.entries(overrides).map(([key, override]) =>
+    [key, structuredClone(typeof override.padding === "object" && override.padding !== null ? { ...override, padding: compactPadding(override.padding as Padding) } : override)]));
 }
 
 /** コンポーネント定義の参照。属性と組み合わせ（差分の余白は要素の参照と同じ形）も返す。 */
@@ -581,10 +582,10 @@ export function createAgentApi(port: EditorPort) {
       return applyNewNode(createInstance(port.getDocument(), input));
     },
     setInstanceOverride(id: string, childId: string, patch: InstanceOverridePatch) {
-      return applyToElement(id, setInstanceOverride(port.getDocument(), id, childId, patch));
+      return applyToElement(id, setInstanceOverride(port.getDocument(), id, childId, patch, overrideValueIssues));
     },
-    resetInstanceOverride(id: string, childId: string, keys?: (keyof InstanceOverride)[]) {
-      return applyToElement(id, resetInstanceOverride(port.getDocument(), id, childId, keys));
+    resetInstanceOverride(id: string, childId: string, paths?: string[]) {
+      return applyToElement(id, resetInstanceOverride(port.getDocument(), id, childId, overrideValueIssues, paths));
     },
     setComponentSlot(componentId: string, nodeId: string, slot: boolean) {
       const result = setComponentSlot(port.getDocument(), componentId, nodeId, slot);
@@ -611,10 +612,10 @@ export function createAgentApi(port: EditorPort) {
       return applyToComponent(componentId, removeComponentVariant(port.getDocument(), componentId, values));
     },
     setComponentVariantOverride(componentId: string, values: Record<string, string>, childId: string, patch: InstanceOverridePatch) {
-      return applyToComponent(componentId, setComponentVariantOverride(port.getDocument(), componentId, values, childId, patch));
+      return applyToComponent(componentId, setComponentVariantOverride(port.getDocument(), componentId, values, childId, patch, overrideValueIssues));
     },
-    resetComponentVariantOverride(componentId: string, values: Record<string, string>, childId: string, keys?: (keyof InstanceOverride)[]) {
-      return applyToComponent(componentId, resetComponentVariantOverride(port.getDocument(), componentId, values, childId, keys));
+    resetComponentVariantOverride(componentId: string, values: Record<string, string>, childId: string, paths?: string[]) {
+      return applyToComponent(componentId, resetComponentVariantOverride(port.getDocument(), componentId, values, childId, overrideValueIssues, paths));
     },
     setInstanceVariant(id: string, values: Record<string, string>) {
       return applyToElement(id, setInstanceVariant(port.getDocument(), id, values));

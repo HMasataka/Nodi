@@ -11,7 +11,7 @@ const noOp = () => {};
 const definition = frame({ id: "root", children: [text({ id: "title", name: "Title", content: "Quiet objects" }), text({ id: "meta", name: "Meta", content: "2026" })] });
 
 test("上書きの行に定義の要素を並べ、上書きしている属性の名前と矢印を置く", () => {
-  const markup = renderToStaticMarkup(<InstanceOverrides node={definition} overrides={{ title: { content: "Everyday forms", color: "#ff0000" } }} onOpen={noOp} />);
+  const markup = renderToStaticMarkup(<InstanceOverrides node={definition} overrides={{ title: { content: "Everyday forms", style: { color: "#ff0000" } } }} onOpen={noOp} />);
   assert.match(markup, /<button type="button" class="override-row is-overridden"><span class="override-row-name" title="Title">Title<\/span><span class="override-row-summary">文言・文字色<\/span>/);
   assert.match(markup, /<button type="button" class="override-row"><span class="override-row-name" title="Meta">Meta<\/span><span class="override-row-summary"><\/span>/);
 });

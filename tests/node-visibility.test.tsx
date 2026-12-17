@@ -12,7 +12,7 @@ import { renderFramePng } from "../src/export/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, document, frame, instance, rectangle, success, text } from "./support/factories.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setInstanceOverride, setVisible } from "../src/document/commands/index.ts";
 
 const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
@@ -83,7 +83,7 @@ test("コンポーネントで隠した子をインスタンスのオーバー�
     return node.type === "frame" ? node : null;
   };
   assert.equal(childOf(base)?.children[0].visible, false);
-  const shown = success(setInstanceOverride(base, "use", "arrow", { visible: true }));
+  const shown = success(setInstanceOverride(base, "use", "arrow", { visible: true }, overrideValueIssues));
   assert.equal(childOf(shown)?.children[0].visible, true);
   assert.equal(JSON.parse(success(serializeDocument(shown))).children[0].overrides.arrow.visible, true);
   const hiddenInstance = success(setVisible(shown, "use", false));
@@ -98,7 +98,7 @@ test("MCP から表示を切り替え、要素の参照に visible を返す", (
   assert.equal(dispatchAgentRequest(api, "set_visible", { id: "rectangle", visible: false }).ok, true);
   assert.equal(success(api.getElement("rectangle")).visible, false);
   assert.equal(dispatchAgentRequest(api, "set_visible", { id: "rectangle", visible: "false" }).ok, false);
-  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "arrow", visible: true }).ok, true);
+  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "arrow", override: { visible: true } }).ok, true);
   const use = current.children[1];
   assert.equal(use.type === "instance" ? use.overrides.arrow?.visible : undefined, true);
 });

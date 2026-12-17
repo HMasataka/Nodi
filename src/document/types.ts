@@ -319,31 +319,11 @@ export interface TextNode extends NodeGeometry {
   marks?: TextMark[];
 }
 
-export interface InstanceOverride {
-  content?: string;
-  fill?: Fill;
-  stroke?: Stroke | null;
-  color?: Color;
-  source?: string;
-  width?: number;
-  height?: number;
-  visible?: boolean;
-  opacity?: number;
-  cornerRadii?: CornerRadii;
-  layoutMode?: LayoutMode;
-  padding?: Padding;
-  gap?: number;
-  alignItems?: LayoutAlignment;
-  justifyContent?: LayoutJustify;
-  fontSize?: number;
-  fontWeight?: number;
-  fontFamily?: TextFontFamily;
-  lineHeight?: number;
-  letterSpacing?: number;
-  textAlign?: TextStyle["textAlign"];
-  /** アイコンの名前。同じアイコン集の中で差し替える。 */
-  icon?: string;
-}
+/**
+ * インスタンスの上書き。指した要素と同じ形の部分的な差分（内部モデルの形）。
+ * 重ね方と上書きできない属性は `src/document/overrides.ts` と docs/document-format.md のとおり。
+ */
+export type InstanceOverride = Record<string, unknown>;
 
 export interface InstanceNode extends NodeGeometry {
   id: string;

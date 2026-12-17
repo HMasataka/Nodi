@@ -14,7 +14,7 @@ import { TextStyleEditor } from "../src/pages/editor/components/molecules/TextSt
 import { addFont, removeFont, setInstanceOverride, setTextStyle } from "../src/document/commands/index.ts";
 import { component, document, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, EmbeddedFont } from "../src/document/types.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { testFontBytes, testFontSource } from "./support/fontFile.ts";
 
 const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
@@ -71,8 +71,8 @@ test("テキストとインスタンスの上書きの書体に、埋め込ん�
   const styled = success(setTextStyle(doc, "label", { fontFamily: "Inter" })).children[0];
   assert.equal(styled.type === "text" ? styled.style.fontFamily : undefined, "Inter");
   assert.match((setTextStyle(doc, "label", { fontFamily: "Missing" }) as { error: Error }).error.message, /Missing/);
-  assert.equal(setInstanceOverride(doc, "use", "card-title", { fontFamily: "Inter" }).type, "Success");
-  assert.equal(setInstanceOverride(doc, "use", "card-title", { fontFamily: "Missing" }).type, "Failure");
+  assert.equal(setInstanceOverride(doc, "use", "card-title", { style: { fontFamily: "Inter" } }, overrideValueIssues).type, "Success");
+  assert.equal(setInstanceOverride(doc, "use", "card-title", { style: { fontFamily: "Missing" } }, overrideValueIssues).type, "Failure");
 });
 
 test("使っているファミリの最後のファイルは外せず、ほかに同じファミリのファイルがあるか使っていなければ外せる", () => {

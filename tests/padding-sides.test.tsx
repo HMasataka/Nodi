@@ -10,7 +10,7 @@ import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, document, frame, instance, rectangle, sides, success } from "./support/factories.ts";
 import type { Document, DocumentNode } from "../src/document/types.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setFrameLayout, setInstanceOverride } from "../src/document/commands/index.ts";
 
 const uneven = { top: 10, right: 20, bottom: 30, left: 40 };
@@ -69,24 +69,28 @@ test("フレームの余白を数値か4辺で変え、直接の値は共通余�
 });
 
 test("インスタンスの余白を数値か4辺で上書きし、保存では4辺が同じなら数値にする", () => {
-  const card = component({ id: "cp_card", node: frame({ id: "card", width: 200, height: 100, layoutMode: "vertical", padding: 8, children: [rectangle({ id: "body", width: 50, height: 20 })] }) });
+  // 定義のルートは上書きできないので、ルートの中のフレームの余白を上書きする。
+  const card = component({ id: "cp_card", node: frame({ id: "card-root", width: 200, height: 100, children: [
+    frame({ id: "card", width: 200, height: 100, layoutMode: "vertical", padding: 8, children: [rectangle({ id: "body", width: 50, height: 20 })] }),
+  ] }) });
   const design: Document = { ...document(instance({ id: "use", componentRef: "cp_card", width: 200, height: 100 })), components: [card] };
-  const separate = success(setInstanceOverride(design, "use", "card", { padding: uneven }));
-  const resolved = resolveDocumentLayout(resolveDocumentInstances(separate)).children[0];
-  if (resolved.type !== "frame") assert.fail("インスタンスを解決できません");
+  const separate = success(setInstanceOverride(design, "use", "card", { padding: uneven }, overrideValueIssues));
+  const root = resolveDocumentLayout(resolveDocumentInstances(separate)).children[0];
+  const resolved = root.type === "frame" ? root.children[0] : undefined;
+  if (resolved?.type !== "frame") assert.fail("インスタンスを解決できません");
   assert.deepEqual(resolved.children.map(({ x, y }) => [x, y]), [[40, 10]]);
 
-  const uniform = success(setInstanceOverride(design, "use", "card", { padding: 4 }));
+  const uniform = success(setInstanceOverride(design, "use", "card", { padding: 4 }, overrideValueIssues));
   const node = uniform.children[0];
   assert.deepEqual(node.type === "instance" && node.overrides.card, { padding: sides(4) });
   assert.deepEqual(JSON.parse(success(serializeDocument(uniform))).children[0].overrides, { card: { padding: 4 } });
   assert.deepEqual(JSON.parse(success(serializeDocument(separate))).children[0].overrides, { card: { padding: uneven } });
   assert.deepEqual(success(parseDocument(success(serializeDocument(separate)))), separate);
-  assert.equal(setInstanceOverride(design, "use", "card", { padding: { ...uneven, right: -1 } }).type, "Failure");
+  assert.equal(setInstanceOverride(design, "use", "card", { padding: { ...uneven, right: -1 } }, overrideValueIssues).type, "Failure");
 });
 
 test("MCP でも余白を数値か4辺で指定でき、要素の情報は4辺が同じなら数値で返す", () => {
-  let current: Document = { ...document(frame({ id: "a", layoutMode: "vertical" })), components: [component({ id: "cp_card", node: frame({ id: "card", layoutMode: "vertical" }) })] };
+  let current: Document = { ...document(frame({ id: "a", layoutMode: "vertical" })), components: [component({ id: "cp_card", node: frame({ id: "card-root", children: [frame({ id: "card", layoutMode: "vertical" })] }) })] };
   current = { ...current, children: [...current.children, instance({ id: "use", componentRef: "cp_card" })] };
   const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
   const padding = (id: string) => { const result = dispatchAgentRequest(api, "get_element", { id }); return result.ok ? (result.data as { padding?: unknown }).padding : undefined; };
@@ -97,7 +101,7 @@ test("MCP でも余白を数値か4辺で指定でき、要素の情報は4辺�
   assert.equal(padding("a"), 12);
   assert.equal(dispatchAgentRequest(api, "set_frame_layout", { id: "a", padding: { top: 1 } }).ok, false);
 
-  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "card", padding: 6 }).ok, true);
+  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "card", override: { padding: 6 } }).ok, true);
   const element = dispatchAgentRequest(api, "get_element", { id: "use" });
   assert.deepEqual(element.ok && (element.data as { overrides: unknown }).overrides, { card: { padding: 6 } });
 });

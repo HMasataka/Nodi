@@ -35,3 +35,18 @@ export function scopedOverrides<T>(overrides: Record<string, T>, instanceId: str
   const prefix = instanceId + OVERRIDE_PATH_SEPARATOR;
   return Object.fromEntries(Object.entries(overrides).flatMap(([key, value]) => key.startsWith(prefix) ? [[key.slice(prefix.length), value]] : []));
 }
+
+/**
+ * オーバーライドのキーが、どこかの段で定義のルート（入れ子のインスタンスの定義のルートを含む）を指すか。
+ * 定義のルートの位置・大きさ・見た目はインスタンス自身の属性で決めるので、上書きでは指せない。
+ */
+export function pointsToDefinitionRoot<N extends PathNode>(root: N, key: string, definitionOf: (componentRef: string) => N | undefined): boolean {
+  let scope: N | undefined = root;
+  for (const segment of key.split(OVERRIDE_PATH_SEPARATOR)) {
+    if (!scope) return false;
+    if (scope.id === segment) return true;
+    const target: N | undefined = findInTree(scope, segment);
+    scope = target?.type === "instance" ? definitionOf((target as unknown as { componentRef: string }).componentRef) : undefined;
+  }
+  return false;
+}

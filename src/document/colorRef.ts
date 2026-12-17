@@ -107,12 +107,27 @@ function mapMarks(marks: TextMark[] | undefined, map: (color: Color) => Color): 
   return changed ? result : marks;
 }
 
+// 上書きは要素と同じ形の差分なので、色を持つ位置（`color` の属性と、単色の `fill`）を同じ形でたどる。
+function mapOverrideValue(value: unknown, key: string | undefined, map: (color: Color) => Color): unknown {
+  if (value === null || value === undefined) return value;
+  const isColor = typeof value === "string" || (typeof value === "object" && (value as { type?: unknown }).type === "palette");
+  if ((key === "color" || key === "fill") && isColor) return map(value as Color);
+  if (Array.isArray(value)) {
+    const items = value.map((item) => mapOverrideValue(item, undefined, map));
+    return items.every((item, index) => item === value[index]) ? value : items;
+  }
+  if (typeof value !== "object") return value;
+  let changed = false;
+  const result: Record<string, unknown> = {};
+  for (const [name, item] of Object.entries(value)) {
+    result[name] = mapOverrideValue(item, name, map);
+    if (result[name] !== item) changed = true;
+  }
+  return changed ? result : value;
+}
+
 function mapOverride(override: InstanceOverride, map: (color: Color) => Color): InstanceOverride {
-  const fill = override.fill === undefined ? undefined : mapFill(override.fill, map);
-  const stroke = override.stroke === undefined ? undefined : mapStroke(override.stroke, map);
-  const color = override.color === undefined ? undefined : map(override.color);
-  if (fill === override.fill && stroke === override.stroke && color === override.color) return override;
-  return { ...override, ...(fill === undefined ? {} : { fill }), ...(stroke === undefined ? {} : { stroke }), ...(color === undefined ? {} : { color }) };
+  return mapOverrideValue(override, undefined, map) as InstanceOverride;
 }
 
 function mapChildren(nodes: DocumentNode[], map: (color: Color) => Color): DocumentNode[] {

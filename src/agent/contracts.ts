@@ -36,17 +36,10 @@ const iconLibrary = z.enum(["lucide"]);
 const iconStrokeWidth = z.number().finite().positive();
 
 // インスタンスの上書きと、コンポーネントの組み合わせの差分で共用する属性。
-const overrideAttributes = { content: z.string().optional(),
-    fill: z.union([z.string(), gradient, radialGradient]).nullable().optional(), stroke: shapeStroke.nullable().optional(), color: z.string().optional(),
-    source: z.string().optional(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional(), visible: z.boolean().optional(),
-    opacity: z.number().finite().min(0).max(1).optional(), cornerRadii: cornerRadii.optional(),
-    layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: padding.optional(), gap: z.number().finite().nonnegative().optional(),
-    alignItems: z.enum(["start", "center", "end"]).optional(), justifyContent: z.enum(["start", "center", "end", "space-between"]).optional(),
-    fontSize: z.number().finite().positive().optional(), fontWeight: z.number().optional(), fontFamily: z.string().min(1).optional(),
-    lineHeight: z.number().finite().positive().optional(), letterSpacing: z.number().finite().optional(), textAlign: z.enum(["left", "center", "right"]).optional(),
-    icon: z.string().min(1).optional() };
-const overrideKeys = z.array(z.enum(["content", "fill", "stroke", "color", "source", "width", "height", "visible", "opacity", "cornerRadii",
-    "layoutMode", "padding", "gap", "alignItems", "justifyContent", "fontSize", "fontWeight", "fontFamily", "lineHeight", "letterSpacing", "textAlign", "icon"])).min(1).optional();
+// 上書きと組み合わせの差分は、指した要素と同じ形の部分的な差分。形と値はアプリ側で、重ねた結果を要素の検証に通して確かめる。
+const overrideDiff = z.record(z.string(), z.unknown()).refine((value) => Object.keys(value).length > 0, "変更する属性を指定してください");
+// 一部だけを戻す属性のパス（`.` 区切り。例：style.stroke.color）。
+const overridePaths = z.array(z.string().min(1)).min(1).optional();
 const variantValues = z.record(z.string(), z.string());
 
 export const agentInputs = {
@@ -143,9 +136,8 @@ export const agentInputs = {
   remove_component: idInput,
   duplicate_component: idInput,
   add_instance: z.strictObject({ componentRef: id, variant: variantValues.optional(), name: z.string().optional(), parentId: id.optional(), x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
-  set_instance_override: z.strictObject({ id, childId: id, ...overrideAttributes })
-    .refine((value) => Object.keys(value).some((key) => key !== "id" && key !== "childId"), "変更する属性を指定してください"),
-  reset_instance_override: z.strictObject({ id, childId: id, keys: overrideKeys }),
+  set_instance_override: z.strictObject({ id, childId: id, override: overrideDiff }),
+  reset_instance_override: z.strictObject({ id, childId: id, paths: overridePaths }),
   detach_instance: idInput,
   set_component_slot: z.strictObject({ componentId: id, nodeId: id, slot: z.boolean() }),
   add_component_property: z.strictObject({ componentId: id, name: z.string().min(1), values: z.array(z.string().min(1)).min(1) }),
@@ -154,9 +146,8 @@ export const agentInputs = {
   remove_component_property: z.strictObject({ componentId: id, name: z.string().min(1) }),
   add_component_variant: z.strictObject({ componentId: id, values: variantValues }),
   remove_component_variant: z.strictObject({ componentId: id, values: variantValues }),
-  set_component_variant_override: z.strictObject({ componentId: id, values: variantValues, childId: id, ...overrideAttributes })
-    .refine((value) => Object.keys(value).some((key) => !["componentId", "values", "childId"].includes(key)), "変更する属性を指定してください"),
-  reset_component_variant_override: z.strictObject({ componentId: id, values: variantValues, childId: id, keys: overrideKeys }),
+  set_component_variant_override: z.strictObject({ componentId: id, values: variantValues, childId: id, override: overrideDiff }),
+  reset_component_variant_override: z.strictObject({ componentId: id, values: variantValues, childId: id, paths: overridePaths }),
   set_instance_variant: z.strictObject({ id, values: variantValues }),
   fill_slot: z.strictObject({ id, slotId: id, nodeIds: z.array(id) }),
   reset_slot: z.strictObject({ id, slotId: id }),

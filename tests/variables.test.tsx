@@ -12,7 +12,7 @@ import { addVariable, bindVariable, duplicateVariable, removeTheme, removeVariab
 import { AssetsPanel, type AssetsPanelProps } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { component, document, failure, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import type { Document, TextNode, Variable } from "../src/document/types.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const radius: Variable = { id: "vr_radius", name: "Radius / Card", type: "number", value: 12, themes: { Dark: 4 } };
 const title: Variable = { id: "vr_title", name: "Text / Title", type: "number", value: 22 };
@@ -102,7 +102,7 @@ test("参照している属性を直接変えたり、インスタンスで上�
 
   const withComponent: Document = { ...document(instance({ id: "use", componentRef: "cp" })), variables: [title, heading],
     components: [component({ id: "cp", node: frame({ id: "root", children: [text({ id: "label", variableRefs: { fontSize: "vr_title" } })] }) })] };
-  const overridden = success(setInstanceOverride(withComponent, "use", "label", { fontSize: 40 }));
+  const overridden = success(setInstanceOverride(withComponent, "use", "label", { style: { fontSize: 40 } }, overrideValueIssues));
   const [use] = resolveDocumentLayout(resolveDocumentInstances(overridden)).children;
   const label = use.type === "frame" ? use.children[0] as TextNode : undefined;
   assert.equal(label?.style.fontSize, 40);

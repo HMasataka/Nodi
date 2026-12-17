@@ -11,7 +11,7 @@ import { StrokeEditor } from "../src/pages/editor/components/molecules/StrokeEdi
 import { bindVariable, setFrameStyle, setInstanceOverride, setNodeStyle } from "../src/document/commands/index.ts";
 import { component, corners, document, ellipse, failure, frame, instance, path, rectangle, success } from "./support/factories.ts";
 import type { DocumentNode, Stroke } from "../src/document/types.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const dashed: Stroke = { color: "#112233", width: 2, dash: [4, 2] };
 const noop = () => {};
@@ -62,12 +62,12 @@ test("矩形・楕円・パス・フレームの線をコマンドで破線に�
 test("インスタンスの上書きで線を破線にし、不正な破線はエラーにする", () => {
   const card = component({ id: "cp_card", node: frame({ id: "card", children: [rectangle({ id: "zone", style: { stroke: { color: "#000000", width: 1 } } })] }) });
   const doc = { ...document(instance({ id: "use", componentRef: "cp_card" })), components: [card] };
-  const updated = success(setInstanceOverride(doc, "use", "zone", { stroke: dashed }));
+  const updated = success(setInstanceOverride(doc, "use", "zone", { style: { stroke: dashed } }, overrideValueIssues));
   const resolved = resolveDocumentInstances(updated).children[0];
   const zone = resolved.type === "frame" ? resolved.children[0] : null;
   assert.deepEqual(zone?.type === "rectangle" ? zone.style.stroke : null, dashed);
   assert.deepEqual(success(parseDocument(success(serializeDocument(updated)))), updated);
-  assert.match(failure(setInstanceOverride(doc, "use", "zone", { stroke: { ...dashed, dash: [0, 0] } })).message, /0/);
+  assert.match(failure(setInstanceOverride(doc, "use", "zone", { style: { stroke: { ...dashed, dash: [0, 0] } } }, overrideValueIssues)).message, /0/);
 });
 
 test("編集画面は stroke-dasharray、PNG は setLineDash で同じ並びを使い、実線では並びを付けない", async () => {

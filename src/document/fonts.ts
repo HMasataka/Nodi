@@ -1,4 +1,5 @@
 import { childNodes } from "@/document/childGroups.ts";
+import { overrideValueAt } from "@/document/overrides.ts";
 import { type BuiltinFontFamily, type Document, type DocumentNode, type EmbeddedFont, TEXT_FONT_FAMILIES } from "@/document/types.ts";
 
 /** 組み込みの書体の名前か。 */
@@ -35,7 +36,12 @@ export function embeddedFontCssName(family: string): string {
 function visitTexts(nodes: readonly DocumentNode[], visit: (family: string) => void) {
   for (const node of nodes) {
     if (node.type === "text") visit(node.style.fontFamily);
-    if (node.type === "instance") for (const override of Object.values(node.overrides)) if (override.fontFamily !== undefined) visit(override.fontFamily);
+    if (node.type === "instance") {
+      for (const override of Object.values(node.overrides)) {
+        const family = overrideValueAt(override, "style.fontFamily");
+        if (typeof family === "string") visit(family);
+      }
+    }
     visitTexts(childNodes(node), visit);
   }
 }
@@ -47,7 +53,12 @@ export function fontFamilyUsage(document: Document, family: string): number {
   visitTexts(document.children, visit);
   visitTexts(document.components.map((component) => component.node), visit);
   for (const component of document.components) {
-    for (const variant of component.variants ?? []) for (const override of Object.values(variant.overrides)) if (override.fontFamily !== undefined) visit(override.fontFamily);
+    for (const variant of component.variants ?? []) {
+      for (const override of Object.values(variant.overrides)) {
+        const used = overrideValueAt(override, "style.fontFamily");
+        if (typeof used === "string") visit(used);
+      }
+    }
   }
   return count;
 }

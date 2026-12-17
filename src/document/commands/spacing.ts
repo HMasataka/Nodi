@@ -1,9 +1,10 @@
 import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
+import { mapDocumentOverrides } from "@/document/overrides.ts";
 import { uniformPadding } from "@/document/padding.ts";
 import { validateName } from "@/document/commands/validation.ts";
-import type { Document, DocumentNode, SpacingToken } from "@/document/types.ts";
+import type { Document, DocumentNode, InstanceOverride, SpacingToken } from "@/document/types.ts";
 
 function validValue(value: number) { return typeof value === "number" && Number.isFinite(value) && value >= 0; }
 
@@ -44,6 +45,13 @@ export function removeSpacingToken(document: Document, id: string): Result.Resul
       ...(paddingRef && paddingRef !== id ? { paddingRef } : {}), ...(gapRef && gapRef !== id ? { gapRef } : {}),
       children: node.children.map(detach) };
   }
-  return Result.succeed({ ...document, spacing: document.spacing.filter((item) => item.id !== id),
-    children: document.children.map(detach), components: document.components.map((component) => ({ ...component, node: detach(component.node) })) });
+  // インスタンスの上書きでの参照も、外す前の値の直接指定に置き換える。
+  const detachOverride = (override: InstanceOverride): InstanceOverride => {
+    if (override.paddingRef !== id && override.gapRef !== id) return override;
+    const { paddingRef, gapRef, ...rest } = override;
+    return { ...rest, ...(paddingRef === id ? { padding: uniformPadding(value) } : paddingRef === undefined ? {} : { paddingRef }),
+      ...(gapRef === id ? { gap: value } : gapRef === undefined ? {} : { gapRef }) };
+  };
+  return Result.succeed(mapDocumentOverrides({ ...document, spacing: document.spacing.filter((item) => item.id !== id),
+    children: document.children.map(detach), components: document.components.map((component) => ({ ...component, node: detach(component.node) })) }, detachOverride));
 }

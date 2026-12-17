@@ -2,17 +2,18 @@ import { Result } from "@praha/byethrow";
 import { z } from "zod";
 
 import { canonicalStroke } from "@/document/stroke.ts";
+import { findVariant } from "@/document/instances.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { applyOverride, excludedOverrideKeys, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, childNodes } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
-import { findVariant, unsupportedOverrideKeys } from "@/document/instances.ts";
 import { fontFamilyNameIssue, isBuiltinFontFamily } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
-import { OVERRIDE_PATH_SEPARATOR, overrideTarget } from "@/document/overridePath.ts";
+import { OVERRIDE_PATH_SEPARATOR, overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
 import { TARGET_VARIABLE_TYPE, variableTargetsOf } from "@/document/variables.ts";
 
 const id = z.string().refine((value) => value.trim().length > 0, "ID は空にできません");
@@ -141,32 +142,9 @@ const iconStrokeWidth = z.number().finite().positive();
 const iconStyle = z.strictObject({ color: color.optional(), strokeWidth: iconStrokeWidth.optional() });
 const normalizedIconStyle = z.strictObject({ color, strokeWidth: iconStrokeWidth });
 
-const instanceOverride = z.strictObject({
-  content: z.string().optional(),
-  fill: fill.optional(),
-  // 端と角はパスの線だけが持つ。ほかの種類への指定は unsupportedOverrideKeys で拒否する。
-  stroke: pathStroke.optional(),
-  color: color.optional(),
-  source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN).optional(),
-  width: dimension.optional(),
-  height: dimension.optional(),
-  visible: z.boolean().optional(),
-  opacity: opacity.optional(),
-  cornerRadii: cornerRadii.optional(),
-  layoutMode: layoutMode.optional(),
-  padding: layoutPadding.optional(),
-  gap: layoutGap.optional(),
-  alignItems: layoutAlignment.optional(),
-  justifyContent: layoutJustify.optional(),
-  fontSize: z.number().finite().positive().optional(),
-  fontWeight: fontWeight.optional(),
-  fontFamily: fontFamily.optional(),
-  lineHeight: lineHeight.optional(),
-  letterSpacing: coordinate.optional(),
-  textAlign: z.enum(["left", "center", "right"]).optional(),
-  icon: iconName.optional(),
-});
-const wireInstanceOverride = instanceOverride.extend({ padding: wireLayoutPadding.optional() });
+// 上書きは要素と同じ形の部分的な差分。形の検証は、定義の要素へ重ねた結果を要素の検証に通して行う（overrideValueIssues）。
+const instanceOverride = z.record(z.string(), z.unknown());
+const wireInstanceOverride = instanceOverride;
 // 組み合わせの差分のキーと属性は、インスタンスの上書きと同じ規則で checkOverrideKeys が確かめる。
 const componentProperty = z.strictObject({ name, values: z.array(name).min(1) });
 const variantValues = z.record(z.string(), z.string());
@@ -193,7 +171,7 @@ export type WireNode = WireCommonFields & (
   | { type: "image"; style: z.infer<typeof imageStyle>; source: string }
   | { type: "icon"; library: z.infer<typeof iconLibrary>; icon: string; style?: z.infer<typeof iconStyle> }
   | { type: "text"; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
-  | { type: "instance"; componentRef: string; overrides?: Record<string, z.infer<typeof wireInstanceOverride>>; slots?: Record<string, WireNode[]>; variant?: Record<string, string> }
+  | { type: "instance"; componentRef: string; overrides?: Record<string, Record<string, unknown>>; slots?: Record<string, WireNode[]>; variant?: Record<string, string> }
   | { type: "note"; content: string; exportable?: true }
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
 );
@@ -266,20 +244,21 @@ function checkSlots(
 }
 
 type Issues = { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void };
-type VariantLike = { values: Record<string, string>; overrides?: Record<string, object & { icon?: string }> };
+type VariantLike = { values: Record<string, string>; overrides?: Record<string, Record<string, unknown>> };
 type ComponentLike = { id: string; node: WireNode | DocumentNode; properties?: { name: string; values: string[] }[]; variants?: VariantLike[] };
 
 // オーバーライド（インスタンスの上書きと組み合わせの差分）のキーは、定義のツリー（入れ子のインスタンスはその定義）の中の要素を指さなければならない。
 function checkOverrideKeys(document: { children: (WireNode | DocumentNode)[]; components?: ComponentLike[] }, context: Issues) {
   const components = new Map((document.components ?? []).map((component) => [component.id, component.node]));
   const definitionOf = (ref: string) => components.get(ref);
-  function checkEntries(definition: WireNode | DocumentNode, overrides: Record<string, object & { icon?: string }>, path: (string | number)[]) {
+  // インスタンスの上書きは定義のルートを指せない（ルートはインスタンス自身の属性で決める）。組み合わせの差分はルートも指せる。
+  function checkEntries(definition: WireNode | DocumentNode, overrides: Record<string, Record<string, unknown>>, path: (string | number)[], allowRoot: boolean) {
     for (const [key, override] of Object.entries(overrides)) {
       const target = overrideTarget(definition, key, definitionOf);
       if (!target) { context.addIssue({ code: "custom", path: [...path, key], message: `オーバーライド対象が見つかりません: ${key}` }); continue; }
-      const unsupported = unsupportedOverrideKeys(target.type, override);
-      if (unsupported.length > 0) context.addIssue({ code: "custom", path: [...path, key], message: `${target.type} には上書きできない属性です: ${unsupported.join(", ")}` });
-      else if (target.type === "icon" && override.icon !== undefined && !hasIcon(target.library, override.icon)) context.addIssue({ code: "custom", path: [...path, key, "icon"], message: `アイコンが見つかりません: ${target.library}/${override.icon}` });
+      if (!allowRoot && pointsToDefinitionRoot(definition, key, definitionOf)) { context.addIssue({ code: "custom", path: [...path, key], message: `定義のルートは上書きできません（インスタンス自身の属性で指定します）: ${key}` }); continue; }
+      const excluded = excludedOverrideKeys(target.type, override);
+      if (excluded.length > 0) context.addIssue({ code: "custom", path: [...path, key], message: `${target.type} には上書きできない属性です: ${excluded.join(", ")}` });
     }
   }
   function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
@@ -287,13 +266,13 @@ function checkOverrideKeys(document: { children: (WireNode | DocumentNode)[]; co
       for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
       if (node.type !== "instance") return;
       const definition = components.get(node.componentRef);
-      if (definition) checkEntries(definition, node.overrides ?? {}, [...path, index, "overrides"]);
+      if (definition) checkEntries(definition, node.overrides ?? {}, [...path, index, "overrides"], false);
     });
   }
   visit(document.children, ["children"]);
   (document.components ?? []).forEach((component, index) => {
     visit([component.node], ["components", index, "node"]);
-    (component.variants ?? []).forEach((variant, position) => checkEntries(component.node, variant.overrides ?? {}, ["components", index, "variants", position, "overrides"]));
+    (component.variants ?? []).forEach((variant, position) => checkEntries(component.node, variant.overrides ?? {}, ["components", index, "variants", position, "overrides"], true));
   });
 }
 
@@ -417,7 +396,7 @@ function checkIcons(
 
 // 埋め込んだフォントの ID とファミリ名・太さの範囲を確かめ、テキストの書体は組み込みか埋め込んだファミリ名に限る。
 function checkFonts(
-  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode; variants?: { overrides?: Record<string, { fontFamily?: string }> }[] }[]; fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[] },
+  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[]; fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[] },
   context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
 ) {
   const ids = new Set<string>();
@@ -436,25 +415,17 @@ function checkFonts(
     families.add(font.family);
   });
   const known = (family: string) => isBuiltinFontFamily(family) || families.has(family);
-  const visitOverrides = (overrides: Record<string, { fontFamily?: string }>, path: (string | number)[]) => {
-    for (const [key, override] of Object.entries(overrides)) {
-      if (override.fontFamily !== undefined && !known(override.fontFamily)) context.addIssue({ code: "custom", path: [...path, key, "fontFamily"], message: `書体が見つかりません: ${override.fontFamily}` });
-    }
-  };
   function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
     nodes.forEach((node, index) => {
       if (node.type === "text" && node.style.fontFamily !== undefined && !known(node.style.fontFamily)) {
         context.addIssue({ code: "custom", path: [...path, index, "style", "fontFamily"], message: `書体が見つかりません: ${node.style.fontFamily}` });
       }
-      if (node.type === "instance") visitOverrides(node.overrides ?? {}, [...path, index, "overrides"]);
       for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
     });
   }
   visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => {
-    visit([component.node], ["components", index, "node"]);
-    (component.variants ?? []).forEach((variant, position) => visitOverrides(variant.overrides ?? {}, ["components", index, "variants", position, "overrides"]));
-  });
+  // 上書きと組み合わせの差分の書体は、重ねた結果の検証（overrideValueIssues）で確かめる。
+  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
 }
 
 // テーマ名は重複させない。パレット色のテーマごとの値は最初以外のテーマだけに持たせ、フレームのテーマは宣言済みの名前に限る。
@@ -640,7 +611,7 @@ function checkPaletteReferences(
     }
     if (node.type === "instance" && node.overrides && typeof node.overrides === "object") {
       for (const [key, override] of Object.entries(node.overrides as Record<string, unknown>)) {
-        visitStyle(override, [...path, "overrides", key]);
+        visitNode(override, [...path, "overrides", key]);
       }
     }
     if (node.type === "frame" && Array.isArray(node.children)) {
@@ -656,7 +627,7 @@ function checkPaletteReferences(
   (document.components ?? []).forEach((component, index) => {
     visitNode(component.node, ["components", index, "node"]);
     (component.variants ?? []).forEach((variant, position) => {
-      for (const [key, override] of Object.entries(variant.overrides ?? {})) visitStyle(override, ["components", index, "variants", position, "overrides", key]);
+      for (const [key, override] of Object.entries(variant.overrides ?? {})) visitNode(override, ["components", index, "variants", position, "overrides", key]);
     });
   });
 }
@@ -664,7 +635,7 @@ function checkPaletteReferences(
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
-const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", [
+const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("path"), ...internalGeometry, commands: vectorCommands, fillRule, style: normalizedPathStyle }),
@@ -674,11 +645,18 @@ const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminated
   z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional(), variant: variantValues.optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("note"), ...internalGeometry, content: z.string(), exportable: z.boolean() }),
-]));
+] as const;
+const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", internalNodeVariants()));
+
+/** 要素の種類ごとの、内部モデルの属性の名前。上書きできる属性を決め忘れていないかの検査に使う。 */
+export function internalNodeAttributes(): Record<DocumentNode["type"], string[]> {
+  return Object.fromEntries(internalNodeVariants().map((variant) => [variant.shape.type.value, Object.keys(variant.shape)])) as Record<DocumentNode["type"], string[]>;
+}
 
 const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema, properties: z.array(componentProperty).min(1).optional(), variants: z.array(componentVariant).min(1).optional() });
 
-export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+const internalDocumentBase = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional() });
+export const internalDocumentSchema = internalDocumentBase.superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences).superRefine(checkOverrideValues);
 
 function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   return {
@@ -814,14 +792,18 @@ function compactPathStyle(style: z.infer<typeof normalizedPathStyle>): z.infer<t
   return { fill: style.fill, ...(style.stroke === null ? {} : { stroke: canonicalStroke(style.stroke) }) };
 }
 
+const isPadding = (value: unknown): value is Padding =>
+  typeof value === "object" && value !== null && ["top", "right", "bottom", "left"].every((side) => typeof (value as Record<string, unknown>)[side] === "number");
+
+// 上書きでは既定値も明示するので省かない。余白の書き方だけ、要素と同じく4辺が同じなら数値にする。
 function normalizeOverrides(overrides: Record<string, z.infer<typeof wireInstanceOverride>> | undefined): Record<string, InstanceOverride> {
-  return canonicalOverrides(Object.fromEntries(Object.entries(overrides ?? {}).map(([key, { padding, ...override }]) =>
-    [key, padding === undefined ? override : { ...override, padding: normalizePadding(padding) }])));
+  return Object.fromEntries(Object.entries(overrides ?? {}).map(([key, override]) =>
+    [key, typeof override.padding === "number" ? { ...override, padding: uniformPadding(override.padding) } : override]));
 }
 
 function compactOverrides(overrides: Record<string, InstanceOverride>): Record<string, z.infer<typeof wireInstanceOverride>> {
-  return canonicalOverrides(Object.fromEntries(Object.entries(overrides).map(([key, override]) =>
-    [key, override.padding === undefined ? override : { ...override, padding: compactPadding(override.padding) }])));
+  return Object.fromEntries(Object.entries(overrides).map(([key, override]) =>
+    [key, isPadding(override.padding) ? { ...override, padding: compactPadding(override.padding) } : override]));
 }
 
 function normalizeComponent(component: WireComponentDefinition): ComponentDefinition {
@@ -841,11 +823,6 @@ function compactComponent(component: ComponentDefinition): WireComponentDefiniti
   };
 }
 
-// 上書きの線も、既定の端と角を省いた形にそろえる。
-function canonicalOverrides<T extends Record<string, { stroke?: z.infer<typeof pathStroke> }>>(overrides: T): T {
-  return Object.fromEntries(Object.entries(overrides).map(([key, override]) =>
-    [key, override.stroke ? { ...override, stroke: canonicalStroke(override.stroke) } : override])) as T;
-}
 
 function compactShapeStyle(style: z.infer<typeof normalizedShapeStyle>): z.infer<typeof shapeStyle> {
   return { fill: style.fill, ...(style.stroke === null ? {} : { stroke: style.stroke }) };
@@ -930,6 +907,77 @@ function compactNode(node: DocumentNode): WireNode {
   }
 }
 
+type IssuePath = (string | number)[];
+
+/**
+ * 上書きを定義の要素へ重ねた結果が、要素として正しいかを確かめる。範囲・組み合わせの規則と、
+ * 文書の中の参照（テーマ・変数・共通余白・パレット色・書体・アイコン）は要素と同じ検証に通す。`path` は重ねた要素の中の位置。
+ */
+export function overrideValueIssues(document: Document, target: DocumentNode, override: InstanceOverride): OverrideIssue[] {
+  if (typeof override !== "object" || override === null || Array.isArray(override)) return [{ path: [], message: "上書きはオブジェクトで指定してください" }];
+  const excluded = excludedOverrideKeys(target.type, override);
+  if (excluded.length > 0) return [{ path: [], message: `${target.type} には上書きできない属性です: ${excluded.join(", ")}` }];
+  const applied = applyOverride(target, override);
+  // 子の並びと入れ子の上書きは上書きの対象外なので、重ねた要素だけを確かめる。
+  const node = (applied.type === "frame" ? { ...applied, children: [] }
+    : applied.type === "instance" ? (({ slots: _slots, ...rest }) => ({ ...rest, overrides: {} }))(applied) : applied) as DocumentNode;
+  const parsed = internalNodeSchema.safeParse(node);
+  if (!parsed.success) return parsed.error.issues.map((issue) => ({ path: issue.path.filter((key): key is string | number => typeof key !== "symbol"), message: issue.message }));
+  const issues: OverrideIssue[] = [];
+  const context = { addIssue(issue: { path: IssuePath; message: string }) {
+    // 文書全体の項目（パレット・変数の一覧など）の問題は文書そのものの検証で扱うので、要素の中の問題だけを集める。
+    const at = issue.path[0] === "palette" ? issue.path.slice(1) : issue.path;
+    if (at[0] === "children" && at[1] === 0) issues.push({ path: at.slice(2), message: issue.message });
+  } };
+  const probe = { children: [node], palette: document.palette, spacing: document.spacing, components: [], themes: document.themes, fonts: document.fonts, variables: document.variables };
+  for (const check of [checkThemes, checkVariables, checkFonts, checkIcons, checkPaletteReferences, checkSpacingReferences]) check(probe, context as Issues);
+  if (node.type === "text" && node.marks) {
+    const issue = textMarkIssue(node.content, node.marks);
+    if (issue) issues.push({ path: ["marks"], message: issue });
+  }
+  // 入れ子のインスタンスの組み合わせは、その定義にある組み合わせに限る。
+  if (node.type === "instance" && node.variant !== undefined) {
+    const definition = document.components.find((component) => component.id === node.componentRef);
+    if (!definition?.variants) issues.push({ path: ["variant"], message: `組み合わせを持たないコンポーネントです: ${node.componentRef}` });
+    else if (!findVariant(definition.variants, node.variant)) issues.push({ path: ["variant"], message: `組み合わせが見つかりません: ${variantLabel(node.variant)}` });
+  }
+  return issues;
+}
+
+/**
+ * 文書のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分について、重ねた結果を確かめる。
+ * `path` は文書の中の上書きの位置から始まる。
+ */
+export function documentOverrideIssues(document: Document): OverrideIssue[] {
+  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
+  const issues: OverrideIssue[] = [];
+  function checkEntries(definition: DocumentNode, overrides: Record<string, InstanceOverride>, path: IssuePath, allowRoot: boolean) {
+    for (const [key, override] of Object.entries(overrides)) {
+      const target = overrideTarget(definition, key, definitionOf);
+      if (!target || (!allowRoot && pointsToDefinitionRoot(definition, key, definitionOf))) continue;
+      for (const issue of overrideValueIssues(document, target, override)) issues.push({ path: [...path, key, ...issue.path], message: issue.message });
+    }
+  }
+  function visit(nodes: DocumentNode[], path: IssuePath) {
+    nodes.forEach((node, index) => {
+      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
+      if (node.type !== "instance") return;
+      const definition = definitionOf(node.componentRef);
+      if (definition) checkEntries(definition, node.overrides, [...path, index, "overrides"], false);
+    });
+  }
+  visit(document.children, ["children"]);
+  document.components.forEach((component, index) => {
+    visit([component.node], ["components", index, "node"]);
+    (component.variants ?? []).forEach((variant, position) => checkEntries(component.node, variant.overrides, ["components", index, "variants", position, "overrides"], true));
+  });
+  return issues;
+}
+
+function checkOverrideValues(document: z.infer<typeof internalDocumentBase>, context: Issues) {
+  for (const issue of documentOverrideIssues(document as Document)) context.addIssue({ code: "custom", path: issue.path, message: issue.message });
+}
+
 const parseJson = Result.fn({
   try: (json: string): unknown => JSON.parse(json),
   catch: (error) => new Error(`JSON を読み取れません: ${error instanceof Error ? error.message : String(error)}`),
@@ -939,7 +987,8 @@ export function parseDocument(json: string) {
   const parsed = parseJson(json);
   if (Result.isFailure(parsed)) return parsed;
   const validated = Result.parse(documentSchema, parsed.value);
-  return Result.isFailure(validated) ? validated : Result.succeed({
+  if (Result.isFailure(validated)) return validated;
+  const document: Document = {
     version: 1 as const,
     children: validated.value.children.map(normalizeNode),
     palette: validated.value.palette ?? [],
@@ -950,7 +999,11 @@ export function parseDocument(json: string) {
       id: font.id, family: font.family, style: font.style ?? "normal",
       weight: typeof font.weight === "number" ? [font.weight, font.weight] : [font.weight[0], font.weight[1]], source: font.source })) } : {}),
     ...(validated.value.variables?.length ? { variables: validated.value.variables } : {}),
-  });
+  };
+  const overrideIssues = documentOverrideIssues(document);
+  // ほかの検証の失敗と同じく、問題の位置と内容を持つ ZodError で返す。
+  if (overrideIssues.length > 0) return Result.fail(new z.ZodError(overrideIssues.map((issue) => ({ code: "custom" as const, path: issue.path, message: issue.message, input: undefined }))));
+  return Result.succeed(document);
 }
 
 export function serializeDocument(document: Document) {
