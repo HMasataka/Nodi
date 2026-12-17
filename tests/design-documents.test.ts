@@ -343,18 +343,36 @@ test("数値とフォントの変数は余白と別の節に並べ、参照し�
   assert.equal(menus.length, 2);
 });
 
-test("インスタンスの上書きは要素ごとの画面で編集し、上書きした属性だけを濃くして属性ごとに戻せる", async () => {
+test("インスタンスの上書きはふだんのプロパティを上書きの状態で開いて編集し、上書きした属性だけを濃くして属性ごとに戻せる", async () => {
   const raw = await load();
-  const editorNode = raw.components.find(({ id }) => id === "inspector_override_title")?.node;
-  if (editorNode?.type !== "frame") assert.fail("inspector_override_title がありません");
-  const nodes: DocumentNode[] = [];
-  const visit = (node: DocumentNode) => { nodes.push(node); if (node.type === "frame") node.children.forEach(visit); };
-  visit(editorNode);
-  const overriddenRows = nodes.filter(({ name }) => name === "Overridden");
-  assert.equal(overriddenRows.length, 2, "文言と文字色だけを上書きしている");
+  const nodesOf = (root: DocumentNode) => { const out: DocumentNode[] = []; const visit = (node: DocumentNode) => { out.push(node); if (node.type === "frame") node.children.forEach(visit); }; visit(root); return out; };
+  const definition = (id: string) => {
+    const node = raw.components.find((item) => item.id === id)?.node;
+    if (node?.type !== "frame") assert.fail(`${id} がありません`);
+    return node;
+  };
+  const sections = (node: DocumentNode & { type: "frame" }) => node.children.filter(({ name }) => name !== "Divider").map(({ name }) => name);
+  // 見出しより下は、ふだんのプロパティと同じ節の並びにする。
+  const titleEditor = definition("inspector_override_title");
+  assert.deepEqual(sections(titleEditor), ["Override heading", ...sections(definition("inspector_text")).slice(1)]);
+  assert.deepEqual(sections(definition("inspector_override_icon")), ["Override heading", ...sections(definition("inspector_icon")).slice(1)]);
+  // 上書きできないマスクの節は出さない。
+  const rectangleEditor = definition("inspector_override_rectangle");
+  assert.deepEqual(sections(rectangleEditor), ["Override heading", ...sections(definition("inspector_rectangle")).slice(1).filter((name) => name !== "マスク")]);
+
+  const heading = titleEditor.children[0];
+  assert.ok(heading.type === "frame" && nodesOf(heading).some(({ name }) => name === "Control / Icon button / reset"), "見出しにすべて戻すがありません");
+  const titleNodes = nodesOf(titleEditor);
+  const overriddenRows = titleNodes.filter(({ name }) => name === "Overridden");
+  assert.equal(overriddenRows.length, 3, "文言・サイズの変数の参照・文字色だけを上書きしている");
   for (const row of overriddenRows) assert.ok(row.type === "frame" && row.children.at(-1)?.name === "Control / Icon button / reset", "上書きした属性の右に戻すがない");
-  const muted = nodes.filter((node) => node.type === "instance" && Object.values(node.overrides).some((override) => override.color !== undefined));
-  assert.ok(muted.length >= 5, "上書きしていない属性を薄く出していない");
+  assert.ok(overriddenRows.some((row) => row.type === "frame" && row.children[0]?.type === "instance" && row.children[0].componentRef.startsWith("boundField_")), "変数の参照の上書きがありません");
+  const muted = titleNodes.filter((node) => node.type === "instance" && Object.values(node.overrides).some((override) => override.color !== undefined));
+  assert.ok(muted.length >= 10, "上書きしていない属性を薄く出していない");
+  // 影の並びは丸ごと上書きするので、節の見出しで戻す。
+  const effects = rectangleEditor.children.find(({ name }) => name === "効果");
+  assert.ok(effects?.type === "frame" && effects.children[0]?.type === "instance" && effects.children[0].componentRef === "sectionHeader_reset_248", "効果の節の見出しに戻すがありません");
+  assert.ok(!raw.components.some((item) => item.node.name === "Override editor"), "種類ごとの専用の上書きの画面が残っています");
 
   const document = resolveDocumentLayout(resolveDocumentInstances(raw));
   const screen = document.children.find((child) => child.id === "screen_override");
@@ -414,7 +432,7 @@ test("アイコンは作成ツールから選択肢を開いて置き、プロ�
   if (inspector?.type !== "frame") assert.fail("inspector_icon がありません");
   assert.deepEqual(inspector.children.filter(({ name }) => name !== "Divider").map(({ name }) => name).slice(0, 4), ["Selection", "位置とサイズ", "アイコン", "色"]);
   const override = raw.components.find(({ id }) => id === "inspector_override_icon")?.node;
-  assert.ok(override?.type === "frame" && override.children.some(({ name }) => name === "アイコン"));
+  assert.ok(override?.type === "frame" && override.children.some(({ name }) => name === "アイコン"), "上書きの状態にアイコンの節がありません");
 });
 
 test("フォントファイルはアセットでファミリごとにまとめ、書体は検索付きの選択肢から選ぶ", async () => {

@@ -180,7 +180,8 @@ function labeledSegmented(label, labels, active) {
 function sectionHeader(title, action = "add", width = 248) {
   const ref = define(`sectionHeader_${action}_${width}`, "Inspector / Section header", () => {
     const label = text("見出し", action === "none" ? width : width - 24, { size: 11, tone: 8, weight: 600 });
-    return row("Section header", width, action === "none" ? [label] : [label, icon(action === "add" ? "plus" : "minus", 5)], { height: 24, justify: "space-between" });
+    const kind = { add: "plus", remove: "minus", reset: "reset" }[action];
+    return row("Section header", width, action === "none" ? [label] : [label, icon(kind, 5)], { height: 24, justify: "space-between" });
   });
   return use(ref, { [slot(ref, 0)]: { content: title } });
 }
@@ -248,7 +249,7 @@ function overrideRow(name, attributes) {
   return use(ref, { [slot(ref, 0)]: { content: name }, [slot(ref, 1)]: { content: attributes } });
 }
 
-// 上書きの編集画面の入力欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く（属性ごとに戻す）。
+// 上書きの状態の入力欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く（属性ごとに戻す）。
 function definitionValue(node) {
   const ref = node.componentRef;
   node.overrides[slot(ref, 1)] = { ...node.overrides[slot(ref, 1)], color: gray(5) };
@@ -365,7 +366,7 @@ const inspectorKinds = {
     labeledSegmented("端", ["平ら", "丸", "四角"], 0), labeledSegmented("角", ["尖り", "丸", "面取り"], 0)])]),
   instance: () => inspector("インスタンス", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
     fixed("コンポーネント", [linkRow("Project card", "arrowRight")]),
-    fixed("上書き", [overrideRow("Cover", ""), overrideRow("Title", "文言・文字色"), overrideRow("Meta", "文言")]),
+    fixed("上書き", [overrideRow("Cover", "塗り・効果"), overrideRow("Title", "文言・サイズ・文字色"), overrideRow("Meta", "文言")]),
     fixed("要素の表示", [visibilityRow("Cover", "shown"), visibilityRow("Title", "shown"), visibilityRow("Meta", "hiddenByOverride"), visibilityRow("Badge", "hiddenInComponent")]),
   ], []),
 };
@@ -811,22 +812,46 @@ define("inspector_frame_theme", "Inspector / フレーム", () => inspector("フ
   fixed("テーマ", [selectField("テーマ", "Dark", { width: 248, labelWidth: 40 })]),
 ], [optional("塗り", [colorField("Surface", "100%")]), optional("線"), fixed("角丸", [cornerField("0")])]));
 define("inspectorPanel_theme", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame_theme")], { pad: 16, fill: 0, border: ["left"] }));
-// インスタンスの中の要素の上書きを編集する画面。見出しで戻り、見出しの右端でこの要素の上書きをすべて戻す。
-// 要素の種類ごとに、上書きできる属性だけを普段のプロパティと同じ並びで出す。
-define("inspector_override_title", "Inspector / 上書き / テキスト", () => column("Override editor", 248, [
-  row("Heading", 248, [row("Back", 200, [icon("chevronLeft", 6), text("Title", 176, { size: 11, tone: 8, weight: 600 })], { height: 24, gap: 4 }), icon("reset", 5)],
-    { height: 24, justify: "space-between" }),
-  divider(248),
-  fixed("文言", [overridden(field("文言", "Everyday forms", { width: 208, labelWidth: 28 }))]),
-  divider(248),
-  fixed("テキスト", [definitionSelect("書体", "System", { width: 248, labelWidth: 28 }),
-    pair(definitionField("サイズ", "22", { labelWidth: 40 }), definitionSelect("太さ", "600", { labelWidth: 28 })),
+// インスタンスの中の要素の上書きは、ふだんのプロパティを「上書きの状態」で開いて編集する。節と並びはふだんと同じで、
+// 見出しだけを上書きの見出しに替える。見出しの上の行でインスタンスへ戻り、見出しの右端でこの要素の上書きをすべて戻す。
+function overrideHeading(kind, component, name) {
+  return column("Override heading", 248, [
+    row("Back", 248, [icon("chevronLeft", 6), text(component, 224, { size: 11, tone: 6 })], { height: 20, gap: 4 }),
+    row("Selection", 248, [column("Name", 208, [caption(`${kind}の上書き`, 208), text(name, 208, { size: 14, tone: 8, weight: 600 })]), iconButton("reset")], { justify: "space-between" }),
+  ], { gap: 4 });
+}
+function overrideInspector(kind, component, name, sections) {
+  const blocks = [overrideHeading(kind, component, name), ...sections];
+  return column("Inspector", 248, blocks.flatMap((block, index) => index === 0 ? [block] : [divider(248), block]), { gap: 12 });
+}
+// 上書きしていない位置とサイズ。値はすべて定義の値で、薄く出す。
+function definitionGeometry([x, y, width, height], [widthMode, heightMode]) {
+  return fixed("位置とサイズ", [
+    pair(definitionField("X", x), definitionField("Y", y)), pair(definitionField("W", width), definitionField("H", height)),
+    pair(definitionSelect("幅", widthMode, { labelWidth: 28 }), definitionSelect("高さ", heightMode, { labelWidth: 28 })),
+    pair(definitionField("回転", "0°", { labelWidth: 28 }), definitionField("不透明度", "100%", { labelWidth: 48 })),
+    pair(flipToggle("左右に反転", "flipHorizontal", false), flipToggle("上下に反転", "flipVertical", false)),
+  ]);
+}
+// テキストの上書き。文言・文字サイズの変数の参照・文字色を上書きしている。上書きした欄は1行に出して右に戻すを置く。
+// テキストの文言はふだんキャンバスで編集するが、上書きの状態では戻せるよう「テキスト」の節の先頭に文言の欄を置く。
+define("inspector_override_title", "Inspector / 上書き / テキスト", () => overrideInspector("テキスト", "Project card", "Title", [
+  definitionGeometry(["24", "232", "252", "32"], ["伸縮", "内容"]),
+  fixed("テキスト", [overridden(field("文言", "Everyday forms", { width: 208, labelWidth: 28 })), definitionSelect("書体", "System", { width: 248, labelWidth: 28 }),
+    overridden(boundField("サイズ", "Heading / Small", { width: 208, labelWidth: 40 })), definitionSelect("太さ", "600", { width: 248, labelWidth: 28 }),
     pair(definitionField("行高", "1.3", { labelWidth: 28 }), definitionField("字間", "0", { labelWidth: 28 })), segmented(["左", "中央", "右"], 0, 248)]),
-  divider(248),
-  fixed("文字色", [overridden(colorField("Body", "100%", 208))]),
-  divider(248),
-  fixed("サイズと不透明度", [pair(definitionField("W", "252"), definitionField("H", "32")), definitionField("不透明度", "100%", { width: 248, labelWidth: 48 })]),
-], { gap: 12 }));
+  optional("文字色", [overridden(colorField("Body", "100%", 208))]),
+  multiple("効果"), multiple("アニメーション"),
+]));
+// 矩形の上書き。上書きできないマスクの節は出さない。影の並びは丸ごと上書きするので、節の見出しの右端に戻すを置く。
+const resettable = sectionWith("reset");
+define("inspector_override_rectangle", "Inspector / 上書き / 矩形", () => overrideInspector("矩形", "Project card", "Cover", [
+  definitionGeometry(["24", "24", "252", "176"], ["伸縮", "固定"]),
+  optional("塗り", [overridden(colorField("Border", "100%", 208))]), optional("線"),
+  fixed("角丸", [row("Corner radius", 248, [definitionField("角丸", "8", { width: 208, labelWidth: 28 }), iconButton("corners")], { gap: 8 })]),
+  resettable("効果", [caption("影"), colorField("Black", "16%"), pair(field("X", "0"), field("Y", "8")), field("ぼかし", "24", { width: 248, labelWidth: 40 })]),
+  multiple("アニメーション"),
+]));
 // 上書きを編集しているあいだは、レイヤーでインスタンス（2枚目のカード）を選んだままにする。
 const overrideLayerTree = [
   ["Desktop / Selected work", "frame", 0], ["Title", "text", 1], ["Project card", "frame", 1],
@@ -873,17 +898,13 @@ function definitionFrameRow(name, isSlot, depth = 1) {
 define("assetsComponentSlots", "Assets / Component with slots", () => column("Component slots", 224, [
   componentRow("Project card", true), definitionFrameRow("Body", true), definitionFrameRow("Footer", false),
 ]));
-// アイコンの上書きの画面。アイコンの欄と色を上書きでき、上書きした欄の右に戻すを置く。
-define("inspector_override_icon", "Inspector / 上書き / アイコン", () => column("Override editor", 248, [
-  row("Heading", 248, [row("Back", 200, [icon("chevronLeft", 6), text("矢印", 176, { size: 11, tone: 8, weight: 600 })], { height: 24, gap: 4 }), icon("reset", 5)],
-    { height: 24, justify: "space-between" }),
-  divider(248),
-  fixed("アイコン", [overridden(iconPickerRow("arrow-down-right", 208))]),
-  divider(248),
+// アイコンの上書き。アイコンと色を上書きし、線の太さは定義の値を薄く出す。
+define("inspector_override_icon", "Inspector / 上書き / アイコン", () => overrideInspector("アイコン", "Button", "矢印", [
+  definitionGeometry(["228", "12", "24", "24"], ["固定", "固定"]),
+  fixed("アイコン", [overridden(iconPickerRow("arrow-down-right", 208)), definitionField("線の太さ", "2", { width: 248, labelWidth: 48 })]),
   fixed("色", [overridden(colorField("Body", "100%", 208))]),
-  divider(248),
-  fixed("サイズと不透明度", [pair(definitionField("W", "24"), definitionField("H", "24")), definitionField("不透明度", "100%", { width: 248, labelWidth: 48 })]),
-], { gap: 12 }));
+  multiple("効果"), multiple("アニメーション"),
+]));
 // レイヤーでは、アイコン要素の行の印にそのアイコン自体を出す。
 define("layerIconRow", "Navigation / Layer row", () => row("Layer row", 224, [frame("Indent", 16, 1), lucide("arrow-up-right", 5), text("矢印", 224 - 16 - 16 - 16 - 8 - 8 - 8, { tone: 7 })],
   { height: 28, pad: 8, gap: 8, radius: 6 }));
@@ -1115,6 +1136,7 @@ const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: ins
   { title: "余白を辺ごとに入力したフレーム", node: column("Inspector panel", 280, [use("inspector_frame_padding")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコン", node: column("Inspector panel", 280, [use("inspector_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコンの上書き", node: column("Inspector panel", 280, [use("inspector_override_icon")], { pad: 16, fill: 0, radius: 12 }) },
+  { title: "矩形の上書き", node: column("Inspector panel", 280, [use("inspector_override_rectangle")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "レイヤーのアイコン要素", node: column("Layer rows", 240, [use("layerIconRow")], { pad: 8, fill: 0, radius: 12 }) },
   { title: "フォントファイルの ⋯ メニュー", node: use("fontFileMenu") }, { title: "外せないときの ⋯ メニュー", node: use("fontFileMenu_used") },
   { title: "テーマの選択肢", node: use("themeSelectMenu") },
