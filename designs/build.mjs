@@ -427,6 +427,13 @@ function textArea(content, lines, width = 248) {
     column("Text area", width, [paragraph("Text", width - 16, lines, { tone: 8 })], { pad: 8, fill: 1, radius: 4 }));
   return use(ref, { [slot(ref, 0)]: { content } });
 }
+// 注記はデザインの意図や実装の注意を書く欄で、見た目には影響しない。付けた要素だけ、見出しの直下に本文を出して名前と一緒に読めるようにする。
+// 付けるのは「⋯」メニューから行い、注記のない要素には節を出さない（毎回の編集では使わないので、プロパティの列を伸ばさない）。
+define("inspector_frame_annotation", "Inspector / 注記を付けたフレーム", () => column("Inspector", 248, [
+  inspectorHeading("フレーム", "Project card"), divider(248),
+  optional("注記", [textArea("カードの内側の余白は 24px。\nCover の比率は 4:3 を保つ。", 3)]), divider(248),
+  geometry(["364", "104", "300", "308"], ["固定", "内容"]),
+], { gap: 12 }));
 define("inspector_note", "Inspector / メモ", () => column("Inspector", 248, [
   inspectorHeading("メモ", noteTitle), divider(248),
   fixed("位置とサイズ", [pair(field("X", "342"), field("Y", "644")), pair(field("W", "240"), field("H", "76"))]), divider(248),
@@ -445,7 +452,7 @@ function menuRowWithShortcut(label, shortcut) {
 }
 for (const hidden of [false, true]) {
   define(hidden ? "moreMenu_hidden" : "moreMenu", "Inspector / More menu", () => column("More menu", 200, [
-    menuRow("名前を変更"), menuRow("複製"), menuRowWithShortcut(hidden ? "表示する" : "隠す", "⇧⌘H"), menuRow("削除"), divider(184),
+    menuRow("名前を変更"), menuRow("注記を付ける"), menuRow("複製"), menuRowWithShortcut(hidden ? "表示する" : "隠す", "⇧⌘H"), menuRow("削除"), divider(184),
     menuRow("最前面へ"), menuRow("最背面へ"), divider(184),
     menuRowWithShortcut("左右に反転", "⇧H"), menuRowWithShortcut("上下に反転", "⇧V"), divider(184),
     menuRow("コンポーネントを作成"), menuRow("PNG に書き出す"), divider(184),
@@ -1249,6 +1256,7 @@ const screens = [
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "注記を付けた要素", node: column("Inspector panel", 280, [use("inspector_frame_annotation")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "左右に反転した要素", node: column("Inspector panel", 280, [geometry(["228", "12", "16", "16"], ["固定", "固定"], { x: true, y: false })], { pad: 16, fill: 0, radius: 12 }) },
   { title: "破線の線", node: column("Inspector panel", 280, [use("inspector_rectangle_dashed")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "余白を辺ごとに入力したフレーム", node: column("Inspector panel", 280, [use("inspector_frame_padding")], { pad: 16, fill: 0, radius: 12 }) },

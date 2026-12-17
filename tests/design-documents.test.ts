@@ -501,6 +501,33 @@ test("反転は位置とサイズの節の切り換えと「⋯」メニュー�
   assert.deepEqual(pressed.map((node) => texts(node)), [["左右に反転"]], "反転している向きだけを押された状態にしていません");
 });
 
+test("注記は「⋯」メニューから付け、付けた要素だけ見出しの直下に注記の節を出す", async () => {
+  const raw = await load();
+  const definition = (id: string) => {
+    const node = raw.components.find((item) => item.id === id)?.node;
+    if (node?.type !== "frame") assert.fail(`${id} がありません`);
+    return node;
+  };
+  const sections = (node: DocumentNode & { type: "frame" }) => node.children.filter(({ name }) => name !== "Divider").map(({ name }) => name);
+  for (const kind of ["frame", "text", "image", "rectangle", "path", "instance"]) assert.ok(!sections(definition(`inspector_${kind}`)).includes("注記"), `${kind}: 注記のない要素に注記の節があります`);
+  assert.deepEqual(sections(definition("inspector_frame_annotation")), ["Selection", "注記", "位置とサイズ"]);
+  const texts = (root: DocumentNode) => {
+    const out: string[] = [];
+    const visit = (node: DocumentNode) => { if (node.type === "text") out.push(node.content); if (node.type === "frame") node.children.forEach(visit); };
+    visit(root);
+    return out;
+  };
+  const annotated = resolveDocumentLayout(resolveDocumentInstances({ ...raw, children: [{ ...definition("inspector_frame_annotation"), x: 0, y: 0 }] })).children[0];
+  const section = annotated.type === "frame" ? annotated.children.find(({ name }) => name === "注記") : undefined;
+  if (section?.type !== "frame") assert.fail("注記の節がありません");
+  assert.ok(texts(section).some((content) => content.includes("\n")), "注記の本文を複数行で出していません");
+  for (const id of ["moreMenu", "moreMenu_hidden"]) {
+    const menu = resolveDocumentLayout(resolveDocumentInstances({ ...raw, children: [{ ...definition(id), x: 0, y: 0 }] })).children[0];
+    const content = texts(menu);
+    assert.equal(content[content.indexOf("名前を変更") + 1], "注記を付ける", id);
+  }
+});
+
 test("パスの線の節だけが、見出しを添えて線の端と角の形を選ぶ", async () => {
   const document = await load();
   const strokeSection = (kind: string) => {
