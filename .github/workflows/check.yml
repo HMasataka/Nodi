@@ -27,3 +27,23 @@ jobs:
       - run: cargo fmt --check
       - run: cargo test --locked --lib
       - run: cargo clippy --locked --all-targets -- -D warnings
+
+  # OS ごとに cfg で分けた処理（編集画面の撮影など）は Linux のジョブではコンパイルされないので、配布する OS でも検査する。
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: cargo clippy --locked --all-targets -- -D warnings
