@@ -24,7 +24,10 @@ export const SIZE_MODES = ["fixed", "fill", "hug"] as const;
 export interface SizeConstraint { mode: SizeMode; min?: number; max?: number }
 export const DEFAULT_SIZE_CONSTRAINT: SizeConstraint = { mode: "fixed" };
 export const DEFAULT_LAYOUT_MODE: LayoutMode = "none";
-export const DEFAULT_LAYOUT_PADDING = 0;
+/** 自動レイアウトのフレームの内側の余白（px）。辺ごとに 0 以上の有限値を持つ。 */
+export interface Padding { top: number; right: number; bottom: number; left: number }
+export const PADDING_SIDES = ["top", "right", "bottom", "left"] as const;
+export const DEFAULT_LAYOUT_PADDING: Padding = { top: 0, right: 0, bottom: 0, left: 0 };
 export const DEFAULT_LAYOUT_GAP = 0;
 export const DEFAULT_LAYOUT_ALIGNMENT: LayoutAlignment = "start";
 export const DEFAULT_LAYOUT_JUSTIFY: LayoutJustify = "start";
@@ -238,7 +241,7 @@ export interface FrameNode extends NodeGeometry {
   style: BoxStyle;
   clipContent: boolean;
   layoutMode: LayoutMode;
-  padding: number;
+  padding: Padding;
   gap: number;
   paddingRef?: string;
   gapRef?: string;
@@ -315,7 +318,7 @@ export interface InstanceOverride {
   opacity?: number;
   cornerRadii?: CornerRadii;
   layoutMode?: LayoutMode;
-  padding?: number;
+  padding?: Padding;
   gap?: number;
   alignItems?: LayoutAlignment;
   justifyContent?: LayoutJustify;
