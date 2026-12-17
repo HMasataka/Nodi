@@ -22,6 +22,17 @@ export type AssetsPanelProps = {
   onRemoveComponent(componentId: string): void;
   /** 定義の中のフレームに slot の印を付け外しする。 */
   onSetComponentSlot?(componentId: string, nodeId: string, slot: boolean): void;
+  /** 属性と組み合わせの編集。 */
+  onAddComponentProperty?(componentId: string, name: string, values: string[]): void;
+  onUpdateComponentProperty?(componentId: string, name: string, patch: { name?: string; values?: string[]; renames?: Record<string, string> }): void;
+  onRemoveComponentProperty?(componentId: string, name: string): void;
+  onAddComponentVariant?(componentId: string, values: Record<string, string>): void;
+  onRemoveComponentVariant?(componentId: string, values: Record<string, string>): void;
+  /** 差分を編集している組み合わせ。 */
+  selectedVariant?: { componentId: string; values: Record<string, string> } | null;
+  onSelectVariant?(componentId: string, values: Record<string, string>): void;
+  /** その組み合わせで描いているインスタンスの数。使っている組み合わせは消せない。 */
+  variantUsage?(componentId: string, values: Record<string, string>): number;
   palette: readonly PaletteColor[];
   onCreatePalette(): void;
   onImportPalette(): void;
@@ -117,11 +128,12 @@ export function definitionFrames(node: DocumentNode, depth = 0): { node: Extract
   return [...(depth > 0 ? [{ node, depth }] : []), ...node.children.flatMap((child) => definitionFrames(child, depth + 1))];
 }
 
-function ComponentsSection({ components, highlightedComponentId, onPlaceInstance, onRenameComponent, onDuplicateComponent, onRemoveComponent, onSetComponentSlot }: AssetsPanelProps) {
+function ComponentsSection(props: AssetsPanelProps) {
+  const { components, highlightedComponentId, onPlaceInstance, onRenameComponent, onDuplicateComponent, onRemoveComponent, onSetComponentSlot } = props;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const highlightedRef = useRef<HTMLDivElement | null>(null);
-  const activeId = highlightedComponentId ?? selectedId;
+  const activeId = highlightedComponentId ?? props.selectedVariant?.componentId ?? selectedId;
 
   useEffect(() => {
     if (highlightedComponentId) highlightedRef.current?.scrollIntoView({ block: "nearest" });
@@ -153,9 +165,95 @@ function ComponentsSection({ components, highlightedComponentId, onPlaceInstance
         <span className="asset-row-name">{node.name}</span>
         <IconButton icon="slot" label={`${node.name}を slot にする`} pressed={node.slot === true} onClick={() => onSetComponentSlot(component.id, node.id, !node.slot)} />
       </div>)}
+      {active && props.onAddComponentProperty && <ComponentVariants {...props} component={component} />}
       </Fragment>;
     })}
   </section>;
+}
+
+/** 属性の値の組み合わせをすべて並べる（属性の並びの順）。 */
+export function allCombinations(properties: readonly { name: string; values: readonly string[] }[]): Record<string, string>[] {
+  return properties.reduce<Record<string, string>[]>((combinations, property) =>
+    combinations.flatMap((combination) => property.values.map((value) => ({ ...combination, [property.name]: value }))), [{}]);
+}
+
+function nextName(prefix: string, used: readonly string[]): string {
+  let number = 1;
+  while (used.includes(`${prefix} ${number}`)) number += 1;
+  return `${prefix} ${number}`;
+}
+
+const sameValues = (a: Record<string, string>, b: Record<string, string>) =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value);
+
+// 組み合わせの行の「⋯」メニュー。使っているインスタンスがある組み合わせと最後の組み合わせは消せないので、数を添えて押せなくする。
+export function variantMenuEntries(usage: number, variantCount: number, remove: () => void): MenuEntry[] {
+  return [{ type: "item", label: "削除", disabled: usage > 0 || variantCount === 1, detail: usage > 0 ? `${usage} 箇所で使用` : undefined, onSelect: remove }];
+}
+
+// 選んだコンポーネントの行の下に「属性」と「組み合わせ」を並べる。見出しの「＋」で足し、行の「⋯」で名前の変更と削除を行う。
+// 属性の行を選ぶと値を札で並べ、組み合わせの行を選ぶと右のプロパティでその組み合わせの差分を編集する。
+function ComponentVariants({ component, selectedVariant, onSelectVariant, variantUsage, onAddComponentProperty, onUpdateComponentProperty, onRemoveComponentProperty,
+  onAddComponentVariant, onRemoveComponentVariant }: AssetsPanelProps & { component: ComponentDefinition }) {
+  const [openProperty, setOpenProperty] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ property: string; value?: string } | null>(null);
+  const properties = component.properties ?? [];
+  const variants = component.variants ?? [];
+  const missing = allCombinations(properties).filter((values) => !variants.some((variant) => sameValues(variant.values, values)));
+  const label = (values: Record<string, string>) => properties.map((property) => values[property.name]).join(" / ");
+  return <>
+    <div className="asset-row variant-subheader">
+      <span className="asset-row-name">属性</span>
+      <IconButton icon="plus" label="属性を追加" onClick={() => onAddComponentProperty?.(component.id, nextName("属性", properties.map((property) => property.name)), ["値 1"])} />
+    </div>
+    {properties.map((property) => {
+      const open = openProperty === property.name;
+      return <Fragment key={property.name}>
+        <div className={`asset-row property-row${open ? " is-active" : ""}`}>
+          {renaming?.property === property.name && renaming.value === undefined
+            ? <RenameInput value={property.name} label="属性名" onDone={(name) => {
+              setRenaming(null);
+              if (name !== null && name.trim() && name.trim() !== property.name) { onUpdateComponentProperty?.(component.id, property.name, { name: name.trim() }); if (open) setOpenProperty(name.trim()); }
+            }} />
+            : <button type="button" className="asset-row-name" aria-pressed={open} onClick={() => setOpenProperty(open ? null : property.name)}
+              onDoubleClick={() => setRenaming({ property: property.name })}>{property.name}</button>}
+          <span className="asset-row-value property-values">{property.values.join(" · ")}</span>
+          <Menu label={`${property.name}の操作`} fixedTo={besidePanel} entries={[
+            { type: "item", label: "名前を変更", onSelect: () => setRenaming({ property: property.name }) },
+            { type: "separator" },
+            { type: "item", label: "削除", onSelect: () => onRemoveComponentProperty?.(component.id, property.name) },
+          ]} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${property.name}の操作`} />} />
+        </div>
+        {open && <div className="property-value-chips">
+          {property.values.map((value) => renaming?.property === property.name && renaming.value === value
+            ? <RenameInput key={value} value={value} label="値の名前" onDone={(name) => {
+              setRenaming(null);
+              if (name !== null && name.trim() && name.trim() !== value) onUpdateComponentProperty?.(component.id, property.name, { renames: { [value]: name.trim() } });
+            }} />
+            : <button key={value} type="button" className="value-chip" onClick={() => setRenaming({ property: property.name, value })}>{value}</button>)}
+          <IconButton icon="plus" label={`${property.name}に値を追加`}
+            onClick={() => onUpdateComponentProperty?.(component.id, property.name, { values: [...property.values, nextName("値", property.values)] })} />
+        </div>}
+      </Fragment>;
+    })}
+    {variants.length > 0 && <>
+      <div className="asset-row variant-subheader">
+        <span className="asset-row-name">組み合わせ</span>
+        <Menu label="組み合わせを追加" fixedTo={besidePanel} entries={missing.map((values) => ({ type: "item" as const, label: label(values), onSelect: () => onAddComponentVariant?.(component.id, values) }))}
+          trigger={(trigger) => <IconButton {...trigger} icon="plus" label="組み合わせを追加" disabled={missing.length === 0} />} />
+      </div>
+      {variants.map((variant, index) => {
+        const selected = selectedVariant?.componentId === component.id && sameValues(selectedVariant.values, variant.values);
+        const usage = variantUsage?.(component.id, variant.values) ?? 0;
+        const name = label(variant.values);
+        return <div key={name} className={`asset-row variant-row${selected ? " is-active" : ""}`}>
+          <button type="button" className="asset-row-name" aria-pressed={selected} onClick={() => onSelectVariant?.(component.id, variant.values)}>{name}</button>
+          {index === 0 && <span className="asset-tag">既定</span>}
+          <Menu label={`${name}の操作`} fixedTo={besidePanel} entries={variantMenuEntries(usage, variants.length, () => onRemoveComponentVariant?.(component.id, variant.values))} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${name}の操作`} />} />
+        </div>;
+      })}
+    </>}
+  </>;
 }
 
 // 行の中で名前を変える入力。Enter か blur で確定し、Esc で取り消す（onDone に null を渡す）。

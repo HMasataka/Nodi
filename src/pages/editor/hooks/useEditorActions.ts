@@ -15,7 +15,7 @@ import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
-import { addAnimation, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, resetSlot, setAnimationTiming, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleFlip, toggleVisibility } from "@/document/commands/index.ts";
+import { addAnimation, addComponentProperty, addComponentVariant, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnimationTiming, setBlur, setComponentSlot, setComponentVariantOverride, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setInstanceVariant, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleFlip, toggleVisibility, updateComponentProperty } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
@@ -343,6 +343,17 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onResetSlot: resetInstanceSlot,
       onSetSlot: setDefinitionSlot,
       onDetach: detachSelectedInstance,
+      onAddProperty: (componentId: string, name: string, values: string[]) => applyDocument(addComponentProperty(designRef.current, componentId, name, values)),
+      onUpdateProperty: (componentId: string, name: string, patch: { name?: string; values?: string[]; renames?: Record<string, string> }) =>
+        applyDocument(updateComponentProperty(designRef.current, componentId, name, patch)),
+      onRemoveProperty: (componentId: string, name: string) => applyDocument(removeComponentProperty(designRef.current, componentId, name)),
+      onAddVariant: (componentId: string, values: Record<string, string>) => applyDocument(addComponentVariant(designRef.current, componentId, values)),
+      onRemoveVariant: (componentId: string, values: Record<string, string>) => applyDocument(removeComponentVariant(designRef.current, componentId, values)),
+      onSetVariantOverride: (componentId: string, values: Record<string, string>, childId: string, patch: InstanceOverride) =>
+        applyDocument(setComponentVariantOverride(designRef.current, componentId, values, childId, patch, overrideValueIssues)),
+      onResetVariantOverride: (componentId: string, values: Record<string, string>, childId: string, paths?: string[]) =>
+        applyDocument(resetComponentVariantOverride(designRef.current, componentId, values, childId, overrideValueIssues, paths)),
+      onSetInstanceVariant: (instanceId: string, values: Record<string, string>) => applyDocument(setInstanceVariant(designRef.current, instanceId, values)),
     },
     timeline: {
       // 足したアニメーションの ID を返す。タイムラインとプロパティは、足したアニメーションを開くのに使う。
