@@ -1,6 +1,7 @@
+import { normalizeRotation } from "@/document/transform.ts";
 import { scopedOverrides } from "@/document/overridePath.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
-import type { Document, DocumentNode, InstanceNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
+import type { Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint, VariableTarget } from "@/document/types.ts";
 
 const COMMON_KEYS = ["width", "height", "visible", "opacity"] as const;
 const SHAPE_KEYS = ["fill", "stroke"] as const;
@@ -123,14 +124,40 @@ function resolveInstance(instance: InstanceNode, document: Document, stack: Set<
   const nextStack = new Set(stack);
   nextStack.add(instance.componentRef);
   const resolved = resolveNode(definition.node, document, nextStack, instance.overrides, instance.slots);
-  // 解決後もインスタンス自身の ID と名前を保持し、キャンバスでの選択・操作をインスタンスに紐付ける。表示もインスタンス自身の値に従う。
-  // 反転は定義の向きにインスタンスの反転を重ねる（両方で裏返すと元の向きに戻る）。
-  const placed: DocumentNode = { ...resolved, id: instance.id, name: instance.name, x: instance.x, y: instance.y, width: instance.width, height: instance.height, visible: instance.visible };
+  return placeInstance(resolved, instance);
+}
+
+/**
+ * 解決した定義のルートを、インスタンスとして置いた形にする。
+ * ID・名前・位置・寸法・表示・親の中での置き方（自由配置）はインスタンス自身の値を使う。
+ * 向きと見た目は、定義のルートをインスタンスの中に入れて描いたのと同じ結果になるよう重ねる。インスタンスの既定値（回転 0、不透明度 1、影なし、ぼかし 0）では定義のルートのままになる。
+ */
+function placeInstance(resolved: DocumentNode, instance: InstanceNode): DocumentNode {
+  const { flipX: _flipX, flipY: _flipY, layoutPositioning: _layoutPositioning, ...base } = resolved;
   const flipX = Boolean(resolved.flipX) !== Boolean(instance.flipX);
   const flipY = Boolean(resolved.flipY) !== Boolean(instance.flipY);
-  delete placed.flipX;
-  delete placed.flipY;
-  return { ...placed, ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}) };
+  // 片方の軸だけ裏返すと、内側の回転は逆向きに見える（両方の軸を裏返すのは 180° 回転と同じなので向きは変わらない）。
+  const mirrored = Boolean(instance.flipX) !== Boolean(instance.flipY);
+  return {
+    ...base,
+    id: instance.id, name: instance.name, x: instance.x, y: instance.y, width: instance.width, height: instance.height, visible: instance.visible,
+    rotation: normalizeRotation(instance.rotation + (mirrored ? -resolved.rotation : resolved.rotation)),
+    opacity: instance.opacity * resolved.opacity,
+    // インスタンスの影を前に置き、定義の影より上に描く。
+    shadows: [...instance.shadows, ...resolved.shadows],
+    // ガウスぼかしを2回掛けると、標準偏差は二乗和の平方根になる。
+    blur: Math.hypot(instance.blur, resolved.blur),
+    animations: [...resolved.animations, ...instance.animations],
+    // 作成時の既定（固定）のままなら、定義のルートの大きさの決め方（内容に合わせるなど）に従う。
+    widthConstraint: isPlainFixed(instance.widthConstraint) ? resolved.widthConstraint : instance.widthConstraint,
+    heightConstraint: isPlainFixed(instance.heightConstraint) ? resolved.heightConstraint : instance.heightConstraint,
+    ...(instance.layoutPositioning ? { layoutPositioning: instance.layoutPositioning } : {}),
+    ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}),
+  };
+}
+
+function isPlainFixed(constraint: SizeConstraint): boolean {
+  return constraint.mode === "fixed" && constraint.min === undefined && constraint.max === undefined;
 }
 
 /**
