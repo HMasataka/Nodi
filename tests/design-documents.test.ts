@@ -454,3 +454,31 @@ test("フォントファイルはアセットでファミリごとにまとめ�
     const used = raw.components.find(({ id }) => id === "fontFileMenu_used")?.node;
   assert.ok(used?.type === "frame" && used.children.some(({ name }) => name === "Control / Menu row with detail"));
 });
+
+test("反転は位置とサイズの節の切り換えと「⋯」メニューで行い、反転している向きを淡い紫の地で示す", async () => {
+  const raw = await load();
+  const document = resolveDocumentLayout(resolveDocumentInstances(raw));
+  const nodes = (root: DocumentNode) => { const out: DocumentNode[] = []; const visit = (node: DocumentNode) => { out.push(node); if (node.type === "frame") node.children.forEach(visit); }; visit(root); return out; };
+  const texts = (root: DocumentNode) => nodes(root).flatMap((node) => node.type === "text" ? [node.content] : []);
+  for (const kind of ["frame", "text", "image", "rectangle", "path", "instance"]) {
+    const definition = raw.components.find(({ id }) => id === `inspector_${kind}`)?.node;
+    if (definition?.type !== "frame") assert.fail(`inspector_${kind} がありません`);
+    const geometry = definition.children.find(({ name }) => name === "位置とサイズ");
+    if (!geometry) assert.fail(`${kind}: 位置とサイズの節がありません`);
+    const resolved = resolveDocumentLayout(resolveDocumentInstances({ ...raw, children: [{ ...geometry, x: 0, y: 0 }] })).children[0];
+    const content = texts(resolved);
+    assert.ok(content.indexOf("回転") < content.indexOf("左右に反転") && content.indexOf("左右に反転") < content.indexOf("上下に反転"), `${kind}: 回転の下に反転の切り換えがありません`);
+  }
+  for (const id of ["moreMenu", "moreMenu_hidden"]) {
+    const menu = raw.components.find((item) => item.id === id)?.node;
+    if (menu?.type !== "frame") assert.fail(`${id} がありません`);
+    const resolved = resolveDocumentLayout(resolveDocumentInstances({ ...raw, children: [{ ...menu, x: 0, y: 0 }] })).children[0];
+    const content = texts(resolved);
+    for (const [label, shortcut] of [["左右に反転", "⇧H"], ["上下に反転", "⇧V"]]) assert.equal(content[content.indexOf(label) + 1], shortcut, `${id}: ${label}`);
+  }
+  const sheet = document.children.find((child) => child.id === "sheet_inspector");
+  if (sheet?.type !== "frame") assert.fail("sheet_inspector がありません");
+  const toggles = nodes(sheet).filter((node) => node.type === "frame" && node.name.startsWith("Control / Flip toggle /"));
+  const pressed = toggles.filter((node) => node.type === "frame" && JSON.stringify(node.style.fill) === JSON.stringify({ type: "palette", id: "primary_050" }));
+  assert.deepEqual(pressed.map((node) => texts(node)), [["左右に反転"]], "反転している向きだけを押された状態にしていません");
+});
