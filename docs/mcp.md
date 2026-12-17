@@ -112,18 +112,26 @@ get_state {}
 
 ### コンポーネントとインスタンス
 
-- `list_components`: 文書のコンポーネント定義（`id`・`name`・子要素ツリー）を一覧取得する。
+- `list_components`: 文書のコンポーネント定義（`id`・`name`・子要素ツリー、組み合わせを持つ定義は `properties`・`variants`）を一覧取得する。
 - `create_component`: `sourceId`（フレームの ID）と `name` でコンポーネント定義を作成する。フレームと子要素から新しい ID の定義ツリーを複製する。
 - `rename_component`: 表示名を変更する。参照は ID で行うため、名前変更でインスタンスの参照は壊れない。
 - `remove_component`: 未使用の定義を削除する。インスタンスが参照している定義は拒否する（先に `detach_instance` または削除が必要）。
 - `duplicate_component`: 定義を複製し、定義と子ツリーに新しい ID を割り当てる。
-- `add_instance`: `componentRef`・`x`・`y`（省略可能な `width`・`height`・`parentId`・`name`）でインスタンスを配置する。幅・高さの省略時は定義の寸法を使う。
+- `add_instance`: `componentRef`・`x`・`y`（省略可能な `variant`・`width`・`height`・`parentId`・`name`）でインスタンスを配置する。`variant` は組み合わせ（全属性の値、例 `{ "state": "active" }`）で、省くと定義の最初の組み合わせで描く。幅・高さの省略時は、選んだ組み合わせで描いたときの定義の寸法を使う。インスタンスの要素参照は選んだ組み合わせ `variant` を返す。
 - `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）・`override`（指した要素と同じ形の部分的な差分）で上書きを重ねる。例：`{ "layoutPositioning": "absolute", "x": 12, "style": { "fill": "#ff0000", "stroke": { "dash": [4, 2] } } }`。`style`・`style.stroke`・`style.border`・`style.filters`・`variableRefs` は今の上書きに属性ごとに重ね、それ以外は丸ごと置き換える。省略可能な指定は `null` で外す（`theme`・`paddingRef`・`gapRef`・`variableRefs` の各属性・`style.stroke.dash`・`style.border` の各辺）。`id`・`type`・`children`・フレームの `slot`・矩形と楕円の `isMask`・入れ子のインスタンスの `componentRef`・`overrides`・`slots` は上書きできず、定義のルートは指せない。重ねた結果が要素として正しくなければ（範囲外の値、種類に合わない属性、ないテーマ・変数・共通余白・書体・アイコンの参照など）エラーになり、何も変えない。形と重ね方の規則は [文書形式](document-format.md) のとおり。
 - `reset_instance_override`: 指定した子（パスも可）の上書きを外し、定義側の値へ戻す。`paths`（`.` 区切りの属性パスの配列。例：`["style.stroke.color", "x"]`）を渡すと、その属性の上書きだけを外し、ほかの上書きは残す。空になったオブジェクトは外す。上書きしていない属性や存在しない子はエラーになる。
 - `detach_instance`: インスタンスをその時点の解決済み表示のまま通常要素へ切り離す。切り離したツリーには新しい ID を割り当てる。
 - `set_component_slot`: `componentId`・`nodeId`（定義の中のフレーム）・`slot`（真偽値）で、定義のフレームに slot の印を付ける・外す。子は既定の中身になる。外すと、そのフレームを指していたインスタンスの差し替えも外れる。
 - `fill_slot`: `id`（インスタンス）・`slotId`（slot のフレームの ID、入れ子は `入れ子のインスタンスID/slotのID`）・`nodeIds` で、slot の中身を文書の要素に差し替える。要素は元の場所から移し、ID はそのまま保つ。前の中身のうち `nodeIds` に含めなかったものは消える。空の配列で slot を空にする。インスタンス自身やその親は入れられない。差し替えた中身の要素は要素一覧に並び（`parentId` はインスタンス）、普段のツールで個別に編集できる。インスタンスの要素参照は `slots`（slot ごとの直下の要素 ID）を返す。
 - `reset_slot`: `id`・`slotId` で差し替えを外し、定義の既定の中身に戻す。差し替えていた中身は消える。
+- `add_component_property`: `componentId`・`name`・`values`（値の配列）で属性を足す。今ある組み合わせと、組み合わせを選んでいるインスタンスには最初の値が入る。属性の無いコンポーネントでは、今の見た目が最初の値の組み合わせになる。属性名の重複・値の重複はエラー。
+- `update_component_property`: `componentId`・`name` と、`newName`（新しい属性名）・`values`（値の一覧、表示の順）・`renames`（今の値 → 新しい値）のどれかで属性を変える。名前と値の付け替えは組み合わせとインスタンスにも反映する。組み合わせが使っている値を外す変更、組み合わせが重複する変更はエラー。
+- `remove_component_property`: `componentId`・`name` で属性を外し、組み合わせとインスタンスからもその値を外す。外すと同じになる組み合わせがあればエラー（先に `remove_component_variant`）。最後の属性は、組み合わせが1つで差分が無いときだけ外せ、外すと組み合わせの無いコンポーネントに戻る。
+- `add_component_variant`: `componentId`・`values`（全属性の値）で組み合わせを足す。差分は空で、既定のツリーと同じ見た目から始まる。宣言していない属性・値、重複はエラー。
+- `remove_component_variant`: `componentId`・`values` で組み合わせを外す。使っているインスタンス（`variant` を省いて最初の組み合わせで描いているものを含む）がある組み合わせと、最後の組み合わせはエラー。
+- `set_component_variant_override`: `componentId`・`values`・`childId`・`override`（`set_instance_override` と同じ形の差分）で、組み合わせの見た目を定義のツリーへの差分として重ねる。組み合わせの差分は定義のルートも指せる。インスタンスの上書きは差分より優先する。
+- `reset_component_variant_override`: `componentId`・`values`・`childId`（省略可能な `paths`。`.` 区切りの属性パスの配列）で組み合わせの差分を外す。
+- `set_instance_variant`: `id`（インスタンス）・`values` で組み合わせを切り換える。`values` は今の組み合わせに重ねるので、変える属性だけを指定できる。定義に無い組み合わせはエラー。インスタンスの上書きはそのまま残る。幅・高さが今の組み合わせの寸法のままなら、新しい組み合わせの寸法に合わせる。
 
 `get_state` を呼び、続けて `add_element` で名前付き矩形を追加する。返された名前と ID を使って `rename_element`・`move_element` を呼ぶと、画面にも変更が反映される。画面の「元に戻す」で操作を戻せることを確認する。存在しない ID を指定した場合はエラーとなり、ドキュメントは変わらない。
 

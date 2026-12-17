@@ -16,7 +16,8 @@ const OVERRIDABLE: Record<Exclude<keyof typeof OVERRIDE_EXCLUDED_KEYS, "note">, 
   icon: [...GEOMETRY, "library", "icon", "style"],
   frame: [...GEOMETRY, "style", "clipContent", "layoutMode", "padding", "gap", "paddingRef", "gapRef", "theme", "alignItems", "justifyContent"],
   text: [...GEOMETRY, "content", "style", "marks"],
-  instance: GEOMETRY,
+  // 入れ子のインスタンスの組み合わせは、外側のインスタンスから選び直せる。
+  instance: [...GEOMETRY, "variant"],
 };
 
 test("要素の属性は、すべて上書きできるか上書きできない一覧に入っているかのどちらかに決まっている", () => {

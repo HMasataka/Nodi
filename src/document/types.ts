@@ -333,6 +333,8 @@ export interface InstanceNode extends NodeGeometry {
   overrides: Record<string, InstanceOverride>;
   /** slot に差し替えた中身。キーは定義の slot のフレームを指すパス（オーバーライドと同じ書き方）。 */
   slots?: Record<string, DocumentNode[]>;
+  /** 選んだ組み合わせ（属性名から値）。定義の全属性を指定する。省くと定義の最初の組み合わせで描く。 */
+  variant?: Record<string, string>;
 }
 
 /**
@@ -363,10 +365,26 @@ export interface FontVariable { id: string; name: string; type: "font"; family: 
 export type Variable = NumberVariable | FontVariable;
 export type VariableType = Variable["type"];
 
+/** コンポーネントの属性（例: state）と、取りうる値（例: inactive・active）。 */
+export interface ComponentProperty {
+  name: string;
+  values: string[];
+}
+
+/** 属性の値の組み合わせ1つと、その見た目。見た目は定義のツリーへの差分で、キーと値はインスタンスの上書きと同じ。 */
+export interface ComponentVariant {
+  values: Record<string, string>;
+  overrides: Record<string, InstanceOverride>;
+}
+
 export interface ComponentDefinition {
   id: string;
   name: string;
   node: DocumentNode;
+  /** 属性の一覧。`variants` と一緒に持つ。 */
+  properties?: ComponentProperty[];
+  /** 組み合わせの一覧。最初の組み合わせが既定。 */
+  variants?: ComponentVariant[];
 }
 
 export interface Document {

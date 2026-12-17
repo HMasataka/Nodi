@@ -1,5 +1,5 @@
 import { mapChildGroups } from "@/document/childGroups.ts";
-import { type Border, type BoxStyle, type Color, type Document, type DocumentNode, type Fill, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Shadow, type ShapeStyle, type Stroke, type TextMark, type TextStyle } from "@/document/types.ts";
+import { type Border, type BoxStyle, type Color, type ComponentDefinition, type Document, type DocumentNode, type Fill, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Shadow, type ShapeStyle, type Stroke, type TextMark, type TextStyle } from "@/document/types.ts";
 
 /** 直接の 6/8桁 HEX かパレット参照かを判定する。 */
 export function validColor(value: unknown): value is Color {
@@ -170,18 +170,34 @@ function mapNode(node: DocumentNode, map: (color: Color) => Color): DocumentNode
       return color === node.style.color && shadows === node.shadows ? node : { ...node, shadows, style: { ...node.style, color } };
     }
     case "instance": {
-      let changed = false;
-      const overrides: Record<string, InstanceOverride> = {};
-      for (const [key, override] of Object.entries(node.overrides)) {
-        const next = mapOverride(override, map);
-        if (next !== override) changed = true;
-        overrides[key] = next;
-      }
-      const mapped = !changed && shadows === node.shadows ? node : { ...node, shadows, ...(changed ? { overrides } : {}) };
+      const overrides = mapOverrides(node.overrides, map);
+      const mapped = overrides === node.overrides && shadows === node.shadows ? node : { ...node, shadows, overrides };
       // slot に差し替えた中身の色も文書の一部として変える。
       return mapChildGroups(mapped, (nodes) => mapChildren(nodes, map));
     }
   }
+}
+
+function mapOverrides(overrides: Record<string, InstanceOverride>, map: (color: Color) => Color): Record<string, InstanceOverride> {
+  let changed = false;
+  const result: Record<string, InstanceOverride> = {};
+  for (const [key, override] of Object.entries(overrides)) {
+    const next = mapOverride(override, map);
+    if (next !== override) changed = true;
+    result[key] = next;
+  }
+  return changed ? result : overrides;
+}
+
+function mapComponent(component: ComponentDefinition, map: (color: Color) => Color): ComponentDefinition {
+  const node = mapNode(component.node, map);
+  const variants = component.variants?.map((variant) => {
+    const overrides = mapOverrides(variant.overrides, map);
+    return overrides === variant.overrides ? variant : { ...variant, overrides };
+  });
+  const variantsChanged = variants !== undefined && variants.some((variant, index) => variant !== component.variants![index]);
+  if (node === component.node && !variantsChanged) return component;
+  return { ...component, node, ...(variantsChanged ? { variants } : {}) };
 }
 
 /** 文書内のすべての色へ `map` を適用する。変更がなければ入力と同じ参照を返す。 */
@@ -189,9 +205,9 @@ export function mapDocumentColors(document: Document, map: (color: Color) => Col
   const children = mapChildren(document.children, map);
   let componentsChanged = false;
   const components = document.components.map((component) => {
-    const node = mapNode(component.node, map);
-    if (node !== component.node) componentsChanged = true;
-    return node === component.node ? component : { ...component, node };
+    const mapped = mapComponent(component, map);
+    if (mapped !== component) componentsChanged = true;
+    return mapped;
   });
   if (children === document.children && !componentsChanged) return document;
   return { ...document, children, ...(componentsChanged ? { components } : {}) };

@@ -46,11 +46,19 @@ function visitTexts(nodes: readonly DocumentNode[], visit: (family: string) => v
   }
 }
 
-/** その書体を使っているテキスト（コンポーネントの定義とインスタンスの上書きを含む）の数。 */
+/** その書体を使っているテキスト（コンポーネントの定義・組み合わせの差分とインスタンスの上書きを含む）の数。 */
 export function fontFamilyUsage(document: Document, family: string): number {
   let count = 0;
   const visit = (used: string) => { if (used === family) count += 1; };
   visitTexts(document.children, visit);
   visitTexts(document.components.map((component) => component.node), visit);
+  for (const component of document.components) {
+    for (const variant of component.variants ?? []) {
+      for (const override of Object.values(variant.overrides)) {
+        const used = overrideValueAt(override, "style.fontFamily");
+        if (typeof used === "string") visit(used);
+      }
+    }
+  }
   return count;
 }

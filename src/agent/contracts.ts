@@ -35,6 +35,13 @@ const hasChange = (value: { id: string }) => Object.keys(value).some((key) => ke
 const iconLibrary = z.enum(["lucide"]);
 const iconStrokeWidth = z.number().finite().positive();
 
+// インスタンスの上書きと、コンポーネントの組み合わせの差分で共用する属性。
+// 上書きと組み合わせの差分は、指した要素と同じ形の部分的な差分。形と値はアプリ側で、重ねた結果を要素の検証に通して確かめる。
+const overrideDiff = z.record(z.string(), z.unknown()).refine((value) => Object.keys(value).length > 0, "変更する属性を指定してください");
+// 一部だけを戻す属性のパス（`.` 区切り。例：style.stroke.color）。
+const overridePaths = z.array(z.string().min(1)).min(1).optional();
+const variantValues = z.record(z.string(), z.string());
+
 export const agentInputs = {
   get_state: z.strictObject({}),
   get_element: idInput,
@@ -128,13 +135,20 @@ export const agentInputs = {
   rename_component: z.strictObject({ id, name: z.string().min(1) }),
   remove_component: idInput,
   duplicate_component: idInput,
-  add_instance: z.strictObject({ componentRef: id, name: z.string().optional(), parentId: id.optional(), x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
-  // 上書きは指した要素と同じ形の部分的な差分。形と値はアプリ側で、重ねた結果を要素の検証に通して確かめる。
-  set_instance_override: z.strictObject({ id, childId: id, override: z.record(z.string(), z.unknown())
-    .refine((value) => Object.keys(value).length > 0, "変更する属性を指定してください") }),
-  reset_instance_override: z.strictObject({ id, childId: id, paths: z.array(z.string().min(1)).min(1).optional() }),
+  add_instance: z.strictObject({ componentRef: id, variant: variantValues.optional(), name: z.string().optional(), parentId: id.optional(), x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
+  set_instance_override: z.strictObject({ id, childId: id, override: overrideDiff }),
+  reset_instance_override: z.strictObject({ id, childId: id, paths: overridePaths }),
   detach_instance: idInput,
   set_component_slot: z.strictObject({ componentId: id, nodeId: id, slot: z.boolean() }),
+  add_component_property: z.strictObject({ componentId: id, name: z.string().min(1), values: z.array(z.string().min(1)).min(1) }),
+  update_component_property: z.strictObject({ componentId: id, name: z.string().min(1), newName: z.string().min(1).optional(), values: z.array(z.string().min(1)).min(1).optional(), renames: z.record(z.string(), z.string().min(1)).optional() })
+    .refine((value) => value.newName !== undefined || value.values !== undefined || value.renames !== undefined, "変更する内容を指定してください"),
+  remove_component_property: z.strictObject({ componentId: id, name: z.string().min(1) }),
+  add_component_variant: z.strictObject({ componentId: id, values: variantValues }),
+  remove_component_variant: z.strictObject({ componentId: id, values: variantValues }),
+  set_component_variant_override: z.strictObject({ componentId: id, values: variantValues, childId: id, override: overrideDiff }),
+  reset_component_variant_override: z.strictObject({ componentId: id, values: variantValues, childId: id, paths: overridePaths }),
+  set_instance_variant: z.strictObject({ id, values: variantValues }),
   fill_slot: z.strictObject({ id, slotId: id, nodeIds: z.array(id) }),
   reset_slot: z.strictObject({ id, slotId: id }),
 } as const;

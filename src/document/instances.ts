@@ -1,9 +1,31 @@
 import { normalizeRotation } from "@/document/transform.ts";
 import { scopedOverrides } from "@/document/overridePath.ts";
 import { applyOverride, mergeOverrides } from "@/document/overrides.ts";
-import type { Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
+import type { ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
 
 type Slots = Record<string, DocumentNode[]>;
+
+function sameVariantValues(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && b[key] === a[key]);
+}
+
+/**
+ * 選んだ組み合わせ。選んでいなければ最初の組み合わせ。
+ * 組み合わせを持たないとき、または無い組み合わせを選んでいるときは undefined。
+ */
+export function findVariant<V extends { values: Record<string, string> }>(variants: readonly V[] | undefined, selection: Record<string, string> | undefined): V | undefined {
+  if (selection === undefined) return variants?.[0];
+  return variants?.find((variant) => sameVariantValues(variant.values, selection));
+}
+
+// 組み合わせの差分にインスタンスの上書きを重ねる（同じ子の同じ属性はインスタンスを優先する）。
+function withVariant(variant: ComponentVariant | undefined, overrides: Record<string, InstanceOverride>): Record<string, InstanceOverride> {
+  if (!variant || Object.keys(variant.overrides).length === 0) return overrides;
+  const merged = { ...variant.overrides };
+  for (const [key, value] of Object.entries(overrides)) merged[key] = mergeOverrides(merged[key] ?? {}, value);
+  return merged;
+}
 
 // 外側の上書き・slot のうち `instanceId/…` を内側のインスタンスから見たキーに直し、内側の指定に重ねる（同じ子・slot は外側を優先する）。
 function mergeInner(base: InstanceNode, overrides?: Record<string, InstanceOverride>, slots?: Slots): InstanceNode {
@@ -33,7 +55,8 @@ function resolveInstance(instance: InstanceNode, document: Document, stack: Set<
   if (!definition || stack.has(instance.componentRef)) return instance;
   const nextStack = new Set(stack);
   nextStack.add(instance.componentRef);
-  const resolved = resolveNode(definition.node, document, nextStack, instance.overrides, instance.slots);
+  const overrides = withVariant(findVariant(definition.variants, instance.variant), instance.overrides);
+  const resolved = resolveNode(definition.node, document, nextStack, overrides, instance.slots);
   return placeInstance(resolved, instance);
 }
 
