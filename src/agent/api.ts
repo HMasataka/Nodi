@@ -1,16 +1,17 @@
 import { Result } from "@praha/byethrow";
 
 import { childNodes } from "@/document/childGroups.ts";
+import { compactPadding } from "@/document/padding.ts";
 import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
-import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
-import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
 import { type LayoutMeasure, resolveDocumentLayout } from "@/document/layout.ts";
+import { resolvedGap, resolvedPadding } from "@/document/spacing.ts";
 
 export interface ElementReference {
   id: string;
@@ -42,14 +43,15 @@ export interface ElementReference {
   icon?: string;
   clipContent?: boolean;
   layoutMode?: FrameLayoutPatch["layoutMode"];
-  padding?: number;
+  /** 4辺が同じなら数値、辺ごとに違えば4辺。 */
+  padding?: number | Padding;
   gap?: number;
   paddingRef?: string;
   gapRef?: string;
   theme?: string;
   source?: string;
   componentRef?: string;
-  overrides?: Record<string, InstanceOverride>;
+  overrides?: Record<string, InstanceOverridePatch>;
   /** slot に差し替えた中身の、直下の要素の ID。中身の要素は要素一覧にも並び、parentId はこのインスタンス。 */
   slots?: Record<string, string[]>;
   slot?: true;
@@ -185,11 +187,12 @@ export function listElements(document: Document, includeImageSource = false, mea
         ...(node.type === "path" ? { commands: structuredClone(node.commands), fillRule: node.fillRule } : {}),
         ...(node.type === "icon" ? { library: node.library, icon: node.icon } : {}),
         ...(node.type === "frame" ? { clipContent: node.clipContent, layoutMode: node.layoutMode,
-          padding: resolvedSpacing(document, node, "padding"), gap: resolvedSpacing(document, node, "gap"),
+          padding: compactPadding(resolvedPadding(document, node)), gap: resolvedGap(document, node),
           ...(node.paddingRef ? { paddingRef: node.paddingRef } : {}), ...(node.gapRef ? { gapRef: node.gapRef } : {}),
           ...(node.theme === undefined ? {} : { theme: node.theme }) } : {}),
         ...(node.type === "image" && includeImageSource ? { source: node.source } : {}),
-        ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: structuredClone(node.overrides),
+        ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: Object.fromEntries(Object.entries(node.overrides).map(([key, { padding, ...override }]) =>
+          [key, structuredClone(padding === undefined ? override : { ...override, padding: compactPadding(padding) })])),
           ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
         ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
         ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
@@ -545,7 +548,7 @@ export function createAgentApi(port: EditorPort) {
     addInstance(input: CreateInstanceInput) {
       return applyNewNode(createInstance(port.getDocument(), input));
     },
-    setInstanceOverride(id: string, childId: string, patch: InstanceOverride) {
+    setInstanceOverride(id: string, childId: string, patch: InstanceOverridePatch) {
       return applyToElement(id, setInstanceOverride(port.getDocument(), id, childId, patch));
     },
     resetInstanceOverride(id: string, childId: string, keys?: (keyof InstanceOverride)[]) {

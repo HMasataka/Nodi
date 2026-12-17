@@ -53,9 +53,9 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_opacity", "要素全体の不透明度を0〜1で設定", agentInputs.set_opacity, true);
   tool("set_shadows", "要素の影を配列でまとめて置き換える（空の配列で影をなくす）。各影は kind（outer: 外側・既定、inner: 内側）・color（直接HEXまたはパレット参照）・offsetX・offsetY・blur（ぼかしの半径）・spread（広げる量、負で縮める、既定 0）。前の影ほど上に描く", agentInputs.set_shadows, true);
   tool("set_blur", "要素全体のぼかし量をpxで設定", agentInputs.set_blur, true);
-  tool("set_shape_style", "矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）", agentInputs.set_shape_style, true);
+  tool("set_shape_style", "矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線", agentInputs.set_shape_style, true);
   tool("set_path", "パスの命令列と塗り規則を変更", agentInputs.set_path, true);
-  tool("set_frame_style", "フレームの塗り・内側線・角丸と子要素のクリップを変更（色は直接HEXまたはパレット参照）", agentInputs.set_frame_style, true);
+  tool("set_frame_style", "フレームの塗り・内側線・角丸と子要素のクリップを変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線", agentInputs.set_frame_style, true);
   tool("set_size_constraint", "要素の幅か高さ（axis）のサイズモードを fixed（固定）・fill（親に合わせて伸縮）・hug（内容に合わせる）にし、min・max を指定する（null で外す）。テキストは幅 hug で1行の長さ、幅 fixed・高さ hug で折り返した高さになり、自動レイアウトのフレームは hug で子・余白・間隔から大きさが決まる。hug・fill から fixed にすると解決後の大きさを保つ", agentInputs.set_size_constraint, true);
   tool("set_frame_layout", "フレームの余白・間隔を直接値または共通値IDで指定。参照の解除はnull", agentInputs.set_frame_layout, true);
   tool("add_spacing_token", "文書に名前付きの共通余白値（px）を追加", agentInputs.add_spacing_token, true);

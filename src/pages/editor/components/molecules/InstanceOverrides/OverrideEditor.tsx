@@ -9,11 +9,14 @@ import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { IconPickerField } from "@/pages/editor/components/molecules/IconPicker";
 import { OVERRIDE_KEYS } from "@/document/instances.ts";
 import type { OverrideTarget } from "@/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides";
+import { PaddingFields } from "@/pages/editor/components/molecules/FrameLayoutEditor";
 import { SectionHeader } from "@/pages/editor/components/molecules/SectionHeader";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
+import { StrokeDashFields } from "@/pages/editor/components/molecules/StrokeEditor";
+import { uniformPadding } from "@/document/padding.ts";
 import { WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
-import type { Color, CornerRadii, DocumentNode, Fill, InstanceOverride, Stroke } from "@/document/types";
+import type { Color, CornerRadii, DocumentNode, Fill, InstanceOverride, Padding, Stroke } from "@/document/types";
 
 type Key = keyof InstanceOverride;
 
@@ -78,7 +81,9 @@ export function OverrideEditor({ target, override = {}, fontFamilies = [], recen
     <IconPickerField icon={value<string>("icon")} recent={recentIcons} onPick={(icon) => { onUseIcon?.(icon); if (icon !== value("icon")) onSet({ icon }); }} />)] });
   if (has("layoutMode")) sections.push({ id: "layout", title: "自動レイアウト", fields: [
     slot("layoutMode", "並べ方", <Segmented label="並べ方" value={value<"none" | "vertical" | "horizontal">("layoutMode")} options={LAYOUT_MODES} onChange={(layoutMode) => onSet({ layoutMode })} />),
-    <div key="spacing" className="field-pair">{number("gap", "間隔")}{number("padding", "余白")}</div>,
+    number("gap", "間隔"),
+    slot("padding", "余白", <PaddingFields key={`padding:${JSON.stringify(value("padding"))}`} padding={value<Padding>("padding")}
+      onChange={(padding) => onSet({ padding: typeof padding === "number" ? uniformPadding(padding) : padding })} />),
     slot("alignItems", "揃え", <Segmented label="揃え" value={value<"start" | "center" | "end">("alignItems")} options={ALIGN_ITEMS} onChange={(alignItems) => onSet({ alignItems })} />),
     slot("justifyContent", "配置", <SelectField label="配置" className="is-wide-label" value={value<string>("justifyContent")} options={JUSTIFY} onChange={(justifyContent) => onSet({ justifyContent: justifyContent as InstanceOverride["justifyContent"] })} />),
   ] });
@@ -98,6 +103,7 @@ export function OverrideEditor({ target, override = {}, fontFamilies = [], recen
         <ColorField label="色" value={stroke.color} fallback="#000000" onChange={(color) => onSet({ stroke: { ...stroke, color } })} />
         <Field key={`stroke:${stroke.width}`} className="is-wide-label" label="太さ" type="number" min="0" step="any" value={String(stroke.width)}
           onCommit={(raw) => { const width = parse(raw); if (Number.isFinite(width) && width >= 0 && width !== stroke.width) onSet({ stroke: { ...stroke, width } }); }} />
+        <StrokeDashFields stroke={stroke} onChange={(next) => onSet({ stroke: next })} />
       </div>)] });
   }
   if (has("cornerRadii")) sections.push({ id: "corners", title: "角丸", fields: [slot("cornerRadii", "角丸",

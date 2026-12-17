@@ -7,14 +7,17 @@ const paletteRef = z.strictObject({ type: z.literal("palette"), id });
 const color = z.union([hexColor, paletteRef]);
 const geometry = { x: z.number(), y: z.number(), width: z.number(), height: z.number() };
 const cornerRadii = z.strictObject({ topLeft: z.number(), topRight: z.number(), bottomRight: z.number(), bottomLeft: z.number() });
-const stroke = z.strictObject({ color, width: z.number() });
+const borderEdge = z.strictObject({ color, width: z.number() });
+const stroke = z.strictObject({ color, width: z.number(), dash: z.array(z.number()).optional() });
 const unit = z.number().finite().min(0).max(1);
 const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObject({ x: unit, y: unit }), end: z.strictObject({ x: unit, y: unit }),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const radialGradient = z.strictObject({ type: z.literal("radial"), center: z.strictObject({ x: unit, y: unit }), radius: unit.positive(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
-const border = z.strictObject({ top: stroke.optional(), right: stroke.optional(), bottom: stroke.optional(), left: stroke.optional() });
+const border = z.strictObject({ top: borderEdge.optional(), right: borderEdge.optional(), bottom: borderEdge.optional(), left: borderEdge.optional() });
 const focalPoint = z.strictObject({ x: z.number().finite().min(0).max(1), y: z.number().finite().min(0).max(1) });
+// 余白は全辺共通の数値か、4辺の指定。
+const padding = z.union([z.number().finite().nonnegative(), z.strictObject({ top: z.number().finite().nonnegative(), right: z.number().finite().nonnegative(), bottom: z.number().finite().nonnegative(), left: z.number().finite().nonnegative() })]);
 const filters = z.strictObject({ brightness: z.number().finite().nonnegative().optional(), contrast: z.number().finite().nonnegative().optional(),
   saturate: z.number().finite().nonnegative().optional(), grayscale: z.number().finite().min(0).max(1).optional(),
   sepia: z.number().finite().min(0).max(1).optional(), hueRotate: z.number().finite().optional() });
@@ -71,7 +74,7 @@ export const agentInputs = {
   set_size_constraint: z.strictObject({ id, axis: z.enum(["width", "height"]), mode: z.enum(["fixed", "fill", "hug"]).optional(),
     min: z.number().finite().positive().nullable().optional(), max: z.number().finite().positive().nullable().optional() })
     .refine((value) => Object.keys(value).some((key) => key !== "id" && key !== "axis"), "変更するサイズモードか最小・最大を指定してください"),
-  set_frame_layout: z.strictObject({ id, layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: z.number().finite().nonnegative().optional(), gap: z.number().finite().nonnegative().optional(),
+  set_frame_layout: z.strictObject({ id, layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: padding.optional(), gap: z.number().finite().nonnegative().optional(),
     paddingRef: id.nullable().optional(), gapRef: id.nullable().optional(), alignItems: z.enum(["start", "center", "end"]).optional(),
     justifyContent: z.enum(["start", "center", "end", "space-between"]).optional() }).refine(hasChange, "変更するレイアウトを指定してください"),
   add_spacing_token: z.strictObject({ name: z.string().min(1), value: z.number().finite().nonnegative() }),
@@ -127,7 +130,7 @@ export const agentInputs = {
     fill: z.union([z.string(), gradient, radialGradient]).nullable().optional(), stroke: stroke.nullable().optional(), color: z.string().optional(),
     source: z.string().optional(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional(), visible: z.boolean().optional(),
     opacity: z.number().finite().min(0).max(1).optional(), cornerRadii: cornerRadii.optional(),
-    layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: z.number().finite().nonnegative().optional(), gap: z.number().finite().nonnegative().optional(),
+    layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: padding.optional(), gap: z.number().finite().nonnegative().optional(),
     alignItems: z.enum(["start", "center", "end"]).optional(), justifyContent: z.enum(["start", "center", "end", "space-between"]).optional(),
     fontSize: z.number().finite().positive().optional(), fontWeight: z.number().optional(), fontFamily: z.string().min(1).optional(),
     lineHeight: z.number().finite().positive().optional(), letterSpacing: z.number().finite().optional(), textAlign: z.enum(["left", "center", "right"]).optional(),
