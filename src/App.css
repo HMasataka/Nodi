@@ -1266,10 +1266,11 @@ button {
   outline: calc(1px / var(--canvas-zoom)) solid var(--accent);
   pointer-events: none;
 }
-/* MCP から編集画面を撮るあいだは、キャンバスに浮かせたチップ・通知・プレビューと、選択枠・つまみ・寸法の札・ガイド・描いている途中の形を出さない。 */
+/* MCP から編集画面を撮るあいだは、キャンバスに浮かせたチップ・通知・プレビューを出さない。
+   選択枠・つまみ・寸法の札・ガイド・描いている途中の形は、写すよう指定したとき（data-capturing="with-overlays"）だけ出す。 */
 .canvas-stage:has(.canvas-viewport[data-capturing]) > :not(.canvas-container) { display: none; }
-.canvas-viewport[data-capturing] :is(.canvas-node, .canvas-frame, .canvas-text, .canvas-image).is-selected { outline: none; }
-.canvas-viewport[data-capturing] :is(.resize-handle, .canvas-size-label, .selection-bounds, .marquee-hit, .selection-preview,
+.canvas-viewport[data-capturing="design"] :is(.canvas-node, .canvas-frame, .canvas-text, .canvas-image).is-selected { outline: none; }
+.canvas-viewport[data-capturing="design"] :is(.resize-handle, .canvas-size-label, .selection-bounds, .marquee-hit, .selection-preview,
   .alignment-guide, .snap-distance, .spacing-guides, .text-icon-guides, .draw-preview, .pen-preview, .path-controls,
   .slot-outline, .canvas-hidden-selection, .canvas-mask, .canvas-mask-outside) { display: none; }
 

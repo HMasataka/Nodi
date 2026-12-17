@@ -71,8 +71,8 @@ export interface CaptureEnvironment {
   /** WebView 全体を OS の撮影機能で PNG にする。 */
   snapshot(): Promise<ArrayBuffer>;
   decode(png: ArrayBuffer): Promise<DecodedSnapshot>;
-  /** 選択枠やガイドを隠す。戻り値で元に戻す。 */
-  hideOverlays(element: HTMLElement): () => void;
+  /** キャンバスに浮かせたチップなどを隠し、`includeOverlays` でなければ選択枠やガイドも隠す。戻り値で元に戻す。 */
+  hideChrome(element: HTMLElement, includeOverlays: boolean): () => void;
   /** フォント・画像の読み込みと、隠した表示の描画が終わるまで待つ。 */
   settle(element: HTMLElement): Promise<void>;
 }
@@ -104,14 +104,14 @@ export interface CanvasCaptureSource {
 
 export function createCanvasCapture(source: CanvasCaptureSource, environment: CaptureEnvironment) {
   let capturing = false;
-  return async function captureCanvas(options: { frameId?: string } = {}): Promise<Result.Result<CanvasCapture, Error>> {
+  return async function captureCanvas(options: { frameId?: string; includeOverlays?: boolean } = {}): Promise<Result.Result<CanvasCapture, Error>> {
     if (capturing) return Result.fail(new Error("前の撮影が終わっていません"));
     const before = source.view();
     if (!before) return Result.fail(new Error("キャンバスを表示できません"));
     const shown = options.frameId === undefined ? null : source.showFrame(options.frameId);
     if (shown && Result.isFailure(shown)) return shown;
     capturing = true;
-    const restore = environment.hideOverlays(before.element);
+    const restore = environment.hideChrome(before.element, options.includeOverlays ?? false);
     try {
       await environment.settle(before.element);
       // 待っているあいだに表示が動いていても、撮る直前の表示で数値を返す。
@@ -164,8 +164,8 @@ export function browserCaptureEnvironment(snapshot: () => Promise<ArrayBuffer>):
         },
       };
     },
-    hideOverlays(element) {
-      element.dataset.capturing = "";
+    hideChrome(element, includeOverlays) {
+      element.dataset.capturing = includeOverlays ? "with-overlays" : "design";
       return () => { delete element.dataset.capturing; };
     },
     async settle(element) {
