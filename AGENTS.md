@@ -2,6 +2,10 @@
 
 プロジェクトの概要、構成、開発手順、リリース方法は [README.md](README.md) を参照する。
 
+## 作業を始めるとき
+
+**すべての作業は、タスクごとに用意した専用の Git worktree で行う**。作成手順は [worktree-workflow](.agents/skills/worktree-workflow/SKILL.md) を参照する。
+
 ## AGENTS.md の運用方針
 
 - **ルートは最小に保つ**。ここにはエージェント向けの全体規約だけを置き、プロジェクト情報や各領域の詳細は書かない。
