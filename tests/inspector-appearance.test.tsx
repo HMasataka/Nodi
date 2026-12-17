@@ -17,7 +17,7 @@ function inspect(selected: DocumentNode, onShapeStyle: (style: Partial<Rectangle
     onRotation={noOp} onOpacity={noOp} onShadow={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp} onTextStyle={noOp} onTextMarkRange={noOp}
     onFrameLayout={noOp} onSizeConstraint={noOp} onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp}
     onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp} onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp}
-    onResetOverride={noOp} onDetach={noOp} />);
+    onDetach={noOp} />);
 }
 
 test("塗りと線は、未設定なら＋、設定済みなら−を見出しに出し、中身は設定済みのときだけ出す", () => {

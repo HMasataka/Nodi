@@ -93,7 +93,7 @@ test("分割後のキャンバス・レイヤー・プロパティが同じ要�
       componentName: "ボタン",
       componentNode: makeFrame({ id: "cp-root", children: [makeText({ id: "label", name: "ラベル", content: "元" })] }),
       onRename: noOp, onGeometry: noOp, onTextContent: noOp, onTextStyle: noOp, onShapeStyle: noOp,
-      onDuplicate: noOp, onDelete: noOp, onSetOverride: noOp, onResetOverride: noOp, onDetach: noOp,
+      onDuplicate: noOp, onDelete: noOp, onSetOverride: noOp, onDetach: noOp,
     }));
     assert.match(instanceInspector, /インスタンス/);
     assert.match(instanceInspector, /上書き/);

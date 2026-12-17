@@ -1,3 +1,5 @@
+import { Result } from "@praha/byethrow";
+
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
 import type { Document, DocumentNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
@@ -133,6 +135,63 @@ export function removeOverridePath(override: InstanceOverride, path: string): In
   const inner = removeOverridePath(override[key] as InstanceOverride, rest.join("."))!;
   const { [key]: _removed, ...remaining } = override;
   return Object.keys(inner).length === 0 ? remaining : { ...remaining, [key]: inner };
+}
+
+function sameValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, index) => sameValue(item, right[index]));
+  }
+  if (!isPlainObject(left) || !isPlainObject(right)) return false;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => sameValue(left[key], right[key]));
+}
+
+/** 要素から消えた属性を、上書きの差分で表す値。表せなければ undefined。 */
+function removedValue(path: string): unknown {
+  if (removable(path)) return null;
+  if (path === "layoutPositioning") return "auto";
+  if (path === "flipX" || path === "flipY") return false;
+  // 装飾範囲は空の並びで「装飾なし」を表す。
+  if (path === "marks") return [];
+  return undefined;
+}
+
+/** 差分。表せない変更があれば、その属性パスを `unrepresentable` に集める。 */
+function diffObject(before: Record<string, unknown>, after: Record<string, unknown>, path: string, skipped: ReadonlySet<string>, unrepresentable: string[]): InstanceOverride {
+  const result: InstanceOverride = {};
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (path === "" && skipped.has(key)) continue;
+    const at = join(path, key);
+    const previous = before[key];
+    const next = after[key];
+    if (sameValue(previous, next)) continue;
+    if (MERGED_PATHS.has(at) && (isPlainObject(next) || next === undefined) && isPlainObject(previous)) {
+      const inner = diffObject(previous, isPlainObject(next) ? next : {}, at, skipped, unrepresentable);
+      if (Object.keys(inner).length > 0) result[key] = inner;
+      continue;
+    }
+    if (next === undefined) {
+      const value = removedValue(at);
+      if (value === undefined) unrepresentable.push(at);
+      else result[key] = value;
+      continue;
+    }
+    result[key] = next;
+  }
+  return result;
+}
+
+/**
+ * 要素 `before` を `after` に変えた編集を、上書きの差分にする。`applyOverride(before, 差分)` が `after` の属性になる差分で、
+ * 子と上書きできない属性は含めない。中の属性ごとに重ねるオブジェクトは変わった属性だけを、それ以外は値を丸ごと入れる。
+ * 差分で表せない変更（外せない属性を外したなど）は失敗にする。
+ */
+export function overrideDiff(before: DocumentNode, after: DocumentNode): Result.Result<InstanceOverride, Error> {
+  const skipped = new Set(["children", ...OVERRIDE_EXCLUDED_KEYS[before.type]]);
+  const unrepresentable: string[] = [];
+  const diff = diffObject(before as unknown as Record<string, unknown>, after as unknown as Record<string, unknown>, "", skipped, unrepresentable);
+  return unrepresentable.length > 0 ? Result.fail(new Error(`この変更は上書きで表せません: ${unrepresentable.join(", ")}`)) : Result.succeed(diff);
 }
 
 /** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きに `map` を適用する。`undefined` を返した上書きは外す。 */

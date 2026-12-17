@@ -1,0 +1,32 @@
+import { createContext, type ReactNode, useContext } from "react";
+
+import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+
+/**
+ * 上書きの状態のプロパティで、欄が指す属性を上書きしているかを調べ、上書きを外す。
+ * `paths` は上書きの差分の属性パス（`.` 区切り。例：`style.fontSize`）。
+ */
+export interface OverrideScope {
+  overriddenPaths(paths: readonly string[]): string[];
+  reset(paths: string[]): void;
+}
+
+export const OverrideScopeContext = createContext<OverrideScope | null>(null);
+
+/** 上書きの状態でなければ null。`paths` のうち上書きしているもの。 */
+export function useOverriddenPaths(paths: readonly string[]): { overridden: string[]; reset(paths: string[]): void } | null {
+  const scope = useContext(OverrideScopeContext);
+  return scope ? { overridden: scope.overriddenPaths(paths), reset: scope.reset } : null;
+}
+
+// 上書きの状態の欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く。
+// ふだんのプロパティ（上書きの状態でないとき）では、中身をそのまま出す。
+export function Overridable({ paths, label, children }: { paths: readonly string[]; label: string; children?: ReactNode }) {
+  const state = useOverriddenPaths(paths);
+  if (!state) return <>{children}</>;
+  const overridden = state.overridden.length > 0;
+  return <div className={`override-field${overridden ? " is-overridden" : " is-definition"}`}>
+    <div className="override-control">{children}</div>
+    {overridden && <IconButton icon="reset" label={`${label}の上書きを戻す`} onClick={() => state.reset(state.overridden)} />}
+  </div>;
+}

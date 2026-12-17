@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { applyOverride } from "../src/document/overrides.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
-import { OverrideEditor } from "../src/pages/editor/components/molecules/InstanceOverrides/OverrideEditor.tsx";
 import { overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
@@ -72,7 +72,7 @@ test("パスのプロパティの線の節にだけ、見出しを添えて端�
     onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadow={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp} onTextStyle={noOp}
     onTextMarkRange={noOp} onFrameLayout={noOp} onSizeConstraint={noOp} onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp}
     onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp} onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp}
-    onSetOverride={noOp} onResetOverride={noOp} onDetach={noOp} />);
+    onSetOverride={noOp} onDetach={noOp} />);
   const markup = inspect(path({ commands: line, style: { fill: null, stroke: { color: "#000000", width: 1, cap: "round" } } }));
   assert.match(markup, /<span class="field-label-text" aria-hidden="true">端<\/span><div role="radiogroup" aria-label="線の端"/);
   assert.match(markup, /aria-label="線の端".*?aria-checked="true"[^>]*>丸</);
@@ -95,9 +95,17 @@ test("インスタンスでパスの線を上書きすると端と角も変え�
   assert.deepEqual(success(parseDocument(success(serializeDocument(current)))), current);
   assert.equal(setInstanceOverride(current, "use", "arrow", { style: { stroke: { color: "#000000", width: 2, cap: "flat" } } }, overrideValueIssues).type, "Failure");
 
-  const markup = renderToStaticMarkup(<OverrideEditor target={overrideTargetOf(icon.node, [icon], "arrow")!} onSet={noOp} onReset={noOp} />);
-  assert.match(markup, /aria-label="線の端"/);
-  assert.doesNotMatch(renderToStaticMarkup(<OverrideEditor target={overrideTargetOf(icon.node, [icon], "plate")!} onSet={noOp} onReset={noOp} />), /線の端/);
+  // 上書きの状態のプロパティでも、パスの線にだけ端と角を出す。
+  const overrideMarkup = (key: string) => {
+    const target = overrideTargetOf(icon.node, [icon], key)!;
+    return renderToStaticMarkup(<Inspector selected={instance({ componentRef: "cp" })} onRename={noOp} onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadows={noOp} onBlur={noOp}
+      onMask={noOp} onTextContent={noOp} onTextStyle={noOp} onTextMarkRange={noOp} onShapeStyle={noOp} onFrameStyle={noOp} onFrameLayout={noOp} onSizeConstraint={noOp}
+      onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp}
+      onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onDetach={noOp}
+      override={{ instanceName: "Icon", node: applyOverride(target.node, undefined), inAutoLayout: false, onBack: noOp, onResetAll: noOp, onReset: noOp }} />);
+  };
+  assert.match(overrideMarkup("arrow"), /aria-label="線の端"/);
+  assert.doesNotMatch(overrideMarkup("plate"), /線の端/);
 });
 
 test("MCP の set_shape_style でパスの線の端と角を変え、要素の情報に返す", () => {

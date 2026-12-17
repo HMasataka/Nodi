@@ -81,7 +81,7 @@ test("キャンバスでは淡い紫の札に本文を描き、レイヤーと�
   const inspector = renderToStaticMarkup(<Inspector selected={memo} onRename={noop} onGeometry={noop} onRotation={noop} onOpacity={noop} onShadows={noop} onBlur={noop}
     onMask={noop} onTextContent={noop} onTextStyle={noop} onTextMarkRange={noop} onShapeStyle={noop} onFrameStyle={noop} onFrameLayout={noop} onSizeConstraint={noop}
     onImageStyle={noop} onPath={noop} onDuplicate={noop} onDelete={noop} onReorder={noop} onExportFrame={noop} onCopyId={noop} onOpenAnimation={noop}
-    onAddAnimation={noop} isExporting={false} onCreateComponent={noop} onGoToDefinition={noop} onSetOverride={noop} onResetOverride={noop} onDetach={noop} />);
+    onAddAnimation={noop} isExporting={false} onCreateComponent={noop} onGoToDefinition={noop} onSetOverride={noop} onDetach={noop} />);
   const sections = [...inspector.matchAll(/<section class="inspector-section" aria-labelledby="inspector-([a-z]+)"/g)].map(([, id]) => id);
   assert.deepEqual(sections, ["geometry", "note"], "見た目・効果・アニメーションの節は出さない");
   assert.match(inspector, /<span class="inspector-note-title">カードの余白は 24px。<\/span>/);

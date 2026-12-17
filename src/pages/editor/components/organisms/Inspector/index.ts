@@ -1,1 +1,1 @@
-export { Inspector } from "@/pages/editor/components/organisms/Inspector/Inspector";
+export { Inspector, type OverrideEditing } from "@/pages/editor/components/organisms/Inspector/Inspector";

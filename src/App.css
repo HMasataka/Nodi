@@ -584,6 +584,8 @@ button {
 .padding-row { display: flex; align-items: center; gap: var(--space-8); }
 .padding-row .field { flex: 1; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+/* 上書きの状態で、2列に並ぶ欄のうち上書きした欄は、右に戻すを置けるよう1行に広げる。 */
+.field-pair > .override-field.is-overridden { grid-column: 1 / -1; }
 /* 反転の切り換え。入力欄と同じ地に置き、反転しているあいだは押されたボタンと同じ淡い紫の地と濃い紫の文字にする。 */
 .flip-toggle {
   display: flex;
@@ -693,6 +695,7 @@ button {
   height: 24px;
 }
 .section-header-title {
+  flex: 1 1 auto;
   margin: 0;
   overflow: hidden;
   color: var(--ink);
@@ -991,10 +994,10 @@ button {
 }
 /* 上書きの行：名前・値・戻すを1行に並べる。上書きした値は濃く出す。 */
 .override-rows { display: flex; flex-direction: column; gap: var(--space-4); }
-/* インスタンスの「上書き」の行。名前、上書きしている属性の名前、右端の矢印を並べ、押すと要素の上書きの画面を開く。 */
+/* インスタンスの「上書き」の行。名前、上書きしている属性の名前、右端の矢印を並べ、押すと要素を上書きの状態で開く。 */
 .override-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 16px; align-items: center; gap: var(--space-8); width: 100%; height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; text-align: left; cursor: pointer; }
 .override-row .icon { color: var(--text-label); }
-/* 上書きの画面の欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く。 */
+/* 上書きの状態の欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く。 */
 .override-field { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-8); }
 .override-field.is-overridden { grid-template-columns: minmax(0, 1fr) 24px; }
 .override-field > .icon-button { width: 24px; height: 24px; margin-top: 2px; padding: var(--space-4); }
@@ -1164,6 +1167,13 @@ button {
 .sub-screen-heading { display: flex; align-items: center; justify-content: space-between; height: 24px; }
 .sub-screen-heading .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .sub-screen-back { display: flex; align-items: center; gap: var(--space-4); border: 0; padding: 0; color: var(--ink); background: none; font: inherit; font-size: var(--font-size-11); font-weight: 600; cursor: pointer; }
+/* 上書きの見出し。上の行でインスタンスへ戻り、その下に種類と要素の名前、右端に上書きをすべて戻す。 */
+.override-heading { display: flex; flex-direction: column; gap: var(--space-4); }
+.override-heading-back { display: flex; align-items: center; gap: var(--space-4); height: 20px; border: 0; padding: 0; color: var(--text-tertiary); background: none; font: inherit; font-size: var(--font-size-11); cursor: pointer; }
+.override-heading-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.override-heading-title .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+.override-heading-name { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.override-heading-node { overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .path-point-list { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .path-point-row { display: flex; align-items: center; gap: var(--space-4); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-8); background: var(--surface-muted); font-size: var(--font-size-11); }
 .path-point-name { flex: 1; color: var(--ink); }

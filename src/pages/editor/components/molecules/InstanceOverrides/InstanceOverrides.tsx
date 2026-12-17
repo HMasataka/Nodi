@@ -1,5 +1,4 @@
 import { mergeOverrides } from "@/document/overrides.ts";
-import { overriddenPaths } from "@/pages/editor/components/molecules/InstanceOverrides/editorOverride";
 import type { ComponentDefinition, DocumentNode, InstanceOverride, TextNode } from "@/document/types";
 import { OVERRIDE_PATH_SEPARATOR, scopedOverrides } from "@/document/overridePath.ts";
 
@@ -7,15 +6,19 @@ import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 
 
-export interface OverrideTarget { key: string; label: string; node: DocumentNode; inner?: InstanceOverride }
+/** 上書きできる要素。`inner` は入れ子のインスタンスから受けた上書き、`inAutoLayout` は定義の中で親が自動レイアウトのフレームか。 */
+export interface OverrideTarget { key: string; label: string; node: DocumentNode; inner?: InstanceOverride; inAutoLayout: boolean }
 interface OverrideText { key: string; label: string; text: TextNode; base: string }
 
 // 上書きできる要素を集める。入れ子のインスタンスの中は `インスタンスID/子のID` のキーで指し、名前を「Legend › ラベル」のように出す。
 // 入れ子のインスタンス自身の上書きは、その中の要素の既定値（inner）として扱う。
 export function overrideTargets(node: DocumentNode, components: readonly ComponentDefinition[], prefix = "", labels: string[] = [],
-  inner: Record<string, InstanceOverride> = {}, stack: ReadonlySet<string> = new Set()): OverrideTarget[] {
-  const self: OverrideTarget = { key: prefix + node.id, label: [...labels, node.name].join(" › "), node, inner: inner[node.id] };
-  if (node.type === "frame") return [self, ...node.children.flatMap((child) => overrideTargets(child, components, prefix, labels, inner, stack))];
+  inner: Record<string, InstanceOverride> = {}, stack: ReadonlySet<string> = new Set(), inAutoLayout = false): OverrideTarget[] {
+  const self: OverrideTarget = { key: prefix + node.id, label: [...labels, node.name].join(" › "), node, inner: inner[node.id], inAutoLayout };
+  if (node.type === "frame") {
+    const parentLayout = node.layoutMode !== "none";
+    return [self, ...node.children.flatMap((child) => overrideTargets(child, components, prefix, labels, inner, stack, parentLayout))];
+  }
   if (node.type !== "instance" || stack.has(node.componentRef)) return [self];
   const definition = components.find((component) => component.id === node.componentRef);
   if (!definition) return [self];
@@ -28,6 +31,12 @@ export function overrideTargets(node: DocumentNode, components: readonly Compone
 export function overrideTexts(node: DocumentNode, components: readonly ComponentDefinition[]): OverrideText[] {
   return overrideTargets(node, components).flatMap(({ key, label, node: target, inner }) =>
     target.type === "text" ? [{ key, label, text: target, base: typeof inner?.content === "string" ? inner.content : target.content }] : []);
+}
+
+/** 上書きしている属性パスの一覧（`style` の中は1段下まで）。 */
+export function overriddenPaths(override: InstanceOverride | undefined): string[] {
+  return Object.entries(override ?? {}).flatMap(([key, value]) =>
+    key === "style" && typeof value === "object" && value !== null ? Object.keys(value).map((name) => `style.${name}`) : [key]);
 }
 
 // 上書きしている属性パスの表示名。ここにない属性はパスのまま出す。
@@ -52,7 +61,7 @@ interface InstanceOverridesProps {
   node: DocumentNode;
   overrides: Record<string, InstanceOverride>;
   components?: readonly ComponentDefinition[];
-  /** 行を押したときに、その要素の上書きの画面を開く。 */
+  /** 行を押したときに、その要素を上書きの状態で開く。 */
   onOpen(key: string): void;
 }
 
@@ -62,7 +71,7 @@ export function overrideSummary(override: InstanceOverride | undefined, type: Do
     path === "visible" ? [] : path === "content" ? ["文言"] : path === "style.color" ? [type === "text" ? "文字色" : "色"] : [OVERRIDE_LABELS[path] ?? path]);
 }
 
-// インスタンスの「上書き」の行。定義の要素を順に並べ、上書きしている属性の名前を添え、押すとその要素の上書きの画面を開く。
+// インスタンスの「上書き」の行。定義の要素を順に並べ、上書きしている属性の名前を添え、押すとその要素を上書きの状態で開く。
 // 定義のルートはインスタンス自身のプロパティで編集するので、上書きを持つときだけ並べる（外せるように）。
 export function InstanceOverrides({ node, overrides, components = [], onOpen }: InstanceOverridesProps) {
   const [root, ...rest] = overrideTargets(node, components);
@@ -79,7 +88,7 @@ export function InstanceOverrides({ node, overrides, components = [], onOpen }: 
   </div>;
 }
 
-/** 上書きの画面で扱う要素。key・名前・定義の要素・入れ子のインスタンスから受けた値。 */
+/** 上書きの状態で開く要素。key・名前・定義の要素・入れ子のインスタンスから受けた値。 */
 export function overrideTargetOf(node: DocumentNode, components: readonly ComponentDefinition[], key: string): OverrideTarget | undefined {
   return overrideTargets(node, components).find((target) => target.key === key);
 }

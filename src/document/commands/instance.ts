@@ -6,7 +6,7 @@ import { validateName } from "@/document/commands/validation.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
 import { findVariant, resolveInstanceNode } from "@/document/instances.ts";
-import { mergeOverrides, type OverrideValidator, removeOverridePath } from "@/document/overrides.ts";
+import { mergeOverrides, overrideDiff, type OverrideValidator, removeOverridePath } from "@/document/overrides.ts";
 import { overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
 
 export interface CreateInstanceInput {
@@ -142,6 +142,25 @@ export function setInstanceOverride(document: Document, instanceId: string, chil
   if (Result.isFailure(value)) return value;
   const overrides = { ...instance.overrides, [childId]: value.value };
   return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides } : node);
+}
+
+/**
+ * インスタンスの子 `childId` を、ふだんの編集コマンド `edit` で変えたものとして上書きする。`base` は定義の要素に上書きを重ねた、欄に出している要素。
+ * `base` だけを置いた作業用の文書で `edit` を動かし、変わった属性を差分にして今の上書きに重ねる。ふだんのプロパティと同じ検証と値の決め方が上書きにも効く。
+ * 何も変わらなければ文書をそのまま返す。
+ */
+export function editInstanceOverride(document: Document, instanceId: string, childId: string, base: DocumentNode,
+  edit: (scratch: Document, id: string) => Result.Result<Document, Error>, validate: OverrideValidator): Result.Result<Document, Error> {
+  // フレームの子は上書きの対象ではないので、作業用の文書には置かない（同じ ID を持つ子を探し違えないため）。
+  const scratchNode: DocumentNode = base.type === "frame" ? { ...base, children: [] } : base;
+  const edited = edit({ ...document, children: [scratchNode] }, base.id);
+  if (Result.isFailure(edited)) return edited;
+  const after = edited.value.children.find((node) => node.id === base.id);
+  if (!after) return Result.fail(new Error(`要素が見つかりません: ${base.id}`));
+  const patch = overrideDiff(scratchNode, after);
+  if (Result.isFailure(patch)) return patch;
+  if (Object.keys(patch.value).length === 0) return Result.succeed(document);
+  return setInstanceOverride(document, instanceId, childId, patch.value, validate);
 }
 
 /** 子の上書きを外す。`paths` を渡すとその属性だけを外し、ほかの上書きは残す。 */

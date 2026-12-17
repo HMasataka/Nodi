@@ -2,10 +2,11 @@ import { PADDING_SIDES } from "@/document/types.ts";
 import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 
 import { definitionSlots } from "@/document/instances.ts";
 import { noteLabel } from "@/document/notes.ts";
+import { overrideValueAt } from "@/document/overrides.ts";
 import { flipShortcutLabel, shortcutLabel } from "@/pages/editor/shortcuts.ts";
 
 import { Button } from "@/pages/editor/components/atoms/Button";
@@ -32,9 +33,25 @@ import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
 import { EffectsEditor, nextEffect } from "@/pages/editor/components/molecules/EffectsEditor";
 import { ImageAdjustments, ImageStyleEditor } from "@/pages/editor/components/molecules/ImageStyleEditor";
-import { InstanceOverrides, OverrideEditor, overrideTargetOf, VisibilityOverrides } from "@/pages/editor/components/molecules/InstanceOverrides";
+import { InstanceOverrides, VisibilityOverrides } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
+import { Overridable, type OverrideScope, OverrideScopeContext } from "@/pages/editor/components/atoms/Overridable";
 import { SectionHeader, type SectionHeaderAction } from "@/pages/editor/components/molecules/SectionHeader";
+
+/** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
+export interface OverrideEditing {
+  /** 見出しの上の行に出す、戻る先（インスタンス）の名前。 */
+  instanceName: string;
+  /** 定義の要素に、入れ子のインスタンスから受けた値と上書きを重ねた要素。欄にはこの値を出す。 */
+  node: DocumentNode;
+  override?: InstanceOverride;
+  /** 定義の中で、要素の親が自動レイアウトのフレームか。 */
+  inAutoLayout: boolean;
+  onBack(): void;
+  onResetAll(): void;
+  /** 属性パス（`.` 区切り）ごとに上書きを外す。 */
+  onReset(paths: string[]): void;
+}
 
 interface InspectorProps {
   selected?: DocumentNode;
@@ -107,11 +124,9 @@ interface InspectorProps {
   componentNode?: DocumentNode;
   components?: readonly ComponentDefinition[];
   onSetOverride(childId: string, patch: InstanceOverride): void;
-  onResetOverride(childId: string): void;
-  /** インスタンスの要素の上書きのうち、指定した属性だけを外す。 */
-  onResetOverrideKeys?(childId: string, paths: string[]): void;
-  /** 開いている上書きの画面の要素（定義の要素の ID か、入れ子は「インスタンスID/子のID」）。 */
-  overrideKey?: string;
+  /** 上書きの状態で開いている要素。渡すと、見出しを上書きの見出しに替え、ふだんの節で上書きを編集する。編集の操作も上書きへ向けて渡す。 */
+  override?: OverrideEditing;
+  /** 「上書き」の行を押したときに、その要素（定義の要素の ID か、入れ子は「インスタンスID/子のID」）を上書きの状態で開く。 */
   onOverrideKey?(key: string | null): void;
   /** インスタンスの slot を既定の中身に戻す。 */
   onResetSlot?(key: string): void;
@@ -166,15 +181,21 @@ function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | Rect
     <Section id="fill" title="塗り" action={style.fill === null
       ? { kind: "add", label: "塗りを追加", onClick: () => onStyle({ fill: defaultFill }) }
       : { kind: "remove", label: "塗りを外す", onClick: () => onStyle({ fill: null }) }}>
-      {style.fill !== null && <FillEditor fill={style.fill} onChange={(fill) => onStyle({ fill })} />}
+      <Overridable paths={["style.fill"]} label="塗り">
+        {style.fill !== null && <FillEditor fill={style.fill} onChange={(fill) => onStyle({ fill })} />}
+      </Overridable>
     </Section>
     <Section id="stroke" title="線" action={stroked
       ? { kind: "remove", label: "線を外す", onClick: () => onStyle("border" in style ? { stroke: null, border: {} } : { stroke: null }) }
       : { kind: "add", label: "線を追加", onClick: () => onStyle({ stroke: { ...DEFAULT_STROKE } }) }}>
-      {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
+      <Overridable paths={["style.stroke", "style.border", "variableRefs.strokeWidth"]} label="線">
+        {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
+      </Overridable>
     </Section>
     {"cornerRadii" in style && <Section id="corners" title="角丸">
-      <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />
+      <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]} label="角丸">
+        <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />
+      </Overridable>
     </Section>}
   </>;
 }
@@ -193,10 +214,10 @@ function SubScreen({ title, onBack, action, children }: { title: string; onBack(
 }
 
 // アニメーションの一覧。名前とトリガーの行を並べ、押すとタイムラインでそのアニメーションを開く。設定はタイムラインで行う。
-function AnimationList({ animations, onOpen }: { animations: readonly Animation[]; onOpen(id: string): void }) {
+function AnimationList({ animations, onOpen }: { animations: readonly Animation[]; onOpen?(id: string): void }) {
   if (animations.length === 0) return null;
   return <div className="animation-rows">
-    {animations.map((animation) => <button key={animation.id} type="button" className="animation-row" onClick={() => onOpen(animation.id)}>
+    {animations.map((animation) => <button key={animation.id} type="button" className="animation-row" disabled={!onOpen} onClick={() => onOpen?.(animation.id)}>
       <span className="animation-row-name">{animation.name}</span>
       <span className="animation-row-trigger">{TRIGGERS.find((trigger) => trigger.value === animation.trigger)?.label}</span>
     </button>)}
@@ -215,9 +236,13 @@ function NoteFields({ node, onNote }: { node: NoteNode; onNote(patch: NotePatch)
 }
 
 // プロパティの節。見出しと中身を一組にし、節の間は CSS で区切り線を引く。
-function Section({ id, title, action, children }: { id: string; title: string; action?: SectionHeaderAction; children: ReactNode }) {
+// `resetPaths` は並びを丸ごと上書きする節（影・アニメーションなど）の属性で、上書きの状態で上書きしていれば見出しの右端に戻すを置く。
+function Section({ id, title, action, resetPaths, children }: { id: string; title: string; action?: SectionHeaderAction; resetPaths?: readonly string[]; children: ReactNode }) {
+  const scope = useContext(OverrideScopeContext);
+  const overridden = scope && resetPaths ? scope.overriddenPaths(resetPaths) : [];
+  const reset = scope && overridden.length > 0 ? { label: `${title}の上書きを戻す`, onClick: () => scope.reset(overridden) } : undefined;
   return <section className="inspector-section" aria-labelledby={`inspector-${id}`}>
-    <SectionHeader id={`inspector-${id}`} title={title} action={action} />
+    <SectionHeader id={`inspector-${id}`} title={title} action={action} reset={reset} />
     {children}
   </section>;
 }
@@ -262,11 +287,27 @@ function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spa
   </Section>;
 }
 
+// 上書きの見出し。上の行でインスタンスへ戻り、その下に「テキストの上書き」のような種類と要素の名前を出す。右端でこの要素の上書きをすべて戻す。
+function OverrideHeading({ node, editing }: { node: DocumentNode; editing: OverrideEditing }) {
+  const kind = `${KIND_LABELS[node.type]}の上書き`;
+  return <div className="override-heading">
+    <button type="button" className="override-heading-back" onClick={editing.onBack}><Icon name="chevronLeft" /><span>{editing.instanceName}</span></button>
+    <div className="override-heading-title">
+      <div className="override-heading-name">
+        <span className="inspector-kind"><LayerIcon type={node.type} icon={node.type === "icon" ? node.icon : undefined} />{kind}</span>
+        <span className="override-heading-node">{node.name}</span>
+      </div>
+      <IconButton icon="reset" label={`${node.name}の上書きをすべて戻す`} disabled={!editing.override || Object.keys(editing.override).length === 0} onClick={editing.onResetAll} />
+    </div>
+  </div>;
+}
+
 // プロパティは種類によらず、見出し、位置とサイズ、種類ごとの節、見た目の節、効果の順に並べる。種類が持たない節は出さない。
+// インスタンスの中の要素の上書きも、見出しだけを上書きの見出しに替え、同じ節と並びで編集する。上書きできない属性（マスク）の節は出さない。
 export function Inspector(props: InspectorProps) {
   const { selected, selectedCount = 1, spacingTokens = [], onRename, onGeometry, onRotation, onOpacity, onShadows, onBlur, onMask, onTextContent, onTextStyle,
     onTextMarkRange, onShapeStyle, onFrameStyle, onFrameLayout, onSizeConstraint, onImageStyle, onPath, onDuplicate, onDelete, onReorder,
-    onExportFrame, onCopyId, onOpenAnimation, onAddAnimation, isExporting, onCreateComponent, onGoToDefinition, componentName, componentNode, components, onSetOverride, onResetOverride, onDetach } = props;
+    onExportFrame, onCopyId, onOpenAnimation, onAddAnimation, isExporting, onCreateComponent, onGoToDefinition, componentName, componentNode, components, onSetOverride, onDetach } = props;
   // 開いている下位の画面（画像の色調整かパスの点の編集）と、その要素の ID。別の要素を選ぶと閉じる。
   const [subScreen, setSubScreen] = useState<{ id: string; kind: "adjustments" | "points" } | null>(null);
   if (!selected) {
@@ -274,19 +315,26 @@ export function Inspector(props: InspectorProps) {
       <p className="panel-empty">キャンバス上の要素を選択すると、ここに詳細が表示されます。</p>
     </aside>;
   }
-  const node = selected;
-  // 内容に合わせる向きは、格納値ではなく解決後の大きさを出す。
-  const { shownGeometry: shownSize } = props;
+  const editing = props.override;
+  const node = editing?.node ?? selected;
+  const scope: OverrideScope | null = editing ? {
+    overriddenPaths: (paths) => paths.filter((path) => overrideValueAt(editing.override, path) !== undefined),
+    reset: editing.onReset,
+  } : null;
+  // 内容に合わせる向きは、格納値ではなく解決後の大きさを出す。上書きの状態では定義の値を出す。
+  const shownSize = editing ? undefined : props.shownGeometry;
   const shown: Geometry = { x: node.x, y: node.y,
     width: node.widthConstraint.mode === "hug" && shownSize ? shownSize.width : node.width,
     height: node.heightConstraint.mode === "hug" && shownSize ? shownSize.height : node.height };
+  const inAutoLayout = editing ? editing.inAutoLayout : props.inAutoLayout;
   const added = nextEffect({ shadows: node.shadows, blur: node.blur });
   const binding: VariableBindings | undefined = props.onBindVariable && props.variables
     ? { variables: props.variables, refs: node.variableRefs, onBind: props.onBindVariable } : undefined;
   return (
     <aside className="sidebar inspector" aria-label="プロパティ">
+      <OverrideScopeContext.Provider value={scope}>
       <div className="properties">
-        <div className="inspector-heading">
+        {editing ? <OverrideHeading node={node} editing={editing} /> : <div className="inspector-heading">
           <div className="inspector-title">
             <span className="inspector-kind"><LayerIcon type={node.type} icon={node.type === "icon" ? node.icon : undefined} />{KIND_LABELS[node.type]}</span>
             {node.type === "note" ? <span className="inspector-note-title">{noteLabel(node)}</span> : <>
@@ -299,18 +347,9 @@ export function Inspector(props: InspectorProps) {
             duplicate: onDuplicate, remove: onDelete, reorder: onReorder, createComponent: onCreateComponent, exportFrame: onExportFrame,
             copyId: () => onCopyId(node.id), toggleVisible: props.onToggleVisible, flip: props.onFlip,
           })} trigger={(trigger) => <IconButton {...trigger} icon="more" label="要素の操作" />} />
-        </div>
+        </div>}
         {node.type === "image" && subScreen?.id === node.id && subScreen.kind === "adjustments" ? <ImageAdjustments filters={node.style.filters}
           onChange={(filters) => onImageStyle({ filters })} onBack={() => setSubScreen(null)} />
-        : node.type === "instance" && props.overrideKey && componentNode && overrideTargetOf(componentNode, components ?? [], props.overrideKey) ? (() => {
-          const key = props.overrideKey!;
-          const target = overrideTargetOf(componentNode, components ?? [], key)!;
-          return <SubScreen title={target.label} onBack={() => props.onOverrideKey?.(null)}
-            action={<IconButton icon="reset" label={`${target.label}の上書きをすべて戻す`} disabled={!node.overrides[key]} onClick={() => onResetOverride(key)} />}>
-            <OverrideEditor key={key} target={target} override={node.overrides[key]} fontFamilies={props.fontFamilies} recentIcons={props.recentIcons} onUseIcon={props.onUseIcon}
-              onSet={(patch) => onSetOverride(key, patch)} onReset={(keys) => props.onResetOverrideKeys?.(key, keys)} />
-          </SubScreen>;
-        })()
         : node.type === "path" && subScreen?.id === node.id && subScreen.kind === "points" ? <SubScreen title="点を編集" onBack={() => setSubScreen(null)}>
           <PathPointEditor node={node} onChange={onPath} />
         </SubScreen> : node.type === "note" ? <>
@@ -322,64 +361,92 @@ export function Inspector(props: InspectorProps) {
           <NoteFields key={`${node.id}:${node.content}`} node={node} onNote={(patch) => props.onNote?.(patch)} />
         </Section>
         </> : <>
-        {selectedCount > 1 && <SelectionTools selectedCount={selectedCount} onAlign={props.onAlign} textIcon={props.textIcon}
+        {!editing && selectedCount > 1 && <SelectionTools selectedCount={selectedCount} onAlign={props.onAlign} textIcon={props.textIcon}
           onAlignTextIcon={props.onAlignTextIcon} spacing={props.spacing} onDistribute={props.onDistribute} />}
         <Section id="geometry" title="位置とサイズ">
           <GeometryEditor key={`${node.id}:${shown.x}:${shown.y}:${shown.width}:${shown.height}`} node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
           <SizeConstraintEditor key={`${node.id}:${JSON.stringify(node.widthConstraint)}:${JSON.stringify(node.heightConstraint)}`}
             node={node} onChange={(axis, patch) => onSizeConstraint(axis, patch, shownSize)} />
-          {props.inAutoLayout && props.onLayoutPositioning && <Checkbox label="絶対位置（並びから外す）" checked={node.layoutPositioning === "absolute"}
-            onChange={(checked) => props.onLayoutPositioning?.(checked ? "absolute" : "auto", shownSize)} />}
+          {inAutoLayout && props.onLayoutPositioning && <Overridable paths={["layoutPositioning"]} label="絶対位置">
+            <Checkbox label="絶対位置（並びから外す）" checked={node.layoutPositioning === "absolute"}
+              onChange={(checked) => props.onLayoutPositioning?.(checked ? "absolute" : "auto", shownSize)} />
+          </Overridable>}
           <div className="field-pair">
-            <Field className="is-wide-label" label="回転" type="number" step="any" value={String(node.rotation)}
-              onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />
-            <Field className="is-wider-label" label="不透明度" type="number" min="0" max="100" step="any" value={String(node.opacity * 100)}
-              onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && value >= 0 && value <= 100 && value / 100 !== node.opacity) onOpacity(value / 100); }} />
+            <Overridable paths={["rotation"]} label="回転">
+              <Field key={`rotation:${node.id}:${node.rotation}`} className="is-wide-label" label="回転" type="number" step="any" value={String(node.rotation)}
+                onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />
+            </Overridable>
+            <Overridable paths={["opacity"]} label="不透明度">
+              <Field key={`opacity:${node.id}:${node.opacity}`} className="is-wider-label" label="不透明度" type="number" min="0" max="100" step="any" value={String(node.opacity * 100)}
+                onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && value >= 0 && value <= 100 && value / 100 !== node.opacity) onOpacity(value / 100); }} />
+            </Overridable>
           </div>
           {props.onFlip && <div className="field-pair">
-            <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipX)} onClick={() => props.onFlip?.("x")}>
-              <Icon name="flipHorizontal" />左右に反転
-            </button>
-            <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipY)} onClick={() => props.onFlip?.("y")}>
-              <Icon name="flipVertical" />上下に反転
-            </button>
+            <Overridable paths={["flipX"]} label="左右に反転">
+              <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipX)} onClick={() => props.onFlip?.("x")}>
+                <Icon name="flipHorizontal" />左右に反転
+              </button>
+            </Overridable>
+            <Overridable paths={["flipY"]} label="上下に反転">
+              <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipY)} onClick={() => props.onFlip?.("y")}>
+                <Icon name="flipVertical" />上下に反転
+              </button>
+            </Overridable>
           </div>}
         </Section>
         {node.type === "frame" && <Section id="layout" title="自動レイアウト">
-          <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${PADDING_SIDES.map((side) => node.padding[side]).join(",")}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
-            node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
+          <Overridable paths={["layoutMode", "padding", "paddingRef", "gap", "gapRef", "alignItems", "justifyContent", "clipContent"]} label="自動レイアウト">
+            <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${PADDING_SIDES.map((side) => node.padding[side]).join(",")}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
+              node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
+          </Overridable>
         </Section>}
         {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title="テーマ">
-          <SelectField<string> label="テーマ" value={node.theme ?? ""} onChange={(value) => props.onFrameTheme?.(value === "" ? null : value)}
-            options={[{ value: "", label: `親に従う（${props.inheritedTheme ?? props.themes[0]}）` }, ...props.themes.map((theme) => ({ value: theme, label: theme }))]} />
+          <Overridable paths={["theme"]} label="テーマ">
+            <SelectField<string> label="テーマ" value={node.theme ?? ""} onChange={(value) => props.onFrameTheme?.(value === "" ? null : value)}
+              options={[{ value: "", label: `親に従う（${props.inheritedTheme ?? props.themes[0]}）` }, ...props.themes.map((theme) => ({ value: theme, label: theme }))]} />
+          </Overridable>
         </Section>}
         {node.type === "icon" && <Section id="icon" title="アイコン">
-          <IconPickerField icon={node.icon} recent={props.recentIcons} onPick={(icon) => { props.onUseIcon?.(icon); props.onIcon?.({ icon }); }} />
-          <Field key={`${node.id}:${node.style.strokeWidth}`} className="is-wider-label" label="線の太さ" type="number" min="0" step="any" value={String(node.style.strokeWidth)}
-            onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value > 0 && value !== node.style.strokeWidth) props.onIcon?.({ strokeWidth: value }); }} />
+          <Overridable paths={["icon"]} label="アイコン">
+            <IconPickerField icon={node.icon} recent={props.recentIcons} onPick={(icon) => { props.onUseIcon?.(icon); props.onIcon?.({ icon }); }} />
+          </Overridable>
+          <Overridable paths={["style.strokeWidth"]} label="線の太さ">
+            <Field key={`${node.id}:${node.style.strokeWidth}`} className="is-wider-label" label="線の太さ" type="number" min="0" step="any" value={String(node.style.strokeWidth)}
+              onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value > 0 && value !== node.style.strokeWidth) props.onIcon?.({ strokeWidth: value }); }} />
+          </Overridable>
         </Section>}
         {node.type === "icon" && <Section id="iconcolor" title="色">
-          <ColorField label="色" value={node.style.color} fallback="#272b29" onChange={(color) => props.onIcon?.({ color })} />
+          <Overridable paths={["style.color"]} label="色">
+            <ColorField label="色" value={node.style.color} fallback="#272b29" onChange={(color) => props.onIcon?.({ color })} />
+          </Overridable>
         </Section>}
         {node.type === "text" && <Section id="text" title="テキスト">
           <TextAppearance key={node.id} node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} binding={binding} />
         </Section>}
         {node.type === "text" && <Section id="textcolor" title="文字色">
-          <ColorField label="色" value={node.style.color} fallback="#222222" onChange={(color) => onTextStyle({ color })} />
+          <Overridable paths={["style.color"]} label="文字色">
+            <ColorField label="色" value={node.style.color} fallback="#222222" onChange={(color) => onTextStyle({ color })} />
+          </Overridable>
         </Section>}
         {node.type === "image" && <Section id="image" title="画像">
-          <ImageStyleEditor node={node} onChange={onImageStyle} onOpenAdjustments={() => setSubScreen({ id: node.id, kind: "adjustments" })} />
+          <Overridable paths={["source", "style.fit", "style.focalPoint", "style.filters"]} label="画像">
+            <ImageStyleEditor node={node} onChange={onImageStyle} onOpenAdjustments={() => setSubScreen({ id: node.id, kind: "adjustments" })} />
+          </Overridable>
         </Section>}
-        {(node.type === "rectangle" || node.type === "ellipse") && <Section id="mask" title="マスク">
+        {!editing && (node.type === "rectangle" || node.type === "ellipse") && <Section id="mask" title="マスク">
           <Checkbox label="マスクとして使う" checked={node.isMask} onChange={onMask} />
         </Section>}
         {node.type === "path" && <Section id="path" title="パス">
-          <button type="button" className="link-row" onClick={() => setSubScreen({ id: node.id, kind: "points" })}>
-            <span>点を編集</span><span className="link-row-note">{node.commands.filter((command) => command.kind !== "close").length} 点</span><Icon name="pen" />
-          </button>
-          <Segmented<PathFillRule> label="塗りの規則" value={node.fillRule} options={FILL_RULES} onChange={(fillRule) => onPath({ fillRule })} />
+          <Overridable paths={["commands"]} label="点">
+            <button type="button" className="link-row" onClick={() => setSubScreen({ id: node.id, kind: "points" })}>
+              <span>点を編集</span><span className="link-row-note">{node.commands.filter((command) => command.kind !== "close").length} 点</span><Icon name="pen" />
+            </button>
+          </Overridable>
+          <Overridable paths={["fillRule"]} label="塗りの規則">
+            <Segmented<PathFillRule> label="塗りの規則" value={node.fillRule} options={FILL_RULES} onChange={(fillRule) => onPath({ fillRule })} />
+          </Overridable>
         </Section>}
-        {node.type === "instance" && <>
+        {!editing && node.type === "instance" && <>
           <Section id="component" title="コンポーネント">
             <button type="button" className="link-row" onClick={onGoToDefinition} title="アセットで参照元を表示">
               <span>{componentName ?? "参照元が見つかりません"}</span><Icon name="arrowRight" />
@@ -408,19 +475,24 @@ export function Inspector(props: InspectorProps) {
         {(node.type === "frame" || node.type === "rectangle" || node.type === "ellipse" || node.type === "path") && <AppearanceSections node={node} binding={binding}
           onStyle={node.type === "frame" ? onFrameStyle : onShapeStyle} />}
         {node.type === "image" && <Section id="corners" title="角丸">
-          <CornerRadiiEditor key={node.id} radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} binding={binding} />
+          <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]} label="角丸">
+            <CornerRadiiEditor key={node.id} radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} binding={binding} />
+          </Overridable>
         </Section>}
-        <Section id="effects" title="効果" action={{ kind: "add", label: "効果を追加", onClick: () => {
+        <Section id="effects" title="効果" resetPaths={["shadows", "blur"]} action={{ kind: "add", label: "効果を追加", onClick: () => {
           if (added.shadows) onShadows(added.shadows);
           else if (added.blur !== undefined) onBlur(added.blur);
         } }}>
           <EffectsEditor key={node.id} shadows={node.shadows} blur={node.blur} onShadows={onShadows} onBlur={onBlur} />
         </Section>
-        <Section id="animations" title="アニメーション" action={{ kind: "add", label: "アニメーションを追加", onClick: onAddAnimation }}>
-          <AnimationList animations={node.animations} onOpen={onOpenAnimation} />
+        {/* アニメーションの設定はタイムラインで行う。タイムラインは選んだ要素（インスタンス）を編集するので、上書きの状態では並びを見るだけにする。 */}
+        <Section id="animations" title="アニメーション" resetPaths={["animations"]}
+          action={editing ? undefined : { kind: "add", label: "アニメーションを追加", onClick: onAddAnimation }}>
+          <AnimationList animations={node.animations} onOpen={editing ? undefined : onOpenAnimation} />
         </Section>
         </>}
       </div>
+      </OverrideScopeContext.Provider>
     </aside>
   );
 }
