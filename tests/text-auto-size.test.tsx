@@ -121,7 +121,7 @@ test("プロパティの位置とサイズには、内容に合わせる向き�
   const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadow: noOp, onBlur: noOp, onMask: noOp,
     onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
     onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onResetOverride: noOp, onDetach: noOp };
+    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp };
   const selected = text({ width: 30, height: 99, heightConstraint: hug });
   const markup = renderToStaticMarkup(<Inspector {...handlers} selected={selected} shownGeometry={{ x: 0, y: 0, width: 80, height: 60 }} />);
   assert.match(markup, />W<\/label><input[^>]*value="30"/);

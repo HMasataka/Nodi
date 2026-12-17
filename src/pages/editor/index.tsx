@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { applyOverride } from "@/document/overrides.ts";
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
@@ -11,10 +12,10 @@ import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
 import { fontFamilyUsage } from "@/document/fonts.ts";
 import { fontFilesOf } from "@/pages/editor/components/organisms/AssetsPanel";
 import { hasIcon } from "@/document/iconLibrary.ts";
-import { Inspector } from "@/pages/editor/components/organisms/Inspector";
 import { instanceChildGeometry } from "@/document/geometry.ts";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
 import { measureNode } from "@/rendering/measure.ts";
+import { overrideTargetOf } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
 import { pushRecentIcon } from "@/pages/editor/components/molecules/IconPicker";
 import { RecoveryDialog } from "@/pages/editor/components/organisms/RecoveryDialog";
@@ -34,6 +35,7 @@ import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContex
 import { definitionSlots, findVariant, variantDefinitionNode, variantUsage } from "@/document/instances.ts";
 import { failedEmbeddedFontIds, loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { findNode, findParent, inheritedTheme } from "@/document/commands/index.ts";
+import { Inspector, type OverrideEditing } from "@/pages/editor/components/organisms/Inspector";
 import { measureSelectionSpacing, measureTextIconAlignment } from "@/document/commands/index.ts";
 import "@/App.css";
 
@@ -63,7 +65,7 @@ function EditorPage() {
   const [scrollProgress, setScrollProgress] = useState(0);
   // タイムラインで開いているアニメーション。プロパティのアニメーションの行からも切り換える。
   const [activeAnimationId, setActiveAnimationId] = useState<string | null>(null);
-  // 上書きの画面を開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
+  // 上書きの状態で開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
   const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
   // アセットで選んだ組み合わせ。選んでいるあいだはキャンバスの要素を選ばず、右のプロパティでその組み合わせの差分を編集する。
   const [selectedVariant, setSelectedVariant] = useState<{ componentId: string; values: Record<string, string> } | null>(null);
@@ -122,6 +124,19 @@ function EditorPage() {
   const editingVariant = variantComponent && selectedVariant ? findVariant(variantComponent.variants, selectedVariant.values) : undefined;
   // キャンバスで要素を選んだら、組み合わせの編集を終える。
   useEffect(() => { if (selectedId) setSelectedVariant(null); }, [selectedId]);
+  // 上書きの状態で開いている要素。定義の要素に、入れ子のインスタンスから受けた値とこのインスタンスの上書きを重ねた値を欄に出す。
+  const overrideEditing = (() => {
+    if (!overrideKey || selected?.type !== "instance" || !selectedComponentNode) return undefined;
+    const target = overrideTargetOf(selectedComponentNode, design.components, overrideKey);
+    if (!target) return undefined;
+    const override = selected.overrides[overrideKey];
+    const node = applyOverride(applyOverride(target.node, target.inner), override);
+    const instanceId = selected.id;
+    const { onResetAll, onReset, ...handlers } = actions.components.overrideInspector(instanceId, overrideKey, node);
+    const editing: OverrideEditing = { instanceName: selected.name, node, override, inAutoLayout: target.inAutoLayout,
+      onBack: () => setOverrideTarget(null), onResetAll, onReset };
+    return { editing, handlers };
+  })();
   const spacingX = selectedIds.length >= 3 ? measureSelectionSpacing(design, selectedIds, "x") : null;
   const spacingY = selectedIds.length >= 3 ? measureSelectionSpacing(design, selectedIds, "y") : null;
   const spacing = spacingX && spacingY ? Result.isFailure(spacingX) ? { error: spacingX.error.message }
@@ -263,14 +278,15 @@ function EditorPage() {
       </div>
       {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
+        {...overrideEditing?.handlers}
+        override={overrideEditing?.editing}
         variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
         themes={design.themes ?? []} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
         componentDefinition={selectedDefinition?.variants ? selectedDefinition : undefined}
         onSelectVariant={(values) => { if (selectedId) actions.components.onSetInstanceVariant(selectedId, values); }}
         editingVariant={variantComponent && editingVariant && selectedVariant ? { component: variantComponent, variant: editingVariant, components: design.components,
-          onSetOverride: (childId, patch) => actions.components.onSetVariantOverride(variantComponent.id, selectedVariant.values, childId, patch),
-          onResetOverride: (childId, paths) => actions.components.onResetVariantOverride(variantComponent.id, selectedVariant.values, childId, paths) } : undefined}
+          overrideActions: (key, base) => actions.components.variantOverrideInspector(variantComponent.id, selectedVariant.values, key, base) } : undefined}
         onCreateComponent={actions.components.onCreateFromSelected}
         onOpenAnimation={(id) => { setActiveAnimationId(id); if (!panels.layout.timeline) panels.toggle("timeline"); }}
         onAddAnimation={() => {
@@ -282,11 +298,8 @@ function EditorPage() {
         onCopyId={(id) => { navigator.clipboard.writeText(id).catch(() => setError("ID をクリップボードにコピーできません")); }}
         onGoToDefinition={() => { setLeftTab("assets"); if (!panels.layout.left) panels.toggle("left"); }}
         onSetOverride={(childId, patch) => { if (selectedId) actions.components.onSetOverride(selectedId, childId, patch); }}
-        onResetOverride={(childId) => { if (selectedId) actions.components.onResetOverride(selectedId, childId); }}
         onResetOverrideVisibility={(childId) => { if (selectedId) actions.components.onResetOverrideVisibility(selectedId, childId); }}
-        onResetOverrideKeys={(childId, keys) => { if (selectedId) actions.components.onResetOverrideKeys(selectedId, childId, keys); }}
         onResetSlot={(key) => { if (selectedId) actions.components.onResetSlot(selectedId, key); }}
-        overrideKey={overrideKey ?? undefined}
         onOverrideKey={(key) => setOverrideTarget(key && selectedId ? { instanceId: selectedId, key } : null)}
         onDetach={() => actions.components.onDetach()} />}
     </div>

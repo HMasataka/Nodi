@@ -55,7 +55,7 @@ test("上書きの欄には、インスタンスが選んだ組み合わせの�
 
 test("アセットで選んだ組み合わせは、要素を選んでいないプロパティで定義の要素（ルートを含む）ごとの差分の行を並べる", () => {
   const markup = renderToStaticMarkup(<Inspector {...inspectorProps} components={[card]}
-    editingVariant={{ component: card, variant: card.variants![1], components: [card], onSetOverride: noOp, onResetOverride: noOp }} />);
+    editingVariant={{ component: card, variant: card.variants![1], components: [card], overrideActions: () => ({ onResetAll: noOp, onReset: noOp }) }} />);
   assert.match(markup, /組み合わせ<\/span><span class="inspector-note-title">Dark \/ Regular<\/span>/);
   const rows = [...markup.matchAll(/<span class="override-row-name" title="([^"]+)">[^<]*<\/span><span class="override-row-summary">([^<]*)</g)].map(([, name, summary]) => [name, summary]);
   assert.deepEqual(rows, [["Project card", "塗り"], ["Title", "文字色"]]);

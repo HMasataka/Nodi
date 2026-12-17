@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { applyOverride } from "../src/document/overrides.ts";
 import { FloatingTools } from "../src/pages/editor/components/molecules/FloatingTools/FloatingTools.tsx";
 import { iconCreationInput } from "../src/pages/editor/creation.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPanel/LayersPanel.tsx";
-import { OverrideEditor } from "../src/pages/editor/components/molecules/InstanceOverrides/OverrideEditor.tsx";
 import { overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
-import { component, frame, icon } from "./support/factories.ts";
+import { component, frame, icon, instance } from "./support/factories.ts";
 import { IconPicker, IconPickerField, iconResults, pushRecentIcon } from "../src/pages/editor/components/molecules/IconPicker/IconPicker.tsx";
 
 const noOp = () => {};
@@ -43,7 +43,7 @@ test("プロパティのアイコンの節に今のアイコンと名前の欄�
   const markup = renderToStaticMarkup(<Inspector selected={node} onRename={noOp} onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadows={noOp} onBlur={noOp}
     onMask={noOp} onTextContent={noOp} onTextStyle={noOp} onTextMarkRange={noOp} onShapeStyle={noOp} onFrameStyle={noOp} onFrameLayout={noOp} onSizeConstraint={noOp}
     onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp}
-    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onResetOverride={noOp} onDetach={noOp} />);
+    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onDetach={noOp} />);
   const sections = [...markup.matchAll(/aria-labelledby="inspector-([a-z]+)"/g)].map(([, id]) => id);
   assert.deepEqual(sections.slice(0, 3), ["geometry", "icon", "iconcolor"]);
   assert.match(markup, /class="icon-picker-field"[^>]*>.*?<span class="icon-picker-field-name">arrow-up-right<\/span>/);
@@ -51,7 +51,12 @@ test("プロパティのアイコンの節に今のアイコンと名前の欄�
   assert.match(renderToStaticMarkup(<IconPickerField icon="heart" onPick={noOp} />), /aria-haspopup="dialog" aria-expanded="false"/);
 
   const definition = component({ id: "cp", node: frame({ id: "root", children: [node] }) });
-  const override = renderToStaticMarkup(<OverrideEditor target={overrideTargetOf(definition.node, [definition], "arrow")!} override={{ icon: "heart" }} onSet={noOp} onReset={noOp} />);
+  const target = overrideTargetOf(definition.node, [definition], "arrow")!;
+  const override = renderToStaticMarkup(<Inspector selected={instance({ componentRef: "cp", overrides: { arrow: { icon: "heart" } } })} onRename={noOp} onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadows={noOp} onBlur={noOp}
+    onMask={noOp} onTextContent={noOp} onTextStyle={noOp} onTextMarkRange={noOp} onShapeStyle={noOp} onFrameStyle={noOp} onFrameLayout={noOp} onSizeConstraint={noOp}
+    onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp}
+    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onDetach={noOp}
+    override={{ instanceName: "Button", node: applyOverride(target.node, { icon: "heart" }), override: { icon: "heart" }, inAutoLayout: false, onBack: noOp, onResetAll: noOp, onReset: noOp }} />);
   assert.match(override, /<div class="override-field is-overridden"><div class="override-control"><div class="icon-picker-field-anchor">.*?icon-picker-field-name">heart<\/span>/);
 });
 

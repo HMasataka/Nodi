@@ -52,7 +52,7 @@ test("インスタンスの「slot」の節は、差し替えているときは�
     onRename={noOp} onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadows={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp}
     onTextStyle={noOp} onTextMarkRange={noOp} onShapeStyle={noOp} onFrameStyle={noOp} onFrameLayout={noOp} onSizeConstraint={noOp}
     onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp}
-    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onResetOverride={noOp} onDetach={noOp} />);
+    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onDetach={noOp} />);
   assert.match(markup, /<span class="slot-state-name">Body<\/span><button type="button" class="icon-button" aria-label="Bodyを既定の中身に戻す"/);
   assert.match(markup, /<span class="slot-state-name">Footer<\/span><span class="asset-tag">既定<\/span>/);
 });

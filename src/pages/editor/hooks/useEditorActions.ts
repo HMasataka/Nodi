@@ -15,8 +15,8 @@ import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
-import { addAnimation, addComponentProperty, addComponentVariant, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnimationTiming, setAnnotation, setBlur, setComponentSlot, setComponentVariantOverride, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setInstanceVariant, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleFlip, toggleVisibility, updateComponentProperty } from "@/document/commands/index.ts";
-import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
+import { addAnimation, addComponentProperty, addComponentVariant, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, editComponentVariantOverride, editInstanceOverride, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnimationTiming, setAnnotation, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setInstanceVariant, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleFlip, toggleVisibility, updateComponentProperty } from "@/document/commands/index.ts";
+import type { AnimatableProperty, Document, DocumentNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
@@ -109,6 +109,57 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     }
     if (current !== designRef.current) recordDocument(current);
     setError(errors.length > 0 ? errors.join("\n") : null);
+  }
+
+  /**
+   * 上書きの状態のプロパティで使う編集の操作。ふだんの操作と同じ形で、要素の代わりに上書き（または組み合わせの差分）を変える。
+   * `commit` は、定義に上書きを重ねた要素をふだんの編集コマンドで変えた結果を、上書きとして文書に重ねる。
+   */
+  function overrideHandlers(commit: (edit: (document: Document, id: string) => Result.Result<Document, Error>) => Result.Result<Document, Error>) {
+    const editOverride = (edit: (document: Document, id: string) => Result.Result<Document, Error>) => applyDocument(commit(edit));
+    const change = <T,>(command: (document: Document, id: string, value: T) => Result.Result<Document, Error>) =>
+      (value: T) => editOverride((document, id) => command(document, id, value));
+    return {
+      onGeometry: (value: Geometry, shown: Geometry) => editOverride((document, id) => setNodeGeometry(document, id, value, shown)),
+      onRotation: change(setRotation),
+      onOpacity: change(setOpacity),
+      onShadows: change(setShadows),
+      onBlur: change(setBlur),
+      onAnnotation: change(setAnnotation),
+      onTextContent: change(setTextContent),
+      onIcon: change(setIcon),
+      onTextStyle: change(setTextStyle),
+      onTextMarkRange: change(setTextMarkRange),
+      onShapeStyle: change(setNodeStyle),
+      onPath: change(setPath),
+      onFrameStyle: change(setFrameStyle),
+      onFrameLayout: change(setFrameLayout),
+      onImageStyle: change(setImageStyle),
+      onLayoutPositioning: (positioning: LayoutPositioning, shown?: Geometry) => editOverride((document, id) => setLayoutPositioning(document, id, positioning, shown)),
+      onSizeConstraint: (axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }) =>
+        editOverride((document, id) => setNodeSizeConstraint(document, id, axis, patch, shown)),
+      onFlip: (axis: "x" | "y") => editOverride((document, id) => toggleFlip(document, [id], axis)),
+      onBindVariable: (target: VariableTarget, variableId: string | null) => editOverride((document, id) => bindVariable(document, id, target, variableId)),
+      onFrameTheme: (theme: string | null) => editOverride((document, id) => setFrameTheme(document, id, theme)),
+    };
+  }
+
+  /** インスタンス `instanceId` の子 `childId` の上書きを、ふだんのプロパティで編集する操作。 */
+  function overrideInspector(instanceId: string, childId: string, base: DocumentNode) {
+    return {
+      ...overrideHandlers((edit) => editInstanceOverride(designRef.current, instanceId, childId, base, edit, overrideValueIssues)),
+      onResetAll: () => resetOverride(instanceId, childId),
+      onReset: (paths: string[]) => resetOverrideKeys(instanceId, childId, paths),
+    };
+  }
+
+  /** コンポーネント `componentId` の組み合わせ `values` の、子 `childId` の差分を、ふだんのプロパティで編集する操作。 */
+  function variantOverrideInspector(componentId: string, values: Record<string, string>, childId: string, base: DocumentNode) {
+    return {
+      ...overrideHandlers((edit) => editComponentVariantOverride(designRef.current, componentId, values, childId, base, edit, overrideValueIssues)),
+      onResetAll: () => applyDocument(resetComponentVariantOverride(designRef.current, componentId, values, childId, overrideValueIssues)),
+      onReset: (paths: string[]) => applyDocument(resetComponentVariantOverride(designRef.current, componentId, values, childId, overrideValueIssues, paths)),
+    };
   }
 
   function resetOverrideKeys(instanceId: string, childId: string, paths: string[]) {
@@ -337,9 +388,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onDuplicate: duplicateDefinition,
       onRemove: removeDefinition,
       onSetOverride: setOverride,
-      onResetOverride: resetOverride,
       onResetOverrideVisibility: resetOverrideVisibility,
-      onResetOverrideKeys: resetOverrideKeys,
       onFillSlot: fillInstanceSlot,
       onResetSlot: resetInstanceSlot,
       onSetSlot: setDefinitionSlot,
@@ -350,11 +399,9 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onRemoveProperty: (componentId: string, name: string) => applyDocument(removeComponentProperty(designRef.current, componentId, name)),
       onAddVariant: (componentId: string, values: Record<string, string>) => applyDocument(addComponentVariant(designRef.current, componentId, values)),
       onRemoveVariant: (componentId: string, values: Record<string, string>) => applyDocument(removeComponentVariant(designRef.current, componentId, values)),
-      onSetVariantOverride: (componentId: string, values: Record<string, string>, childId: string, patch: InstanceOverride) =>
-        applyDocument(setComponentVariantOverride(designRef.current, componentId, values, childId, patch, overrideValueIssues)),
-      onResetVariantOverride: (componentId: string, values: Record<string, string>, childId: string, paths?: string[]) =>
-        applyDocument(resetComponentVariantOverride(designRef.current, componentId, values, childId, overrideValueIssues, paths)),
       onSetInstanceVariant: (instanceId: string, values: Record<string, string>) => applyDocument(setInstanceVariant(designRef.current, instanceId, values)),
+      overrideInspector,
+      variantOverrideInspector,
     },
     timeline: {
       // 足したアニメーションの ID を返す。タイムラインとプロパティは、足したアニメーションを開くのに使う。

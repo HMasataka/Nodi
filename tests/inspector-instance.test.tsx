@@ -21,7 +21,7 @@ test("コンポーネントの節に参照元へのリンクと切り離しを�
     onRename={noOp} onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadow={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp}
     onTextStyle={noOp} onTextMarkRange={noOp} onShapeStyle={noOp} onFrameStyle={noOp} onFrameLayout={noOp} onSizeConstraint={noOp}
     onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} isExporting={false}
-    onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onResetOverride={noOp} onDetach={noOp} />);
+    onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onDetach={noOp} />);
   assert.match(markup, /class="link-row" title="アセットで参照元を表示"><span>Project card<\/span>/);
   assert.match(markup, /class="button button-secondary">切り離す</);
   assert.equal(markup.match(/class="override-row[" ]/g)?.length, 2);

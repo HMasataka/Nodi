@@ -70,7 +70,7 @@ test("フレームのプロパティでテーマを選び、先頭の選択肢�
     inheritedTheme="Light" onRename={noOp} onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadows={noOp} onBlur={noOp}
     onMask={noOp} onTextContent={noOp} onTextStyle={noOp} onTextMarkRange={noOp} onShapeStyle={noOp} onFrameStyle={noOp} onFrameLayout={noOp} onSizeConstraint={noOp}
     onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp}
-    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onResetOverride={noOp} onDetach={noOp} />);
+    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onDetach={noOp} />);
   const sections = [...markup().matchAll(/aria-labelledby="inspector-([a-z]+)"/g)].map(([, id]) => id);
   assert.deepEqual(sections.slice(0, 4), ["geometry", "layout", "theme", "fill"]);
   const options = markup().match(/<select[^>]*>(.*?)<\/select>/g)!.find((select) => select.includes("親に従う"))!;

@@ -12,7 +12,7 @@ const inspect = (selected: DocumentNode) => renderToStaticMarkup(<Inspector sele
   onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadow={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp} onTextStyle={noOp}
   onTextMarkRange={noOp} onFrameLayout={noOp} onSizeConstraint={noOp} onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp}
   onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp} onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp}
-  onSetOverride={noOp} onResetOverride={noOp} onDetach={noOp} />);
+  onSetOverride={noOp} onDetach={noOp} />);
 
 test("矩形と楕円はマスクの節に「マスクとして使う」のチェックボックスを置く", () => {
   assert.match(inspect(rectangle({ isMask: true })), /<label class="checkbox"><input type="checkbox" checked=""[^>]*\/>.*?マスクとして使う/);

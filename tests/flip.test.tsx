@@ -162,7 +162,7 @@ test("⇧H・⇧V で反転し、「⋯」メニューとプロパティの切�
   const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadows: noOp, onBlur: noOp, onMask: noOp,
     onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
     onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onResetOverride: noOp, onDetach: noOp };
+    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp };
   const markup = renderToStaticMarkup(<Inspector {...handlers} selected={rectangle({ flipX: true })} onFlip={noOp} />);
   const toggles = [...markup.matchAll(/<button type="button" class="flip-toggle" aria-pressed="(true|false)">.*?<\/svg>([^<]+)<\/button>/g)].map(([, pressed, label]) => [label, pressed]);
   assert.deepEqual(toggles, [["左右に反転", "true"], ["上下に反転", "false"]]);

@@ -63,7 +63,7 @@ test("プロパティは自動レイアウトの子にだけ絶対位置の切�
   const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadow: noOp, onBlur: noOp, onMask: noOp,
     onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
     onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onResetOverride: noOp, onDetach: noOp, onLayoutPositioning: noOp };
+    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp, onLayoutPositioning: noOp };
   const badge = rectangle({ id: "badge", layoutPositioning: "absolute" });
   assert.match(renderToStaticMarkup(<Inspector {...handlers} selected={badge} inAutoLayout />), /<input type="checkbox" checked=""\/>.*絶対位置（並びから外す）/);
   assert.doesNotMatch(renderToStaticMarkup(<Inspector {...handlers} selected={badge} />), /絶対位置/);

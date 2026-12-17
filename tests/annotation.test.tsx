@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { applyOverride } from "../src/document/overrides.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { OverrideEditor } from "../src/pages/editor/components/molecules/InstanceOverrides/OverrideEditor.tsx";
 import { overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/index.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { commit, createHistory, undo } from "../src/document/history.ts";
@@ -164,12 +164,14 @@ test("「⋯」メニューの「注記を付ける」は名前の変更の次�
   assert.equal(items(rectangle(), 2).find((entry) => entry.label === "注記を付ける")?.disabled, true);
 });
 
-test("インスタンスの上書きの画面は、注記を見出しの直下に出し、上書きした注記だけ戻すを置く", () => {
+test("インスタンスの上書きの状態は、注記を見出しの直下に出し、上書きした注記だけ戻すを置く", () => {
   const design = cardDesign(instance({ id: "card", componentRef: "cp_card" }));
   const definition = design.components.find((item) => item.id === "cp_card")!.node;
   const target = overrideTargetOf(definition, design.components, "card_title");
   if (!target) assert.fail("上書きの対象がありません");
-  const render = (override = {}) => renderToStaticMarkup(<OverrideEditor target={target} override={override} onSet={noOp} onReset={noOp} />);
+  // 上書きの状態のプロパティ。定義の要素に上書きを重ねた値を欄に出す。
+  const render = (override = {}) => renderToStaticMarkup(<Inspector {...handlers} onAnnotation={noOp} selected={design.children[0]} componentNode={definition} components={design.components}
+    override={{ instanceName: "Card", node: applyOverride(applyOverride(target.node, target.inner), override), override, inAutoLayout: target.inAutoLayout, onBack: noOp, onResetAll: noOp, onReset: noOp }} />);
 
   const inherited = render();
   assert.equal(sectionTitles(inherited)[0], "注記");

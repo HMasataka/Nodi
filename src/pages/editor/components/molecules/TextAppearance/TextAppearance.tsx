@@ -4,6 +4,7 @@ import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { ContentEditor } from "@/pages/editor/components/atoms/ContentEditor";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { matchTextMarkKey } from "@/pages/editor/shortcuts.ts";
+import { Overridable } from "@/pages/editor/components/atoms/Overridable";
 import { TextStyleEditor } from "@/pages/editor/components/molecules/TextStyleEditor";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout";
@@ -48,6 +49,8 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
   // ボタンを押しても本文の選択範囲を失わないよう、押した時点でフォーカスを移さない。
   const keepSelection = { onMouseDown: (event: MouseEvent) => event.preventDefault() };
   return <>
+    {/* 本文と装飾範囲は一組で上書きする（装飾範囲は本文の位置に結び付く）。 */}
+    <Overridable paths={["content", "marks"]} label="文言">
     <ContentEditor value={draft}
       onChange={(value, start, end) => { setDraft(value); setSelection({ start, end }); }}
       onSelect={(start, end) => setSelection({ start, end })}
@@ -60,6 +63,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
         if (mark === "bold") apply({ fontWeight: bold ? (baseWeight >= 600 ? 400 : null) : 700 });
         else apply({ underline: !underline });
       }} />
+    </Overridable>
     <TextStyleEditor key={`${node.id}:${JSON.stringify(node.style)}`} node={node} fontFamilies={fontFamilies} onChange={onTextStyle} binding={binding} />
     <div className="text-mark-controls" role="group" aria-label="選択範囲の装飾">
       <div className="text-mark-row">
