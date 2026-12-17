@@ -11,7 +11,7 @@ import { measureNode } from "@/rendering/measure.ts";
 import { recoveryFiles } from "@/ipc/recoveryFiles";
 import type { RecoveryStatus } from "@/pages/editor/types";
 import { useMcpBridge } from "@/pages/editor/hooks/useMcpBridge";
-import { browserCaptureEnvironment, type CanvasView, createCanvasCapture } from "@/pages/editor/canvasCapture.ts";
+import { browserCaptureEnvironment, type CanvasCaptureSource, createCanvasCapture } from "@/pages/editor/canvasCapture.ts";
 import { clearRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from "@/persistence/recovery";
 import { commit, createHistory, isDirty as isDocumentDirty, markSaved, redo, undo } from "@/document/history";
 import { type ConfirmationRequest, externalChangeConfirmation, UNSAVED_OPEN_CONFIRMATION } from "@/pages/editor/confirmation.ts";
@@ -43,9 +43,9 @@ export function useEditorDocument() {
   const [recoveryStatus, setRecoveryStatus] = useState<RecoveryStatus>(() => isTauri() ? { kind: "checking" } : { kind: "none" });
   const recoveryQueue = useRef(Promise.resolve());
   const focusElementRef = useRef<(id: string) => Result.Result<FocusedViewport, Error>>(() => Result.fail(new Error("キャンバスを表示できません")));
-  const canvasViewRef = useRef<() => CanvasView | null>(() => null);
+  const canvasCaptureRef = useRef<Pick<CanvasCaptureSource, "view" | "showFrame">>({ view: () => null, showFrame: () => Result.fail(new Error("キャンバスを表示できません")) });
   const [captureCanvas] = useState(() => createCanvasCapture(
-    { view: () => canvasViewRef.current(), revisionId: () => historyRef.current.presentRevisionId },
+    { view: () => canvasCaptureRef.current.view(), showFrame: (id) => canvasCaptureRef.current.showFrame(id), revisionId: () => historyRef.current.presentRevisionId },
     browserCaptureEnvironment(captureWebview)));
   const selected = selectedId ? findNode(design, selectedId) : undefined;
   const isDirty = isDocumentDirty(history, design);
@@ -304,7 +304,7 @@ export function useEditorDocument() {
 
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
-    error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasViewRef,
+    error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
     recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, openFile, saveFile,
   };
 }

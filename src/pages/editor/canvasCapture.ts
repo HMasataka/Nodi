@@ -31,12 +31,23 @@ export interface CaptureLayout {
   downscale: number;
 }
 
-export function captureLayout(view: Pick<CanvasView, "viewport" | "camera" | "windowWidth">, image: { width: number; height: number }, maxEdge = MAX_CAPTURE_EDGE): CaptureLayout {
+/**
+ * WebView 全体の画像から切り出す範囲と、写る文書の範囲を求める。
+ * `target`（文書の座標）を渡すとその範囲だけを、省くとキャンバスの表示全体を切り出す。どちらもキャンバスの外は切り捨てる。
+ */
+export function captureLayout(view: Pick<CanvasView, "viewport" | "camera" | "windowWidth">, image: { width: number; height: number },
+  target?: Geometry, maxEdge = MAX_CAPTURE_EDGE): CaptureLayout {
   const ratio = image.width / view.windowWidth;
-  const left = Math.max(0, Math.round(view.viewport.x * ratio));
-  const top = Math.max(0, Math.round(view.viewport.y * ratio));
-  const right = Math.min(image.width, Math.round((view.viewport.x + view.viewport.width) * ratio));
-  const bottom = Math.min(image.height, Math.round((view.viewport.y + view.viewport.height) * ratio));
+  const { zoom, scrollLeft, scrollTop } = view.camera;
+  // キャンバスの左上を原点にした CSS px の範囲。
+  const shown = target
+    ? { left: target.x * zoom - scrollLeft, top: target.y * zoom - scrollTop, right: (target.x + target.width) * zoom - scrollLeft, bottom: (target.y + target.height) * zoom - scrollTop }
+    : { left: 0, top: 0, right: view.viewport.width, bottom: view.viewport.height };
+  const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
+  const left = Math.round((view.viewport.x + clamp(shown.left, view.viewport.width)) * ratio);
+  const top = Math.round((view.viewport.y + clamp(shown.top, view.viewport.height)) * ratio);
+  const right = Math.min(image.width, Math.round((view.viewport.x + clamp(shown.right, view.viewport.width)) * ratio));
+  const bottom = Math.min(image.height, Math.round((view.viewport.y + clamp(shown.bottom, view.viewport.height)) * ratio));
   const source = { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
   const downscale = Math.min(1, maxEdge / Math.max(source.width, source.height, 1));
   const origin = cameraWorldPoint(view.camera, { x: left / ratio - view.viewport.x, y: top / ratio - view.viewport.y });
@@ -44,7 +55,7 @@ export function captureLayout(view: Pick<CanvasView, "viewport" | "camera" | "wi
     source,
     width: Math.round(source.width * downscale),
     height: Math.round(source.height * downscale),
-    region: { x: origin.x, y: origin.y, width: source.width / ratio / view.camera.zoom, height: source.height / ratio / view.camera.zoom },
+    region: { x: origin.x, y: origin.y, width: source.width / ratio / zoom, height: source.height / ratio / zoom },
     downscale,
   };
 }
@@ -68,6 +79,8 @@ export interface CaptureEnvironment {
 
 export interface CanvasCapture {
   image: { mimeType: "image/png"; data: string };
+  /** 指定して撮ったフレームの ID。今の表示を撮ったときは無い。 */
+  frameId?: string;
   revisionId: string;
   region: Geometry;
   zoom: number;
@@ -79,17 +92,24 @@ export interface CanvasCapture {
   downscale: number;
 }
 
+/** 撮るために一時的にフレームを表示した結果。`bounds` はフレームの範囲（文書の座標）、`restore` で元の表示に戻す。 */
+export interface ShownFrame { bounds: Geometry; restore(): void }
+
 export interface CanvasCaptureSource {
   view(): CanvasView | null;
   revisionId(): string;
+  /** フレーム全体が見えるように、一時的にパン・ズームする。選択は変えない。 */
+  showFrame(id: string): Result.Result<ShownFrame, Error>;
 }
 
 export function createCanvasCapture(source: CanvasCaptureSource, environment: CaptureEnvironment) {
   let capturing = false;
-  return async function captureCanvas(): Promise<Result.Result<CanvasCapture, Error>> {
+  return async function captureCanvas(options: { frameId?: string } = {}): Promise<Result.Result<CanvasCapture, Error>> {
     if (capturing) return Result.fail(new Error("前の撮影が終わっていません"));
     const before = source.view();
     if (!before) return Result.fail(new Error("キャンバスを表示できません"));
+    const shown = options.frameId === undefined ? null : source.showFrame(options.frameId);
+    if (shown && Result.isFailure(shown)) return shown;
     capturing = true;
     const restore = environment.hideOverlays(before.element);
     try {
@@ -99,12 +119,13 @@ export function createCanvasCapture(source: CanvasCaptureSource, environment: Ca
       if (!view) return Result.fail(new Error("キャンバスを表示できません"));
       const revisionId = source.revisionId();
       const decoded = await environment.decode(await environment.snapshot());
-      const layout = captureLayout(view, decoded);
+      const layout = captureLayout(view, decoded, shown?.value.bounds);
       if (layout.width === 0 || layout.height === 0) return Result.fail(new Error("キャンバスが画面に表示されていません"));
       const data = await decoded.crop(layout);
       if (Result.isFailure(data)) return data;
       return Result.succeed({
-        image: { mimeType: "image/png", data: data.value }, revisionId, region: layout.region, zoom: view.camera.zoom,
+        image: { mimeType: "image/png", data: data.value }, ...(options.frameId === undefined ? {} : { frameId: options.frameId }),
+        revisionId, region: layout.region, zoom: view.camera.zoom,
         devicePixelRatio: view.devicePixelRatio, width: layout.width, height: layout.height,
         scale: layout.width / layout.region.width, downscale: layout.downscale,
       });
@@ -112,6 +133,7 @@ export function createCanvasCapture(source: CanvasCaptureSource, environment: Ca
       return Result.fail(error instanceof Error ? error : new Error(String(error)));
     } finally {
       restore();
+      shown?.value.restore();
       capturing = false;
     }
   };

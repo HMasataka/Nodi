@@ -29,6 +29,14 @@ export function focusCamera(bounds: Geometry, size: { width: number; height: num
     scrollTop: (bounds.y + bounds.height / 2) * zoom - size.height / 2 };
 }
 
+// 撮影のため、範囲全体が余白なしで画面に収まる倍率（等倍を超えない）で、範囲の中心を画面の中心に置く。
+// オフセットは整数の px にそろえ、等倍で撮るときに範囲の端が画素の境目に乗るようにする。
+export function captureCamera(bounds: Geometry, size: { width: number; height: number }): CanvasCamera {
+  const zoom = Math.min(1, size.width / Math.max(1, bounds.width), size.height / Math.max(1, bounds.height));
+  return { zoom, scrollLeft: Math.round((bounds.x + bounds.width / 2) * zoom - size.width / 2),
+    scrollTop: Math.round((bounds.y + bounds.height / 2) * zoom - size.height / 2) };
+}
+
 export function cameraScreenGeometry(bounds: Geometry, camera: CanvasCamera): Geometry {
   return { x: bounds.x * camera.zoom - camera.scrollLeft, y: bounds.y * camera.zoom - camera.scrollTop,
     width: bounds.width * camera.zoom, height: bounds.height * camera.zoom };

@@ -7,7 +7,7 @@ import type { AgentApi } from "@/agent/api";
 import { dispatchCaptureRequest, dispatchSessionRequest, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
 
 export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateAction<string | null>>, getSession: () => DocumentSessionInfo,
-  captureCanvas: () => Promise<Result.Result<unknown, Error>>) {
+  captureCanvas: (options: { frameId?: string }) => Promise<Result.Result<unknown, Error>>) {
   const apiRef = useRef(agentApi);
   const sessionRef = useRef(getSession);
   const captureRef = useRef(captureCanvas);
