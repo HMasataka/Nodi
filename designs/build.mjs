@@ -353,6 +353,14 @@ const iconInspector = () => inspector("アイコン", "矢印", ["228", "12", "2
 const inspectorTitles = { frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形と楕円", path: "パス", instance: "インスタンス" };
 for (const [kind, build] of Object.entries(inspectorKinds)) define(`inspector_${kind}`, `Inspector / ${inspectorTitles[kind]}`, build);
 define("inspector_icon", "Inspector / アイコン", iconInspector);
+// 破線の線。全辺の線のときだけ、太さの下で実線と破線を切り換え、破線では線と隙間の長さを並べる。辺ごとの線は実線だけなので、辺を選ぶと切り換えを出さない。
+define("inspector_rectangle_dashed", "Inspector / 矩形", () => inspector("矩形", "Drop zone", ["24", "24", "252", "176"], ["伸縮", "固定"], [
+  fixed("マスク", [checkboxRow("マスクとして使う", false)]),
+], [optional("塗り"),
+  optional("線", [colorField("Ink", "100%"), field("太さ", "1", { width: 248, labelWidth: 28 }), segmented(["実線", "破線"], 1, 248),
+    pair(field("線", "4", { labelWidth: 28 }), field("隙間", "2", { labelWidth: 28 })), segmented(["全辺", "上", "右", "下", "左"], 0, 248)]),
+  // 辺ごとの線は角丸と併用できないので、辺の切り換えを出す矩形は角丸 0 にする。
+  fixed("角丸", [cornerField("0")])]));
 
 // アイコンの選択肢。検索欄、最近使ったもの、検索に合うアイコンの一覧の順に並べ、末尾に選んでいるアイコンの名前を出す。
 // 作成ツールのアイコンからは作成ツールの 8px 上に開き、選ぶとキャンバスの中央（選んでいるフレームがあればその中）に置いて選ぶ。
@@ -1066,6 +1074,7 @@ const screens = [
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "破線の線", node: column("Inspector panel", 280, [use("inspector_rectangle_dashed")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコン", node: column("Inspector panel", 280, [use("inspector_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコンの上書き", node: column("Inspector panel", 280, [use("inspector_override_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "レイヤーのアイコン要素", node: column("Layer rows", 240, [use("layerIconRow")], { pad: 8, fill: 0, radius: 12 }) },
