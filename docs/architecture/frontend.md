@@ -21,7 +21,8 @@
 | `src/pages/editor/components/molecules/TextAppearance/` | テキストの本文・選択範囲の装飾・文字の見た目の編集欄 |
 | `src/pages/editor/hooks/useCanvasInteraction.ts` | 要素のドラッグ・範囲選択・描画ツールと Undo / Redo |
 | `src/pages/editor/hooks/useCanvasViewport.ts` | パン・ズーム、Space キー操作、MCP からの表示位置調整 |
-| `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す |
+| `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す。編集画面の撮影だけは OS の撮影を待って非同期に応答する |
+| `src/pages/editor/canvasCapture.ts` | MCP の編集画面の撮影。選択枠などを隠して WebView を撮り、キャンバスの範囲を切り出して照合用の数値を付ける |
 | `src/pages/editor/shortcuts.ts`・`hooks/useEditorShortcuts.ts` | キーボードショートカットの判定と実行。割り当ては `docs/shortcuts.md` |
 | `src/pages/editor/hooks/usePlayback.ts` | アニメーション再生ヘッドの再生・停止・シーク |
 | `src/pages/editor/geometry.ts`・`viewport.ts`・`camera.ts` | 仮想カメラ、画面座標・ズームからドキュメント座標への変換 |

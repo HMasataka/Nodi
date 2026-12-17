@@ -1,15 +1,19 @@
 import { listen } from "@tauri-apps/api/event";
+import type { Result } from "@praha/byethrow";
 import { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 import type { AgentApi } from "@/agent/api";
-import { dispatchSessionRequest, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
+import { dispatchCaptureRequest, dispatchSessionRequest, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
 
-export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateAction<string | null>>, getSession: () => DocumentSessionInfo) {
+export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateAction<string | null>>, getSession: () => DocumentSessionInfo,
+  captureCanvas: () => Promise<Result.Result<unknown, Error>>) {
   const apiRef = useRef(agentApi);
   const sessionRef = useRef(getSession);
+  const captureRef = useRef(captureCanvas);
   apiRef.current = agentApi;
   sessionRef.current = getSession;
+  captureRef.current = captureCanvas;
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -17,8 +21,10 @@ export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateActi
     let active = true;
     void listen<SessionRequest & { id: string }>("nodi:mcp-request", (event) => {
       const { id } = event.payload;
-      const response = dispatchSessionRequest(apiRef.current, sessionRef.current(), event.payload);
-      void invoke("resolve_mcp_request", { id, response }).catch((error: unknown) => {
+      const response = event.payload.method === "capture_canvas"
+        ? dispatchCaptureRequest(() => sessionRef.current(), event.payload, captureRef.current)
+        : Promise.resolve(dispatchSessionRequest(apiRef.current, sessionRef.current(), event.payload));
+      void response.then((value) => invoke("resolve_mcp_request", { id, response: value })).catch((error: unknown) => {
         setError(`MCP 応答に失敗しました: ${String(error)}`);
       });
     }).then((stop) => {

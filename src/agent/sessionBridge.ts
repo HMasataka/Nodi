@@ -1,4 +1,7 @@
+import { Result } from "@praha/byethrow";
+
 import type { AgentApi } from "@/agent/api.ts";
+import { agentInputs } from "@/agent/contracts.ts";
 import { dispatchAgentRequest } from "@/agent/bridge.ts";
 
 export interface DocumentSessionInfo {
@@ -23,12 +26,28 @@ export function createDocumentSession() {
 
 export interface SessionRequest { method: string; args: unknown; documentSessionId?: string }
 
+function sessionFailure(session: DocumentSessionInfo, request: SessionRequest) {
+  if (request.documentSessionId !== session.documentSessionId) {
+    return { ok: false, code: "document_changed", error: "文書が切り替わりました。list_instancesで確認し、select_instanceで選び直してください" } as const;
+  }
+  if (!session.ready) return { ok: false, error: "復元データの確認が完了するまで操作できません" } as const;
+  return null;
+}
+
 export function dispatchSessionRequest(api: AgentApi, session: DocumentSessionInfo, request: SessionRequest) {
   if (request.method === "get_instance_info") return { ok: true, data: session };
   // 検査と編集を同じJSイベントで実行する。送信前の照会だけでは文書切替との競合を防げない。
-  if (request.documentSessionId !== session.documentSessionId) {
-    return { ok: false, code: "document_changed", error: "文書が切り替わりました。list_instancesで確認し、select_instanceで選び直してください" };
-  }
-  if (!session.ready) return { ok: false, error: "復元データの確認が完了するまで操作できません" };
-  return dispatchAgentRequest(api, request.method, request.args);
+  return sessionFailure(session, request) ?? dispatchAgentRequest(api, request.method, request.args);
+}
+
+/** 編集画面の撮影。OS の撮影を待つため、ほかの操作と違って非同期に応答する。待つあいだに文書が切り替わったら、撮った画像は返さない。 */
+export async function dispatchCaptureRequest(getSession: () => DocumentSessionInfo, request: SessionRequest,
+  capture: () => Promise<Result.Result<unknown, Error>>) {
+  const failure = sessionFailure(getSession(), request);
+  if (failure) return failure;
+  const parsed = agentInputs.capture_canvas.safeParse(request.args);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const result = await capture();
+  if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
+  return sessionFailure(getSession(), request) ?? { ok: true, data: result.value } as const;
 }

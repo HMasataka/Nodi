@@ -2,6 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { Result } from "@praha/byethrow";
 import { useEffect, useRef, useState } from "react";
 
+import { captureWebview } from "@/ipc/webviewCapture.ts";
 import { createDocumentSession } from "@/agent/sessionBridge.ts";
 import type { Document } from "@/document/types";
 import { documentFiles } from "@/ipc/documentFiles";
@@ -10,6 +11,7 @@ import { measureNode } from "@/rendering/measure.ts";
 import { recoveryFiles } from "@/ipc/recoveryFiles";
 import type { RecoveryStatus } from "@/pages/editor/types";
 import { useMcpBridge } from "@/pages/editor/hooks/useMcpBridge";
+import { browserCaptureEnvironment, type CanvasView, createCanvasCapture } from "@/pages/editor/canvasCapture.ts";
 import { clearRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from "@/persistence/recovery";
 import { commit, createHistory, isDirty as isDocumentDirty, markSaved, redo, undo } from "@/document/history";
 import { type ConfirmationRequest, externalChangeConfirmation, UNSAVED_OPEN_CONFIRMATION } from "@/pages/editor/confirmation.ts";
@@ -41,6 +43,10 @@ export function useEditorDocument() {
   const [recoveryStatus, setRecoveryStatus] = useState<RecoveryStatus>(() => isTauri() ? { kind: "checking" } : { kind: "none" });
   const recoveryQueue = useRef(Promise.resolve());
   const focusElementRef = useRef<(id: string) => Result.Result<FocusedViewport, Error>>(() => Result.fail(new Error("キャンバスを表示できません")));
+  const canvasViewRef = useRef<() => CanvasView | null>(() => null);
+  const [captureCanvas] = useState(() => createCanvasCapture(
+    { view: () => canvasViewRef.current(), revisionId: () => historyRef.current.presentRevisionId },
+    browserCaptureEnvironment(captureWebview)));
   const selected = selectedId ? findNode(design, selectedId) : undefined;
   const isDirty = isDocumentDirty(history, design);
 
@@ -192,7 +198,7 @@ export function useEditorDocument() {
     focus: (id) => focusElementRef.current(id),
     measure: measureNode,
   });
-  useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"));
+  useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"), captureCanvas);
 
   function applyDocument(result: Result.Result<Document, Error>) {
     if (Result.isFailure(result)) { setError(result.error.message); return; }
@@ -298,7 +304,7 @@ export function useEditorDocument() {
 
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
-    error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef,
+    error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasViewRef,
     recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, openFile, saveFile,
   };
 }

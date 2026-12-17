@@ -35,6 +35,17 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("get_state", "開いている Nodi ドキュメントと選択要素、名前と ID の一覧を取得", agentInputs.get_state);
   tool("get_element", "ID で要素を取得", agentInputs.get_element);
   tool("select_element", "ID で要素を画面上で選択し、境界が見えるようにパン・ズーム。名前・親階層・表示後の座標を返す（ドキュメントは変更しない）", agentInputs.select_element);
+  // 撮った画像は MCP の画像として返し、照合用の数値を文字で添える。
+  server.registerTool("capture_canvas", {
+    description: "Nodi の編集画面に今表示しているキャンバスを、OS の WebView の撮影機能で撮って画像で返す（PNG 書き出しとは別の、画面に出ている表示そのもの）。選択枠・つまみ・ガイドは写さない。画像と一緒に、文書のリビジョン revisionId・写っている文書の範囲 region・ズーム倍率 zoom・devicePixelRatio・画像の大きさ width/height・文書の 1px が何画素か scale・長辺を 1568px に収めた縮小の倍率 downscale を返す。文書・履歴・選択・表示位置は変えない。対応する OS は Windows で、ほかの OS ではエラーを返す",
+    inputSchema: agentInputs.capture_canvas,
+  }, async (args: unknown) => {
+    const response: NodiBridgeResponse = await request("capture_canvas", args as Record<string, unknown>)
+      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: String(error) }));
+    if (!response.ok) return { content: [{ type: "text" as const, text: JSON.stringify({ error: response.error }) }], isError: true };
+    const { image, ...details } = response.data as { image: { mimeType: string; data: string } };
+    return { content: [{ type: "image" as const, data: image.data, mimeType: image.mimeType }, { type: "text" as const, text: JSON.stringify(details) }] };
+  });
   tool("list_revisions", "現在のドキュメントのリビジョン ID・親 ID・現在/保存済み状態を作成順に取得", agentInputs.list_revisions);
   tool("get_revision_element", "指定時点の要素の親基準座標・回転角・ドキュメント基準の四隅と境界を取得", agentInputs.get_revision_element);
   tool("compare_revisions", "同じ要素の2時点の座標・寸法・回転角の符号付き差分を取得", agentInputs.compare_revisions);
@@ -104,7 +115,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_image_filters", "画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更", agentInputs.set_image_filters, true);
   tool("set_text_style", "テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間を変更（色は直接HEXまたはパレット参照）", agentInputs.set_text_style, true);
   tool("set_text_marks", "テキスト本文の装飾範囲を指定・置換（色・太さ・下線・インラインコード。色は直接HEXまたはパレット参照）", agentInputs.set_text_marks, true);
-  tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・add_font は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
+  tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・capture_canvas・add_font は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
   tool("delete_element", "ID で要素とその子孫を削除", agentInputs.delete_element, true);
   tool("duplicate_element", "ID で要素と子孫を複製し、すべてに新しい ID を付ける", agentInputs.duplicate_element, true);
   tool("list_components", "文書のコンポーネント定義（ID・名前・子要素ツリー・属性と組み合わせ）を一覧取得", agentInputs.list_components);

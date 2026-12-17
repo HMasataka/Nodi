@@ -2,6 +2,7 @@ mod document_storage;
 mod document_watcher;
 mod mcp_bridge;
 mod mcp_registry;
+mod webview_capture;
 use tauri::Manager;
 
 #[tauri::command]
@@ -78,6 +79,7 @@ pub fn run() {
             clear_recovery,
             write_png,
             resolve_mcp_request,
+            webview_capture::capture_webview,
             document_watcher::start_watch,
             document_watcher::stop_watch
         ])

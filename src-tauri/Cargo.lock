@@ -2183,6 +2183,8 @@ dependencies = [
  "tauri-plugin-opener",
  "tiny_http",
  "uuid",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]
