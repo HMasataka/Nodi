@@ -43,7 +43,7 @@ function useSpacePressed() {
 }
 
 export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>, drag: RefObject<DragState | null>, pointDrag?: RefObject<unknown>) {
-  const { designRef, focusElementRef, setSelectedId, documentSession } = session;
+  const { designRef, focusElementRef, canvasViewRef, setSelectedId, documentSession } = session;
   const [camera, setCamera] = useState(INITIAL_CAMERA);
   const cameraRef = useRef(camera);
   const zoom = camera.zoom;
@@ -111,6 +111,17 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
     observer.observe(viewport);
     return () => observer.disconnect();
   }, [documentSession, designRef, updateCamera]);
+
+  useEffect(() => {
+    canvasViewRef.current = () => {
+      const element = viewportRef.current;
+      if (!element || element.clientWidth === 0 || element.clientHeight === 0) return null;
+      const rect = element.getBoundingClientRect();
+      return { element, viewport: { x: rect.left + element.clientLeft, y: rect.top + element.clientTop, width: element.clientWidth, height: element.clientHeight },
+        camera: cameraRef.current, windowWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio };
+    };
+    return () => { canvasViewRef.current = () => null; };
+  }, [canvasViewRef]);
 
   useEffect(() => {
     focusElementRef.current = focusElement;

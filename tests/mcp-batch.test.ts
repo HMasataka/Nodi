@@ -51,6 +51,7 @@ test("途中で失敗したら何も反映せず、何番目のどの操作で�
     [[{ method: "rename_element", args: { id: "$1", name: "x" } }], /まだ実行していない操作/],
     [[{ method: "get_element", args: { id: "box" } }, { method: "rename_element", args: { id: "$0.missing", name: "x" } }], /missing がありません/],
     [[{ method: "select_element", args: { id: "box" } }], /まとめて実行できません/],
+    [[{ method: "capture_canvas", args: {} }], /まとめて実行できません/],
     [[{ method: "batch", args: { operations: [] } }], /まとめて実行できません/],
     [[{ method: "unknown_method" }], /未知の操作です/],
   ] as const) {
