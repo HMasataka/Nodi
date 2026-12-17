@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AnnotationEditor } from "@/pages/editor/components/molecules/AnnotationEditor";
 import { applyOverride } from "@/document/overrides.ts";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { CornerRadiiEditor } from "@/pages/editor/components/molecules/CornerRadiiEditor/CornerRadiiEditor";
@@ -65,6 +66,16 @@ export function OverrideEditor({ target, override = {}, fontFamilies = [], recen
     <Field key={`${key}:${value(key)}`} className={className} label={label} type="number" step="any" value={String(value<number>(key))}
       onCommit={(raw) => { const next = parse(raw); if (Number.isFinite(next) && next !== value(key)) set(key, next); }} />);
   const sections: { id: string; title: string; fields: ReactNode[] }[] = [];
+  if (has("annotation")) {
+    // 注記は見出しの直下に置く。null の上書きは定義の注記を外すので、欄は空で出す。定義と同じ本文に戻したら上書きを外す。
+    const definition = (definitionValue(target, "annotation") ?? null) as string | null;
+    const shown = value<string | undefined>("annotation") ?? null;
+    sections.push({ id: "annotation", title: "注記", fields: [slot("annotation", "注記",
+      <AnnotationEditor key={`annotation:${shown}`} annotation={shown} onCommit={(next) => {
+        if (next === definition) onReset([editorOverridePath("annotation")]);
+        else set("annotation", next);
+      }} />)] });
+  }
   if (has("content")) sections.push({ id: "content", title: "文言", fields: [slot("content", "文言",
     <Field key={`content:${value("content")}`} className="is-wide-label" label="文言" value={value<string>("content")} onCommit={(raw) => { if (raw !== value("content")) set("content", raw); }} />)] });
   if (has("fontSize")) sections.push({ id: "text", title: "テキスト", fields: [

@@ -3,9 +3,9 @@ import type { DocumentNode, InstanceOverride } from "@/document/types";
 
 /** 上書きの画面が扱う属性。上書きそのものは要素と同じ形の差分で、ここでは画面の欄と差分の属性パスを対応させる。 */
 export type EditorOverrideKey = "content" | "fill" | "stroke" | "color" | "source" | "width" | "height" | "visible" | "opacity" | "cornerRadii"
-  | "layoutMode" | "padding" | "gap" | "alignItems" | "justifyContent" | "fontSize" | "fontWeight" | "fontFamily" | "lineHeight" | "letterSpacing" | "textAlign" | "icon";
+  | "layoutMode" | "padding" | "gap" | "alignItems" | "justifyContent" | "fontSize" | "fontWeight" | "fontFamily" | "lineHeight" | "letterSpacing" | "textAlign" | "icon" | "annotation";
 
-const COMMON_KEYS = ["width", "height", "visible", "opacity"] as const;
+const COMMON_KEYS = ["width", "height", "visible", "opacity", "annotation"] as const;
 const SHAPE_KEYS = ["fill", "stroke"] as const;
 const TEXT_STYLE_KEYS = ["fontSize", "fontWeight", "fontFamily", "lineHeight", "letterSpacing", "textAlign"] as const;
 const FRAME_LAYOUT_KEYS = ["layoutMode", "padding", "gap", "alignItems", "justifyContent"] as const;
