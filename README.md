@@ -1,43 +1,74 @@
 # Nodi
 
-Tauri v2 と React / TypeScript (Vite) のデスクトップアプリです。
+Nodi は、Web ページやアプリの画面を作るデスクトップデザインエディタです。キャンバスでレイアウトを組み、画面幅を変えたときの見え方やアニメーションを確認できます。デザインはローカルの `.nodi` ファイルに保存し、フレーム単位で PNG に書き出せます。
 
-## 開発
+[ダウンロード](https://github.com/HMasataka/Nodi/releases/latest) · [サンプル](samples/README.md) · [MCP 連携](docs/mcp.md) · [ソースから起動する](#ソースから起動する)
 
-開発環境は [Nix](https://nixos.org/) の flake で管理しています。Node.js・pnpm・Rust（cargo / rustfmt / clippy）が `nix develop` で揃います。
+## インストール
 
-```sh
-nix develop          # direnv を使う場合は代わりに direnv allow
-pnpm install
-pnpm tauri dev
-```
+[GitHub Releases](https://github.com/HMasataka/Nodi/releases/latest) の **Assets** から、環境に合うファイルをダウンロードしてインストールします。
 
-[direnv](https://direnv.net/) と [nix-direnv](https://github.com/nix-community/nix-direnv) を導入済みなら、リポジトリで `direnv allow` するだけで同じ環境に自動で入ります（`.envrc`）。macOS では Xcode Command Line Tools が別途必要です。
+| 環境 | インストーラー |
+| --- | --- |
+| macOS（Apple Silicon） | `.dmg` |
+| Windows（x64） | `-setup.exe` または `.msi` |
 
-フロントエンドのみの確認は `pnpm dev`、配布用アプリの生成は `pnpm tauri build` で行います。
+## サンプルを開いて PNG に書き出す
 
-`nix develop`（または direnv）の環境では Kache が Rust コンパイラのラッパーとして有効になり、`pnpm tauri dev` にも引き継がれます。Kache のローカルストアはユーザー単位で共有されるため、worktree ごとの `src-tauri/target/` は分離したまま、同じツールチェーン・ビルド条件の成果物を再利用できます。`kache init` は不要です。
+1. インストーラーと同じリリースの **Source code (zip)** をダウンロードして展開します。サンプルを試すだけならビルドは不要です。
+2. Nodi のファイルメニューで「開く…」を選び、展開したフォルダーの `samples/studio.nodi` を開きます。架空のデザインスタジオのトップページが表示されます。
+3. 「Studio / ホームページ」フレームを選び、目のアイコンでプレビューを開きます。幅を 1440 px から 1024 px に切り換えると、横並びのカードが幅に合わせて縮む様子を確認できます。
+4. `Esc` で編集に戻ります。同じフレームを選択した状態で、右側のプロパティの「⋯」から「PNG に書き出す」を選び、保存先を指定します。
 
-初回ビルドの後、別の worktree でビルドし、`kache stats --last-build` で再利用状況を確認できます。新しい worktree の依存関係を `target/` に先に複製する機能も使う場合は、`kache daemon start` を実行してください。
+## 主な機能
 
-エディタの「保存」「開く」は Tauri のデスクトップアプリで使用します。`.nodi` ファイルの中身は JSON（[v1 形式](docs/document-format.md)）です。読み込みに失敗した場合は編集中のドキュメントを維持します。開いている `.nodi` ファイルが外部で更新された場合は、未保存の変更がなければ自動で再読み込みし、未保存の変更があれば確認してから再読み込みします。
+以下は開発版（`main`）の機能です。配布版にはまだ含まれていないものがあります。
 
-フレームを選択すると [PNG 書き出し](docs/export-png.md) で画面を共有できます。
+- **描画と編集**：無限キャンバスにテキスト・図形・画像・アイコンを配置できます。ペンツールでベジェ曲線を描いたり、対応する SVG のパスを取り込んで編集したりできます。
+- **自動レイアウト**：要素を縦・横に並べ、余白・間隔・揃え方を指定できます。幅や高さは固定するほか、親フレームや内容に合わせられます。
+- **コンポーネントとテーマ**：共通のボタンやカードを配置し、文言や中身を個別に差し替えられます。MCP でフレームごとにテーマを設定すると、同じ画面のライト・ダーク表示を並べて比較できます。
+- **アニメーション**：読み込み・ホバー・スクロールをきっかけに動くアニメーションをキーフレームで設定し、タイムラインで確認できます。
+- **ローカル保存**：`.nodi` は画像やフォントを埋め込める JSON ファイルです。外部で更新されたときは、未保存の編集がなければ自動で再読み込みし、編集が残っていれば確認を表示します。
 
-画像は「画像を追加」から PNG・JPEG・WEBP・SVG（5 MB 以下）を選べます。画像データは `.nodi` ファイル内に埋め込まれます。
+## MCP で操作する
 
-編集は「元に戻す」「やり直す」ボタン、または `⌘/Ctrl+Z` と `⌘/Ctrl+Shift+Z` で取り消し・再実行できます。
+外部の AI クライアントから、起動中の Nodi の文書構造を調べたり、要素を追加・移動したりできます。[接続手順](docs/mcp.md)に沿ってクライアントに `scripts/mcp-server.ts` を登録し、操作対象のウィンドウと文書を選びます。変更は Nodi 上で確認して保存します。
 
-起動中の履歴には [安定したリビジョン ID](docs/revision-history.md) が付きます。
+## ソースから起動する
 
-`pnpm test` で Vitest により TypeScript のテストを実行します。`pnpm lint` は TypeScript/JavaScript の `throw` 文を禁止し、`pnpm build` でも lint を実行します。失敗する操作は `@praha/byethrow` の `Result` で返します。
+Nodi は Tauri v2、React、TypeScript、Rust で実装されています。
 
-外部 AI クライアントとの接続は [MCP の手順](docs/mcp.md) を参照してください。
+1. リポジトリを取得します。
 
-フロントエンドの責務と配置は [構成メモ](docs/architecture/frontend.md) にまとめています。
+   ```sh
+   git clone https://github.com/HMasataka/Nodi.git
+   cd Nodi
+   ```
 
-現在作成できる画面の例は [サンプル](samples/README.md) から開けます。新しい描画機能を追加するときはサンプルも更新します。
+2. 開発環境を用意します。
 
-## Recommended IDE Setup
+   - **Nix を使う場合（macOS / Linux）**：`nix develop` を実行します。[direnv](https://direnv.net/) と [nix-direnv](https://github.com/nix-community/nix-direnv) を導入済みなら、代わりに `direnv allow` を使えます。macOS では別途 Xcode Command Line Tools が必要です。
+   - **手動で用意する場合**：[package.json](package.json) に指定された Node.js（22.18.0 以上）と pnpm、Rust、OS ごとの [Tauri のビルド要件](https://v2.tauri.app/start/prerequisites/)を揃えます。
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+3. 依存関係をインストールし、デスクトップアプリを起動します。
+
+   ```sh
+   pnpm install --frozen-lockfile
+   pnpm tauri dev
+   ```
+
+| コマンド | 用途 |
+| --- | --- |
+| `pnpm dev` | ブラウザで UI を確認する。ファイルの開閉・保存や MCP 接続にはデスクトップ版が必要。 |
+| `pnpm test` | Vitest で TypeScript のテストを実行する。 |
+| `pnpm lint` | `throw` 文の禁止など、コードの規約を確認する。 |
+| `pnpm build` | lint・型チェックを実行し、フロントエンドをビルドする。 |
+| `pnpm tauri build` | 配布用のデスクトップアプリをビルドする。 |
+
+Nix の開発環境では Kache が有効です。worktree ごとに `src-tauri/target/` を分けたまま Rust のビルド成果物を再利用できます。再利用状況は `kache stats --last-build` で確認できます。
+
+## ドキュメント
+
+- 操作：[ショートカット](docs/shortcuts.md)、[複数選択](docs/multi-selection.md)、[PNG 書き出し](docs/export-png.md)
+- 保存：[`.nodi` のファイル形式](docs/document-format.md)、[異常終了からの復元](docs/recovery.md)、[リビジョン履歴](docs/revision-history.md)
+- 開発：[フロントエンドの構成](docs/architecture/frontend.md)、[UI デザイン](designs/README.md)、[サンプルの更新方法](samples/README.md#更新ルール)
