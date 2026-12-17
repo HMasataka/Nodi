@@ -63,6 +63,8 @@ interface InstanceOverridesProps {
   components?: readonly ComponentDefinition[];
   /** 行を押したときに、その要素を上書きの状態で開く。 */
   onOpen(key: string): void;
+  /** 定義のルートを常に並べる（組み合わせの差分はルートの見た目も変えるため）。 */
+  includeRoot?: boolean;
 }
 
 /** 要素ごとに、上書きしている属性の名前（文言・文字色など）。表示は「要素の表示」で扱うので含めない。 */
@@ -73,9 +75,9 @@ export function overrideSummary(override: InstanceOverride | undefined, type: Do
 
 // インスタンスの「上書き」の行。定義の要素を順に並べ、上書きしている属性の名前を添え、押すとその要素を上書きの状態で開く。
 // 定義のルートはインスタンス自身のプロパティで編集するので、上書きを持つときだけ並べる（外せるように）。
-export function InstanceOverrides({ node, overrides, components = [], onOpen }: InstanceOverridesProps) {
+export function InstanceOverrides({ node, overrides, components = [], onOpen, includeRoot = false }: InstanceOverridesProps) {
   const [root, ...rest] = overrideTargets(node, components);
-  const targets = overrides[root.key] ? [root, ...rest] : rest;
+  const targets = includeRoot || overrides[root.key] ? [root, ...rest] : rest;
   return <div className="override-rows">
     {targets.map(({ key, label, node: target }) => {
       const summary = overrideSummary(overrides[key], target.type);

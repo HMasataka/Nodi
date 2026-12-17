@@ -13,7 +13,7 @@ import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { component, document, ellipse, frame, icon, image, instance, path, rectangle, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode, InstanceOverride } from "../src/document/types.ts";
-import { editInstanceOverride, findNode, resetInstanceOverride, setFrameLayout, setIcon, setImageStyle, setNodeStyle, setPath, setRotation, setShadows, setTextContent, setTextStyle } from "../src/document/commands/index.ts";
+import { editComponentVariantOverride, editInstanceOverride, findNode, resetInstanceOverride, setFrameLayout, setFrameStyle, setIcon, setImageStyle, setNodeStyle, setPath, setRotation, setShadows, setTextContent, setTextStyle } from "../src/document/commands/index.ts";
 import { Inspector, type OverrideEditing } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 
 const noOp = () => {};
@@ -140,6 +140,14 @@ test("何も変えない編集は上書きを足さず、上書きで表せな�
   assert.equal(success(editInstanceOverride(start, "second", "title", title, (doc, id) => setTextStyle(doc, id, { fontSize: 22 }), overrideValueIssues)), start);
   const removeName = (doc: Document, id: string) => setTextContent({ ...doc, children: doc.children.map((node) => node.id === id ? { ...node, name: undefined as unknown as string } : node) }, id, "x");
   assert.equal(editInstanceOverride(start, "second", "title", title, removeName, overrideValueIssues).type, "Failure");
+});
+
+test("組み合わせの差分も、ふだんの編集コマンドで定義のルートを含めて設定できる", () => {
+  const variantCard = { ...card, properties: [{ name: "tone", values: ["Light", "Dark"] }],
+    variants: [{ values: { tone: "Light" }, overrides: {} }, { values: { tone: "Dark" }, overrides: {} }] };
+  const start: Document = { ...design(), components: [variantCard] };
+  const edited = success(editComponentVariantOverride(start, "cp", { tone: "Dark" }, "root", card.node, (doc, id) => setFrameStyle(doc, id, { fill: "#222222" }), overrideValueIssues));
+  assert.deepEqual(edited.components[0].variants?.[1].overrides, { root: { style: { fill: "#222222" } } });
 });
 
 test("属性のパスを指定して上書きを外すと、ほかの属性の上書きは残る（MCP の paths）", () => {

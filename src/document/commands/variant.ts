@@ -5,7 +5,7 @@ import { mapChildGroups } from "@/document/childGroups.ts";
 import type { OverrideValidator } from "@/document/overrides.ts";
 import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
-import { type InstanceOverridePatch, overridePatch, withoutOverride } from "@/document/commands/instance.ts";
+import { type InstanceOverridePatch, overridePatch, overridePatchFromEdit, withoutOverride } from "@/document/commands/instance.ts";
 
 type Values = Record<string, string>;
 
@@ -209,6 +209,15 @@ export function setComponentVariantOverride(document: Document, componentId: str
   if (Result.isFailure(value)) return value;
   const overrides = { ...variant.value.overrides, [childId]: value.value };
   return Result.succeed(updateVariant(document, component.value, variant.value, overrides));
+}
+
+/** 組み合わせの差分を、ふだんの編集コマンド `edit` で `base`（定義の要素に差分を重ねた要素）を変えたものとして設定する。何も変わらなければ文書をそのまま返す。 */
+export function editComponentVariantOverride(document: Document, componentId: string, values: Values, childId: string, base: DocumentNode,
+  edit: (scratch: Document, id: string) => Result.Result<Document, Error>, validate: OverrideValidator): Result.Result<Document, Error> {
+  const patch = overridePatchFromEdit(document, base, edit);
+  if (Result.isFailure(patch)) return patch;
+  if (Object.keys(patch.value).length === 0) return Result.succeed(document);
+  return setComponentVariantOverride(document, componentId, values, childId, patch.value, validate);
 }
 
 /** 組み合わせの差分を外す。`paths`（`.` 区切りの属性パス）を渡すとその属性だけを外す。 */

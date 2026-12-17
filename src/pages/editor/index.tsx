@@ -6,7 +6,6 @@ import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { createColorResolver } from "@/document/colorRef.ts";
-import { definitionSlots } from "@/document/instances.ts";
 import type { DocumentNode } from "@/document/types.ts";
 import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
@@ -33,6 +32,7 @@ import { usePanelLayout } from "@/pages/editor/hooks/usePanelLayout";
 import { usePlayback } from "@/pages/editor/hooks/usePlayback";
 import { activeAnimationTriggers, applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
+import { definitionSlots, findVariant, variantDefinitionNode, variantUsage } from "@/document/instances.ts";
 import { failedEmbeddedFontIds, loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { findNode, findParent, inheritedTheme } from "@/document/commands/index.ts";
 import { Inspector, type OverrideEditing } from "@/pages/editor/components/organisms/Inspector";
@@ -67,6 +67,8 @@ function EditorPage() {
   const [activeAnimationId, setActiveAnimationId] = useState<string | null>(null);
   // 上書きの状態で開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
   const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
+  // アセットで選んだ組み合わせ。選んでいるあいだはキャンバスの要素を選ばず、右のプロパティでその組み合わせの差分を編集する。
+  const [selectedVariant, setSelectedVariant] = useState<{ componentId: string; values: Record<string, string> } | null>(null);
   // 最近使ったアイコン。見る人ごとの便利な記録なので、ブラウザに残す（読めなければ空から始める）。
   const [recentIcons, setRecentIcons] = useState<string[]>(() => {
     try { const saved = JSON.parse(window.localStorage.getItem(RECENT_ICONS_KEY) ?? "[]"); return Array.isArray(saved) ? saved.filter((name) => typeof name === "string" && hasIcon("lucide", name)) : []; }
@@ -115,7 +117,13 @@ function EditorPage() {
   const fileName = filePath?.split(/[\\/]/).pop() ?? "無題のドキュメント";
   const previewFrame = previewing && selected?.type === "frame" ? selected : null;
   const selectedComponentName = selected?.type === "instance" ? design.components.find((component) => component.id === selected.componentRef)?.name : undefined;
-  const selectedComponentNode = selected?.type === "instance" ? design.components.find((component) => component.id === selected.componentRef)?.node : undefined;
+  const selectedDefinition = selected?.type === "instance" ? design.components.find((component) => component.id === selected.componentRef) : undefined;
+  // 上書きの欄には、インスタンスが選んだ組み合わせの差分を当てた定義の値を出す。
+  const selectedComponentNode = selected?.type === "instance" && selectedDefinition ? variantDefinitionNode(selectedDefinition, selected.variant) : undefined;
+  const variantComponent = selectedVariant ? design.components.find((component) => component.id === selectedVariant.componentId) : undefined;
+  const editingVariant = variantComponent && selectedVariant ? findVariant(variantComponent.variants, selectedVariant.values) : undefined;
+  // キャンバスで要素を選んだら、組み合わせの編集を終える。
+  useEffect(() => { if (selectedId) setSelectedVariant(null); }, [selectedId]);
   // 上書きの状態で開いている要素。定義の要素に、入れ子のインスタンスから受けた値とこのインスタンスの上書きを重ねた値を欄に出す。
   const overrideEditing = (() => {
     if (!overrideKey || selected?.type !== "instance" || !selectedComponentNode) return undefined;
@@ -208,6 +216,12 @@ function EditorPage() {
           : <AssetsPanel components={design.components} highlightedComponentId={selected?.type === "instance" ? selected.componentRef : null}
             onPlaceInstance={actions.components.onPlaceInstance} onRenameComponent={actions.components.onRename}
             onDuplicateComponent={actions.components.onDuplicate} onRemoveComponent={actions.components.onRemove} onSetComponentSlot={actions.components.onSetSlot}
+            onAddComponentProperty={actions.components.onAddProperty} onUpdateComponentProperty={actions.components.onUpdateProperty}
+            onRemoveComponentProperty={actions.components.onRemoveProperty} onAddComponentVariant={actions.components.onAddVariant}
+            onRemoveComponentVariant={actions.components.onRemoveVariant}
+            selectedVariant={editingVariant ? selectedVariant : null}
+            onSelectVariant={(componentId, values) => { actions.edit.clearSelection(); setSelectedVariant({ componentId, values }); }}
+            variantUsage={(componentId, values) => variantUsage(design, componentId, values)}
             palette={design.palette} onCreatePalette={actions.palette.onCreate} onImportPalette={actions.palette.onImport}
             onRenamePalette={actions.palette.onRename} onRecolorPalette={actions.palette.onRecolor}
             onDuplicatePalette={actions.palette.onDuplicate} onDeletePalette={actions.palette.onDelete}
@@ -269,6 +283,10 @@ function EditorPage() {
         variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
         themes={design.themes ?? []} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
+        componentDefinition={selectedDefinition?.variants ? selectedDefinition : undefined}
+        onSelectVariant={(values) => { if (selectedId) actions.components.onSetInstanceVariant(selectedId, values); }}
+        editingVariant={variantComponent && editingVariant && selectedVariant ? { component: variantComponent, variant: editingVariant, components: design.components,
+          overrideActions: (key, base) => actions.components.variantOverrideInspector(variantComponent.id, selectedVariant.values, key, base) } : undefined}
         onCreateComponent={actions.components.onCreateFromSelected}
         onOpenAnimation={(id) => { setActiveAnimationId(id); if (!panels.layout.timeline) panels.toggle("timeline"); }}
         onAddAnimation={() => {
