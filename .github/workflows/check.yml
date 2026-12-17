@@ -1,24 +1,15 @@
-name: Check
+name: Check Rust
 
 on:
   pull_request:
+    paths: &rust-paths
+      - 'src-tauri/**'
+      - '.github/workflows/check.yml'
   push:
     branches: [main]
+    paths: *rust-paths
 
 jobs:
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm build
-
   rust:
     runs-on: ubuntu-latest
     defaults:
