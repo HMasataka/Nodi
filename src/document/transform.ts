@@ -34,10 +34,22 @@ export function composeTransform(parent: Transform, child: Transform): Transform
   };
 }
 
-export function nodeTransform(node: Geometry & { rotation: number }): Transform {
-  const { cosine: a, sine: b } = rotationComponents(node.rotation);
-  const c = -b;
-  const d = a;
+export interface Orientation { rotation: number; flipX?: boolean; flipY?: boolean }
+
+/** 要素の中心から見た点を、反転してから回転した位置に移す。 */
+export function orientPoint(point: Point, orientation: Orientation): Point {
+  return rotatePoint({ x: orientation.flipX ? -point.x : point.x, y: orientation.flipY ? -point.y : point.y }, orientation.rotation);
+}
+
+// 中心を軸に、反転してから回転する。線形部分は R(rotation)·diag(flipX ? -1 : 1, flipY ? -1 : 1)。
+export function nodeTransform(node: Geometry & Orientation): Transform {
+  const { cosine, sine } = rotationComponents(node.rotation);
+  const scaleX = node.flipX ? -1 : 1;
+  const scaleY = node.flipY ? -1 : 1;
+  const a = cosine * scaleX;
+  const b = sine * scaleX;
+  const c = -sine * scaleY;
+  const d = cosine * scaleY;
   const centerX = node.width / 2;
   const centerY = node.height / 2;
   return { a, b, c, d, e: node.x + centerX - a * centerX - c * centerY, f: node.y + centerY - b * centerX - d * centerY };

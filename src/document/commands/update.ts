@@ -76,6 +76,48 @@ export function setRotation(document: Document, id: string, rotation: number): R
   return updateNode(document, id, (node) => node.rotation === normalized ? node : { ...node, rotation: normalized });
 }
 
+export interface FlipPatch { flipX?: boolean; flipY?: boolean }
+export type FlipAxis = "x" | "y";
+
+// 反転していない向きは属性ごと外し、保存形式と同じ形（true だけを持つ）にそろえる。
+function withFlip<T extends DocumentNode>(node: T, flipX: boolean, flipY: boolean): T {
+  if (Boolean(node.flipX) === flipX && Boolean(node.flipY) === flipY) return node;
+  const next = { ...node };
+  delete next.flipX;
+  delete next.flipY;
+  return { ...next, ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}) };
+}
+
+/** 左右（flipX）・上下（flipY）の反転を指定する。指定しなかった向きは変えない。メモは反転できない。 */
+export function setFlip(document: Document, id: string, patch: FlipPatch): Result.Result<Document, Error> {
+  if (patch.flipX === undefined && patch.flipY === undefined) return Result.fail(new Error("flipX か flipY を指定してください"));
+  for (const value of [patch.flipX, patch.flipY]) {
+    if (value !== undefined && typeof value !== "boolean") return Result.fail(new Error("反転は true か false で指定してください"));
+  }
+  const node = findNode(document, id);
+  if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
+  if (node.type === "note") return Result.fail(new Error("メモは反転できません"));
+  return updateNode(document, id, (current) => withFlip(current, patch.flipX ?? Boolean(current.flipX), patch.flipY ?? Boolean(current.flipY)));
+}
+
+/**
+ * 選んだ要素を、それぞれの中心で左右（x）か上下（y）に裏返す。要素ごとに今の向きを反対にする。
+ * 1回の文書の変更にまとめるので、Undo 1回で戻る。メモを含むときは何も変えない。
+ */
+export function toggleFlip(document: Document, ids: string[], axis: FlipAxis): Result.Result<Document, Error> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return Result.fail(new Error("反転する要素を指定してください"));
+  let current = document;
+  for (const id of unique) {
+    const node = findNode(current, id);
+    if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
+    const next = setFlip(current, id, axis === "x" ? { flipX: !node.flipX } : { flipY: !node.flipY });
+    if (Result.isFailure(next)) return next;
+    current = next.value;
+  }
+  return Result.succeed(current);
+}
+
 export function setOpacity(document: Document, id: string, opacity: number): Result.Result<Document, Error> {
   if (typeof opacity !== "number" || !Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
     return Result.fail(new Error("不透明度は 0 から 1 の有限値で指定してください"));

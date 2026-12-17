@@ -4,6 +4,7 @@ import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { noteText } from "@/document/notes.ts";
+import { orientPoint } from "@/document/transform.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
@@ -130,11 +131,9 @@ function composeShadows(layer: HTMLCanvasElement, layerContext: CanvasRenderingC
   const groupContext = group.getContext("2d");
   if (!groupContext) return Result.fail(new Error("影の描画領域を作成できません"));
   const scale = Math.sqrt(Math.abs(transform.a * transform.d - transform.b * transform.c));
-  const angle = node.rotation * Math.PI / 180;
-  // 要素の座標での量を、書き出しの画素の量に直す。
+  // 要素の座標での量を、書き出しの画素の量に直す。編集画面の SVG フィルターと同じく、影のずれも要素と一緒に裏返して回す。
   const offsetOf = (shadow: Shadow) => {
-    const x = shadow.offsetX * Math.cos(angle) - shadow.offsetY * Math.sin(angle);
-    const y = shadow.offsetX * Math.sin(angle) + shadow.offsetY * Math.cos(angle);
+    const { x, y } = orientPoint({ x: shadow.offsetX, y: shadow.offsetY }, node);
     return { dx: x * transform.a + y * transform.c, dy: x * transform.b + y * transform.d };
   };
   // 影の形を、範囲 `region` だけ切り出して計算し、色を付けて `at` に描く。
@@ -219,9 +218,11 @@ async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, envi
   }
   ctx.save();
   ctx.translate(node.x, node.y);
-  if (node.rotation !== 0) {
+  // 編集画面と同じく、中心を軸に裏返してから回す（nodeTransform と同じ順）。
+  if (node.rotation !== 0 || node.flipX || node.flipY) {
     ctx.translate(node.width / 2, node.height / 2);
-    ctx.rotate(node.rotation * Math.PI / 180);
+    if (node.rotation !== 0) ctx.rotate(node.rotation * Math.PI / 180);
+    if (node.flipX || node.flipY) ctx.scale(node.flipX ? -1 : 1, node.flipY ? -1 : 1);
     ctx.translate(-node.width / 2, -node.height / 2);
   }
   try {

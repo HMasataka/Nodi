@@ -5,7 +5,7 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolvedSpacing } from "@/document/spacing.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FrameLayoutPatch, type IconPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
+import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
 import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -23,6 +23,9 @@ export interface ElementReference {
   width: number;
   height: number;
   rotation: number;
+  /** 左右・上下に裏返しているときだけ true で入る。 */
+  flipX?: true;
+  flipY?: true;
   visible: boolean;
   opacity: number;
   shadows: Shadow[];
@@ -172,7 +175,9 @@ export function listElements(document: Document, includeImageSource = false, mea
       const path = [...names, node.name];
       elements.push({
         id: node.id, name: node.name, path: path.join(" › "), parentId, type: node.type,
-        x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation, visible: node.visible, opacity: node.opacity,
+        x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
+        ...(node.flipX ? { flipX: true as const } : {}), ...(node.flipY ? { flipY: true as const } : {}),
+        visible: node.visible, opacity: node.opacity,
         shadows: node.shadows.map((shadow) => ({ ...shadow })),
         blur: node.blur,
         ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: { ...node.variableRefs } } : {}),
@@ -295,6 +300,9 @@ export function createAgentApi(port: EditorPort) {
     },
     setRotation(id: string, rotation: number) {
       return applyToElement(id, setRotation(port.getDocument(), id, rotation));
+    },
+    setFlip(id: string, patch: FlipPatch) {
+      return applyToElement(id, setFlip(port.getDocument(), id, patch));
     },
     setOpacity(id: string, opacity: number) {
       return applyToElement(id, setOpacity(port.getDocument(), id, opacity));

@@ -121,7 +121,13 @@ function resolveInstance(instance: InstanceNode, document: Document, stack: Set<
   nextStack.add(instance.componentRef);
   const resolved = resolveNode(definition.node, document, nextStack, instance.overrides, instance.slots);
   // 解決後もインスタンス自身の ID と名前を保持し、キャンバスでの選択・操作をインスタンスに紐付ける。表示もインスタンス自身の値に従う。
-  return { ...resolved, id: instance.id, name: instance.name, x: instance.x, y: instance.y, width: instance.width, height: instance.height, visible: instance.visible };
+  // 反転は定義の向きにインスタンスの反転を重ねる（両方で裏返すと元の向きに戻る）。
+  const placed: DocumentNode = { ...resolved, id: instance.id, name: instance.name, x: instance.x, y: instance.y, width: instance.width, height: instance.height, visible: instance.visible };
+  const flipX = Boolean(resolved.flipX) !== Boolean(instance.flipX);
+  const flipY = Boolean(resolved.flipY) !== Boolean(instance.flipY);
+  delete placed.flipX;
+  delete placed.flipY;
+  return { ...placed, ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}) };
 }
 
 /**

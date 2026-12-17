@@ -10,7 +10,7 @@ import type { SnapGuide } from "@/pages/editor/snapping.ts";
 import { textFragmentStyle } from "@/rendering/textLayout.ts";
 import { type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
 import { cssImageFilter, hasImageFilters } from "@/document/imageFilters.ts";
-import { type Transform, transformPoint } from "@/document/transform.ts";
+import { type Orientation, type Transform, transformPoint } from "@/document/transform.ts";
 
 const CANVAS_GRID_SIZE = 24;
 
@@ -63,6 +63,29 @@ export function distanceStyle(guide: SnapGuide): CSSProperties {
     : { top: at, left: from, width: to - from };
 }
 
+/**
+ * 回転と反転の CSS。nodeTransform と同じく、中心を軸に裏返してから回す（transform は右から順に掛かる）。
+ * 回転も反転もないときは transform を持たない。
+ */
+export function orientationStyle(node: Orientation): CSSProperties {
+  const parts = [
+    ...(node.rotation === 0 ? [] : [`rotate(${node.rotation}deg)`]),
+    ...(node.flipX || node.flipY ? [`scale(${node.flipX ? -1 : 1}, ${node.flipY ? -1 : 1})`] : []),
+  ];
+  return parts.length === 0 ? {} : { transform: parts.join(" "), transformOrigin: "center center" };
+}
+
+/**
+ * 反転した要素の中に出す札（寸法・「非表示」）の文字を、読める向きに戻す変数。
+ * `mirrored` は外側の要素の反転をすべて重ねた向き（両方で裏返すと元に戻る）。
+ */
+export function labelFlipStyle(mirrored: { x: boolean; y: boolean }): CSSProperties {
+  return {
+    ...(mirrored.x ? { "--canvas-label-flip-x": -1 } : {}),
+    ...(mirrored.y ? { "--canvas-label-flip-y": -1 } : {}),
+  } as CSSProperties;
+}
+
 // 影は SVG のフィルター（CanvasNode の ShadowFilter、ID は `shadowFilterId`）で描く。全体のぼかしのあとに掛ける（PNG と同じ順）。
 function nodeBoxStyle(node: NodeGeometry, shadowFilterId?: string): CSSProperties {
   const shadows = node.shadows.length > 0 && shadowFilterId !== undefined;
@@ -72,7 +95,7 @@ function nodeBoxStyle(node: NodeGeometry, shadowFilterId?: string): CSSPropertie
       ...(node.blur > 0 ? [`blur(${node.blur}px)`] : []),
       ...(shadows ? [`url(#${shadowFilterId})`] : []),
     ].join(" ") } : {}),
-    ...(node.rotation === 0 ? {} : { transform: `rotate(${node.rotation}deg)`, transformOrigin: "center center" }) };
+    ...orientationStyle(node) };
 }
 
 export function frameNodeStyle(node: FrameNode, _resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
@@ -95,10 +118,9 @@ export function textNodeStyle(node: TextNode, resolve: (color: Color) => string,
   };
 }
 
-/** 隠した要素の選択枠の位置。回転も要素と同じにする。 */
+/** 隠した要素の選択枠の位置。回転と反転も要素と同じにする。 */
 export function hiddenSelectionStyle(node: NodeGeometry): CSSProperties {
-  return { left: node.x, top: node.y, width: node.width, height: node.height,
-    ...(node.rotation === 0 ? {} : { transform: `rotate(${node.rotation}deg)`, transformOrigin: "center center" }) };
+  return { left: node.x, top: node.y, width: node.width, height: node.height, ...orientationStyle(node) };
 }
 
 /** メモの札。見た目は固定で、PNG 書き出しと同じ値を使う。 */

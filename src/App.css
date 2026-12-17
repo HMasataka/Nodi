@@ -577,6 +577,26 @@ button {
 .corner-radii-row { display: flex; align-items: center; gap: var(--space-8); }
 .corner-radii-row .field { flex: 1; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+/* 反転の切り換え。入力欄と同じ地に置き、反転しているあいだは押されたボタンと同じ淡い紫の地と濃い紫の文字にする。 */
+.flip-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-4);
+  padding: 0 var(--space-8);
+  color: var(--ink);
+  background: var(--surface-muted);
+  font-size: var(--font-size-12);
+  line-height: var(--line-height-12);
+  cursor: pointer;
+}
+.flip-toggle .icon { flex: none; color: var(--text-secondary); }
+.flip-toggle[aria-pressed="true"] { color: var(--accent-strong); background: var(--accent-soft); font-weight: 600; }
+.flip-toggle[aria-pressed="true"] .icon { color: var(--accent-strong); }
+.flip-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .field.is-wide-label .field-label-text { min-width: 28px; }
 .field.is-wider-label .field-label-text { min-width: 48px; }
 .size-constraint-fields { display: flex; flex-direction: column; gap: var(--space-8); }
@@ -1207,7 +1227,9 @@ button {
   font: 400 var(--font-size-11) / var(--line-height-11) "Avenir Next", "Hiragino Kaku Gothic ProN", sans-serif;
   white-space: nowrap;
   pointer-events: none;
-  transform: translate(-50%, calc(8px / var(--canvas-zoom))) scale(calc(1 / var(--canvas-zoom)));
+  /* 反転した要素の中では、札の中心を軸に裏返し直して文字を読める向きにする（--canvas-label-flip-* は CanvasNode が置く）。 */
+  transform: translate(-50%, calc(8px / var(--canvas-zoom))) scale(calc(1 / var(--canvas-zoom)))
+    translateY(50%) scale(var(--canvas-label-flip-x, 1), var(--canvas-label-flip-y, 1)) translateY(-50%);
   transform-origin: 50% 0;
 }
 /* 複数を選んだときの、まとめた範囲の枠。つまみと寸法は表示だけにする。 */

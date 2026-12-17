@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 
 import { definitionSlots } from "@/document/instances.ts";
 import { noteLabel } from "@/document/notes.ts";
-import { shortcutLabel } from "@/pages/editor/shortcuts.ts";
+import { flipShortcutLabel, shortcutLabel } from "@/pages/editor/shortcuts.ts";
 
 import { Button } from "@/pages/editor/components/atoms/Button";
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
@@ -57,6 +57,8 @@ interface InspectorProps {
   onTextContent(content: string): void;
   /** 選んでいる要素の表示を切り換える（「⋯」メニューの「隠す／表示する」）。 */
   onToggleVisible?(): void;
+  /** 選んでいる要素を、それぞれの中心で左右（x）か上下（y）に裏返す。 */
+  onFlip?(axis: "x" | "y"): void;
   /** 文書のテーマ名。空ならフレームのテーマの節を出さない。 */
   themes?: readonly string[];
   /** 選んでいる要素が指定しないときに従うテーマ。 */
@@ -122,7 +124,10 @@ const KIND_LABELS: Record<DocumentNode["type"], string> = {
 // 見出しの「⋯」メニュー。編集のたびには使わない操作をまとめる。フレームだけが持つ操作は、ほかの種類では押せなくする。
 export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExporting: boolean, actions: {
   rename(): void; duplicate(): void; remove(): void; reorder(direction: LayerDirection): void; createComponent(): void; exportFrame(): void; copyId(): void; toggleVisible?(): void;
+  flip?(axis: "x" | "y"): void;
 }): MenuEntry[] {
+  // メモはデザインの要素ではないので反転しない。
+  const canFlip = Boolean(actions.flip) && node.type !== "note";
   const isFrame = node.type === "frame";
   return [
     // メモは本文の1行目を名前の代わりに出すので、名前を変えない。
@@ -133,6 +138,9 @@ export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExp
     { type: "separator" },
     { type: "item", label: "最前面へ", onSelect: () => actions.reorder("front") },
     { type: "item", label: "最背面へ", onSelect: () => actions.reorder("back") },
+    { type: "separator" },
+    { type: "item", label: "左右に反転", shortcut: flipShortcutLabel("x"), disabled: !canFlip, onSelect: () => actions.flip?.("x") },
+    { type: "item", label: "上下に反転", shortcut: flipShortcutLabel("y"), disabled: !canFlip, onSelect: () => actions.flip?.("y") },
     { type: "separator" },
     { type: "item", label: "コンポーネントを作成", disabled: !isFrame, onSelect: actions.createComponent },
     { type: "item", label: isExporting ? "PNG を生成中…" : "PNG に書き出す", disabled: !isFrame || isExporting, onSelect: actions.exportFrame },
@@ -288,7 +296,7 @@ export function Inspector(props: InspectorProps) {
           <Menu label="要素の操作" align="end" fixedTo={belowAlignedEnd} entries={moreMenuEntries(node, selectedCount, isExporting, {
             rename: () => { const input = window.document.getElementById("node-name") as HTMLInputElement | null; input?.focus(); input?.select(); },
             duplicate: onDuplicate, remove: onDelete, reorder: onReorder, createComponent: onCreateComponent, exportFrame: onExportFrame,
-            copyId: () => onCopyId(node.id), toggleVisible: props.onToggleVisible,
+            copyId: () => onCopyId(node.id), toggleVisible: props.onToggleVisible, flip: props.onFlip,
           })} trigger={(trigger) => <IconButton {...trigger} icon="more" label="要素の操作" />} />
         </div>
         {node.type === "image" && subScreen?.id === node.id && subScreen.kind === "adjustments" ? <ImageAdjustments filters={node.style.filters}
@@ -327,6 +335,14 @@ export function Inspector(props: InspectorProps) {
             <Field className="is-wider-label" label="不透明度" type="number" min="0" max="100" step="any" value={String(node.opacity * 100)}
               onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && value >= 0 && value <= 100 && value / 100 !== node.opacity) onOpacity(value / 100); }} />
           </div>
+          {props.onFlip && <div className="field-pair">
+            <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipX)} onClick={() => props.onFlip?.("x")}>
+              <Icon name="flipHorizontal" />左右に反転
+            </button>
+            <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipY)} onClick={() => props.onFlip?.("y")}>
+              <Icon name="flipVertical" />上下に反転
+            </button>
+          </div>}
         </Section>
         {node.type === "frame" && <Section id="layout" title="自動レイアウト">
           <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${node.padding}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}

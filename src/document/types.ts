@@ -5,7 +5,11 @@ export interface Geometry {
   height: number;
 }
 
-export interface RotatedGeometry extends Geometry { rotation: number }
+/**
+ * 回転と反転。反転は要素の中心を軸に、回転より先（要素の座標系）で掛ける。
+ * `flipX` は左右、`flipY` は上下に裏返す。反転していない向きは持たない（false を置かない）。
+ */
+export interface RotatedGeometry extends Geometry { rotation: number; flipX?: true; flipY?: true }
 export const SHADOW_KINDS = ["outer", "inner"] as const;
 export type ShadowKind = (typeof SHADOW_KINDS)[number];
 /**

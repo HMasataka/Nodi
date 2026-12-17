@@ -1,4 +1,4 @@
-import { Fragment, type PointerEvent, type ReactNode, useId, useMemo } from "react";
+import { createContext, Fragment, type PointerEvent, type ReactNode, useContext, useId, useMemo } from "react";
 
 import { iconShape } from "@/document/iconLibrary.ts";
 import { parseHexColor } from "@/rendering/shadowPixels.ts";
@@ -7,12 +7,18 @@ import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import type { Border, Color, DocumentNode, IconNode, PathNode, Shadow, TextNode } from "@/document/types";
 import { borderPaths, boxShape, ellipseShape, pathToString, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
-import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
+import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, orientationStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
 import { layoutTextLines, type TextLine } from "@/rendering/textLayout";
 import { maskGroups, maskPath } from "@/document/masks.ts";
 import { noteLabel, noteText } from "@/document/notes.ts";
 
 import { RESIZE_CORNERS, type ResizeCorner } from "@/pages/editor/geometry";
+
+// 外側のフレームの反転を重ねた向き。中に出す札の文字を読める向きに戻すのに使う。
+const MirrorContext = createContext({ x: false, y: false });
+function mirroredBy(outer: { x: boolean; y: boolean }, node: DocumentNode) {
+  return { x: outer.x !== Boolean(node.flipX), y: outer.y !== Boolean(node.flipY) };
+}
 
 // 寸法の札の文言。小数は四捨五入して整数で出す。
 export function sizeLabel(width: number, height: number): string {
@@ -170,13 +176,14 @@ function pathControls(node: PathNode, zoom: number, interaction: NodeInteraction
     previous = { x: command.x, y: command.y, index };
   });
   return <svg className="path-controls" aria-label="パスの点とハンドル" style={{ left: node.x, top: node.y, width: node.width, height: node.height,
-    ...(node.rotation ? { transform: `rotate(${node.rotation}deg)`, transformOrigin: "center center" } : {}) }}>
+    ...orientationStyle(node) }}>
     {handles}
     {anchors}
   </svg>;
 }
 
 export function CanvasNodes({ nodes, selectedId, selectedIds = selectedId ? [selectedId] : [], interaction, zoom = 1 }: { nodes: DocumentNode[] } & Omit<CanvasNodeProps, "node">) {
+  const outer = useContext(MirrorContext);
   return <>{maskGroups(nodes).map((group, index) => <Fragment key={group.mask?.id ?? `unmasked-${index}`}>
     {/* マスクを選んでいるときは、切り抜かれた外側も薄く出す。操作は受け付けない複製にする。 */}
     {group.mask && selectedIds.includes(group.mask.id) && <div className="canvas-mask-outside" aria-hidden="true" inert>
@@ -191,7 +198,7 @@ export function CanvasNodes({ nodes, selectedId, selectedIds = selectedId ? [sel
   {/* 隠した要素を選んでいるときは、格納している位置と大きさに薄い枠と「非表示」の札だけを出す。見えない要素を動かさないよう、つまみは出さず操作も受けない。 */}
   {nodes.filter((node) => !node.visible && selectedIds.includes(node.id)).map((node) =>
     <div key={`hidden-${node.id}`} className="canvas-hidden-selection" aria-hidden="true" style={hiddenSelectionStyle(node)}>
-      <span className="canvas-size-label">非表示</span>
+      <span className="canvas-size-label" style={labelFlipStyle(mirroredBy(outer, node))}>非表示</span>
     </div>)}</>;
 }
 
@@ -204,11 +211,13 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   const clipId = useId();
   const shadowFilterId = node.shadows.length > 0 ? `shadows-${clipId.replace(/[^a-zA-Z0-9_-]/g, "")}` : undefined;
   const shadowDefs = shadowFilterId && <ShadowFilter id={shadowFilterId} shadows={node.shadows} resolve={resolve} />;
+  const outer = useContext(MirrorContext);
+  const mirrored = useMemo(() => mirroredBy(outer, node), [outer, node]);
   // 1つだけ選んでいるときに、四隅のつまみと寸法の札を出す。
   const handle = selectedId === node.id && selectedIds.length === 1 && <>
     {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner}
       onPointerDown={(event) => onResizePointerDown(event, node, corner)} />)}
-    <span className="canvas-size-label" aria-hidden="true">{sizeLabel(node.width, node.height)}</span>
+    <span className="canvas-size-label" aria-hidden="true" style={labelFlipStyle(mirrored)}>{sizeLabel(node.width, node.height)}</span>
   </>;
   const pointerEvents = {
     onPointerMove: onNodePointerMove,
@@ -229,7 +238,9 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
        {shapeSvg(boxShape(node.width, node.height, node.style, resolve), clipId, node.width, node.height)}
       <div className="frame-contents" style={frameContentsStyle(node)}>
         <ColorResolverContext.Provider value={resolve}>
-          <CanvasNodes nodes={node.children} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />
+          <MirrorContext.Provider value={mirrored}>
+            <CanvasNodes nodes={node.children} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />
+          </MirrorContext.Provider>
         </ColorResolverContext.Provider>
       </div>
       {borderSvg(node.width, node.height, node.style.border, resolve)}

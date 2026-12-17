@@ -81,14 +81,22 @@ export function reparentNode(document: Document, id: string, options: ReparentOp
     const current = located.find((entry) => entry.node.id === id);
     const parentWorld = parentId === null ? IDENTITY_TRANSFORM : located.find((entry) => entry.node.id === parentId)?.world;
     if (current && parentWorld) {
-      // 新しい親から見た変換。回転は線形部分、位置は中心が移る先から求める（nodeTransform の逆）。
+      // 新しい親から見た変換。回転と反転は線形部分、位置は中心が移る先から求める（nodeTransform の逆）。
       const local = composeTransform(invertTransform(parentWorld), current.world);
       const { width, height } = current.node;
       const center = transformPoint(local, { x: width / 2, y: height / 2 });
-      const rotation = normalizeRotation(Math.atan2(local.b, local.a) * 180 / Math.PI);
+      // 線形部分は R(rotation)·diag(scaleX, scaleY) で、行列式の符号は scaleX·scaleY。上下の反転は今のまま保ち、
+      // 裏返り（行列式が負）になるかどうかから左右の反転を決める。1列目は scaleX·(cos, sin) なので回転はそこから求める。
+      const mirrored = local.a * local.d - local.b * local.c < 0;
+      const flipY = Boolean(node.flipY);
+      const flipX = mirrored !== flipY;
+      const scaleX = flipX ? -1 : 1;
+      const rotation = normalizeRotation(Math.atan2(local.b * scaleX, local.a * scaleX) * 180 / Math.PI);
       const round = (value: number) => Number(value.toFixed(6));
       moved = { ...node, x: round(center.x - width / 2), y: round(center.y - height / 2), rotation: round(rotation),
         ...(node.widthConstraint.mode === "hug" ? {} : { width }), ...(node.heightConstraint.mode === "hug" ? {} : { height }) };
+      delete moved.flipX;
+      if (flipX) moved = { ...moved, flipX: true };
     }
   }
 
@@ -98,7 +106,7 @@ export function reparentNode(document: Document, id: string, options: ReparentOp
     const siblings = currentParent?.type === "frame" ? currentParent.children : document.children;
     const currentIndex = siblings.findIndex((item) => item.id === id);
     const targetIndex = index === undefined ? siblings.length - 1 : Math.min(index, siblings.length - 1);
-    const same = (["x", "y", "width", "height", "rotation"] as const).every((key) => moved[key] === node[key]);
+    const same = (["x", "y", "width", "height", "rotation", "flipX", "flipY"] as const).every((key) => moved[key] === node[key]);
     if (currentIndex === targetIndex && same) return Result.succeed(document);
   }
 

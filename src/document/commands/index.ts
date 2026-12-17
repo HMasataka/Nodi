@@ -17,4 +17,4 @@ export { addFont, removeFont } from "@/document/commands/font.ts";
 export { importSvgIcon } from "@/document/commands/svgImport.ts";
 export { addTheme, inheritedTheme, nextThemeName, removeTheme, renameTheme, setFrameTheme, setPaletteThemeColor, setThemes } from "@/document/commands/theme.ts";
 export { findNode, findParent } from "@/document/commands/tree.ts";
-export { type LayoutPositioning, moveNode, moveNodes, renameNode, setBlur, setLayoutPositioning, setMask, setNodeGeometry, setOpacity, setRotation, setShadows, setVisible, toggleVisibility } from "@/document/commands/update.ts";
+export { type FlipAxis, type FlipPatch, type LayoutPositioning, moveNode, moveNodes, renameNode, setBlur, setFlip, setLayoutPositioning, setMask, setNodeGeometry, setOpacity, setRotation, setShadows, setVisible, toggleFlip, toggleVisibility } from "@/document/commands/update.ts";
