@@ -162,7 +162,7 @@ function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | Rect
     <Section id="stroke" title="線" action={stroked
       ? { kind: "remove", label: "線を外す", onClick: () => onStyle("border" in style ? { stroke: null, border: {} } : { stroke: null }) }
       : { kind: "add", label: "線を追加", onClick: () => onStyle({ stroke: { ...DEFAULT_STROKE } }) }}>
-      {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} />}
+      {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
     </Section>
     {"cornerRadii" in style && <Section id="corners" title="角丸">
       <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />

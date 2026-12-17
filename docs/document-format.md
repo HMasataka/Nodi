@@ -107,6 +107,10 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - フレームの `layoutMode` は `none`（絶対配置）・`horizontal`（横並び）・`vertical`（縦並び）で、省略時は `none` に補完する。自動レイアウト（`horizontal` / `vertical`）のフレームでは `padding`（内側の余白、0 以上の有限値、既定 0）、`gap`（子同士の間隔、同）、`alignItems`（交差軸の整列 `start`・`center`・`end`、既定 `start`）、`justifyContent`（主軸の分配 `start`・`center`・`end`・`space-between`、既定 `start`）を指定できる。これらは既定値を保存時に省略し、既存の絶対配置文書は `layoutMode: "none"` として読み込み、自動レイアウトへ強制変換しない。
 - 楕円の `style` は `fill`・`stroke` のみで、`cornerRadii` は持たない。
 - `path` の `commands` は要素の幅・高さに対するローカル座標の命令列（2〜2048個）。`{ "kind": "move" | "line", "x": 0, "y": 0 }`、`{ "kind": "cubic", "x1": 0, "y1": 0, "x2": 1, "y2": 1, "x": 1, "y": 1 }`、`{ "kind": "close" }` を使う。最初は `move`、各サブパスには線分を1本以上持たせ、`close` には2本以上必要。点と制御点は有限値で、0〜1の外にも置ける。幅・高さ変更時は座標を各軸で伸縮する。`fillRule` は `nonzero`（既定・保存時省略）または `evenodd`。開路は線を閉じず、塗りはSVG/Canvasの規則に従い暗黙に閉じる。`style` は塗り・線のみで、線はパス中心を基準に描く。矩形専用の角丸・辺線は持たない。
+- パスの `stroke` だけは、端の形 `cap`（`butt`（平ら、既定）・`round`・`square`）と角の形 `join`（`miter`（尖り、既定）・`round`・`bevel`）を持てる。既定値は保存時に省き、内部モデルでも省いた形にそろえる。矩形・楕円・フレームの線と辺線は閉じた内側線なので持てず、指定すると保存・読み込み・編集でエラーにする。尖った角は、角の長さが線の太さの 4 倍を超えると面取りで描く（SVG の `stroke-miterlimit` の既定。PNG 書き出しもこの値にそろえる）。
+  ```json
+  { "stroke": { "color": "#272b29", "width": 2, "cap": "round", "join": "round" } }
+  ```
 - 矩形・楕円は `isMask: true` を指定すると、同じ親でその直後から次のマスクまでの兄弟要素を形状でクリップする。マスク自身は描画せず、塗りと線の色は使わない。未指定は `false` に補完し、保存時は省略する。`isMask: false` を Wire に明示した場合は拒否する。マスクの削除・並べ替えで対象の兄弟が変わり、複製ではマスク設定も引き継がれる。
 - 編集画面の範囲選択・スナップは回転後の要素AABBを使う。マスク自身と完全に隠れた兄弟は対象外とし、一部見える兄弟はマスクや親フレームのAABBで切り取った範囲を使う。楕円・角丸の輪郭そのものではなくAABB近似で判定する。
 - 画像は `source` に PNG・JPEG・WEBP・SVG の data URI と `style` を持つ。画像は `.nodi` 内に埋め込むため、ファイルを単体で移動しても参照が切れない。画像データは 8,000,000 文字以下。
@@ -130,7 +134,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
   - 全種類：`width`・`height`・`visible`・`opacity`。入れ子のインスタンスそのものはこれだけ
   - テキスト：`content`・`color`・`fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`
   - 画像：`source`・`cornerRadii`
-  - 矩形：`fill`・`stroke`・`cornerRadii`。楕円・パス：`fill`・`stroke`
+  - 矩形：`fill`・`stroke`・`cornerRadii`。楕円・パス：`fill`・`stroke`（線の上書きは線をまとめて置き換える。端と角 `cap`・`join` はパスの線だけに指定できる）
   - アイコン：`icon`（同じアイコン集の中の名前。アイコン集にない名前はエラー）・`color`
   - フレーム：`fill`・`stroke`・`cornerRadii`・`layoutMode`・`padding`・`gap`・`alignItems`・`justifyContent`
   - 値の範囲は要素の同じ属性と同じ。フレームの `padding`・`gap` を指定すると、その値は共通余白の参照（`paddingRef`・`gapRef`）より優先し、参照を外して直接の値で解く。`cornerRadii` と辺線は要素と同じく併用できない。`visible` は定義では `false` にした子を `true` で出す（またはその逆）。インスタンス自身の `visible` は、定義の最上位の値より優先する。空の `overrides` は保存時に省略する。

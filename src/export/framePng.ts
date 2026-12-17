@@ -8,6 +8,7 @@ import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
 import { Result } from "@praha/byethrow";
+import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import { alphaChannel, innerShadowAlpha, opaqueBounds, outerShadowAlpha, tintAlpha } from "@/rendering/shadowPixels.ts";
 import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { type Border, type Color, type ComponentDefinition, type Document, type DocumentNode, type EmbeddedFont, type FrameNode, type IconNode, NOTE_STYLE, type NoteNode, type PaletteColor, type Shadow, type SpacingToken } from "@/document/types.ts";
@@ -66,6 +67,10 @@ function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: num
     tracePath(ctx, shape.stroke);
     ctx.strokeStyle = shape.strokeColor;
     ctx.lineWidth = shape.strokeWidth;
+    // 編集画面の SVG と同じ形にする。角の比は Canvas の既定（10）ではなく SVG の既定（4）にそろえる。
+    ctx.lineCap = shape.strokeCap;
+    ctx.lineJoin = shape.strokeJoin;
+    ctx.miterLimit = STROKE_MITER_LIMIT;
     ctx.stroke();
   }
 }

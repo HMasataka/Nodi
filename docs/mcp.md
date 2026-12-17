@@ -78,7 +78,7 @@ get_state {}
 - `add_element` は `type: "note"`（キャンバスに置くメモ）と `content`、`x`・`y`、省略可能な `width`（既定 240）・`height`・`exportable` に対応する。メモは最上位にだけ置けるので `parentId` は受け取らず、`reparent_element` でフレームの中へも移せない。高さは本文に合わせる。要素の情報には `content` と `exportable` が入る。
 - `set_note`: メモの `content` と `exportable`（`true` で重なるフレームの PNG 書き出しにも描く）を変更する。
 - `set_icon`: アイコンの `icon`（同じアイコン集の中の名前）・`color`・`strokeWidth` を変更する。アイコン集にない名前はエラーになる。
-- `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
+- `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの `stroke` には端 `cap`（`butt`・`round`・`square`、既定 `butt`）と角 `join`（`miter`・`round`・`bevel`、既定 `miter`）を指定できる。`stroke` は丸ごと置き換えるので、残したい端と角も一緒に渡す。パス以外の線に `cap`・`join` を渡すとエラーになる。要素の情報では既定でない端と角だけを返す。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
 - `fill` に `type: "radial"`、正規化した `center`、短辺に対する0より大きく1以下の `radius`、線形と同じ `stops` を持つ放射状グラデーションも指定できる。
 - `set_frame_style`: フレームの `fill`・`stroke`・`cornerRadii` と `clipContent` を変更。スタイルの形式は矩形と共通。
 - `set_image_filters`: 画像の `filters` に明るさ・コントラスト・彩度・グレースケール・セピア・色相の変更項目を指定。未指定の項目は維持される。
@@ -116,7 +116,7 @@ get_state {}
 - `remove_component`: 未使用の定義を削除する。インスタンスが参照している定義は拒否する（先に `detach_instance` または削除が必要）。
 - `duplicate_component`: 定義を複製し、定義と子ツリーに新しい ID を割り当てる。
 - `add_instance`: `componentRef`・`x`・`y`（省略可能な `width`・`height`・`parentId`・`name`）でインスタンスを配置する。幅・高さの省略時は定義の寸法を使う。
-- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）と変更属性でオーバーライドする。属性は `content`・`fill`・`stroke`・`color`・`source`・`width`・`height`・`visible`・`opacity`・`cornerRadii`・フレームの `layoutMode`・`padding`・`gap`・`alignItems`・`justifyContent`・テキストの `fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`・アイコンの `icon`。要素の種類ごとに指定できる属性は [文書形式](document-format.md) のとおりで、合わない属性はエラーになる。`visible: true` で、定義では隠した子をこのインスタンスでだけ出せる。
+- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）と変更属性でオーバーライドする。属性は `content`・`fill`・`stroke`・`color`・`source`・`width`・`height`・`visible`・`opacity`・`cornerRadii`・フレームの `layoutMode`・`padding`・`gap`・`alignItems`・`justifyContent`・テキストの `fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`・アイコンの `icon`。要素の種類ごとに指定できる属性は [文書形式](document-format.md) のとおりで、合わない属性はエラーになる。線の端と角（`stroke` の `cap`・`join`）はパスの子だけに指定できる。`visible: true` で、定義では隠した子をこのインスタンスでだけ出せる。
 - `reset_instance_override`: 指定した子（パスも可）のオーバーライドを解除し、定義側の値へ戻す。`keys`（属性名の配列）を渡すと、その属性の上書きだけを外し、ほかの属性の上書きは残す。上書きしていない属性や存在しないパスはエラーになる。
 - `detach_instance`: インスタンスをその時点の解決済み表示のまま通常要素へ切り離す。切り離したツリーには新しい ID を割り当てる。
 - `set_component_slot`: `componentId`・`nodeId`（定義の中のフレーム）・`slot`（真偽値）で、定義のフレームに slot の印を付ける・外す。子は既定の中身になる。外すと、そのフレームを指していたインスタンスの差し替えも外れる。

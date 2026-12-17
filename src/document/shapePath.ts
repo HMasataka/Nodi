@@ -1,4 +1,5 @@
-import type { Border, BoxStyle, Color, CornerRadii, Fill, PathNode, ShapeStyle } from "@/document/types.ts";
+import type { Border, BoxStyle, Color, CornerRadii, Fill, PathNode, ShapeStyle, StrokeCap, StrokeJoin } from "@/document/types.ts";
+import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
 export type PathCommand =
@@ -96,6 +97,9 @@ export interface ShapePaths {
   stroke: PathCommand[] | null;
   strokeColor: string;
   strokeWidth: number;
+  /** 線の端と角。矩形・楕円・フレームの閉じた内側線は既定（平らな端と尖った角）で描く。 */
+  strokeCap: StrokeCap;
+  strokeJoin: StrokeJoin;
   fillRule?: "nonzero" | "evenodd";
 }
 
@@ -105,7 +109,8 @@ export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths 
       x1: command.x1 * node.width, y1: command.y1 * node.height, x2: command.x2 * node.width, y2: command.y2 * node.height }
     : { kind: command.kind, x: command.x * node.width, y: command.y * node.height });
   return { fill: commands, fillColor: resolveFill(node.style.fill, resolve), stroke: node.style.stroke?.width ? commands : null,
-    strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0, fillRule: node.fillRule };
+    strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0,
+    strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };
 }
 
 export interface BorderPath { side: keyof Border; color: string; commands: PathCommand[] }
@@ -150,6 +155,8 @@ export function boxShape(width: number, height: number, style: BoxStyle, resolve
       : null,
     strokeColor: resolve(style.stroke?.color ?? "#000000"),
     strokeWidth,
+    strokeCap: DEFAULT_STROKE_CAP,
+    strokeJoin: DEFAULT_STROKE_JOIN,
   };
 }
 
@@ -165,6 +172,8 @@ export function ellipseShape(width: number, height: number, style: ShapeStyle, r
       : null,
     strokeColor: resolve(style.stroke?.color ?? "#000000"),
     strokeWidth,
+    strokeCap: DEFAULT_STROKE_CAP,
+    strokeJoin: DEFAULT_STROKE_JOIN,
   };
 }
 

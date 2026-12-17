@@ -53,7 +53,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_opacity", "要素全体の不透明度を0〜1で設定", agentInputs.set_opacity, true);
   tool("set_shadows", "要素の影を配列でまとめて置き換える（空の配列で影をなくす）。各影は kind（outer: 外側・既定、inner: 内側）・color（直接HEXまたはパレット参照）・offsetX・offsetY・blur（ぼかしの半径）・spread（広げる量、負で縮める、既定 0）。前の影ほど上に描く", agentInputs.set_shadows, true);
   tool("set_blur", "要素全体のぼかし量をpxで設定", agentInputs.set_blur, true);
-  tool("set_shape_style", "矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）", agentInputs.set_shape_style, true);
+  tool("set_shape_style", "矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。パスの線だけ cap（butt・round・square、既定 butt）と join（miter・round・bevel、既定 miter）で端と角の形を指定できる。stroke は丸ごと置き換える", agentInputs.set_shape_style, true);
   tool("set_path", "パスの命令列と塗り規則を変更", agentInputs.set_path, true);
   tool("set_frame_style", "フレームの塗り・内側線・角丸と子要素のクリップを変更（色は直接HEXまたはパレット参照）", agentInputs.set_frame_style, true);
   tool("set_size_constraint", "要素の幅か高さ（axis）のサイズモードを fixed（固定）・fill（親に合わせて伸縮）・hug（内容に合わせる）にし、min・max を指定する（null で外す）。テキストは幅 hug で1行の長さ、幅 fixed・高さ hug で折り返した高さになり、自動レイアウトのフレームは hug で子・余白・間隔から大きさが決まる。hug・fill から fixed にすると解決後の大きさを保つ", agentInputs.set_size_constraint, true);
@@ -111,7 +111,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("remove_component", "未使用のコンポーネント定義を削除（使用中は拒否）", agentInputs.remove_component, true);
   tool("duplicate_component", "コンポーネント定義を複製し、新しい ID を割り当てる", agentInputs.duplicate_component, true);
   tool("add_instance", "コンポーネント定義を参照するインスタンスを配置", agentInputs.add_instance, true);
-  tool("set_instance_override", "インスタンスの子要素にオーバーライド（文言・色・画像・アイコン名・サイズ・表示・不透明度・角丸・フレームのレイアウト・文字のスタイル）を設定。要素の種類に合わない属性はエラー。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する", agentInputs.set_instance_override, true);
+  tool("set_instance_override", "インスタンスの子要素にオーバーライド（文言・色・画像・アイコン名・サイズ・表示・不透明度・角丸・フレームのレイアウト・文字のスタイル）を設定。要素の種類に合わない属性はエラー。線の cap・join はパスの子だけに指定できる。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する", agentInputs.set_instance_override, true);
   tool("reset_instance_override", "インスタンスのオーバーライドを解除して定義の値へ戻す。keys を渡すとその属性の上書きだけを外し、ほかの属性の上書きは残す", agentInputs.reset_instance_override, true);
   tool("detach_instance", "インスタンスをその時点の表示のまま通常の要素へ切り離す", agentInputs.detach_instance, true);
   tool("set_component_slot", "コンポーネントの定義のフレームに slot の印を付ける・外す。子は既定の中身。外すとそのフレームへの差し替えも外れる", agentInputs.set_component_slot, true);
