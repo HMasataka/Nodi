@@ -4,6 +4,7 @@ import { iconShape } from "@/document/iconLibrary.ts";
 import { parseHexColor } from "@/rendering/shadowPixels.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
+import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import type { Border, Color, DocumentNode, IconNode, PathNode, Shadow, TextNode } from "@/document/types";
 import { borderPaths, boxShape, ellipseShape, pathToString, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
@@ -34,7 +35,7 @@ function shapeSvg(shape: ShapePaths, gradientId: string, width: number, height: 
       </defs>}
       <path d={pathToString(shape.fill)} fill={typeof fill === "string" ? fill : fill ? `url(#${gradientId})` : "none"} fillRule={shape.fillRule} />
       {shape.stroke && <path d={pathToString(shape.stroke)} fill="none" stroke={shape.strokeColor} strokeWidth={shape.strokeWidth}
-        strokeDasharray={shape.strokeDash?.join(" ")} />}
+        strokeLinecap={shape.strokeCap} strokeLinejoin={shape.strokeJoin} strokeMiterlimit={STROKE_MITER_LIMIT} strokeDasharray={shape.strokeDash?.join(" ")} />}
     </svg>
   );
 }

@@ -575,6 +575,10 @@ button {
 /* 2つの入力欄を横に並べる行。 */
 .corner-radii, .stroke-editor { display: flex; flex-direction: column; gap: var(--space-8); }
 .corner-radii-row { display: flex; align-items: center; gap: var(--space-8); }
+/* 見出しを左に添えた切り換え。見出しは入力欄の見出しと同じ幅にそろえる。 */
+.labeled-segmented { display: flex; align-items: center; gap: var(--space-8); }
+.labeled-segmented .field-label-text { min-width: 28px; }
+.labeled-segmented .segmented { flex: 1; }
 .corner-radii-row .field { flex: 1; }
 .padding-fields { display: flex; flex-direction: column; gap: var(--space-8); }
 .padding-row { display: flex; align-items: center; gap: var(--space-8); }

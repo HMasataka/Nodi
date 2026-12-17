@@ -88,8 +88,14 @@ export interface CornerRadii {
 }
 
 export interface BorderEdge { color: Color; width: number }
-/** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。 */
-export interface Stroke extends BorderEdge { dash?: number[] }
+/** 線の端の形。SVG の stroke-linecap と同じ。 */
+export const STROKE_CAPS = ["butt", "round", "square"] as const;
+export type StrokeCap = (typeof STROKE_CAPS)[number];
+/** 線の角の形。SVG の stroke-linejoin と同じ。 */
+export const STROKE_JOINS = ["miter", "round", "bevel"] as const;
+export type StrokeJoin = (typeof STROKE_JOINS)[number];
+/** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。端 `cap` と角 `join` はパスの線だけが持ち、省略は既定（平らな端と尖った角）。 */
+export interface Stroke extends BorderEdge { dash?: number[]; cap?: StrokeCap; join?: StrokeJoin }
 export type Border = Partial<Record<"top" | "right" | "bottom" | "left", BorderEdge>>;
 export const MAX_STROKE_DASH_LENGTH = 8;
 export interface FillStop { position: number; color: Color }

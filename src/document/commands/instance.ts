@@ -1,12 +1,13 @@
 import { Result } from "@praha/byethrow";
 
+import { canonicalStroke } from "@/document/stroke.ts";
 import { knownFontFamily } from "@/document/fonts.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { overrideTarget } from "@/document/overridePath.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { toPadding } from "@/document/padding.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
-import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, type Padding } from "@/document/types.ts";
+import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, type Padding, STROKE_CAPS, STROKE_JOINS } from "@/document/types.ts";
 import { iconIssue, validateName } from "@/document/commands/validation.ts";
 import { resolveInstanceNode, unsupportedOverrideKeys } from "@/document/instances.ts";
 
@@ -83,6 +84,7 @@ function overrideValueIssue(patch: InstanceOverridePatch): string | null {
   if (patch.fontWeight !== undefined && !(Number.isInteger(patch.fontWeight) && patch.fontWeight >= 100 && patch.fontWeight <= 900 && patch.fontWeight % 100 === 0)) return "太さは 100〜900 の 100 刻みで指定してください";
   if (!oneOf(patch.textAlign, ["left", "center", "right"] as const)) return "揃えの指定が不正です";
   if (patch.letterSpacing !== undefined && !Number.isFinite(patch.letterSpacing)) return "字間は有限の数で指定してください";
+  if (patch.stroke && (!oneOf(patch.stroke.cap, STROKE_CAPS) || !oneOf(patch.stroke.join, STROKE_JOINS))) return "線の端と角の指定が不正です";
   return null;
 }
 
@@ -105,7 +107,8 @@ export function setInstanceOverride(document: Document, instanceId: string, chil
   if (patch.fontFamily !== undefined && (typeof patch.fontFamily !== "string" || !knownFontFamily(document.fonts, patch.fontFamily))) return Result.fail(new Error(`書体が見つかりません: ${String(patch.fontFamily)}`));
   const iconProblem = target.type === "icon" && patch.icon !== undefined ? iconIssue(target.library, patch.icon) : null;
   if (iconProblem) return Result.fail(new Error(iconProblem));
-  const overrides = { ...instance.overrides, [childId]: { ...instance.overrides[childId], ...patch } };
+  const value = patch.stroke ? { ...patch, stroke: canonicalStroke(patch.stroke) } : patch;
+  const overrides = { ...instance.overrides, [childId]: { ...instance.overrides[childId], ...value } };
   return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides } : node);
 }
 

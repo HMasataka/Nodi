@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import type { Border, BorderEdge, BoxStyle, Color, ShapeStyle, Stroke } from "@/document/types.ts";
+import type { Border, BorderEdge, BoxStyle, Color, ShapeStyle, Stroke, StrokeCap, StrokeJoin } from "@/document/types.ts";
+import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -15,6 +16,22 @@ const SCOPES: readonly { value: StrokeScope; label: string }[] = [
   { value: "all", label: "全辺" }, { value: "top", label: "上" }, { value: "right", label: "右" }, { value: "bottom", label: "下" }, { value: "left", label: "左" },
 ];
 export const DEFAULT_STROKE: Stroke = { color: "#000000", width: 1 };
+const CAPS: readonly { value: StrokeCap; label: string }[] = [{ value: "butt", label: "平ら" }, { value: "round", label: "丸" }, { value: "square", label: "四角" }];
+const JOINS: readonly { value: StrokeJoin; label: string }[] = [{ value: "miter", label: "尖り" }, { value: "round", label: "丸" }, { value: "bevel", label: "面取り" }];
+
+// パスの線の端と角。どちらにも「丸」があるので、行の左に見出しを添えて見分ける。
+export function StrokeShapeFields({ stroke, onChange }: { stroke: Stroke; onChange(next: Stroke): void }) {
+  return <>
+    <div className="labeled-segmented">
+      <span className="field-label-text" aria-hidden="true">端</span>
+      <Segmented<StrokeCap> label="線の端" value={stroke.cap ?? DEFAULT_STROKE_CAP} options={CAPS} onChange={(cap) => onChange({ ...stroke, cap })} />
+    </div>
+    <div className="labeled-segmented">
+      <span className="field-label-text" aria-hidden="true">角</span>
+      <Segmented<StrokeJoin> label="線の角" value={stroke.join ?? DEFAULT_STROKE_JOIN} options={JOINS} onChange={(join) => onChange({ ...stroke, join })} />
+    </div>
+  </>;
+}
 /** 破線に切り換えたときに始める線と隙間の長さ（px）。 */
 export const DEFAULT_STROKE_DASH: readonly number[] = [4, 2];
 type DashMode = "solid" | "dashed";
@@ -30,7 +47,8 @@ function parseWidth(raw: string): number {
 }
 
 // 線の色と太さ。矩形とフレームは、全辺・上・右・下・左を切り換えて辺ごとの線を編集する。辺ごとの線は角丸が 0 のときだけ使える。
-export function StrokeEditor({ style, onChange, binding }: { style: ShapeStyle | BoxStyle; onChange(patch: StrokePatch): void; binding?: VariableBindings }) {
+// パスは閉じた内側線ではないので、端と角の形も選べる。
+export function StrokeEditor({ style, onChange, binding, shape = false }: { style: ShapeStyle | BoxStyle; onChange(patch: StrokePatch): void; binding?: VariableBindings; shape?: boolean }) {
   const border = "border" in style ? style.border : null;
   const rounded = "cornerRadii" in style && Object.values(style.cornerRadii).some((radius) => radius !== 0);
   const [scope, setScope] = useState<StrokeScope>("all");
@@ -57,13 +75,14 @@ export function StrokeEditor({ style, onChange, binding }: { style: ShapeStyle |
         onCommit={(raw) => update({ ...current, width: parseWidth(raw) })} />
     </VariableBinding>
     {active === "all" && <StrokeDashFields stroke={current} onChange={update} />}
+    {shape && <StrokeShapeFields stroke={current} onChange={update} />}
   </div>;
 }
 
 // 実線と破線の切り換えと、破線の線と隙間の長さ。3つ以上の長さを持つ線は最初の線と隙間を出し、欄を変えると2つの並びに置き換える。
 export function StrokeDashFields({ stroke, onChange }: { stroke: Stroke; onChange(next: Stroke): void }) {
-  const dash = stroke.dash;
-  const solid: Stroke = { color: stroke.color, width: stroke.width };
+  // 破線だけを外した線。パスの端と角は残す。
+  const { dash, ...solid } = stroke;
   const line = dash?.[0] ?? DEFAULT_STROKE_DASH[0];
   // 奇数個の並びは繰り返して使うので、1つだけなら隙間も同じ長さになる。
   const gap = dash ? dash[1 % dash.length] : DEFAULT_STROKE_DASH[1];

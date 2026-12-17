@@ -9,6 +9,8 @@ const geometry = { x: z.number(), y: z.number(), width: z.number(), height: z.nu
 const cornerRadii = z.strictObject({ topLeft: z.number(), topRight: z.number(), bottomRight: z.number(), bottomLeft: z.number() });
 const borderEdge = z.strictObject({ color, width: z.number() });
 const stroke = z.strictObject({ color, width: z.number(), dash: z.array(z.number()).optional() });
+// 端と角はパスの線だけが持てる。ほかの種類へ渡すとアプリ側でエラーにする。
+const shapeStroke = stroke.extend({ cap: z.enum(["butt", "round", "square"]).optional(), join: z.enum(["miter", "round", "bevel"]).optional() });
 const unit = z.number().finite().min(0).max(1);
 const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObject({ x: unit, y: unit }), end: z.strictObject({ x: unit, y: unit }),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
@@ -21,7 +23,7 @@ const padding = z.union([z.number().finite().nonnegative(), z.strictObject({ top
 const filters = z.strictObject({ brightness: z.number().finite().nonnegative().optional(), contrast: z.number().finite().nonnegative().optional(),
   saturate: z.number().finite().nonnegative().optional(), grayscale: z.number().finite().min(0).max(1).optional(),
   sepia: z.number().finite().min(0).max(1).optional(), hueRotate: z.number().finite().optional() });
-const boxStyle = { fill: z.union([color, gradient, radialGradient]).nullable().optional(), stroke: stroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
+const boxStyle = { fill: z.union([color, gradient, radialGradient]).nullable().optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
 const pathCommands = z.array(z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("move"), x: z.number(), y: z.number() }),
   z.strictObject({ kind: z.literal("line"), x: z.number(), y: z.number() }),
@@ -127,7 +129,7 @@ export const agentInputs = {
   duplicate_component: idInput,
   add_instance: z.strictObject({ componentRef: id, name: z.string().optional(), parentId: id.optional(), x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
   set_instance_override: z.strictObject({ id, childId: id, content: z.string().optional(),
-    fill: z.union([z.string(), gradient, radialGradient]).nullable().optional(), stroke: stroke.nullable().optional(), color: z.string().optional(),
+    fill: z.union([z.string(), gradient, radialGradient]).nullable().optional(), stroke: shapeStroke.nullable().optional(), color: z.string().optional(),
     source: z.string().optional(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional(), visible: z.boolean().optional(),
     opacity: z.number().finite().min(0).max(1).optional(), cornerRadii: cornerRadii.optional(),
     layoutMode: z.enum(["none", "horizontal", "vertical"]).optional(), padding: padding.optional(), gap: z.number().finite().nonnegative().optional(),
