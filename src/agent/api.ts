@@ -5,8 +5,8 @@ import { compactPadding } from "@/document/padding.ts";
 import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
-import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, updateComponentProperty } from "@/document/commands/index.ts";
+import { type Border, type ComponentDefinition, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -57,6 +57,8 @@ export interface ElementReference {
   overrides?: Record<string, InstanceOverridePatch>;
   /** slot に差し替えた中身の、直下の要素の ID。中身の要素は要素一覧にも並び、parentId はこのインスタンス。 */
   slots?: Record<string, string[]>;
+  /** インスタンスが選んだ組み合わせ。 */
+  variant?: Record<string, string>;
   slot?: true;
   /** 自動レイアウトの中で並びから外して絶対位置に置くとき "absolute"。 */
   layoutPositioning?: "absolute";
@@ -65,6 +67,20 @@ export interface ElementReference {
   heightConstraint?: SizeConstraint;
   /** 自動レイアウトや内容に合わせたあとの、親基準の位置と大きさ。格納値と違うときだけ入る。 */
   resolved?: Geometry;
+}
+
+function overridesSnapshot(overrides: Record<string, InstanceOverride>): Record<string, InstanceOverridePatch> {
+  return Object.fromEntries(Object.entries(overrides).map(([key, { padding, ...override }]) =>
+    [key, structuredClone(padding === undefined ? override : { ...override, padding: compactPadding(padding) })]));
+}
+
+/** コンポーネント定義の参照。属性と組み合わせ（差分の余白は要素の参照と同じ形）も返す。 */
+export function componentSnapshot(component: ComponentDefinition) {
+  return {
+    id: component.id, name: component.name, node: structuredClone(component.node),
+    ...(component.properties ? { properties: structuredClone(component.properties) } : {}),
+    ...(component.variants ? { variants: component.variants.map((variant) => ({ values: { ...variant.values }, overrides: overridesSnapshot(variant.overrides) })) } : {}),
+  };
 }
 
 export interface EditorPort {
@@ -196,8 +212,8 @@ export function listElements(document: Document, includeImageSource = false, mea
           ...(node.paddingRef ? { paddingRef: node.paddingRef } : {}), ...(node.gapRef ? { gapRef: node.gapRef } : {}),
           ...(node.theme === undefined ? {} : { theme: node.theme }) } : {}),
         ...(node.type === "image" && includeImageSource ? { source: node.source } : {}),
-        ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: Object.fromEntries(Object.entries(node.overrides).map(([key, { padding, ...override }]) =>
-          [key, structuredClone(padding === undefined ? override : { ...override, padding: compactPadding(padding) })])),
+        ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: overridesSnapshot(node.overrides),
+          ...(node.variant ? { variant: { ...node.variant } } : {}),
           ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
         ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
         ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
@@ -227,6 +243,14 @@ export function createAgentApi(port: EditorPort) {
     if (editable && Result.isFailure(editable)) return editable;
     if (result.value !== port.getDocument()) port.apply(result.value);
     return getElement(id);
+  }
+
+  function applyToComponent(componentId: string, result: Result.Result<Document, Error>) {
+    if (Result.isFailure(result)) return result;
+    const editable = port.canEdit?.();
+    if (editable && Result.isFailure(editable)) return editable;
+    if (result.value !== port.getDocument()) port.apply(result.value);
+    return Result.succeed(componentSnapshot(result.value.components.find((item) => item.id === componentId)!));
   }
 
   function applyThemes(result: Result.Result<Document, Error>): Result.Result<{ themes: string[]; palette: PaletteColor[] }, Error> {
@@ -519,7 +543,7 @@ export function createAgentApi(port: EditorPort) {
       return applyToElement(id, setTextContent(port.getDocument(), id, content));
     },
     listComponents() {
-      return Result.succeed({ components: port.getDocument().components.map((component) => ({ id: component.id, name: component.name, node: structuredClone(component.node) })) });
+      return Result.succeed({ components: port.getDocument().components.map(componentSnapshot) });
     },
     createComponent(sourceId: string, name: string) {
       const result = createComponent(port.getDocument(), { sourceId, name });
@@ -570,6 +594,30 @@ export function createAgentApi(port: EditorPort) {
       if (result.value !== port.getDocument()) port.apply(result.value);
       const component = result.value.components.find((item) => item.id === componentId)!;
       return Result.succeed({ id: component.id, name: component.name, node: structuredClone(component.node) });
+    },
+    addComponentProperty(componentId: string, name: string, values: string[]) {
+      return applyToComponent(componentId, addComponentProperty(port.getDocument(), componentId, name, values));
+    },
+    updateComponentProperty(componentId: string, name: string, patch: { name?: string; values?: string[]; renames?: Record<string, string> }) {
+      return applyToComponent(componentId, updateComponentProperty(port.getDocument(), componentId, name, patch));
+    },
+    removeComponentProperty(componentId: string, name: string) {
+      return applyToComponent(componentId, removeComponentProperty(port.getDocument(), componentId, name));
+    },
+    addComponentVariant(componentId: string, values: Record<string, string>) {
+      return applyToComponent(componentId, addComponentVariant(port.getDocument(), componentId, values));
+    },
+    removeComponentVariant(componentId: string, values: Record<string, string>) {
+      return applyToComponent(componentId, removeComponentVariant(port.getDocument(), componentId, values));
+    },
+    setComponentVariantOverride(componentId: string, values: Record<string, string>, childId: string, patch: InstanceOverridePatch) {
+      return applyToComponent(componentId, setComponentVariantOverride(port.getDocument(), componentId, values, childId, patch));
+    },
+    resetComponentVariantOverride(componentId: string, values: Record<string, string>, childId: string, keys?: (keyof InstanceOverride)[]) {
+      return applyToComponent(componentId, resetComponentVariantOverride(port.getDocument(), componentId, values, childId, keys));
+    },
+    setInstanceVariant(id: string, values: Record<string, string>) {
+      return applyToElement(id, setInstanceVariant(port.getDocument(), id, values));
     },
     fillSlot(id: string, slotId: string, nodeIds: string[]) {
       return applyToElement(id, fillSlot(port.getDocument(), id, slotId, nodeIds));

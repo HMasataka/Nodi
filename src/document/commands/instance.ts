@@ -8,8 +8,8 @@ import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { toPadding } from "@/document/padding.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
 import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, type Padding, STROKE_CAPS, STROKE_JOINS } from "@/document/types.ts";
+import { findVariant, resolveInstanceNode, unsupportedOverrideKeys } from "@/document/instances.ts";
 import { iconIssue, validateName } from "@/document/commands/validation.ts";
-import { resolveInstanceNode, unsupportedOverrideKeys } from "@/document/instances.ts";
 
 export interface CreateInstanceInput {
   componentRef: string;
@@ -19,6 +19,8 @@ export interface CreateInstanceInput {
   y: number;
   width?: number;
   height?: number;
+  /** 選ぶ組み合わせ。省くと定義の最初の組み合わせで描く。 */
+  variant?: Record<string, string>;
 }
 
 export function createInstance(document: Document, input: CreateInstanceInput): Result.Result<{ document: Document; node: InstanceNode }, Error> {
@@ -28,8 +30,13 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
   if (input.parentId !== undefined && parent?.type !== "frame") {
     return Result.fail(new Error(`親フレームが見つかりません: ${input.parentId}`));
   }
-  const width = input.width ?? definition.node.width;
-  const height = input.height ?? definition.node.height;
+  if (input.variant !== undefined && !definition.variants) return Result.fail(new Error(`組み合わせを持たないコンポーネントです: ${definition.id}`));
+  const variant = findVariant(definition.variants, input.variant);
+  if (input.variant !== undefined && !variant) return Result.fail(new Error(`組み合わせが見つかりません: ${Object.entries(input.variant).map(([key, value]) => `${key}=${value}`).join(", ")}`));
+  // 寸法を省くと、選んだ組み合わせで描いたときの定義のルートの寸法を使う。
+  const root = variant?.overrides[definition.node.id];
+  const width = input.width ?? root?.width ?? definition.node.width;
+  const height = input.height ?? root?.height ?? definition.node.height;
   if (![input.x, input.y, width, height].every(Number.isFinite)) {
     return Result.fail(new Error("座標とサイズは有限の数値で指定してください"));
   }
@@ -46,7 +53,7 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
   } while (ids.has(id));
 
   const node: InstanceNode = {
-    id, name, type: "instance", componentRef: input.componentRef, overrides: {},
+    id, name, type: "instance", componentRef: input.componentRef, overrides: {}, ...(input.variant === undefined ? {} : { variant: { ...variant!.values } }),
     x: input.x, y: input.y, width, height, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
     widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" }, animations: [],
   };
@@ -88,27 +95,47 @@ function overrideValueIssue(patch: InstanceOverridePatch): string | null {
   return null;
 }
 
-export function setInstanceOverride(document: Document, instanceId: string, childId: string, input: InstanceOverridePatch): Result.Result<Document, Error> {
+/**
+ * 定義のツリー `definition` の子 `childId` への上書きの指定を確かめ、保存する形にそろえる。
+ * インスタンスの上書きとコンポーネントの組み合わせの差分で共用する。
+ */
+export function overridePatch(document: Document, definition: DocumentNode, childId: string, input: InstanceOverridePatch): Result.Result<InstanceOverride, Error> {
   if (Object.keys(input).length === 0) return Result.fail(new Error("変更する属性を指定してください"));
   const issue = overrideValueIssue(input);
   if (issue) return Result.fail(new Error(issue));
   const { padding, ...rest } = input;
   const sides = padding === undefined ? null : toPadding(padding);
   const patch: InstanceOverride = sides === null ? rest : { ...rest, padding: sides };
-  const instance = findNode(document, instanceId);
-  if (!instance || instance.type !== "instance") return Result.fail(new Error(`インスタンスが見つかりません: ${instanceId}`));
-  const definition = document.components.find((component) => component.id === instance.componentRef);
-  if (!definition) return Result.fail(new Error(`コンポーネント定義が見つかりません: ${instance.componentRef}`));
   const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
-  const target = overrideTarget(definition.node, childId, definitionOf);
+  const target = overrideTarget(definition, childId, definitionOf);
   if (!target) return Result.fail(new Error(`オーバーライド対象が見つかりません: ${childId}`));
   const unsupported = unsupportedOverrideKeys(target.type, patch);
   if (unsupported.length > 0) return Result.fail(new Error(`${target.type} には上書きできない属性です: ${unsupported.join(", ")}`));
   if (patch.fontFamily !== undefined && (typeof patch.fontFamily !== "string" || !knownFontFamily(document.fonts, patch.fontFamily))) return Result.fail(new Error(`書体が見つかりません: ${String(patch.fontFamily)}`));
   const iconProblem = target.type === "icon" && patch.icon !== undefined ? iconIssue(target.library, patch.icon) : null;
   if (iconProblem) return Result.fail(new Error(iconProblem));
-  const value = patch.stroke ? { ...patch, stroke: canonicalStroke(patch.stroke) } : patch;
-  const overrides = { ...instance.overrides, [childId]: { ...instance.overrides[childId], ...value } };
+  return Result.succeed(patch.stroke ? { ...patch, stroke: canonicalStroke(patch.stroke) } : patch);
+}
+
+/** 上書きの map から子 `childId` の上書きを外す。`keys` を渡すとその属性だけを外す（残りがなければ子ごと外す）。 */
+export function withoutOverride(overrides: Record<string, InstanceOverride>, childId: string, keys?: (keyof InstanceOverride)[]): Result.Result<Record<string, InstanceOverride>, Error> {
+  if (!(childId in overrides)) return Result.fail(new Error(`オーバーライドがありません: ${childId}`));
+  const next = { ...overrides };
+  const rest = keys ? Object.fromEntries(Object.entries(next[childId]).filter(([key]) => !keys.includes(key as keyof InstanceOverride))) : {};
+  if (keys && Object.keys(rest).length === Object.keys(next[childId]).length) return Result.fail(new Error(`上書きしていない属性です: ${keys.join(", ")}`));
+  if (Object.keys(rest).length > 0) next[childId] = rest;
+  else delete next[childId];
+  return Result.succeed(next);
+}
+
+export function setInstanceOverride(document: Document, instanceId: string, childId: string, input: InstanceOverridePatch): Result.Result<Document, Error> {
+  const instance = findNode(document, instanceId);
+  if (!instance || instance.type !== "instance") return Result.fail(new Error(`インスタンスが見つかりません: ${instanceId}`));
+  const definition = document.components.find((component) => component.id === instance.componentRef);
+  if (!definition) return Result.fail(new Error(`コンポーネント定義が見つかりません: ${instance.componentRef}`));
+  const value = overridePatch(document, definition.node, childId, input);
+  if (Result.isFailure(value)) return value;
+  const overrides = { ...instance.overrides, [childId]: { ...instance.overrides[childId], ...value.value } };
   return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides } : node);
 }
 
@@ -116,13 +143,9 @@ export function setInstanceOverride(document: Document, instanceId: string, chil
 export function resetInstanceOverride(document: Document, instanceId: string, childId: string, keys?: (keyof InstanceOverride)[]): Result.Result<Document, Error> {
   const instance = findNode(document, instanceId);
   if (!instance || instance.type !== "instance") return Result.fail(new Error(`インスタンスが見つかりません: ${instanceId}`));
-  if (!(childId in instance.overrides)) return Result.fail(new Error(`オーバーライドがありません: ${childId}`));
-  const overrides = { ...instance.overrides };
-  const rest = keys ? Object.fromEntries(Object.entries(overrides[childId]).filter(([key]) => !keys.includes(key as keyof InstanceOverride))) : {};
-  if (keys && Object.keys(rest).length === Object.keys(overrides[childId]).length) return Result.fail(new Error(`上書きしていない属性です: ${keys.join(", ")}`));
-  if (Object.keys(rest).length > 0) overrides[childId] = rest;
-  else delete overrides[childId];
-  return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides } : node);
+  const overrides = withoutOverride(instance.overrides, childId, keys);
+  if (Result.isFailure(overrides)) return overrides;
+  return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides: overrides.value } : node);
 }
 
 function copyTree(node: DocumentNode, used: Set<string>): DocumentNode {
