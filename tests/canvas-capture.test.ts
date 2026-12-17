@@ -55,7 +55,7 @@ function fakeEnvironment(options: { snapshot?: () => Promise<ArrayBuffer> } = {}
   const environment: CaptureEnvironment = {
     snapshot: options.snapshot ?? (async () => { events.push("snapshot"); return new ArrayBuffer(0); }),
     decode: async () => ({ width: 2400, height: 1600, crop: async (layout) => Result.succeed(fakePng(layout.width, layout.height)) }),
-    hideOverlays: () => { events.push("hide"); return () => events.push("restore"); },
+    hideChrome: (_element, includeOverlays) => { events.push(includeOverlays ? "hide-chrome" : "hide"); return () => events.push("restore"); },
     settle: async () => { events.push("settle"); },
   };
   return { environment, events };
@@ -138,6 +138,15 @@ test("撮影は選択枠などを隠して描き終えてから撮り、撮っ�
   });
 });
 
+test("選択枠やガイドは既定では隠し、includeOverlays で写す。浮かせたチップはどちらでも隠す", async () => {
+  const hidden = fakeEnvironment();
+  assert.ok(Result.isSuccess(await createCanvasCapture(fakeSource().source, hidden.environment)()));
+  assert.deepEqual(hidden.events, ["hide", "settle", "snapshot", "restore"]);
+  const shown = fakeEnvironment();
+  assert.ok(Result.isSuccess(await createCanvasCapture(fakeSource().source, shown.environment)({ includeOverlays: true })));
+  assert.deepEqual(shown.events, ["hide-chrome", "settle", "snapshot", "restore"]);
+});
+
 test("OS の撮影に失敗したら理由を返し、隠した表示を戻す", async () => {
   const { environment, events } = fakeEnvironment({ snapshot: () => Promise.reject(new Error("この OS では編集画面を撮影できません")) });
   const capture = createCanvasCapture(fakeSource().source, environment);
@@ -217,6 +226,10 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     assert.equal(missingFrame.isError, true);
     assert.match((missingFrame.content as [{ text: string }])[0].text, /要素が見つかりません: missing/);
 
+    const withOverlays = await client.callTool({ name: "capture_canvas", arguments: { includeOverlays: true } });
+    assert.equal(withOverlays.isError, undefined);
+    assert.equal((await client.callTool({ name: "capture_canvas", arguments: { includeOverlays: "yes" } })).isError, true);
+
     const unknownArgument = await client.callTool({ name: "capture_canvas", arguments: { scale: 2 } });
     assert.equal(unknownArgument.isError, true);
 
@@ -225,7 +238,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     const changed = await client.callTool({ name: "capture_canvas", arguments: {} });
     assert.equal(changed.isError, true);
     assert.match((changed.content as [{ text: string }])[0].text, /文書が切り替わりました/);
-    assert.equal(captures, 3);
+    assert.equal(captures, 4);
 
     // 撮っているあいだに文書が切り替わったら、撮った画像を返さない。
     await client.callTool({ name: "select_instance", arguments: { instanceId, documentSessionId: session.info().documentSessionId } });
@@ -233,7 +246,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     const switched = await client.callTool({ name: "capture_canvas", arguments: {} });
     assert.equal(switched.isError, true);
     assert.match((switched.content as [{ text: string }])[0].text, /文書が切り替わりました/);
-    assert.equal(captures, 4);
+    assert.equal(captures, 5);
   } finally {
     await client.close();
     await new Promise((done) => http.close(done));
