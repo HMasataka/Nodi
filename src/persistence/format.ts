@@ -6,10 +6,10 @@ import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
-import { unsupportedOverrideKeys } from "@/document/instances.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { childGroups, childNodes } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
+import { findVariant, unsupportedOverrideKeys } from "@/document/instances.ts";
 import { fontFamilyNameIssue, isBuiltinFontFamily } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget } from "@/document/overridePath.ts";
@@ -167,6 +167,11 @@ const instanceOverride = z.strictObject({
   icon: iconName.optional(),
 });
 const wireInstanceOverride = instanceOverride.extend({ padding: wireLayoutPadding.optional() });
+// 組み合わせの差分のキーと属性は、インスタンスの上書きと同じ規則で checkOverrideKeys が確かめる。
+const componentProperty = z.strictObject({ name, values: z.array(name).min(1) });
+const variantValues = z.record(z.string(), z.string());
+const wireComponentVariant = z.strictObject({ values: variantValues, overrides: z.record(z.string(), wireInstanceOverride).optional() });
+const componentVariant = z.strictObject({ values: variantValues, overrides: z.record(z.string(), instanceOverride) });
 
 
 // 共通項目の省略可否はスキーマを型の情報源にする。
@@ -188,11 +193,11 @@ export type WireNode = WireCommonFields & (
   | { type: "image"; style: z.infer<typeof imageStyle>; source: string }
   | { type: "icon"; library: z.infer<typeof iconLibrary>; icon: string; style?: z.infer<typeof iconStyle> }
   | { type: "text"; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
-  | { type: "instance"; componentRef: string; overrides?: Record<string, z.infer<typeof wireInstanceOverride>>; slots?: Record<string, WireNode[]> }
+  | { type: "instance"; componentRef: string; overrides?: Record<string, z.infer<typeof wireInstanceOverride>>; slots?: Record<string, WireNode[]>; variant?: Record<string, string> }
   | { type: "note"; content: string; exportable?: true }
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
 );
-export interface WireComponentDefinition { id: string; name: string; node: WireNode }
+export interface WireComponentDefinition { id: string; name: string; node: WireNode; properties?: z.infer<typeof componentProperty>[]; variants?: z.infer<typeof wireComponentVariant>[] }
 export type WireEmbeddedFont = z.infer<typeof wireEmbeddedFont>;
 export interface WireDocument { version: 1; children: WireNode[]; palette?: PaletteColor[]; spacing?: SpacingToken[]; components?: WireComponentDefinition[]; themes?: string[]; fonts?: WireEmbeddedFont[]; variables?: Variable[] }
 
@@ -207,12 +212,12 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
       layoutMode: layoutMode.optional(), padding: wireLayoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
       children: z.array(nodeSchema) }),
     z.strictObject({ id: nodeId, name, type: z.literal("text"), ...wireGeometry, content: z.string(), style: textStyle, marks: z.array(textMark).optional() }),
-    z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), wireInstanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional() }),
+    z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), wireInstanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional(), variant: variantValues.optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("note"), ...wireGeometry, content: z.string(), exportable: z.literal(true).optional() }),
   ]),
 );
 
-const componentDefinition = z.strictObject({ id, name, node: nodeSchema });
+const componentDefinition = z.strictObject({ id, name, node: nodeSchema, properties: z.array(componentProperty).min(1).optional(), variants: z.array(wireComponentVariant).min(1).optional() });
 
 function checkUniqueIds(
   document: { children: (WireNode | DocumentNode)[] },
@@ -260,30 +265,85 @@ function checkSlots(
   (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"], true));
 }
 
-// オーバーライドのキーは、定義のツリー（入れ子のインスタンスはその定義）の中の要素を指さなければならない。
-function checkOverrideKeys(
-  document: { children: (WireNode | DocumentNode)[]; components?: { id: string; node: WireNode | DocumentNode }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+type Issues = { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void };
+type VariantLike = { values: Record<string, string>; overrides?: Record<string, object & { icon?: string }> };
+type ComponentLike = { id: string; node: WireNode | DocumentNode; properties?: { name: string; values: string[] }[]; variants?: VariantLike[] };
+
+// オーバーライド（インスタンスの上書きと組み合わせの差分）のキーは、定義のツリー（入れ子のインスタンスはその定義）の中の要素を指さなければならない。
+function checkOverrideKeys(document: { children: (WireNode | DocumentNode)[]; components?: ComponentLike[] }, context: Issues) {
   const components = new Map((document.components ?? []).map((component) => [component.id, component.node]));
   const definitionOf = (ref: string) => components.get(ref);
+  function checkEntries(definition: WireNode | DocumentNode, overrides: Record<string, object & { icon?: string }>, path: (string | number)[]) {
+    for (const [key, override] of Object.entries(overrides)) {
+      const target = overrideTarget(definition, key, definitionOf);
+      if (!target) { context.addIssue({ code: "custom", path: [...path, key], message: `オーバーライド対象が見つかりません: ${key}` }); continue; }
+      const unsupported = unsupportedOverrideKeys(target.type, override);
+      if (unsupported.length > 0) context.addIssue({ code: "custom", path: [...path, key], message: `${target.type} には上書きできない属性です: ${unsupported.join(", ")}` });
+      else if (target.type === "icon" && override.icon !== undefined && !hasIcon(target.library, override.icon)) context.addIssue({ code: "custom", path: [...path, key, "icon"], message: `アイコンが見つかりません: ${target.library}/${override.icon}` });
+    }
+  }
   function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
     nodes.forEach((node, index) => {
       for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
       if (node.type !== "instance") return;
       const definition = components.get(node.componentRef);
-      if (!definition) return;
-      for (const [key, override] of Object.entries(node.overrides ?? {})) {
-        const target = overrideTarget(definition, key, definitionOf);
-        if (!target) { context.addIssue({ code: "custom", path: [...path, index, "overrides", key], message: `オーバーライド対象が見つかりません: ${key}` }); continue; }
-        const unsupported = unsupportedOverrideKeys(target.type, override);
-        if (unsupported.length > 0) context.addIssue({ code: "custom", path: [...path, index, "overrides", key], message: `${target.type} には上書きできない属性です: ${unsupported.join(", ")}` });
-        else if (target.type === "icon" && override.icon !== undefined && !hasIcon(target.library, override.icon)) context.addIssue({ code: "custom", path: [...path, index, "overrides", key, "icon"], message: `アイコンが見つかりません: ${target.library}/${override.icon}` });
+      if (definition) checkEntries(definition, node.overrides ?? {}, [...path, index, "overrides"]);
+    });
+  }
+  visit(document.children, ["children"]);
+  (document.components ?? []).forEach((component, index) => {
+    visit([component.node], ["components", index, "node"]);
+    (component.variants ?? []).forEach((variant, position) => checkEntries(component.node, variant.overrides ?? {}, ["components", index, "variants", position, "overrides"]));
+  });
+}
+
+// 属性と組み合わせは一緒に持ち、組み合わせは全属性の宣言済みの値を重複なく指定する。インスタンスは定義にある組み合わせだけを選べる。
+function checkVariants(document: { children: (WireNode | DocumentNode)[]; components?: ComponentLike[] }, context: Issues) {
+  const components = new Map((document.components ?? []).map((component) => [component.id, component]));
+  (document.components ?? []).forEach((component, index) => {
+    const at = ["components", index];
+    if ((component.properties === undefined) !== (component.variants === undefined)) {
+      context.addIssue({ code: "custom", path: at, message: `属性と組み合わせは一緒に指定してください: ${component.id}` });
+      return;
+    }
+    const properties = component.properties ?? [];
+    const names = new Set<string>();
+    properties.forEach((property, position) => {
+      if (names.has(property.name)) context.addIssue({ code: "custom", path: [...at, "properties", position, "name"], message: `属性名が重複しています: ${property.name}` });
+      names.add(property.name);
+      if (new Set(property.values).size !== property.values.length) context.addIssue({ code: "custom", path: [...at, "properties", position, "values"], message: `属性の値が重複しています: ${property.name}` });
+    });
+    const combinations = new Set<string>();
+    (component.variants ?? []).forEach((variant, position) => {
+      const path = [...at, "variants", position, "values"];
+      for (const key of Object.keys(variant.values)) {
+        if (!names.has(key)) context.addIssue({ code: "custom", path: [...path, key], message: `属性が見つかりません: ${key}` });
       }
+      for (const property of properties) {
+        if (!Object.prototype.hasOwnProperty.call(variant.values, property.name)) context.addIssue({ code: "custom", path, message: `属性の値を指定してください: ${property.name}` });
+        else if (!property.values.includes(variant.values[property.name])) context.addIssue({ code: "custom", path: [...path, property.name], message: `属性の値が見つかりません: ${property.name}=${variant.values[property.name]}` });
+      }
+      const combination = JSON.stringify(properties.map((property) => variant.values[property.name] ?? null));
+      if (combinations.has(combination)) context.addIssue({ code: "custom", path, message: `組み合わせが重複しています: ${variantLabel(variant.values)}` });
+      combinations.add(combination);
+    });
+  });
+  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
+    nodes.forEach((node, index) => {
+      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
+      if (node.type !== "instance" || node.variant === undefined) return;
+      const definition = components.get(node.componentRef);
+      if (!definition) return;
+      if (definition.variants === undefined) context.addIssue({ code: "custom", path: [...path, index, "variant"], message: `組み合わせを持たないコンポーネントです: ${definition.id}` });
+      else if (!findVariant(definition.variants, node.variant)) context.addIssue({ code: "custom", path: [...path, index, "variant"], message: `組み合わせが見つかりません: ${variantLabel(node.variant)}` });
     });
   }
   visit(document.children, ["children"]);
   (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+}
+
+function variantLabel(values: Record<string, string>): string {
+  return Object.entries(values).map(([key, value]) => `${key}=${value}`).join(", ");
 }
 
 // メモはデザインの要素ではないので、文書の最上位にだけ置ける（フレーム・コンポーネント・slot の中には置けない）。
@@ -357,7 +417,7 @@ function checkIcons(
 
 // 埋め込んだフォントの ID とファミリ名・太さの範囲を確かめ、テキストの書体は組み込みか埋め込んだファミリ名に限る。
 function checkFonts(
-  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[]; fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[] },
+  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode; variants?: { overrides?: Record<string, { fontFamily?: string }> }[] }[]; fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[] },
   context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
 ) {
   const ids = new Set<string>();
@@ -376,21 +436,25 @@ function checkFonts(
     families.add(font.family);
   });
   const known = (family: string) => isBuiltinFontFamily(family) || families.has(family);
+  const visitOverrides = (overrides: Record<string, { fontFamily?: string }>, path: (string | number)[]) => {
+    for (const [key, override] of Object.entries(overrides)) {
+      if (override.fontFamily !== undefined && !known(override.fontFamily)) context.addIssue({ code: "custom", path: [...path, key, "fontFamily"], message: `書体が見つかりません: ${override.fontFamily}` });
+    }
+  };
   function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
     nodes.forEach((node, index) => {
       if (node.type === "text" && node.style.fontFamily !== undefined && !known(node.style.fontFamily)) {
         context.addIssue({ code: "custom", path: [...path, index, "style", "fontFamily"], message: `書体が見つかりません: ${node.style.fontFamily}` });
       }
-      if (node.type === "instance") {
-        for (const [key, override] of Object.entries(node.overrides ?? {})) {
-          if (override.fontFamily !== undefined && !known(override.fontFamily)) context.addIssue({ code: "custom", path: [...path, index, "overrides", key, "fontFamily"], message: `書体が見つかりません: ${override.fontFamily}` });
-        }
-      }
+      if (node.type === "instance") visitOverrides(node.overrides ?? {}, [...path, index, "overrides"]);
       for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
     });
   }
   visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+  (document.components ?? []).forEach((component, index) => {
+    visit([component.node], ["components", index, "node"]);
+    (component.variants ?? []).forEach((variant, position) => visitOverrides(variant.overrides ?? {}, ["components", index, "variants", position, "overrides"]));
+  });
 }
 
 // テーマ名は重複させない。パレット色のテーマごとの値は最初以外のテーマだけに持たせ、フレームのテーマは宣言済みの名前に限る。
@@ -528,7 +592,7 @@ function checkComponentReferences(
 }
 
 function checkPaletteReferences(
-  document: { children: (WireNode | DocumentNode)[]; palette?: PaletteColor[]; components?: { node: WireNode | DocumentNode }[] },
+  document: { children: (WireNode | DocumentNode)[]; palette?: PaletteColor[]; components?: { node: WireNode | DocumentNode; variants?: { overrides?: Record<string, unknown> }[] }[] },
   context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
 ) {
   const ids = new Set((document.palette ?? []).map((item) => item.id));
@@ -589,10 +653,15 @@ function checkPaletteReferences(
     }
   };
   document.children.forEach((node, index) => visitNode(node, ["children", index]));
-  (document.components ?? []).forEach((component, index) => visitNode(component.node, ["components", index, "node"]));
+  (document.components ?? []).forEach((component, index) => {
+    visitNode(component.node, ["components", index, "node"]);
+    (component.variants ?? []).forEach((variant, position) => {
+      for (const [key, override] of Object.entries(variant.overrides ?? {})) visitStyle(override, ["components", index, "variants", position, "overrides", key]);
+    });
+  });
 }
 
-export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", [
@@ -603,13 +672,13 @@ const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminated
   z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...internalGeometry, library: iconLibrary, icon: iconName, style: normalizedIconStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
   z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
-  z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional() }),
+  z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional(), variant: variantValues.optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("note"), ...internalGeometry, content: z.string(), exportable: z.boolean() }),
 ]));
 
-const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema });
+const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema, properties: z.array(componentProperty).min(1).optional(), variants: z.array(componentVariant).min(1).optional() });
 
-export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+export const internalDocumentSchema = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
 function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   return {
@@ -688,9 +757,7 @@ function normalizeNode(node: WireNode): DocumentNode {
     case "instance": {
       const { slots, ...rest } = node;
       const entries = Object.entries(slots ?? {});
-      const overrides = Object.fromEntries(Object.entries(node.overrides ?? {}).map(([key, { padding, ...override }]) =>
-        [key, padding === undefined ? override : { ...override, padding: normalizePadding(padding) }]));
-      return { ...rest, ...common, overrides: canonicalOverrides(overrides),
+      return { ...rest, ...common, overrides: normalizeOverrides(node.overrides),
         ...(entries.length === 0 ? {} : { slots: Object.fromEntries(entries.map(([key, nodes]) => [key, nodes.map(normalizeNode)])) }) };
     }
   }
@@ -745,6 +812,33 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
 
 function compactPathStyle(style: z.infer<typeof normalizedPathStyle>): z.infer<typeof pathStyle> {
   return { fill: style.fill, ...(style.stroke === null ? {} : { stroke: canonicalStroke(style.stroke) }) };
+}
+
+function normalizeOverrides(overrides: Record<string, z.infer<typeof wireInstanceOverride>> | undefined): Record<string, InstanceOverride> {
+  return canonicalOverrides(Object.fromEntries(Object.entries(overrides ?? {}).map(([key, { padding, ...override }]) =>
+    [key, padding === undefined ? override : { ...override, padding: normalizePadding(padding) }])));
+}
+
+function compactOverrides(overrides: Record<string, InstanceOverride>): Record<string, z.infer<typeof wireInstanceOverride>> {
+  return canonicalOverrides(Object.fromEntries(Object.entries(overrides).map(([key, override]) =>
+    [key, override.padding === undefined ? override : { ...override, padding: compactPadding(override.padding) }])));
+}
+
+function normalizeComponent(component: WireComponentDefinition): ComponentDefinition {
+  return {
+    id: component.id, name: component.name, node: normalizeNode(component.node),
+    ...(component.properties ? { properties: component.properties.map((property) => ({ name: property.name, values: [...property.values] })) } : {}),
+    ...(component.variants ? { variants: component.variants.map((variant) => ({ values: { ...variant.values }, overrides: normalizeOverrides(variant.overrides) })) } : {}),
+  };
+}
+
+function compactComponent(component: ComponentDefinition): WireComponentDefinition {
+  return {
+    id: component.id, name: component.name, node: compactNode(component.node),
+    ...(component.properties ? { properties: component.properties } : {}),
+    ...(component.variants ? { variants: component.variants.map((variant) => ({ values: variant.values,
+      ...(Object.keys(variant.overrides).length === 0 ? {} : { overrides: compactOverrides(variant.overrides) }) })) } : {}),
+  };
 }
 
 // 上書きの線も、既定の端と角を省いた形にそろえる。
@@ -829,9 +923,9 @@ function compactNode(node: DocumentNode): WireNode {
     case "note": return { ...common, type: "note", content: node.content, ...(node.exportable ? { exportable: true as const } : {}) };
     case "instance": return {
       ...common, type: "instance", componentRef: node.componentRef,
-      ...(Object.keys(node.overrides).length === 0 ? {} : { overrides: canonicalOverrides(Object.fromEntries(Object.entries(node.overrides).map(([key, override]) =>
-        [key, override.padding === undefined ? override : { ...override, padding: compactPadding(override.padding) }]))) }),
+      ...(Object.keys(node.overrides).length === 0 ? {} : { overrides: compactOverrides(node.overrides) }),
       ...(node.slots && Object.keys(node.slots).length > 0 ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map(compactNode)])) } : {}),
+      ...(node.variant === undefined ? {} : { variant: node.variant }),
     };
   }
 }
@@ -850,7 +944,7 @@ export function parseDocument(json: string) {
     children: validated.value.children.map(normalizeNode),
     palette: validated.value.palette ?? [],
     spacing: validated.value.spacing ?? [],
-    components: (validated.value.components ?? []).map((component) => ({ id: component.id, name: component.name, node: normalizeNode(component.node) })),
+    components: (validated.value.components ?? []).map(normalizeComponent),
     ...(validated.value.themes?.length ? { themes: validated.value.themes } : {}),
     ...(validated.value.fonts?.length ? { fonts: validated.value.fonts.map((font): EmbeddedFont => ({
       id: font.id, family: font.family, style: font.style ?? "normal",
@@ -867,7 +961,7 @@ export function serializeDocument(document: Document) {
     children: parsed.value.children.map(compactNode),
     ...(parsed.value.palette.length === 0 ? {} : { palette: parsed.value.palette }),
     ...(parsed.value.spacing.length === 0 ? {} : { spacing: parsed.value.spacing }),
-    ...(parsed.value.components.length === 0 ? {} : { components: parsed.value.components.map((component) => ({ id: component.id, name: component.name, node: compactNode(component.node) })) }),
+    ...(parsed.value.components.length === 0 ? {} : { components: parsed.value.components.map(compactComponent) }),
     ...(parsed.value.themes?.length ? { themes: parsed.value.themes } : {}),
     ...(parsed.value.fonts?.length ? { fonts: parsed.value.fonts.map((font) => ({
       id: font.id, family: font.family, ...(font.style === "normal" ? {} : { style: font.style }),

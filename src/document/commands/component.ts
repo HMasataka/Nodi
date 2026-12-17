@@ -1,9 +1,10 @@
 import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
+import { OVERRIDE_PATH_SEPARATOR } from "@/document/overridePath.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { collectNodes, findNode } from "@/document/commands/tree.ts";
-import { type ComponentDefinition, type Document, type DocumentNode } from "@/document/types.ts";
+import { type ComponentDefinition, type ComponentVariant, type Document, type DocumentNode } from "@/document/types.ts";
 
 function uniqueId(prefix: string, used: Set<string>): string {
   let id: string;
@@ -14,8 +15,18 @@ function uniqueId(prefix: string, used: Set<string>): string {
   return id;
 }
 
-function copyTree(node: DocumentNode, used: Set<string>): DocumentNode {
-  return mapChildGroups({ ...node, id: uniqueId("nd_", used) }, (nodes) => nodes.map((child) => copyTree(child, used)));
+function copyTree(node: DocumentNode, used: Set<string>, copied = new Map<string, string>()): DocumentNode {
+  const id = uniqueId("nd_", used);
+  copied.set(node.id, id);
+  return mapChildGroups({ ...node, id }, (nodes) => nodes.map((child) => copyTree(child, used, copied)));
+}
+
+// 組み合わせの差分のキーの先頭の段（定義の中の要素）を、複製した要素の ID に付け替える。入れ子の先は別の定義なので変えない。
+function copyVariants(variants: ComponentVariant[], copied: Map<string, string>): ComponentVariant[] {
+  return variants.map((variant) => ({ values: { ...variant.values }, overrides: Object.fromEntries(Object.entries(variant.overrides).map(([key, override]) => {
+    const [head, ...rest] = key.split(OVERRIDE_PATH_SEPARATOR);
+    return [[copied.get(head) ?? head, ...rest].join(OVERRIDE_PATH_SEPARATOR), override];
+  })) }));
 }
 
 export function createComponent(
@@ -67,6 +78,9 @@ export function duplicateComponent(document: Document, id: string): Result.Resul
   let number = 2;
   while (names.has(name)) name = `${source.name} のコピー ${number++}`;
   const used = new Set(document.components.map((component) => component.id));
-  const component: ComponentDefinition = { id: uniqueId("cp_", used), name, node: copyTree(source.node, used) };
+  const copied = new Map<string, string>();
+  const component: ComponentDefinition = { id: uniqueId("cp_", used), name, node: copyTree(source.node, used, copied),
+    ...(source.properties ? { properties: source.properties.map((property) => ({ name: property.name, values: [...property.values] })) } : {}),
+    ...(source.variants ? { variants: copyVariants(source.variants, copied) } : {}) };
   return Result.succeed({ document: { ...document, components: [...document.components, component] }, component });
 }
