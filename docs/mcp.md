@@ -65,6 +65,7 @@ get_state {}
 - `set_element_geometry`: ID と親基準の `x`・`y`・`width`・`height`（px）で位置と寸法を変更。サイズモードが `hug` の向きの大きさを変えると、その向きは `fixed` になる（変えたかどうかは解決後の大きさと比べる）。
 - `set_layout_positioning`: `id` と `positioning`（`auto`・`absolute`）で、自動レイアウトのフレームの子を並びから外して親基準の `x`・`y` に置くか切り替える。`absolute` にするときは、並びで決まっていた位置と大きさに置く。要素の情報には `layoutPositioning: "absolute"` が入る。
 - `set_size_constraint`: `id`・`axis`（`width`・`height`）と、`mode`（`fixed`・`fill`・`hug`）・`min`・`max`（`null` で外す）でサイズモードを変更。テキストの自動幅は幅も高さも `hug`、幅固定・高さ自動は高さだけ `hug`。自動レイアウトのフレームを `hug` にすると、子・余白・間隔から大きさが決まる。`hug`・`fill` から `fixed` にすると、解決後の大きさを格納する。
+- `set_frame_layout`: `id` と、`layoutMode`（`none`・`vertical`・`horizontal`）・`padding`・`gap`・`alignItems`・`justifyContent`・`paddingRef`・`gapRef`（共通余白の ID、`null` で外して今の値を残す）でフレームの自動レイアウトを変更。`padding` は全辺共通の数値か `{ top, right, bottom, left }` の4辺で、直接指定すると共通余白の参照を外す。要素の情報の `padding` は、4辺が同じなら数値、違えば4辺で返す（共通余白を参照しているときはその値）。
 - 要素の情報には、既定（`fixed`）以外の `widthConstraint`・`heightConstraint` と、自動レイアウトや内容に合わせたあとの位置と大きさ `resolved`（格納値と違うときだけ）が入る。
 - `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width, dash? }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。`dash` は線と隙間の長さ（px）を交互に並べた 1〜8 個の配列で、省略すると実線（[文書形式](document-format.md)の `stroke`）。
 - `set_mask`: 矩形・楕円の `isMask` を真偽値で切り替える。マスクは後続の同じ親の兄弟を、次のマスクまでクリップする。未選択時のマスクはレイヤー一覧から選択する。
@@ -116,7 +117,7 @@ get_state {}
 - `remove_component`: 未使用の定義を削除する。インスタンスが参照している定義は拒否する（先に `detach_instance` または削除が必要）。
 - `duplicate_component`: 定義を複製し、定義と子ツリーに新しい ID を割り当てる。
 - `add_instance`: `componentRef`・`x`・`y`（省略可能な `width`・`height`・`parentId`・`name`）でインスタンスを配置する。幅・高さの省略時は定義の寸法を使う。
-- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）と変更属性でオーバーライドする。属性は `content`・`fill`・`stroke`・`color`・`source`・`width`・`height`・`visible`・`opacity`・`cornerRadii`・フレームの `layoutMode`・`padding`・`gap`・`alignItems`・`justifyContent`・テキストの `fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`・アイコンの `icon`。要素の種類ごとに指定できる属性は [文書形式](document-format.md) のとおりで、合わない属性はエラーになる。`visible: true` で、定義では隠した子をこのインスタンスでだけ出せる。
+- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）と変更属性でオーバーライドする。属性は `content`・`fill`・`stroke`・`color`・`source`・`width`・`height`・`visible`・`opacity`・`cornerRadii`・フレームの `layoutMode`・`padding`（全辺共通の数値か4辺）・`gap`・`alignItems`・`justifyContent`・テキストの `fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`・アイコンの `icon`。要素の種類ごとに指定できる属性は [文書形式](document-format.md) のとおりで、合わない属性はエラーになる。`visible: true` で、定義では隠した子をこのインスタンスでだけ出せる。
 - `reset_instance_override`: 指定した子（パスも可）のオーバーライドを解除し、定義側の値へ戻す。`keys`（属性名の配列）を渡すと、その属性の上書きだけを外し、ほかの属性の上書きは残す。上書きしていない属性や存在しないパスはエラーになる。
 - `detach_instance`: インスタンスをその時点の解決済み表示のまま通常要素へ切り離す。切り離したツリーには新しい ID を割り当てる。
 - `set_component_slot`: `componentId`・`nodeId`（定義の中のフレーム）・`slot`（真偽値）で、定義のフレームに slot の印を付ける・外す。子は既定の中身になる。外すと、そのフレームを指していたインスタンスの差し替えも外れる。

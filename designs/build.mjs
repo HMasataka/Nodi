@@ -101,6 +101,8 @@ const iconPaths = {
   chevronLeft: [[0.6, 0.28], [0.38, 0.5], [0.6, 0.72]],
   arrowRight: [[0.15, 0.5], [0.85, 0.5], null, [0.55, 0.22], [0.85, 0.5], [0.55, 0.78]],
   reset: [[0.3, 0.22], [0.12, 0.4], [0.3, 0.58], null, [0.12, 0.4], [0.62, 0.4], [0.85, 0.62], [0.62, 0.84], [0.35, 0.84]],
+  // 余白を辺ごとに入力する切り換え。外枠の内側に、4辺それぞれの余白を短い線で示す。
+  padding: [[0.12, 0.12], [0.88, 0.12], [0.88, 0.88], [0.12, 0.88], "close", null, [0.38, 0.3], [0.62, 0.3], null, [0.7, 0.38], [0.7, 0.62], null, [0.38, 0.7], [0.62, 0.7], null, [0.3, 0.38], [0.3, 0.62]],
   corners: [[0.15, 0.4], [0.15, 0.15], [0.4, 0.15], null, [0.6, 0.15], [0.85, 0.15], [0.85, 0.4], null, [0.85, 0.6], [0.85, 0.85], [0.6, 0.85], null, [0.4, 0.85], [0.15, 0.85], [0.15, 0.6]],
   check: [[0.22, 0.52], [0.42, 0.72], [0.78, 0.3]],
   bold: [[0.3, 0.15], [0.3, 0.85], [0.6, 0.85], [0.74, 0.72], [0.74, 0.62], [0.6, 0.5], [0.3, 0.5], null, [0.3, 0.15], [0.56, 0.15], [0.68, 0.25], [0.68, 0.4], [0.56, 0.5]],
@@ -281,6 +283,16 @@ function cornerField(value) {
   return row("Corner radius", 248, [field("角丸", value, { width: 208, labelWidth: 28 }), iconButton("corners")], { gap: 8 });
 }
 
+// 余白は角丸と同じく1つの値でまとめて入力し、右端の切り換えで4辺を別々に入力する。辺ごとに値が違うときは最初から4辺を出し、まとめての欄は「混在」にして止める。
+// 4辺は上の行に上・下、下の行に左・右を並べ、縦と横の余白を行で見分けられるようにする。
+function paddingField(value, sides = null) {
+  const toggle = row("Padding", 248, [field("余白", sides ? "混在" : value, { width: 208, labelWidth: 28 }), iconButton("padding", sides !== null)], { gap: 8 });
+  if (!sides) return toggle;
+  const [top, right, bottom, left] = sides;
+  return column("Padding sides", 248, [toggle, pair(field("上", top, { labelWidth: 28 }), field("下", bottom, { labelWidth: 28 })),
+    pair(field("左", left, { labelWidth: 28 }), field("右", right, { labelWidth: 28 }))], { gap: 8 });
+}
+
 function inspectorHeading(kind, name) {
   return row("Selection", 248, [column("Name", 208, [caption(kind, 208), text(name, 208, { size: 14, tone: 8, weight: 600 })]), iconButton("more")], { justify: "space-between" });
 }
@@ -315,7 +327,7 @@ function inspector(kind, name, box, sizeModes, specific, appearance, effects = [
 
 const inspectorKinds = {
   frame: () => inspector("フレーム", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
-    fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 1, 248), pair(field("間隔", "16", { labelWidth: 28 }), field("余白", "24", { labelWidth: 28 })),
+    fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 1, 248), field("間隔", "16", { width: 248, labelWidth: 28 }), paddingField("24"),
       segmented(["始点", "中央", "終点"], 0, 248), checkboxRow("はみ出しを隠す", true)]),
   ], [optional("塗り", [colorField("Canvas", "100%")]), optional("線"), fixed("角丸", [cornerField("0")])], [],
   [animationRow("Fade in", "読み込み"), animationRow("Hover lift", "ホバー")]),
@@ -353,6 +365,19 @@ const iconInspector = () => inspector("アイコン", "矢印", ["228", "12", "2
 const inspectorTitles = { frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形と楕円", path: "パス", instance: "インスタンス" };
 for (const [kind, build] of Object.entries(inspectorKinds)) define(`inspector_${kind}`, `Inspector / ${inspectorTitles[kind]}`, build);
 define("inspector_icon", "Inspector / アイコン", iconInspector);
+// 破線の線。全辺の線のときだけ、太さの下で実線と破線を切り換え、破線では線と隙間の長さを並べる。辺ごとの線は実線だけなので、辺を選ぶと切り換えを出さない。
+define("inspector_rectangle_dashed", "Inspector / 矩形", () => inspector("矩形", "Drop zone", ["24", "24", "252", "176"], ["伸縮", "固定"], [
+  fixed("マスク", [checkboxRow("マスクとして使う", false)]),
+], [optional("塗り"),
+  optional("線", [colorField("Ink", "100%"), field("太さ", "1", { width: 248, labelWidth: 28 }), segmented(["実線", "破線"], 1, 248),
+    pair(field("線", "4", { labelWidth: 28 }), field("隙間", "2", { labelWidth: 28 })), segmented(["全辺", "上", "右", "下", "左"], 0, 248)]),
+  // 辺ごとの線は角丸と併用できないので、辺の切り換えを出す矩形は角丸 0 にする。
+  fixed("角丸", [cornerField("0")])]));
+// 余白を辺ごとに入力しているフレーム。上下 24・左右 16 のように辺ごとに違うので、まとめての欄は「混在」にして4辺を出す。
+define("inspector_frame_padding", "Inspector / フレーム", () => inspector("フレーム", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
+  fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 1, 248), field("間隔", "16", { width: 248, labelWidth: 28 }), paddingField("24", ["24", "16", "24", "16"]),
+    segmented(["始点", "中央", "終点"], 0, 248), checkboxRow("はみ出しを隠す", true)]),
+], [optional("塗り", [colorField("Canvas", "100%")]), optional("線"), fixed("角丸", [cornerField("0")])]));
 
 // アイコンの選択肢。検索欄、最近使ったもの、検索に合うアイコンの一覧の順に並べ、末尾に選んでいるアイコンの名前を出す。
 // 作成ツールのアイコンからは作成ツールの 8px 上に開き、選ぶとキャンバスの中央（選んでいるフレームがあればその中）に置いて選ぶ。
@@ -749,7 +774,7 @@ define("fontVariableMenu", "Inspector / Variable menu", () => column("Variable m
 define("inspectorPanel", "Shell / Inspector panel", () => column("Inspector panel", 280, [use("inspector_frame")], { pad: 16, fill: 0, border: ["left"] }));
 // 変数を参照しているフレーム。角丸と線の太さが数値の変数を参照している。
 define("inspector_frame_variables", "Inspector / フレーム", () => inspector("フレーム", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
-  fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 1, 248), pair(field("間隔", "16", { labelWidth: 28 }), field("余白", "24", { labelWidth: 28 })),
+  fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 1, 248), field("間隔", "16", { width: 248, labelWidth: 28 }), paddingField("24"),
     segmented(["始点", "中央", "終点"], 0, 248), checkboxRow("はみ出しを隠す", true)]),
 ], [optional("塗り", [colorField("Canvas", "100%")]), optional("線", [colorField("Line", "100%"), boundField("太さ", "Stroke / Hairline")]),
   fixed("角丸", [row("Corner radius", 248, [boundField("角丸", "Radius / Card", { width: 208 }), iconButton("corners")], { gap: 8 })])]));
@@ -1066,6 +1091,8 @@ const screens = [
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "破線の線", node: column("Inspector panel", 280, [use("inspector_rectangle_dashed")], { pad: 16, fill: 0, radius: 12 }) },
+  { title: "余白を辺ごとに入力したフレーム", node: column("Inspector panel", 280, [use("inspector_frame_padding")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコン", node: column("Inspector panel", 280, [use("inspector_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコンの上書き", node: column("Inspector panel", 280, [use("inspector_override_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "レイヤーのアイコン要素", node: column("Layer rows", 240, [use("layerIconRow")], { pad: 8, fill: 0, radius: 12 }) },

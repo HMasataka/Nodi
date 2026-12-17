@@ -88,7 +88,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - `text.style` の `lineHeight` は文字サイズに対する正の有限な倍率、`letterSpacing` は px 単位の有限な数値。字間は負値で詰めることもできる。Wire 形式では省略可能で、省略時は行高 1.4 倍・字間 0px に補完する。
 - `x` と `y` は有限の数値。`width` と `height` は 0 より大きい有限の数値。
 - 各要素は `widthConstraint`・`heightConstraint` で幅・高さのサイズモードを指定できる。`mode` は `fixed`（固定）・`fill`（親サイズへの伸縮）・`hug`（内容に追従）のいずれかで、`min`・`max`（0 より大きい有限値）を併記できる。`min` は `max` 以下でなければならない。省略時は `{ "mode": "fixed" }` に補完し、既定値は保存時に省略する。座標解決エンジンがこの制約を使って解決後の座標・サイズを計算する。
-  - `hug` の大きさ：テキストは、幅は1行に並べた長さ、高さはその幅で折り返した行の高さ（左右上下 2px の余白を含む）。自動レイアウト（`layoutMode` が `horizontal`・`vertical`）のフレームは、表示している子の大きさ・`padding`・`gap` から決める（主軸は合計、交差軸は最大）。それ以外の要素と、並べ方が `none` のフレームは格納した大きさのまま。結果は `min`・`max` で挟む。
+  - `hug` の大きさ：テキストは、幅は1行に並べた長さ、高さはその幅で折り返した行の高さ（左右上下 2px の余白を含む）。自動レイアウト（`layoutMode` が `horizontal`・`vertical`）のフレームは、表示している子の大きさ・`padding`・`gap` から決める（主軸は合計、交差軸は最大。余白は幅に左右、高さに上下を足す）。それ以外の要素と、並べ方が `none` のフレームは格納した大きさのまま。結果は `min`・`max` で挟む。
   - 共通の `layoutPositioning: "absolute"` を付けた子は、自動レイアウトのフレームの中でも並びから外し、格納した `x`・`y`（親基準）に置く（バッジ・重ねて出すメニューなど）。親の並び・`fill` の分配・`hug` の大きさの計算に入れず、自身の `hug` は自由配置と同じく測る。重なり順は `children` の順のまま。並べ方が `none` の親の中では効果がない。未指定（並びに従う）は保存時に省略する。
   - `hug` は自動レイアウトのフレームの子だけでなく、最上位や並べ方が `none` のフレームの中に置いた要素（自由配置）にも効く。自由配置では位置を保ち、`hug` の向きの大きさだけ測り直す。
   - 親がその向きを `hug` にしているとき、子の `fill` は伸ばす先がないので `fixed` として格納した大きさで並べる。
@@ -107,9 +107,16 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - `border` は矩形・フレームだけが持つ、`top`・`right`・`bottom`・`left` ごとの `{ color, width }`。省略した辺は線なし。既定の空オブジェクトは保存しない。初版では角丸（4隅のいずれかが非0）との併用を拒否する。
 - `cornerRadii` は `topLeft`・`topRight`・`bottomRight`・`bottomLeft` の4隅のオブジェクト。各値は 0 以上の有限値。オブジェクト全体の省略時は全隅 0 に補完する。指定する場合は4隅とも必須。単一値の `cornerRadius` は廃止し、同梱サンプルの旧角丸は全隅同値で再生成した。
 - フレームの `clipContent` はノード直下の真偽値。省略時は `true` に補完する。`true` なら子要素をフレームの輪郭で切り取り、`false` ならはみ出しを表示する（書き出し対象フレーム自体の外は PNG に含まれない）。
-- フレームの `layoutMode` は `none`（絶対配置）・`horizontal`（横並び）・`vertical`（縦並び）で、省略時は `none` に補完する。自動レイアウト（`horizontal` / `vertical`）のフレームでは `padding`（内側の余白、0 以上の有限値、既定 0）、`gap`（子同士の間隔、同）、`alignItems`（交差軸の整列 `start`・`center`・`end`、既定 `start`）、`justifyContent`（主軸の分配 `start`・`center`・`end`・`space-between`、既定 `start`）を指定できる。これらは既定値を保存時に省略し、既存の絶対配置文書は `layoutMode: "none"` として読み込み、自動レイアウトへ強制変換しない。
+- フレームの `layoutMode` は `none`（絶対配置）・`horizontal`（横並び）・`vertical`（縦並び）で、省略時は `none` に補完する。自動レイアウト（`horizontal` / `vertical`）のフレームでは `padding`（内側の余白、既定 0）、`gap`（子同士の間隔、同）、`alignItems`（交差軸の整列 `start`・`center`・`end`、既定 `start`）、`justifyContent`（主軸の分配 `start`・`center`・`end`・`space-between`、既定 `start`）を指定できる。これらは既定値を保存時に省略し、既存の絶対配置文書は `layoutMode: "none"` として読み込み、自動レイアウトへ強制変換しない。
+  - `padding` は全辺共通の数値か、辺ごとの `{ "top", "right", "bottom", "left" }`（4辺とも必須、各 0 以上の有限値）で書く。内部では常に4辺に補完し、保存時は4辺が同じなら数値に畳み、すべて 0 なら省略する。数値だけの既存文書はそのまま読める。
+  - 主軸の並びは始点側の余白（横並びは `left`、縦並びは `top`）から、交差軸の揃えは `top`（横並び）・`left`（縦並び）から測り、内寸は向かい合う2辺を引いて決める。
+  - 共通余白の参照 `paddingRef` は4辺まとめての値として解く。`padding` を直接指定すると（辺ごとの値でも）参照を外す。
+  ```json
+  { "type": "frame", "layoutMode": "vertical", "padding": { "top": 24, "right": 16, "bottom": 24, "left": 16 } }
+  ```
 - 楕円の `style` は `fill`・`stroke` のみで、`cornerRadii` は持たない。
 - `path` の `commands` は要素の幅・高さに対するローカル座標の命令列（2〜2048個）。`{ "kind": "move" | "line", "x": 0, "y": 0 }`、`{ "kind": "cubic", "x1": 0, "y1": 0, "x2": 1, "y2": 1, "x": 1, "y": 1 }`、`{ "kind": "close" }` を使う。最初は `move`、各サブパスには線分を1本以上持たせ、`close` には2本以上必要。点と制御点は有限値で、0〜1の外にも置ける。幅・高さ変更時は座標を各軸で伸縮する。`fillRule` は `nonzero`（既定・保存時省略）または `evenodd`。開路は線を閉じず、塗りはSVG/Canvasの規則に従い暗黙に閉じる。`style` は塗り・線のみで、線はパス中心を基準に描く。矩形専用の角丸・辺線は持たない。
+- SVG のパスを取り込むときは、2次ベジェ（`Q`・`T`）と円弧（`A`）を3次ベジェに変換して `cubic` にする。円弧は W3C SVG 2 の実装ノートに従って中心と角度を求め（足りない半径は終点に届くまで拡大する）、90°以下ごとに分けて近似する。始点と同じ終点の円弧は省き、半径が0の円弧は直線にする。変換後の命令数も上限（2048個）を超えればエラーにする。
 - 矩形・楕円は `isMask: true` を指定すると、同じ親でその直後から次のマスクまでの兄弟要素を形状でクリップする。マスク自身は描画せず、塗りと線の色は使わない。未指定は `false` に補完し、保存時は省略する。`isMask: false` を Wire に明示した場合は拒否する。マスクの削除・並べ替えで対象の兄弟が変わり、複製ではマスク設定も引き継がれる。
 - 編集画面の範囲選択・スナップは回転後の要素AABBを使う。マスク自身と完全に隠れた兄弟は対象外とし、一部見える兄弟はマスクや親フレームのAABBで切り取った範囲を使う。楕円・角丸の輪郭そのものではなくAABB近似で判定する。
 - 画像は `source` に PNG・JPEG・WEBP・SVG の data URI と `style` を持つ。画像は `.nodi` 内に埋め込むため、ファイルを単体で移動しても参照が切れない。画像データは 8,000,000 文字以下。
@@ -136,7 +143,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
   - 矩形：`fill`・`stroke`・`cornerRadii`。楕円・パス：`fill`・`stroke`
   - アイコン：`icon`（同じアイコン集の中の名前。アイコン集にない名前はエラー）・`color`
   - フレーム：`fill`・`stroke`・`cornerRadii`・`layoutMode`・`padding`・`gap`・`alignItems`・`justifyContent`
-  - 値の範囲は要素の同じ属性と同じ。フレームの `padding`・`gap` を指定すると、その値は共通余白の参照（`paddingRef`・`gapRef`）より優先し、参照を外して直接の値で解く。`cornerRadii` と辺線は要素と同じく併用できない。`visible` は定義では `false` にした子を `true` で出す（またはその逆）。インスタンス自身の `visible` は、定義の最上位の値より優先する。空の `overrides` は保存時に省略する。
+  - 値の範囲は要素の同じ属性と同じ。`padding` も全辺共通の数値か4辺で書き、保存時は4辺が同じなら数値に畳む。フレームの `padding`・`gap` を指定すると、その値は共通余白の参照（`paddingRef`・`gapRef`）より優先し、参照を外して直接の値で解く。`cornerRadii` と辺線は要素と同じく併用できない。`visible` は定義では `false` にした子を `true` で出す（またはその逆）。インスタンス自身の `visible` は、定義の最上位の値より優先する。空の `overrides` は保存時に省略する。
 - 参照は ID で行うため、定義の名前変更では壊れない。存在しない定義への参照と、定義間の循環参照は読み込み時に拒否する。
 - インスタンスの表示は、定義ツリーへオーバーライドを適用した解決結果を使う。編集画面（SVG）と PNG 書き出し（Canvas）は同じ解決関数（`src/document/instances.ts`）を共用する。解決後もルートにはインスタンス自身の ID を残し、キャンバスでの選択・操作をインスタンスに紐付ける。
 - インスタンスの切り離しは、その時点の解決済み表示を新しい ID の通常要素ツリーへ変換する。使用中の定義の削除は拒否し、壊れた参照を残さない。インスタンスの通常複製は同じ定義を参照する別インスタンスになる。
@@ -148,7 +155,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 
 - `parseDocument`: JSON を読み取り、Zod で検証してから、子孫も含めて既定値を補完する。
 - `serializeDocument`: 正規化済みの内部モデルをWireとは別のスキーマで検証し、既定値を除去したWire形式を再検証してJSONを生成する。入力の文書は変更しない。内部で必須の `isMask: false` はWireでは省略し、Wireに明示された `false` は拒否する。
-- 保存時に除去する値は、`stroke: null`、全隅 0 の `cornerRadii`、`clipContent: true`、`layoutMode: "none"`・`padding: 0`・`gap: 0`・`alignItems: "start"`・`justifyContent: "start"`、`widthConstraint`・`heightConstraint` の `{ "mode": "fixed" }`（`min`・`max` なし）、文字の `fontFamily: "default"`・`fontWeight: 400`・`lineHeight: 1.4`・`letterSpacing: 0`、空の `animations`、アニメーションの `delay: 0`・`repeat: 1`・キーフレームの `easing: "linear"`。
+- 保存時に除去する値は、`stroke: null`、全隅 0 の `cornerRadii`、`clipContent: true`、`layoutMode: "none"`・`padding: 0`（4辺とも 0）・`gap: 0`・`alignItems: "start"`・`justifyContent: "start"`、`widthConstraint`・`heightConstraint` の `{ "mode": "fixed" }`（`min`・`max` なし）、文字の `fontFamily: "default"`・`fontWeight: 400`・`lineHeight: 1.4`・`letterSpacing: 0`、空の `animations`、アニメーションの `delay: 0`・`repeat: 1`・キーフレームの `easing: "linear"`。
 - `fill: null` は塗りなしを表す必須値なので保存する。画像の `style: {}` も保存する。
 - ルート・ノード・スタイル・線・角丸・文字装飾は `z.strictObject` で未知項目を拒否する。省略可能な項目でも不正な値を既定値に置き換えることはない。
 
