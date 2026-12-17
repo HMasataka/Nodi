@@ -110,3 +110,16 @@ test("MCP の set_shape_style でパスの線の端と角を変え、要素の�
   const rejected = dispatchAgentRequest(api, "set_shape_style", { id: "rect", stroke: { color: "#000000", width: 1, cap: "round" } });
   assert.equal(rejected.ok, false);
 });
+
+test("パスの線は破線と端・角を一緒に持ち、保存・再読込と描画で両方を保つ", () => {
+  const parsed = success(parseDocument(wire(wirePath({ color: "#000000", width: 2, dash: [4, 2], cap: "round", join: "bevel" }))));
+  const saved = success(serializeDocument(parsed));
+  assert.deepEqual(success(parseDocument(saved)), parsed);
+  const frameNode = parsed.children[0];
+  if (frameNode.type !== "frame") assert.fail("フレームがありません");
+  const markup = renderToStaticMarkup(<CanvasNode node={frameNode.children[0]} selectedId={null}
+    interaction={{ onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp }} />);
+  assert.match(markup, /stroke-dasharray="4 2"/);
+  assert.match(markup, /stroke-linecap="round"/);
+  assert.match(markup, /stroke-linejoin="bevel"/);
+});

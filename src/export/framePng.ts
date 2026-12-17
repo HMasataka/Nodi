@@ -71,7 +71,12 @@ function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: num
     ctx.lineCap = shape.strokeCap;
     ctx.lineJoin = shape.strokeJoin;
     ctx.miterLimit = STROKE_MITER_LIMIT;
-    ctx.stroke();
+    if (shape.strokeDash) {
+      // 破線は線ごとに設定し、次の線へ持ち越さないよう描いたらすぐ実線に戻す。
+      ctx.setLineDash(shape.strokeDash);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else ctx.stroke();
   }
 }
 

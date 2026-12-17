@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { type Color, type ComponentDefinition, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type EllipseNode, type FrameNode, type IconNode, type ImageNode, type InstanceNode, type NoteNode, type PaletteColor, type PathNode, type RectangleNode, type TextNode } from "../../src/document/types.ts";
+import { type Color, type ComponentDefinition, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type EllipseNode, type FrameNode, type IconNode, type ImageNode, type InstanceNode, type NoteNode, type Padding, type PaletteColor, type PathNode, type RectangleNode, type TextNode } from "../../src/document/types.ts";
 
 type NodeOverrides<T extends DocumentNode> = Omit<Partial<T>, "style"> & { style?: Partial<T["style"]> };
 export const corners = (radius: number) => ({ topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius });
@@ -35,12 +35,15 @@ export function component(overrides: Partial<ComponentDefinition> = {}): Compone
   return { id: "cp1", name: "ボタン", node: frame({ id: "component-root" }), ...overrides };
 }
 
-export function frame({ style, ...overrides }: NodeOverrides<FrameNode> = {}): FrameNode {
+export const sides = (value: number): Padding => ({ top: value, right: value, bottom: value, left: value });
+
+/** 余白は全辺共通の数値でも渡せる（4辺にそろえる）。 */
+export function frame({ style, padding = 0, ...overrides }: Omit<NodeOverrides<FrameNode>, "padding"> & { padding?: number | Padding } = {}): FrameNode {
   return {
     id: "frame", name: "画面", type: "frame", x: 0, y: 0, width: 300, height: 200, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
     widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" }, animations: [],
     style: { ...structuredClone(DEFAULT_FRAME_STYLE), ...style }, clipContent: true,
-    layoutMode: "none", padding: 0, gap: 0, alignItems: "start", justifyContent: "start",
+    layoutMode: "none", padding: typeof padding === "number" ? sides(padding) : padding, gap: 0, alignItems: "start", justifyContent: "start",
     children: [], ...overrides,
   };
 }

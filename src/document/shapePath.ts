@@ -100,6 +100,8 @@ export interface ShapePaths {
   /** 線の端と角。矩形・楕円・フレームの閉じた内側線は既定（平らな端と尖った角）で描く。 */
   strokeCap: StrokeCap;
   strokeJoin: StrokeJoin;
+  /** 線と隙間の長さ（px）。null なら実線。編集画面と PNG で同じ並びを使い、破線は線の始点から数える。 */
+  strokeDash: number[] | null;
   fillRule?: "nonzero" | "evenodd";
 }
 
@@ -109,7 +111,7 @@ export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths 
       x1: command.x1 * node.width, y1: command.y1 * node.height, x2: command.x2 * node.width, y2: command.y2 * node.height }
     : { kind: command.kind, x: command.x * node.width, y: command.y * node.height });
   return { fill: commands, fillColor: resolveFill(node.style.fill, resolve), stroke: node.style.stroke?.width ? commands : null,
-    strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0,
+    strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
     strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };
 }
 
@@ -157,6 +159,7 @@ export function boxShape(width: number, height: number, style: BoxStyle, resolve
     strokeWidth,
     strokeCap: DEFAULT_STROKE_CAP,
     strokeJoin: DEFAULT_STROKE_JOIN,
+    strokeDash: style.stroke?.dash ?? null,
   };
 }
 
@@ -174,6 +177,7 @@ export function ellipseShape(width: number, height: number, style: ShapeStyle, r
     strokeWidth,
     strokeCap: DEFAULT_STROKE_CAP,
     strokeJoin: DEFAULT_STROKE_JOIN,
+    strokeDash: style.stroke?.dash ?? null,
   };
 }
 
