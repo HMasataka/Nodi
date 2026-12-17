@@ -1,7 +1,8 @@
+import { childNodes } from "@/document/childGroups.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { scopedOverrides } from "@/document/overridePath.ts";
 import { applyOverride, mergeOverrides } from "@/document/overrides.ts";
-import type { ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
+import type { ComponentDefinition, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
 
 type Slots = Record<string, DocumentNode[]>;
 
@@ -17,6 +18,40 @@ function sameVariantValues(a: Record<string, string>, b: Record<string, string>)
 export function findVariant<V extends { values: Record<string, string> }>(variants: readonly V[] | undefined, selection: Record<string, string> | undefined): V | undefined {
   if (selection === undefined) return variants?.[0];
   return variants?.find((variant) => sameVariantValues(variant.values, selection));
+}
+
+/** 組み合わせの値を、属性の並びの順に「 / 」でつないだ名前（例 `Dark / Regular`）。 */
+export function variantLabel(properties: readonly { name: string }[] | undefined, values: Record<string, string>): string {
+  return (properties ?? []).map((property) => values[property.name]).join(" / ");
+}
+
+/**
+ * 選んだ組み合わせの差分を当てた定義のツリー。上書きの欄に出す定義の値に使う。
+ * 入れ子のインスタンスの中を指す差分は、その中を解決しないと当てられないので、ここでは当てない。
+ */
+export function variantDefinitionNode(definition: ComponentDefinition, selection: Record<string, string> | undefined): DocumentNode {
+  const overrides = findVariant(definition.variants, selection)?.overrides;
+  if (!overrides || Object.keys(overrides).length === 0) return definition.node;
+  const visit = (node: DocumentNode): DocumentNode => {
+    const applied = applyOverride(node, overrides[node.id]);
+    return applied.type === "frame" ? { ...applied, children: applied.children.map(visit) } : applied;
+  };
+  return visit(definition.node);
+}
+
+/** その組み合わせで描いているインスタンスの数（組み合わせを選ばずに最初の組み合わせで描いているものを含む）。 */
+export function variantUsage(document: Document, componentId: string, values: Record<string, string>): number {
+  const definition = document.components.find((component) => component.id === componentId);
+  const target = findVariant(definition?.variants, values);
+  if (!definition || !target) return 0;
+  let count = 0;
+  const visit = (node: DocumentNode) => {
+    if (node.type === "instance" && node.componentRef === componentId && findVariant(definition.variants, node.variant) === target) count += 1;
+    childNodes(node).forEach(visit);
+  };
+  document.children.forEach(visit);
+  document.components.forEach((component) => visit(component.node));
+  return count;
 }
 
 // 組み合わせの差分にインスタンスの上書きを重ねる（同じ子の同じ属性はインスタンスを優先する）。

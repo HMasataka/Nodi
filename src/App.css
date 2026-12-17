@@ -955,6 +955,17 @@ button {
 /* コンポーネントの定義の中のフレームの行。右端の切り換えで slot の印を付け外しする。 */
 .definition-frame-row .asset-row-name { cursor: default; color: var(--text-body); }
 .definition-frame-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+/* 選んだコンポーネントの属性と組み合わせ。行を字下げし、属性の行は値の一覧を薄く添える。 */
+.variant-subheader, .property-row, .variant-row { height: 28px; padding-left: var(--space-16); }
+.variant-subheader:hover { background: transparent; }
+.variant-subheader .asset-row-name { cursor: default; color: var(--text-label); font-size: var(--font-size-11); font-weight: 600; }
+.property-row .asset-row-name { flex: none; max-width: 72px; }
+.property-values { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.variant-subheader .icon-button, .property-row .icon-button, .variant-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+.property-value-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-16); }
+.property-value-chips .asset-rename { flex: none; width: 72px; }
+.property-value-chips .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
+.value-chip { min-width: 56px; height: 24px; border: 1px solid var(--input-border); border-radius: 12px; padding: 0 var(--space-8); color: var(--text-body); background: var(--surface); font-size: var(--font-size-11); cursor: pointer; }
 /* フォントファイル。ファミリの行は名前をそのフォントで出し、ファイルの行を字下げして並べる。読み込めなかったファイルは名前を薄くする。 */
 .font-family-row { height: 28px; }
 .font-family-row:hover { background: transparent; }

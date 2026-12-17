@@ -1,11 +1,11 @@
 import { PADDING_SIDES } from "@/document/types.ts";
 import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
+import type { Animation, ComponentDefinition, ComponentVariant, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 import { type ReactNode, useState } from "react";
 
-import { definitionSlots } from "@/document/instances.ts";
 import { noteLabel } from "@/document/notes.ts";
+import { definitionSlots, findVariant, variantLabel } from "@/document/instances.ts";
 import { flipShortcutLabel, shortcutLabel } from "@/pages/editor/shortcuts.ts";
 
 import { Button } from "@/pages/editor/components/atoms/Button";
@@ -115,6 +115,12 @@ interface InspectorProps {
   onOverrideKey?(key: string | null): void;
   /** インスタンスの slot を既定の中身に戻す。 */
   onResetSlot?(key: string): void;
+  /** 選んでいるインスタンスの定義の属性と組み合わせ。組み合わせを持たない定義では渡さない。 */
+  componentDefinition?: ComponentDefinition;
+  /** インスタンスの組み合わせを切り換える。変える属性の値だけを渡す。 */
+  onSelectVariant?(values: Record<string, string>): void;
+  /** アセットで選んだ組み合わせ。要素を選んでいないときは、この組み合わせの差分を編集する。 */
+  editingVariant?: Omit<VariantInspectorProps, "fontFamilies" | "recentIcons" | "onUseIcon">;
   onDetach(): void;
 }
 
@@ -262,6 +268,59 @@ function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spa
   </Section>;
 }
 
+// インスタンスの「組み合わせ」の節。属性ごとに、名前を見出しにした選ぶ欄を並べる。
+// 選ぶと定義の無い組み合わせになる値は、選べなくする。
+function VariantSelects({ definition, selection, onSelect }: { definition: ComponentDefinition; selection?: Record<string, string>; onSelect(values: Record<string, string>): void }) {
+  const current = findVariant(definition.variants, selection)?.values ?? {};
+  return <>{(definition.properties ?? []).map((property) => <SelectField<string> key={property.name} label={property.name} className="is-wide-label"
+    value={current[property.name] ?? ""} onChange={(value) => onSelect({ [property.name]: value })}
+    options={property.values.map((value) => ({ value, label: value, disabled: !findVariant(definition.variants, { ...current, [property.name]: value }) }))} />)}</>;
+}
+
+interface VariantInspectorProps {
+  component: ComponentDefinition;
+  variant: ComponentVariant;
+  components: readonly ComponentDefinition[];
+  fontFamilies?: readonly string[];
+  recentIcons?: readonly string[];
+  onUseIcon?(name: string): void;
+  onSetOverride(childId: string, patch: InstanceOverride): void;
+  /** 差分を外す。paths（差分の属性パス）を省くと、その要素の差分をすべて外す。 */
+  onResetOverride(childId: string, paths?: string[]): void;
+}
+
+/**
+ * アセットで選んだ組み合わせのプロパティ。「差分」の節に定義の要素（ルートを含む）を並べ、
+ * 行を押すとインスタンスの上書きと同じ画面でこの組み合わせの差分を編集する。
+ */
+function VariantInspector({ component, variant, components, fontFamilies, recentIcons, onUseIcon, onSetOverride, onResetOverride }: VariantInspectorProps) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const name = variantLabel(component.properties, variant.values);
+  const target = openKey ? overrideTargetOf(component.node, components, openKey) : undefined;
+  return <aside className="sidebar inspector" aria-label="プロパティ">
+    <div className="properties">
+      <div className="inspector-heading">
+        <div className="inspector-title">
+          <span className="inspector-kind"><Icon name="component" />組み合わせ</span>
+          <span className="inspector-note-title">{name}</span>
+        </div>
+      </div>
+      {target ? <SubScreen title={target.label} onBack={() => setOpenKey(null)}
+        action={<IconButton icon="reset" label={`${target.label}の差分をすべて戻す`} disabled={!variant.overrides[target.key]} onClick={() => onResetOverride(target.key)} />}>
+        <OverrideEditor key={target.key} target={target} override={variant.overrides[target.key]} fontFamilies={fontFamilies} recentIcons={recentIcons} onUseIcon={onUseIcon}
+          onSet={(patch) => onSetOverride(target.key, patch)} onReset={(paths) => onResetOverride(target.key, paths)} />
+      </SubScreen> : <>
+        <Section id="component" title="コンポーネント">
+          <div className="link-row"><span>{component.name}</span><Icon name="component" /></div>
+        </Section>
+        <Section id="variant-overrides" title="差分">
+          <InstanceOverrides node={component.node} overrides={variant.overrides} components={components} includeRoot onOpen={setOpenKey} />
+        </Section>
+      </>}
+    </div>
+  </aside>;
+}
+
 // プロパティは種類によらず、見出し、位置とサイズ、種類ごとの節、見た目の節、効果の順に並べる。種類が持たない節は出さない。
 export function Inspector(props: InspectorProps) {
   const { selected, selectedCount = 1, spacingTokens = [], onRename, onGeometry, onRotation, onOpacity, onShadows, onBlur, onMask, onTextContent, onTextStyle,
@@ -269,6 +328,10 @@ export function Inspector(props: InspectorProps) {
     onExportFrame, onCopyId, onOpenAnimation, onAddAnimation, isExporting, onCreateComponent, onGoToDefinition, componentName, componentNode, components, onSetOverride, onResetOverride, onDetach } = props;
   // 開いている下位の画面（画像の色調整かパスの点の編集）と、その要素の ID。別の要素を選ぶと閉じる。
   const [subScreen, setSubScreen] = useState<{ id: string; kind: "adjustments" | "points" } | null>(null);
+  if (!selected && props.editingVariant) {
+    return <VariantInspector key={`${props.editingVariant.component.id}:${JSON.stringify(props.editingVariant.variant.values)}`} {...props.editingVariant}
+      fontFamilies={props.fontFamilies} recentIcons={props.recentIcons} onUseIcon={props.onUseIcon} />;
+  }
   if (!selected) {
     return <aside className="sidebar inspector" aria-label="プロパティ">
       <p className="panel-empty">キャンバス上の要素を選択すると、ここに詳細が表示されます。</p>
@@ -386,6 +449,9 @@ export function Inspector(props: InspectorProps) {
             </button>
             <Button onClick={onDetach}>切り離す</Button>
           </Section>
+          {props.componentDefinition?.properties && props.componentDefinition.variants && <Section id="variant" title="組み合わせ">
+            <VariantSelects definition={props.componentDefinition} selection={node.variant} onSelect={(values) => props.onSelectVariant?.(values)} />
+          </Section>}
           {componentNode && <Section id="overrides" title="上書き">
             <InstanceOverrides node={componentNode} overrides={node.overrides} components={components} onOpen={(key) => props.onOverrideKey?.(key)} />
           </Section>}
