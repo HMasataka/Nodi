@@ -106,18 +106,26 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・add_font は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
   tool("delete_element", "ID で要素とその子孫を削除", agentInputs.delete_element, true);
   tool("duplicate_element", "ID で要素と子孫を複製し、すべてに新しい ID を付ける", agentInputs.duplicate_element, true);
-  tool("list_components", "文書のコンポーネント定義（ID・名前・子要素ツリー）を一覧取得", agentInputs.list_components);
+  tool("list_components", "文書のコンポーネント定義（ID・名前・子要素ツリー・属性と組み合わせ）を一覧取得", agentInputs.list_components);
   tool("create_component", "フレームと子要素からコンポーネント定義を作成", agentInputs.create_component, true);
   tool("rename_component", "コンポーネント定義の表示名を変更（参照は ID のため壊れない）", agentInputs.rename_component, true);
   tool("remove_component", "未使用のコンポーネント定義を削除（使用中は拒否）", agentInputs.remove_component, true);
   tool("duplicate_component", "コンポーネント定義を複製し、新しい ID を割り当てる", agentInputs.duplicate_component, true);
-  tool("add_instance", "コンポーネント定義を参照するインスタンスを配置", agentInputs.add_instance, true);
+  tool("add_instance", "コンポーネント定義を参照するインスタンスを配置。variant で組み合わせ（全属性の値）を選べる", agentInputs.add_instance, true);
   tool("set_instance_override", "インスタンスの子要素にオーバーライド（文言・色・画像・アイコン名・サイズ・表示・不透明度・角丸・フレームのレイアウト・文字のスタイル）を設定。要素の種類に合わない属性はエラー。線の cap・join はパスの子だけに指定できる。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する", agentInputs.set_instance_override, true);
   tool("reset_instance_override", "インスタンスのオーバーライドを解除して定義の値へ戻す。keys を渡すとその属性の上書きだけを外し、ほかの属性の上書きは残す", agentInputs.reset_instance_override, true);
   tool("detach_instance", "インスタンスをその時点の表示のまま通常の要素へ切り離す", agentInputs.detach_instance, true);
   tool("set_component_slot", "コンポーネントの定義のフレームに slot の印を付ける・外す。子は既定の中身。外すとそのフレームへの差し替えも外れる", agentInputs.set_component_slot, true);
   tool("fill_slot", "インスタンスの slot の中身を、文書の要素 nodeIds に差し替える（要素は元の場所から移し ID は保つ）。slotId は定義の slot のフレームの ID、入れ子は「入れ子のインスタンスID/slotのID」。空の配列で空にする", agentInputs.fill_slot, true);
   tool("reset_slot", "インスタンスの slot の差し替えを外し、定義の既定の中身に戻す", agentInputs.reset_slot, true);
+  tool("add_component_property", "コンポーネントに属性（例: state）と値の一覧を足す。今ある組み合わせと組み合わせを選んだインスタンスには最初の値が入る。属性の無いコンポーネントでは今の見た目が最初の組み合わせになる", agentInputs.add_component_property, true);
+  tool("update_component_property", "属性の名前（newName）・値の一覧（values）を変える。renames（今の値→新しい値）で組み合わせとインスタンスの値も付け替える。組み合わせが使っている値は外せない", agentInputs.update_component_property, true);
+  tool("remove_component_property", "属性を外す。外すと同じになる組み合わせがあればエラー。最後の属性は組み合わせが1つで差分が無いときだけ外せる", agentInputs.remove_component_property, true);
+  tool("add_component_variant", "組み合わせ（values に全属性の値）を足す。差分は空で既定のツリーと同じ見た目から始まる", agentInputs.add_component_variant, true);
+  tool("remove_component_variant", "組み合わせを外す。使っているインスタンスがある組み合わせと、最後の組み合わせは外せない", agentInputs.remove_component_variant, true);
+  tool("set_component_variant_override", "組み合わせ（values）の見た目を、定義のツリーへの差分で設定する。childId と属性は set_instance_override と同じ", agentInputs.set_component_variant_override, true);
+  tool("reset_component_variant_override", "組み合わせの差分を外す。keys でその属性だけを外す", agentInputs.reset_component_variant_override, true);
+  tool("set_instance_variant", "インスタンスの組み合わせを切り換える。values は今の組み合わせに重ねるので変える属性だけ指定できる。インスタンスの上書きは残る", agentInputs.set_instance_variant, true);
   return server;
 }
 
