@@ -37,7 +37,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("select_element", "ID で要素を画面上で選択し、境界が見えるようにパン・ズーム。名前・親階層・表示後の座標を返す（ドキュメントは変更しない）", agentInputs.select_element);
   // 撮った画像は MCP の画像として返し、照合用の数値を文字で添える。
   server.registerTool("capture_canvas", {
-    description: "Nodi の編集画面に今表示しているキャンバスを、OS の WebView の撮影機能で撮って画像で返す（PNG 書き出しとは別の、画面に出ている表示そのもの）。選択枠・つまみ・ガイドは写さない。画像と一緒に、文書のリビジョン revisionId・写っている文書の範囲 region・ズーム倍率 zoom・devicePixelRatio・画像の大きさ width/height・文書の 1px が何画素か scale・長辺を 1568px に収めた縮小の倍率 downscale を返す。文書・履歴・選択・表示位置は変えない。対応する OS は Windows で、ほかの OS ではエラーを返す",
+    description: "Nodi の編集画面に今表示しているキャンバスを、OS の WebView の撮影機能で撮って画像で返す（PNG 書き出しとは別の、画面に出ている表示そのもの）。frameId を渡すと、そのフレーム全体が見えるように一時的にパン・ズームしてフレームの範囲だけを撮り、撮り終えたら元の表示に戻す（等倍を超えて拡大しない）。選択枠・つまみ・ガイドは写さない。画像と一緒に、指定したフレームの frameId・文書のリビジョン revisionId・写っている文書の範囲 region・ズーム倍率 zoom・devicePixelRatio・画像の大きさ width/height・文書の 1px が何画素か scale・長辺を 1568px に収めた縮小の倍率 downscale を返す。文書・履歴・選択・表示位置は変えない。対応する OS は Windows で、ほかの OS ではエラーを返す",
     inputSchema: agentInputs.capture_canvas,
   }, async (args: unknown) => {
     const response: NodiBridgeResponse = await request("capture_canvas", args as Record<string, unknown>)

@@ -42,12 +42,12 @@ export function dispatchSessionRequest(api: AgentApi, session: DocumentSessionIn
 
 /** 編集画面の撮影。OS の撮影を待つため、ほかの操作と違って非同期に応答する。待つあいだに文書が切り替わったら、撮った画像は返さない。 */
 export async function dispatchCaptureRequest(getSession: () => DocumentSessionInfo, request: SessionRequest,
-  capture: () => Promise<Result.Result<unknown, Error>>) {
+  capture: (options: { frameId?: string }) => Promise<Result.Result<unknown, Error>>) {
   const failure = sessionFailure(getSession(), request);
   if (failure) return failure;
   const parsed = agentInputs.capture_canvas.safeParse(request.args);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const result = await capture();
+  const result = await capture(parsed.data);
   if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
   return sessionFailure(getSession(), request) ?? { ok: true, data: result.value } as const;
 }

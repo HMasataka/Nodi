@@ -3,16 +3,19 @@ import { Result } from "@praha/byethrow";
 import { type PointerEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import { absoluteGeometry } from "@/pages/editor/geometry";
+import { findNode } from "@/document/commands/index.ts";
 import { listenForCanvasZoom } from "@/pages/editor/canvasZoomEvents";
 import { measureNode } from "@/rendering/measure.ts";
 import { panScroll } from "@/pages/editor/viewport";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
-import { cameraScreenGeometry, documentBounds, fitCamera, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "@/pages/editor/camera.ts";
+import { cameraScreenGeometry, captureCamera, documentBounds, fitCamera, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "@/pages/editor/camera.ts";
 import type { DragState, PanState } from "@/pages/editor/types";
 
 const SPACE_PAN_EXCLUDED = "input, textarea, [contenteditable], button:not(.canvas-node):not(.canvas-text):not(.canvas-image)";
+
+const UNAVAILABLE_CANVAS_CAPTURE = { view: () => null, showFrame: unavailableFocus };
 
 function unavailableFocus() {
   return Result.fail(new Error("キャンバスを表示できません"));
@@ -43,7 +46,7 @@ function useSpacePressed() {
 }
 
 export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>, drag: RefObject<DragState | null>, pointDrag?: RefObject<unknown>) {
-  const { designRef, focusElementRef, canvasViewRef, setSelectedId, documentSession } = session;
+  const { designRef, focusElementRef, canvasCaptureRef, setSelectedId, documentSession } = session;
   const [camera, setCamera] = useState(INITIAL_CAMERA);
   const cameraRef = useRef(camera);
   const zoom = camera.zoom;
@@ -112,16 +115,35 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
     return () => observer.disconnect();
   }, [documentSession, designRef, updateCamera]);
 
+  // MCP の撮影のための表示。フレームを撮るときは一時的にパン・ズームし、撮り終えたら元の表示に戻す。選択は変えない。
+  function showFrameForCapture(id: string) {
+    const viewport = viewportRef.current;
+    if (isInteracting()) return Result.fail(new Error("操作中は表示位置を変更できません"));
+    const resolved = resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode });
+    const node = findNode(resolved, id);
+    if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
+    if (node.type !== "frame") return Result.fail(new Error(`フレームではありません: ${id}`));
+    const bounds = absoluteGeometry(resolved, id);
+    if (!bounds) return Result.fail(new Error(`要素が見つかりません: ${id}`));
+    if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableFocus();
+    const previous = cameraRef.current;
+    flushSync(() => updateCamera(captureCamera(bounds, { width: viewport.clientWidth, height: viewport.clientHeight })));
+    return Result.succeed({ bounds, restore: () => flushSync(() => updateCamera(previous)) });
+  }
+
   useEffect(() => {
-    canvasViewRef.current = () => {
-      const element = viewportRef.current;
-      if (!element || element.clientWidth === 0 || element.clientHeight === 0) return null;
-      const rect = element.getBoundingClientRect();
-      return { element, viewport: { x: rect.left + element.clientLeft, y: rect.top + element.clientTop, width: element.clientWidth, height: element.clientHeight },
-        camera: cameraRef.current, windowWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio };
+    canvasCaptureRef.current = {
+      view() {
+        const element = viewportRef.current;
+        if (!element || element.clientWidth === 0 || element.clientHeight === 0) return null;
+        const rect = element.getBoundingClientRect();
+        return { element, viewport: { x: rect.left + element.clientLeft, y: rect.top + element.clientTop, width: element.clientWidth, height: element.clientHeight },
+          camera: cameraRef.current, windowWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio };
+      },
+      showFrame: showFrameForCapture,
     };
-    return () => { canvasViewRef.current = () => null; };
-  }, [canvasViewRef]);
+    return () => { canvasCaptureRef.current = UNAVAILABLE_CANVAS_CAPTURE; };
+  });
 
   useEffect(() => {
     focusElementRef.current = focusElement;
