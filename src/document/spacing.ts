@@ -1,9 +1,16 @@
 import { childNodes } from "@/document/childGroups.ts";
-import type { Document, DocumentNode, FrameNode } from "@/document/types.ts";
+import { uniformPadding } from "@/document/padding.ts";
+import type { Document, DocumentNode, FrameNode, Padding } from "@/document/types.ts";
 
-export function resolvedSpacing(document: Document, frame: FrameNode, key: "padding" | "gap"): number {
-  const ref = key === "padding" ? frame.paddingRef : frame.gapRef;
-  return ref === undefined ? frame[key] : document.spacing.find((token) => token.id === ref)?.value ?? frame[key];
+export function resolvedGap(document: Document, frame: FrameNode): number {
+  const token = frame.gapRef === undefined ? undefined : document.spacing.find(({ id }) => id === frame.gapRef);
+  return token?.value ?? frame.gap;
+}
+
+/** 共通余白を参照しているときは、その値を4辺に使う。 */
+export function resolvedPadding(document: Document, frame: FrameNode): Padding {
+  const token = frame.paddingRef === undefined ? undefined : document.spacing.find(({ id }) => id === frame.paddingRef);
+  return token ? uniformPadding(token.value) : frame.padding;
 }
 
 // The layout engine receives a transient document with concrete values. The source document
@@ -11,7 +18,7 @@ export function resolvedSpacing(document: Document, frame: FrameNode, key: "padd
 export function resolveDocumentSpacing(document: Document): Document {
   function resolve(node: DocumentNode): DocumentNode {
     if (node.type !== "frame") return node;
-    return { ...node, padding: resolvedSpacing(document, node, "padding"), gap: resolvedSpacing(document, node, "gap"),
+    return { ...node, padding: resolvedPadding(document, node), gap: resolvedGap(document, node),
       children: node.children.map(resolve) };
   }
   return { ...document, children: document.children.map(resolve) };

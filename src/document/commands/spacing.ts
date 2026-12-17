@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
+import { uniformPadding } from "@/document/padding.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import type { Document, DocumentNode, SpacingToken } from "@/document/types.ts";
 
@@ -39,7 +40,7 @@ export function removeSpacingToken(document: Document, id: string): Result.Resul
   function detach(node: DocumentNode): DocumentNode {
     if (node.type !== "frame") return mapChildGroups(node, (nodes) => nodes.map(detach));
     const { paddingRef, gapRef, ...rest } = node;
-    return { ...rest, padding: paddingRef === id ? value : node.padding, gap: gapRef === id ? value : node.gap,
+    return { ...rest, padding: paddingRef === id ? uniformPadding(value) : node.padding, gap: gapRef === id ? value : node.gap,
       ...(paddingRef && paddingRef !== id ? { paddingRef } : {}), ...(gapRef && gapRef !== id ? { gapRef } : {}),
       children: node.children.map(detach) };
   }

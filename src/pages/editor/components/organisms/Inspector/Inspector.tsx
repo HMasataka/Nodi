@@ -1,3 +1,4 @@
+import { PADDING_SIDES } from "@/document/types.ts";
 import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
@@ -329,7 +330,7 @@ export function Inspector(props: InspectorProps) {
           </div>
         </Section>
         {node.type === "frame" && <Section id="layout" title="自動レイアウト">
-          <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${node.padding}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
+          <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${PADDING_SIDES.map((side) => node.padding[side]).join(",")}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
             node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
         </Section>}
         {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title="テーマ">
