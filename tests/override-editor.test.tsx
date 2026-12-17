@@ -29,9 +29,9 @@ test("上書きの画面は、要素の種類で上書きできる属性だけ�
   const target = overrideTargetOf(card.node, [card], "title")!;
   const markup = renderToStaticMarkup(<OverrideEditor target={target} override={{ content: "Everyday forms", style: { color: "#ff0000" } }} onSet={noOp} onReset={noOp} />);
   const sections = [...markup.matchAll(/aria-labelledby="override-([a-z]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(sections, ["content", "text", "color", "size"]);
+  assert.deepEqual(sections, ["annotation", "content", "text", "color", "size"]);
   const shape = renderToStaticMarkup(<OverrideEditor target={overrideTargetOf(card.node, [card], "cover")!} onSet={noOp} onReset={noOp} />);
-  assert.deepEqual([...shape.matchAll(/aria-labelledby="override-([a-z]+)"/g)].map(([, id]) => id), ["fill", "stroke", "corners", "size"]);
+  assert.deepEqual([...shape.matchAll(/aria-labelledby="override-([a-z]+)"/g)].map(([, id]) => id), ["annotation", "fill", "stroke", "corners", "size"]);
 });
 
 test("上書きした属性は濃く出して右に戻すを置き、上書きしていない属性は定義の値を薄く出す", () => {

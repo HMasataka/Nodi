@@ -121,6 +121,8 @@ function placeInstance(resolved: DocumentNode, instance: InstanceNode): Document
     heightConstraint: isPlainFixed(instance.heightConstraint) ? resolved.heightConstraint : instance.heightConstraint,
     ...(instance.layoutPositioning ? { layoutPositioning: instance.layoutPositioning } : {}),
     ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}),
+    // インスタンス自身の注記があればそれを、なければ定義のルートの注記を使う。
+    ...(instance.annotation !== undefined ? { annotation: instance.annotation } : {}),
   };
 }
 

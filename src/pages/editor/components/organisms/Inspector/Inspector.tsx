@@ -28,6 +28,7 @@ import { TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader";
 
 import { IconPickerField } from "@/pages/editor/components/molecules/IconPicker";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
+import { ANNOTATION_EDITOR_ID, AnnotationEditor } from "@/pages/editor/components/molecules/AnnotationEditor";
 import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
 import { EffectsEditor, nextEffect } from "@/pages/editor/components/molecules/EffectsEditor";
@@ -60,6 +61,8 @@ interface InspectorProps {
   onToggleVisible?(): void;
   /** 選んでいる要素を、それぞれの中心で左右（x）か上下（y）に裏返す。 */
   onFlip?(axis: "x" | "y"): void;
+  /** 選んでいる要素の注記を付け替える。null で外す。 */
+  onAnnotation?(annotation: string | null): void;
   /** 文書のテーマ名。空ならフレームのテーマの節を出さない。 */
   themes?: readonly string[];
   /** 選んでいる要素が指定しないときに従うテーマ。 */
@@ -131,7 +134,7 @@ const KIND_LABELS: Record<DocumentNode["type"], string> = {
 // 見出しの「⋯」メニュー。編集のたびには使わない操作をまとめる。フレームだけが持つ操作は、ほかの種類では押せなくする。
 export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExporting: boolean, actions: {
   rename(): void; duplicate(): void; remove(): void; reorder(direction: LayerDirection): void; createComponent(): void; exportFrame(): void; copyId(): void; toggleVisible?(): void;
-  flip?(axis: "x" | "y"): void;
+  flip?(axis: "x" | "y"): void; annotate?(): void;
 }): MenuEntry[] {
   // メモはデザインの要素ではないので反転しない。
   const canFlip = Boolean(actions.flip) && node.type !== "note";
@@ -139,6 +142,8 @@ export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExp
   return [
     // メモは本文の1行目を名前の代わりに出すので、名前を変えない。
     { type: "item", label: "名前を変更", disabled: node.type === "note", onSelect: actions.rename },
+    // メモはそれ自体が注記の役割を持つので、注記を付けない。注記は1つの要素ごとに書く。
+    { type: "item", label: "注記を付ける", disabled: !actions.annotate || node.type === "note" || selectedCount > 1, onSelect: () => actions.annotate?.() },
     { type: "item", label: "複製", onSelect: actions.duplicate },
     { type: "item", label: node.visible ? "隠す" : "表示する", shortcut: shortcutLabel("toggleVisible"), disabled: !actions.toggleVisible, onSelect: () => actions.toggleVisible?.() },
     { type: "item", label: selectedCount > 1 ? "選択中を削除" : "削除", onSelect: actions.remove },
@@ -328,6 +333,8 @@ export function Inspector(props: InspectorProps) {
     onExportFrame, onCopyId, onOpenAnimation, onAddAnimation, isExporting, onCreateComponent, onGoToDefinition, componentName, componentNode, components, onSetOverride, onResetOverride, onDetach } = props;
   // 開いている下位の画面（画像の色調整かパスの点の編集）と、その要素の ID。別の要素を選ぶと閉じる。
   const [subScreen, setSubScreen] = useState<{ id: string; kind: "adjustments" | "points" } | null>(null);
+  // 「注記を付ける」で注記の節を開いた要素の ID。本文を書かずに離れると閉じる。
+  const [annotating, setAnnotating] = useState<string | null>(null);
   if (!selected && props.editingVariant) {
     return <VariantInspector key={`${props.editingVariant.component.id}:${JSON.stringify(props.editingVariant.variant.values)}`} {...props.editingVariant}
       fontFamilies={props.fontFamilies} recentIcons={props.recentIcons} onUseIcon={props.onUseIcon} />;
@@ -361,6 +368,11 @@ export function Inspector(props: InspectorProps) {
             rename: () => { const input = window.document.getElementById("node-name") as HTMLInputElement | null; input?.focus(); input?.select(); },
             duplicate: onDuplicate, remove: onDelete, reorder: onReorder, createComponent: onCreateComponent, exportFrame: onExportFrame,
             copyId: () => onCopyId(node.id), toggleVisible: props.onToggleVisible, flip: props.onFlip,
+            annotate: props.onAnnotation && (() => {
+              const editor = window.document.getElementById(ANNOTATION_EDITOR_ID);
+              if (editor) editor.focus();
+              else setAnnotating(node.id);
+            }),
           })} trigger={(trigger) => <IconButton {...trigger} icon="more" label="要素の操作" />} />
         </div>
         {node.type === "image" && subScreen?.id === node.id && subScreen.kind === "adjustments" ? <ImageAdjustments filters={node.style.filters}
@@ -385,6 +397,14 @@ export function Inspector(props: InspectorProps) {
           <NoteFields key={`${node.id}:${node.content}`} node={node} onNote={(patch) => props.onNote?.(patch)} />
         </Section>
         </> : <>
+        {/* 注記は名前と一緒に読めるよう、見出しの直下に置く。注記のない要素には節を出さない。 */}
+        {selectedCount === 1 && props.onAnnotation && (node.annotation !== undefined || annotating === node.id) && <Section id="annotation" title="注記"
+          action={{ kind: "remove", label: "注記を外す", onClick: () => { setAnnotating(null); if (node.annotation !== undefined) props.onAnnotation?.(null); } }}>
+          <div onBlur={() => setAnnotating(null)}>
+            <AnnotationEditor key={`${node.id}:${node.annotation}`} annotation={node.annotation ?? null} autoFocus={node.annotation === undefined}
+              onCommit={(annotation) => props.onAnnotation?.(annotation)} />
+          </div>
+        </Section>}
         {selectedCount > 1 && <SelectionTools selectedCount={selectedCount} onAlign={props.onAlign} textIcon={props.textIcon}
           onAlignTextIcon={props.onAlignTextIcon} spacing={props.spacing} onDistribute={props.onDistribute} />}
         <Section id="geometry" title="位置とサイズ">

@@ -64,7 +64,9 @@ const normalizedAnimation = z.strictObject({ id, name, trigger: animationTrigger
 const variableRefs = z.strictObject(Object.fromEntries(VARIABLE_TARGETS.map((target) => [target, id.optional()])) as Record<VariableTarget, z.ZodOptional<typeof id>>);
 // 反転は裏返した向きだけを true で持つ。false は書かない（既定値の表し方を1つにする）。
 const flip = z.literal(true).optional();
-const wireGeometry = { ...geometry, flipX: flip, flipY: flip, variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
+// 注記は空でない文字列。注記がなければ属性ごと省く（空文字で「なし」を表さない）。
+const annotation = z.string().min(1, "注記に空文字は指定できません");
+const wireGeometry = { ...geometry, flipX: flip, flipY: flip, annotation: annotation.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
 const unit = z.number().finite().min(0).max(1);
 const point = z.strictObject({ x: unit, y: unit });
 const stop = z.strictObject({ position: unit, color });
@@ -334,6 +336,7 @@ function checkNotes(
     nodes.forEach((node, index) => {
       if (node.type === "note" && nested) context.addIssue({ code: "custom", path: [...path, index], message: `メモは文書の最上位にだけ置けます: ${node.name}` });
       if (node.type === "note" && (node.flipX || node.flipY)) context.addIssue({ code: "custom", path: [...path, index], message: `メモは反転できません: ${node.name}` });
+      if (node.type === "note" && node.annotation !== undefined) context.addIssue({ code: "custom", path: [...path, index], message: `メモには注記を付けられません: ${node.name}` });
       for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path], true);
     });
   }
@@ -634,7 +637,7 @@ function checkPaletteReferences(
 
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
-const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
+const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
@@ -777,6 +780,7 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
     ...(rotation === 0 ? {} : { rotation }),
     ...(node.flipX ? { flipX: true as const } : {}),
     ...(node.flipY ? { flipY: true as const } : {}),
+    ...(node.annotation !== undefined ? { annotation: node.annotation } : {}),
     ...(node.visible ? {} : { visible: false }),
     ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
     ...(node.opacity === 1 ? {} : { opacity: node.opacity }),

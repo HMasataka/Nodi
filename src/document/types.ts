@@ -82,6 +82,8 @@ export interface NodeGeometry extends RotatedGeometry {
   layoutPositioning?: "absolute";
   /** 属性ごとに参照する変数の ID。 */
   variableRefs?: VariableRefs;
+  /** 注記。デザインの意図や実装の注意を書く空でない文字列。見た目には影響しない。注記がなければ持たない。 */
+  annotation?: string;
 }
 
 export interface CornerRadii {
