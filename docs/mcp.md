@@ -96,7 +96,7 @@ get_state {}
 - `list_fonts`: 組み込みの書体 `builtin` と、埋め込んだフォント `fonts`（`id`・`family`・`style`・`weight`・`bytes`）を返す。フォントのデータは返さない。
 - `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。
 - `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキストがあればエラーになる。
-- テキストの `fontFamily`（`set_text_style`・`set_instance_override`）には、組み込みの書体名か埋め込んだフォントのファミリ名を指定する。`get_state` の `document` からはフォントのデータを外し、代わりに `fonts`（`list_fonts` と同じ形）を返す。
+- テキストの `fontFamily`（`set_text_style`、`set_instance_override` の `style.fontFamily`）には、組み込みの書体名か埋め込んだフォントのファミリ名を指定する。`get_state` の `document` からはフォントのデータを外し、代わりに `fonts`（`list_fonts` と同じ形）を返す。
 - `list_variables`: 数値とフォントの変数の一覧 `{ variables }` を取得する。
 - `add_variable`: `type: "number"` と省略可能な `name`・`value`（既定 0）、または `type: "font"` と省略可能な `name`・`family`（既定 `default`）・`weight`（既定 400）で変数を追加する。名前を省くと「数値 1」「フォント 1」のように付ける。
 - `update_variable`: `id` と `name`・`value`・`themes`（数値の最初以外のテーマの値。`null` で外す）・`family`・`weight` を変更する。どれかが不正なら何も変えない。
@@ -118,8 +118,8 @@ get_state {}
 - `remove_component`: 未使用の定義を削除する。インスタンスが参照している定義は拒否する（先に `detach_instance` または削除が必要）。
 - `duplicate_component`: 定義を複製し、定義と子ツリーに新しい ID を割り当てる。
 - `add_instance`: `componentRef`・`x`・`y`（省略可能な `width`・`height`・`parentId`・`name`）でインスタンスを配置する。幅・高さの省略時は定義の寸法を使う。
-- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）と変更属性でオーバーライドする。属性は `content`・`fill`・`stroke`・`color`・`source`・`width`・`height`・`visible`・`opacity`・`cornerRadii`・フレームの `layoutMode`・`padding`（全辺共通の数値か4辺）・`gap`・`alignItems`・`justifyContent`・テキストの `fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`・アイコンの `icon`。要素の種類ごとに指定できる属性は [文書形式](document-format.md) のとおりで、合わない属性はエラーになる。線の端と角（`stroke` の `cap`・`join`）はパスの子だけに指定できる。`visible: true` で、定義では隠した子をこのインスタンスでだけ出せる。
-- `reset_instance_override`: 指定した子（パスも可）のオーバーライドを解除し、定義側の値へ戻す。`keys`（属性名の配列）を渡すと、その属性の上書きだけを外し、ほかの属性の上書きは残す。上書きしていない属性や存在しないパスはエラーになる。
+- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）・`override`（指した要素と同じ形の部分的な差分）で上書きを重ねる。例：`{ "layoutPositioning": "absolute", "x": 12, "style": { "fill": "#ff0000", "stroke": { "dash": [4, 2] } } }`。`style`・`style.stroke`・`style.border`・`style.filters`・`variableRefs` は今の上書きに属性ごとに重ね、それ以外は丸ごと置き換える。省略可能な指定は `null` で外す（`theme`・`paddingRef`・`gapRef`・`variableRefs` の各属性・`style.stroke.dash`・`style.border` の各辺）。`id`・`type`・`children`・フレームの `slot`・矩形と楕円の `isMask`・入れ子のインスタンスの `componentRef`・`overrides`・`slots` は上書きできず、定義のルートは指せない。重ねた結果が要素として正しくなければ（範囲外の値、種類に合わない属性、ないテーマ・変数・共通余白・書体・アイコンの参照など）エラーになり、何も変えない。形と重ね方の規則は [文書形式](document-format.md) のとおり。
+- `reset_instance_override`: 指定した子（パスも可）の上書きを外し、定義側の値へ戻す。`paths`（`.` 区切りの属性パスの配列。例：`["style.stroke.color", "x"]`）を渡すと、その属性の上書きだけを外し、ほかの上書きは残す。空になったオブジェクトは外す。上書きしていない属性や存在しない子はエラーになる。
 - `detach_instance`: インスタンスをその時点の解決済み表示のまま通常要素へ切り離す。切り離したツリーには新しい ID を割り当てる。
 - `set_component_slot`: `componentId`・`nodeId`（定義の中のフレーム）・`slot`（真偽値）で、定義のフレームに slot の印を付ける・外す。子は既定の中身になる。外すと、そのフレームを指していたインスタンスの差し替えも外れる。
 - `fill_slot`: `id`（インスタンス）・`slotId`（slot のフレームの ID、入れ子は `入れ子のインスタンスID/slotのID`）・`nodeIds` で、slot の中身を文書の要素に差し替える。要素は元の場所から移し、ID はそのまま保つ。前の中身のうち `nodeIds` に含めなかったものは消える。空の配列で slot を空にする。インスタンス自身やその親は入れられない。差し替えた中身の要素は要素一覧に並び（`parentId` はインスタンス）、普段のツールで個別に編集できる。インスタンスの要素参照は `slots`（slot ごとの直下の要素 ID）を返す。

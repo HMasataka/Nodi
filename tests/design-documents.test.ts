@@ -367,7 +367,7 @@ test("インスタンスの上書きはふだんのプロパティを上書き�
   assert.equal(overriddenRows.length, 3, "文言・サイズの変数の参照・文字色だけを上書きしている");
   for (const row of overriddenRows) assert.ok(row.type === "frame" && row.children.at(-1)?.name === "Control / Icon button / reset", "上書きした属性の右に戻すがない");
   assert.ok(overriddenRows.some((row) => row.type === "frame" && row.children[0]?.type === "instance" && row.children[0].componentRef.startsWith("boundField_")), "変数の参照の上書きがありません");
-  const muted = titleNodes.filter((node) => node.type === "instance" && Object.values(node.overrides).some((override) => override.color !== undefined));
+  const muted = titleNodes.filter((node) => node.type === "instance" && Object.values(node.overrides).some((override) => (override.style as { color?: unknown } | undefined)?.color !== undefined));
   assert.ok(muted.length >= 10, "上書きしていない属性を薄く出していない");
   // 影の並びは丸ごと上書きするので、節の見出しで戻す。
   const effects = rectangleEditor.children.find(({ name }) => name === "効果");

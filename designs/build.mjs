@@ -252,7 +252,7 @@ function overrideRow(name, attributes) {
 // 上書きの状態の入力欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く（属性ごとに戻す）。
 function definitionValue(node) {
   const ref = node.componentRef;
-  node.overrides[slot(ref, 1)] = { ...node.overrides[slot(ref, 1)], color: gray(5) };
+  node.overrides[slot(ref, 1)] = { ...node.overrides[slot(ref, 1)], style: { color: gray(5) } };
   return node;
 }
 const definitionField = (label, value, options) => definitionValue(field(label, value, options));
@@ -591,7 +591,7 @@ function colorRow(name, hex, tone, selected = false) {
   const ref = define(`colorRow_${selected}`, `Assets / Color row${selected ? " / Selected" : ""}`, () =>
     row("Color row", 224, [rect("Swatch", 16, 16, { fill: 0, stroke: 3, radius: 4 }), text("Name", selected ? 88 : 112, { tone: 8, weight: selected ? 600 : 400 }),
       text("#000000", 64, { size: 11, tone: 5, align: "right" }), ...(selected ? [icon("more", 6)] : [])], { height: 28, pad: 8, gap: 8, fill: selected ? 2 : null, radius: 6 }));
-  return use(ref, { [slot(ref, 0)]: { fill: gray(tone) }, [slot(ref, 1)]: { content: name }, [slot(ref, 2)]: { content: hex } });
+  return use(ref, { [slot(ref, 0)]: { style: { fill: gray(tone) } }, [slot(ref, 1)]: { content: name }, [slot(ref, 2)]: { content: hex } });
 }
 function spacingRow(name, value) {
   const ref = define("spacingRow", "Assets / Spacing row", () =>
@@ -640,7 +640,7 @@ function themedColorRow(name, hex, tones, selected = false) {
       text("Name", selected ? 68 : 92, { tone: 8, weight: selected ? 600 : 400 }),
       text("#000000", 64, { size: 11, tone: 5, align: "right" }), ...(selected ? [icon("more", 6)] : [])], { height: 28, pad: 8, gap: 8, fill: selected ? 2 : null, radius: 6 }));
   const swatches = components.find((item) => item.id === ref).node.children[0].children;
-  return use(ref, { [swatches[0].id]: { fill: gray(tones[0]) }, [swatches[1].id]: { fill: gray(tones[1]) }, [slot(ref, 1)]: { content: name }, [slot(ref, 2)]: { content: hex } });
+  return use(ref, { [swatches[0].id]: { style: { fill: gray(tones[0]) } }, [swatches[1].id]: { style: { fill: gray(tones[1]) } }, [slot(ref, 1)]: { content: name }, [slot(ref, 2)]: { content: hex } });
 }
 // 選んだ色は、行の直下でテーマを切り換えて編集する。既定以外のテーマで値を持つときは戻すを出し、戻すと既定のテーマの値を使う。
 define("colorEditorThemed", "Assets / Color editor", () => column("Color editor", 216, [

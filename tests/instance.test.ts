@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { applyOverride, resolveDocumentInstances } from "../src/document/instances.ts";
+import { applyOverride } from "../src/document/overrides.ts";
+import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { createComponent, createInstance, detachInstance, duplicateNode, removeComponent, renameComponent, resetInstanceOverride, setInstanceOverride } from "../src/document/commands/index.ts";
 import { document, frame, image, instance, rectangle, success, text } from "./support/factories.ts";
 import type { DocumentNode, FrameNode, RectangleNode, TextNode } from "../src/document/types.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("定義を参照するインスタンスを作成できる", () => {
   const base = success(createComponent(document(frame({ id: "frame1", width: 200, height: 100 })), { sourceId: "frame1", name: "ボタン" })).document;
@@ -55,7 +56,7 @@ test("オーバーライドで文言・文字色・塗り・線を変更する",
   const rectId = definition.node.children[1].id;
   const doc = { ...document(), components: [definition], children: [instance({
     componentRef: definition.id, width: 200, height: 100,
-    overrides: { [textId]: { content: "変更後", color: "#ff0000" }, [rectId]: { fill: "#00ff00", stroke: null } },
+    overrides: { [textId]: { content: "変更後", style: { color: "#ff0000" } }, [rectId]: { style: { fill: "#00ff00", stroke: null } } },
   })] };
 
   const root = resolveDocumentInstances(doc).children[0] as FrameNode;
@@ -104,12 +105,15 @@ test("ネストしたコンポーネントのインスタンスを再帰的に�
   assert.equal((nested.children[0] as TextNode).content, "内部");
 });
 
-test("applyOverride は該当しない属性を無視する", () => {
+test("上書きは要素と同じ形の差分で重ね、要素として正しくない差分と上書きできない属性は問題として返す", () => {
   const box = rectangle({ id: "r1" });
-  const updated = applyOverride(box, { content: "無視", color: "#ff0000", width: 80 }) as RectangleNode;
+  const updated = applyOverride(box, { width: 80, style: { fill: "#ff0000" } }) as RectangleNode;
   assert.equal(updated.width, 80);
-  assert.deepEqual(updated.style, box.style);
-  assert.equal("content" in updated, false);
+  assert.deepEqual(updated.style, { ...box.style, fill: "#ff0000" });
+  assert.deepEqual(overrideValueIssues(document(), box, { width: 80, style: { fill: "#ff0000" } }), []);
+  assert.ok(overrideValueIssues(document(), box, { content: "文字" }).length > 0, "矩形は本文を持たない");
+  assert.ok(overrideValueIssues(document(), box, { isMask: true }).length > 0, "マスクは上書きできない");
+  assert.ok(overrideValueIssues(document(), box, { width: 0 }).length > 0, "幅は正の数");
 });
 
 test("存在しない定義への参照は読み込み時に拒否する", () => {
@@ -178,11 +182,11 @@ test("オーバーライドを設定・解除できる", () => {
   const withInstance = success(createInstance(base, { componentRef: definition.id, x: 0, y: 0 })).document;
   const instanceId = withInstance.children[1].id;
 
-  const overridden = success(setInstanceOverride(withInstance, instanceId, textId, { content: "変更後" }));
+  const overridden = success(setInstanceOverride(withInstance, instanceId, textId, { content: "変更後" }, overrideValueIssues));
   const root = resolveDocumentInstances(overridden).children[1] as FrameNode;
   assert.equal((root.children[0] as TextNode).content, "変更後");
 
-  const reset = success(resetInstanceOverride(overridden, instanceId, textId));
+  const reset = success(resetInstanceOverride(overridden, instanceId, textId, overrideValueIssues));
   const resetRoot = resolveDocumentInstances(reset).children[1] as FrameNode;
   assert.equal((resetRoot.children[0] as TextNode).content, "元");
 });
@@ -193,11 +197,11 @@ test("オーバーライド設定は不正な対象を拒否する", () => {
   const rootId = base.components[0].node.id;
   const withInstance = success(createInstance(base, { componentRef: definitionId, x: 0, y: 0 })).document;
   const instanceId = withInstance.children[1].id;
-  assert.equal(setInstanceOverride(withInstance, instanceId, "missing", { content: "x" }).type, "Failure");
-  assert.equal(setInstanceOverride(withInstance, instanceId, rootId, {}).type, "Failure");
-  assert.equal(setInstanceOverride(withInstance, instanceId, rootId, { width: 0 }).type, "Failure");
-  assert.equal(setInstanceOverride(withInstance, "missing", rootId, { content: "x" }).type, "Failure");
-  assert.equal(resetInstanceOverride(withInstance, instanceId, "missing").type, "Failure");
+  assert.equal(setInstanceOverride(withInstance, instanceId, "missing", { content: "x" }, overrideValueIssues).type, "Failure");
+  assert.equal(setInstanceOverride(withInstance, instanceId, rootId, {}, overrideValueIssues).type, "Failure");
+  assert.equal(setInstanceOverride(withInstance, instanceId, rootId, { width: 0 }, overrideValueIssues).type, "Failure");
+  assert.equal(setInstanceOverride(withInstance, "missing", rootId, { content: "x" }, overrideValueIssues).type, "Failure");
+  assert.equal(resetInstanceOverride(withInstance, instanceId, "missing", overrideValueIssues).type, "Failure");
 });
 
 test("インスタンスを切り離して通常の要素にする", () => {
@@ -207,7 +211,7 @@ test("インスタンスを切り離して通常の要素にする", () => {
   const textId = definition.node.children[0].id;
   const withInstance = success(createInstance(base, { componentRef: definition.id, x: 10, y: 20 })).document;
   const instanceId = withInstance.children[1].id;
-  const overridden = success(setInstanceOverride(withInstance, instanceId, textId, { content: "変更後" }));
+  const overridden = success(setInstanceOverride(withInstance, instanceId, textId, { content: "変更後" }, overrideValueIssues));
 
   const detached = success(detachInstance(overridden, instanceId));
   assert.equal(detached.node.type, "frame");

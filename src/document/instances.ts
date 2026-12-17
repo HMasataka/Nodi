@@ -1,97 +1,7 @@
 import { normalizeRotation } from "@/document/transform.ts";
 import { scopedOverrides } from "@/document/overridePath.ts";
-import { withoutVariableRefs } from "@/document/variables.ts";
-import type { Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint, VariableTarget } from "@/document/types.ts";
-
-const COMMON_KEYS = ["width", "height", "visible", "opacity"] as const;
-const SHAPE_KEYS = ["fill", "stroke"] as const;
-const TEXT_STYLE_KEYS = ["fontSize", "fontWeight", "fontFamily", "lineHeight", "letterSpacing", "textAlign"] as const;
-const FRAME_LAYOUT_KEYS = ["layoutMode", "padding", "gap", "alignItems", "justifyContent"] as const;
-
-/** 要素の種類ごとに、オーバーライドできる属性。入れ子のインスタンスそのものはサイズ・表示・不透明度だけ。 */
-export const OVERRIDE_KEYS: Record<DocumentNode["type"], readonly (keyof InstanceOverride)[]> = {
-  text: [...COMMON_KEYS, "content", "color", ...TEXT_STYLE_KEYS],
-  image: [...COMMON_KEYS, "source", "cornerRadii"],
-  rectangle: [...COMMON_KEYS, ...SHAPE_KEYS, "cornerRadii"],
-  ellipse: [...COMMON_KEYS, ...SHAPE_KEYS],
-  path: [...COMMON_KEYS, ...SHAPE_KEYS],
-  icon: [...COMMON_KEYS, "icon", "color"],
-  frame: [...COMMON_KEYS, ...SHAPE_KEYS, "cornerRadii", ...FRAME_LAYOUT_KEYS],
-  instance: [...COMMON_KEYS],
-  // メモはコンポーネントの中に置けないので、上書きの対象にならない。
-  note: [],
-};
-
-/** 種類に合わない属性を含むなら、その属性名を返す（黙って無視しない）。線の端と角はパスの線だけが持つ。 */
-export function unsupportedOverrideKeys(type: DocumentNode["type"], override: object): string[] {
-  const allowed = new Set<string>(OVERRIDE_KEYS[type]);
-  const keys = Object.keys(override).filter((key) => !allowed.has(key));
-  const stroke = (override as InstanceOverride).stroke;
-  if (type === "path" || !allowed.has("stroke") || !stroke) return keys;
-  return [...keys, ...(["cap", "join"] as const).filter((key) => stroke[key] !== undefined).map((key) => `stroke.${key}`)];
-}
-
-/**
- * インスタンスのオーバーライドを定義ツリーのノードへ適用する。適用できる属性は `OVERRIDE_KEYS` のとおり。
- * フレームの余白・間隔を直接指定すると、共通余白の参照は外す。
- */
-export function applyOverride(node: DocumentNode, override: InstanceOverride | undefined): DocumentNode {
-  if (!override) return node;
-  let result: DocumentNode;
-  switch (node.type) {
-    case "text": {
-      const style = { ...node.style,
-        ...(override.color !== undefined ? { color: override.color } : {}),
-        ...pick(override, TEXT_STYLE_KEYS) };
-      result = { ...node, ...(override.content !== undefined ? { content: override.content } : {}), style };
-      break;
-    }
-    case "image": {
-      result = { ...node, ...(override.source !== undefined ? { source: override.source } : {}),
-        style: { ...node.style, ...(override.cornerRadii !== undefined ? { cornerRadii: override.cornerRadii } : {}) } };
-      break;
-    }
-    case "rectangle": {
-      result = { ...node, style: { ...node.style, ...pick(override, SHAPE_KEYS),
-        ...(override.cornerRadii !== undefined ? { cornerRadii: override.cornerRadii } : {}) } };
-      break;
-    }
-    case "frame": {
-      const { paddingRef, gapRef, ...rest } = node;
-      result = { ...rest,
-        ...(override.padding === undefined && paddingRef !== undefined ? { paddingRef } : {}),
-        ...(override.gap === undefined && gapRef !== undefined ? { gapRef } : {}),
-        ...pick(override, FRAME_LAYOUT_KEYS),
-        style: { ...node.style, ...pick(override, SHAPE_KEYS),
-          ...(override.cornerRadii !== undefined ? { cornerRadii: override.cornerRadii } : {}) } };
-      break;
-    }
-    case "ellipse":
-    case "path": {
-      result = { ...node, style: { ...node.style, ...pick(override, SHAPE_KEYS) } };
-      break;
-    }
-    case "icon": {
-      result = { ...node, ...(override.icon !== undefined ? { icon: override.icon } : {}),
-        style: { ...node.style, ...(override.color !== undefined ? { color: override.color } : {}) } };
-      break;
-    }
-    case "instance":
-    case "note":
-      result = node;
-      break;
-  }
-  // 上書きした属性は、定義で参照していた変数より上書きの値を使う。
-  const detached: VariableTarget[] = [
-    ...(override.cornerRadii !== undefined ? ["cornerRadius" as const] : []), ...(override.stroke !== undefined ? ["strokeWidth" as const] : []),
-    ...(override.fontSize !== undefined ? ["fontSize" as const] : []), ...(override.fontFamily !== undefined || override.fontWeight !== undefined ? ["font" as const] : []),
-  ];
-  return withoutVariableRefs({ ...result, ...pick(override, COMMON_KEYS) }, detached);
-}
-
-function pick<K extends keyof InstanceOverride>(override: InstanceOverride, keys: readonly K[]): Partial<Pick<InstanceOverride, K>> {
-  return Object.fromEntries(keys.flatMap((key) => override[key] === undefined ? [] : [[key, override[key]]])) as Partial<Pick<InstanceOverride, K>>;
-}
+import { applyOverride, mergeOverrides } from "@/document/overrides.ts";
+import type { Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
 
 type Slots = Record<string, DocumentNode[]>;
 
@@ -101,7 +11,7 @@ function mergeInner(base: InstanceNode, overrides?: Record<string, InstanceOverr
   const outerSlots = slots ? scopedOverrides(slots, base.id) : {};
   if (Object.keys(outerOverrides).length === 0 && Object.keys(outerSlots).length === 0) return base;
   const merged = { ...base.overrides };
-  for (const [key, value] of Object.entries(outerOverrides)) merged[key] = { ...merged[key], ...value };
+  for (const [key, value] of Object.entries(outerOverrides)) merged[key] = mergeOverrides(merged[key] ?? {}, value);
   return { ...base, overrides: merged, slots: { ...base.slots, ...outerSlots } };
 }
 

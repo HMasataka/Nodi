@@ -88,8 +88,8 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "remove_component": return withInput(agentInputs.remove_component, args, ({ id }) => api.removeComponent(id));
       case "duplicate_component": return withInput(agentInputs.duplicate_component, args, ({ id }) => api.duplicateComponent(id));
       case "add_instance": return withInput(agentInputs.add_instance, args, (input) => api.addInstance(input));
-      case "set_instance_override": return withInput(agentInputs.set_instance_override, args, ({ id, childId, ...patch }) => api.setInstanceOverride(id, childId, patch));
-      case "reset_instance_override": return withInput(agentInputs.reset_instance_override, args, ({ id, childId, keys }) => api.resetInstanceOverride(id, childId, keys));
+      case "set_instance_override": return withInput(agentInputs.set_instance_override, args, ({ id, childId, override }) => api.setInstanceOverride(id, childId, override));
+      case "reset_instance_override": return withInput(agentInputs.reset_instance_override, args, ({ id, childId, paths }) => api.resetInstanceOverride(id, childId, paths));
       case "detach_instance": return withInput(agentInputs.detach_instance, args, ({ id }) => api.detachInstance(id));
       case "set_component_slot": return withInput(agentInputs.set_component_slot, args, ({ componentId, nodeId, slot }) => api.setComponentSlot(componentId, nodeId, slot));
       case "fill_slot": return withInput(agentInputs.fill_slot, args, ({ id, slotId, nodeIds }) => api.fillSlot(id, slotId, nodeIds));

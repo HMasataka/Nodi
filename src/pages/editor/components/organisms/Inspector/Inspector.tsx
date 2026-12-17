@@ -109,7 +109,7 @@ interface InspectorProps {
   onSetOverride(childId: string, patch: InstanceOverride): void;
   onResetOverride(childId: string): void;
   /** インスタンスの要素の上書きのうち、指定した属性だけを外す。 */
-  onResetOverrideKeys?(childId: string, keys: (keyof InstanceOverride)[]): void;
+  onResetOverrideKeys?(childId: string, paths: string[]): void;
   /** 開いている上書きの画面の要素（定義の要素の ID か、入れ子は「インスタンスID/子のID」）。 */
   overrideKey?: string;
   onOverrideKey?(key: string | null): void;

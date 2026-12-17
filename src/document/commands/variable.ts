@@ -3,8 +3,9 @@ import { Result } from "@praha/byethrow";
 import { knownFontFamily } from "@/document/fonts.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { validateName } from "@/document/commands/validation.ts";
-import type { Document, DocumentNode, FontVariable, NumberVariable, Variable, VariableTarget, VariableType } from "@/document/types.ts";
+import type { Document, DocumentNode, FontVariable, InstanceOverride, NumberVariable, Variable, VariableTarget, VariableType } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 import { syncVariableValues, TARGET_VARIABLE_TYPE, variableTargetsOf, withoutVariableRefs } from "@/document/variables.ts";
 
 const BASE_NAMES: Record<VariableType, string> = { number: "数値", font: "フォント" };
@@ -142,8 +143,13 @@ function usedFor(document: Document, id: string, target: VariableTarget): boolea
 export function removeVariable(document: Document, id: string): Result.Result<Document, Error> {
   const variables = document.variables ?? [];
   if (!variables.some((item) => item.id === id)) return Result.fail(new Error(`変数が見つかりません: ${id}`));
-  const detached = mapAllNodes(syncVariableValues(document), (node) => withoutVariableRefs(node,
-    Object.entries(node.variableRefs ?? {}).flatMap(([target, ref]) => ref === id ? [target as VariableTarget] : [])));
+  const detached = mapDocumentOverrides(mapAllNodes(syncVariableValues(document), (node) => withoutVariableRefs(node,
+    Object.entries(node.variableRefs ?? {}).flatMap(([target, ref]) => ref === id ? [target as VariableTarget] : []))),
+  // インスタンスの上書きでの参照も外す。上書きした値があればその値、なければ定義の値で描く。
+  (override) => {
+    const refs = Object.entries((override.variableRefs ?? {}) as Record<string, unknown>).filter(([, ref]) => ref === id);
+    return refs.reduce<InstanceOverride | undefined>((current, [target]) => current && removeOverridePath(current, `variableRefs.${target}`), override);
+  });
   return Result.succeed(withVariables(detached, variables.filter((item) => item.id !== id)));
 }
 

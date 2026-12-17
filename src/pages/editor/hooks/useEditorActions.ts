@@ -1,3 +1,4 @@
+import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 import { useRef, useState } from "react";
 
@@ -75,11 +76,11 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   }
 
   function setOverride(instanceId: string, childId: string, patch: InstanceOverride) {
-    applyDocument(setInstanceOverride(designRef.current, instanceId, childId, patch));
+    applyDocument(setInstanceOverride(designRef.current, instanceId, childId, patch, overrideValueIssues));
   }
 
   function resetOverride(instanceId: string, childId: string) {
-    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId));
+    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, overrideValueIssues));
   }
 
   function fillInstanceSlot(instanceId: string, key: string, nodeId: string) {
@@ -110,12 +111,12 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     setError(errors.length > 0 ? errors.join("\n") : null);
   }
 
-  function resetOverrideKeys(instanceId: string, childId: string, keys: (keyof InstanceOverride)[]) {
-    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, keys));
+  function resetOverrideKeys(instanceId: string, childId: string, paths: string[]) {
+    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, overrideValueIssues, paths));
   }
 
   function resetOverrideVisibility(instanceId: string, childId: string) {
-    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, ["visible"]));
+    applyDocument(resetInstanceOverride(designRef.current, instanceId, childId, overrideValueIssues, ["visible"]));
   }
 
   // 表示の切り換え。複数を選んでいれば、1つでも表示中なら全部を隠し、全部が隠れていれば全部を表示する。

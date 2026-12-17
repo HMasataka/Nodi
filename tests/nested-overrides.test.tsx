@@ -10,7 +10,7 @@ import { setInstanceOverride } from "../src/document/commands/index.ts";
 import { component, document, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, InstanceNode } from "../src/document/types.ts";
 import { InstanceOverrides, overrideTexts } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 // 「凡例」を中に置いた「カード」。凡例のインスタンスは自身のオーバーライドで文言を「内側」にしている。
 const legend = component({ id: "cp_legend", name: "凡例", node: frame({ id: "legend-root", children: [text({ id: "legend-label", name: "ラベル", content: "Legend" })] }) });
@@ -34,7 +34,7 @@ function resolvedLabel(doc: Document) {
 test("外側のインスタンスから `入れ子のインスタンスID/子のID` で中の子を上書きし、内側の上書きより優先する", () => {
   const inner = resolvedLabel(design());
   assert.equal(inner?.type === "text" ? inner.content : undefined, "内側");
-  const outer = resolvedLabel(design({ "legend-use/legend-label": { content: "外側", color: "#ff0000" } }));
+  const outer = resolvedLabel(design({ "legend-use/legend-label": { content: "外側", style: { color: "#ff0000" } } }));
   assert.equal(outer?.type === "text" ? outer.content : undefined, "外側");
   assert.equal(outer?.type === "text" ? outer.style.color : undefined, "#ff0000");
   const [root] = resolveDocumentInstances(design({ "legend-use": { visible: false } })).children;
@@ -54,15 +54,15 @@ test("パスのオーバーライドを保存し、存在しないパスと `/` 
 });
 
 test("編集と MCP で、パスのオーバーライドを設定し、存在しないパスはエラーにする", () => {
-  const updated = success(setInstanceOverride(design(), "card", "legend-use/legend-label", { content: "外側" }));
+  const updated = success(setInstanceOverride(design(), "card", "legend-use/legend-label", { content: "外側" }, overrideValueIssues));
   const node = updated.children[0];
   assert.deepEqual(node.type === "instance" ? node.overrides : undefined, { "legend-use/legend-label": { content: "外側" } });
-  assert.match((setInstanceOverride(design(), "card", "legend-use/missing", { content: "x" }) as { error: Error }).error.message, /legend-use\/missing/);
+  assert.match((setInstanceOverride(design(), "card", "legend-use/missing", { content: "x" }, overrideValueIssues) as { error: Error }).error.message, /legend-use\/missing/);
 
   let current = design();
   const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
-  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "card", childId: "legend-use/legend-label", content: "MCP" }).ok, true);
-  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "card", childId: "legend-use/nope", content: "MCP" }).ok, false);
+  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "card", childId: "legend-use/legend-label", override: { content: "MCP" } }).ok, true);
+  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "card", childId: "legend-use/nope", override: { content: "MCP" } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "card", childId: "legend-use/legend-label" }).ok, true);
   const reset = current.children[0];
   assert.deepEqual(reset.type === "instance" ? reset.overrides : undefined, {});

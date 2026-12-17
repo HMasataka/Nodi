@@ -3,11 +3,14 @@ import { Result } from "@praha/byethrow";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { syncVariableValues } from "@/document/variables.ts";
 import { collectNodes, findNode, findParent, updateNode } from "@/document/commands/tree.ts";
-import { type Document, type DocumentNode, HEX_COLOR_PATTERN, type PaletteColor, type Variable } from "@/document/types.ts";
+import { type Document, type DocumentNode, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Variable } from "@/document/types.ts";
+import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 
 function frameThemes(document: Document): Set<string> {
   const nodes = [...collectNodes(document.children), ...collectNodes(document.components.map((component) => component.node))];
-  return new Set(nodes.flatMap((node) => node.type === "frame" && node.theme !== undefined ? [node.theme] : []));
+  // インスタンスの上書きで指定したテーマも、使っているテーマに数える。
+  const overrides = nodes.flatMap((node) => node.type === "instance" ? Object.values(node.overrides).flatMap((override) => typeof override.theme === "string" ? [override.theme] : []) : []);
+  return new Set([...nodes.flatMap((node) => node.type === "frame" && node.theme !== undefined ? [node.theme] : []), ...overrides]);
 }
 
 // パレット色のテーマごとの値から、最初以外のテーマにないキーを外す。空になったら項目ごと省く。
@@ -58,9 +61,10 @@ export function renameTheme(document: Document, from: string, to: string): Resul
   if (typeof to !== "string" || to.trim() === "") return Result.fail(new Error("テーマ名は空にできません"));
   if (from === to) return Result.succeed(document);
   if (themes.includes(to)) return Result.fail(new Error(`テーマ名が重複しています: ${to}`));
+  const renameOverride = (override: InstanceOverride): InstanceOverride => override.theme === from ? { ...override, theme: to } : override;
   const rename = (node: DocumentNode): DocumentNode => mapChildGroups(node.type === "frame" && node.theme === from ? { ...node, theme: to } : node,
     (nodes) => nodes.map(rename));
-  return Result.succeed({
+  return Result.succeed(mapDocumentOverrides({
     ...document,
     themes: themes.map((theme) => theme === from ? to : theme),
     palette: document.palette.map((color) => color.themes && from in color.themes
@@ -71,7 +75,7 @@ export function renameTheme(document: Document, from: string, to: string): Resul
     ...(document.variables ? { variables: document.variables.map((variable) => variable.type === "number" && variable.themes && from in variable.themes
       ? { ...variable, themes: Object.fromEntries(Object.entries(variable.themes).map(([theme, value]) => [theme === from ? to : theme, value])) }
       : variable) } : {}),
-  });
+  }, renameOverride));
 }
 
 /**
@@ -146,8 +150,10 @@ export function removeTheme(document: Document, theme: string): Result.Result<Do
     const value = variable.themes?.[promoted] ?? variable.value;
     return value === variable.value ? variable : { ...variable, value };
   });
-  const updated = setThemes({ ...document, palette, ...(variables ? { variables } : {}), children: document.children.map(clear),
-    components: document.components.map((component) => ({ ...component, node: clear(component.node) })) }, rest);
+  // インスタンスの上書きでそのテーマを指定していたフレームも、親のテーマに従わせる。
+  const clearOverride = (override: InstanceOverride): InstanceOverride | undefined => override.theme === theme ? removeOverridePath(override, "theme") : override;
+  const updated = setThemes(mapDocumentOverrides({ ...document, palette, ...(variables ? { variables } : {}), children: document.children.map(clear),
+    components: document.components.map((component) => ({ ...component, node: clear(component.node) })) }, clearOverride), rest);
   // 既定のテーマが変わると数値の変数の値も変わるので、格納している値をそろえる。
   return Result.isFailure(updated) ? updated : Result.succeed(syncVariableValues(updated.value));
 }

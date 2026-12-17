@@ -575,18 +575,22 @@
                     "nd_cp_button_bg": {
                       "width": 160,
                       "height": 56,
-                      "fill": "#ffffff0f",
-                      "stroke": {
-                        "color": "#ffffff40",
-                        "width": 1
+                      "style": {
+                        "fill": "#ffffff0f",
+                        "stroke": {
+                          "color": "#ffffff40",
+                          "width": 1
+                        }
                       }
                     },
                     "nd_cp_button_label": {
                       "content": "作品を見る",
                       "width": 128,
-                      "color": {
-                        "type": "palette",
-                        "id": "pc_sample_ink"
+                      "style": {
+                        "color": {
+                          "type": "palette",
+                          "id": "pc_sample_ink"
+                        }
                       }
                     }
                   }
@@ -3678,12 +3682,16 @@
                     "nd_cp_button_bg": {
                       "width": 220,
                       "height": 56,
-                      "fill": "#0e0f13"
+                      "style": {
+                        "fill": "#0e0f13"
+                      }
                     },
                     "nd_cp_button_label": {
                       "content": "メールで相談する",
                       "width": 188,
-                      "color": "#f4f1ea"
+                      "style": {
+                        "color": "#f4f1ea"
+                      }
                     }
                   }
                 }

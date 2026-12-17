@@ -27,7 +27,7 @@ function design(overrides = {}): Document {
 
 test("上書きの画面は、要素の種類で上書きできる属性だけを普段のプロパティと同じ節で並べる", () => {
   const target = overrideTargetOf(card.node, [card], "title")!;
-  const markup = renderToStaticMarkup(<OverrideEditor target={target} override={{ content: "Everyday forms", color: "#ff0000" }} onSet={noOp} onReset={noOp} />);
+  const markup = renderToStaticMarkup(<OverrideEditor target={target} override={{ content: "Everyday forms", style: { color: "#ff0000" } }} onSet={noOp} onReset={noOp} />);
   const sections = [...markup.matchAll(/aria-labelledby="override-([a-z]+)"/g)].map(([, id]) => id);
   assert.deepEqual(sections, ["content", "text", "color", "size"]);
   const shape = renderToStaticMarkup(<OverrideEditor target={overrideTargetOf(card.node, [card], "cover")!} onSet={noOp} onReset={noOp} />);
@@ -41,7 +41,7 @@ test("上書きした属性は濃く出して右に戻すを置き、上書き�
   assert.match(markup, /<div class="override-field is-definition">.*?value="22"/);
   assert.equal(markup.match(/aria-label="[^"]*の上書きを戻す"/g)?.length, 1, "上書きした属性にだけ戻すを置く");
   assert.equal(definitionValue(target, "fontSize"), 22);
-  assert.equal(definitionValue({ ...target, inner: { fontSize: 30 } }, "fontSize"), 30, "入れ子のインスタンスから受けた値を定義の値として出す");
+  assert.equal(definitionValue({ ...target, inner: { style: { fontSize: 30 } } }, "fontSize"), 30, "入れ子のインスタンスから受けた値を定義の値として出す");
 });
 
 test("インスタンスのプロパティで上書きの画面を開くと、見出しで戻れ、右端で要素の上書きをすべて戻せる", () => {
@@ -55,13 +55,13 @@ test("インスタンスのプロパティで上書きの画面を開くと、�
   assert.doesNotMatch(markup, /inspector-geometry/, "上書きの画面はプロパティの見出しの下を置き換える");
 });
 
-test("属性を指定して上書きを外すと、ほかの属性の上書きは残る（MCP の keys）", () => {
-  let current = design({ title: { content: "Everyday forms", color: "#ff0000" } });
+test("属性のパスを指定して上書きを外すと、ほかの属性の上書きは残る（MCP の paths）", () => {
+  let current = design({ title: { content: "Everyday forms", style: { color: "#ff0000" } } });
   const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
-  assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "second", childId: "title", keys: ["color"] }).ok, true);
+  assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "second", childId: "title", paths: ["style.color"] }).ok, true);
   const second = current.children[1];
   assert.deepEqual(second.type === "instance" ? second.overrides : undefined, { title: { content: "Everyday forms" } });
-  assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "second", childId: "title", keys: ["fontSize"] }).ok, false);
+  assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "second", childId: "title", paths: ["style.fontSize"] }).ok, false);
 });
 
 test("インスタンスの中の要素の範囲を、そのインスタンスの中から探す（同じ定義の別のインスタンスと混ぜない）", () => {

@@ -13,7 +13,7 @@ import { addNode, setIcon, setInstanceOverride } from "../src/document/commands/
 import { component, document, frame, icon, instance, success, text } from "./support/factories.ts";
 import type { Document, IconNode } from "../src/document/types.ts";
 import { iconLibraryVersion, iconNames, iconShape, searchIcons } from "../src/document/iconLibrary.ts";
-import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
@@ -66,13 +66,13 @@ test("アイコンを保存し、既定の色と線の太さは省く。存在�
 });
 
 test("インスタンスでアイコン名と色を上書きする。種類に合わない属性と存在しない名前はエラーにする", () => {
-  const overridden = success(setInstanceOverride(design(), "use", "button-icon", { icon: "arrow-left", color: "#ff0000" }));
+  const overridden = success(setInstanceOverride(design(), "use", "button-icon", { icon: "arrow-left", style: { color: "#ff0000" } }, overrideValueIssues));
   const [root] = resolveDocumentInstances(overridden).children;
   const resolved = root.type === "frame" ? root.children[1] : undefined;
   assert.deepEqual(resolved?.type === "icon" ? [resolved.icon, resolved.style.color] : [], ["arrow-left", "#ff0000"]);
-  assert.match((setInstanceOverride(design(), "use", "button-icon", { icon: "no-such-icon" }) as { error: Error }).error.message, /no-such-icon/);
-  assert.equal(setInstanceOverride(design(), "use", "button-label", { icon: "house" }).type, "Failure");
-  assert.equal(setInstanceOverride(design(), "use", "button-icon", { content: "x" }).type, "Failure");
+  assert.match((setInstanceOverride(design(), "use", "button-icon", { icon: "no-such-icon" }, overrideValueIssues) as { error: Error }).error.message, /no-such-icon/);
+  assert.equal(setInstanceOverride(design(), "use", "button-label", { icon: "house" }, overrideValueIssues).type, "Failure");
+  assert.equal(setInstanceOverride(design(), "use", "button-icon", { content: "x" }, overrideValueIssues).type, "Failure");
 });
 
 test("編集画面と PNG で、同じ形を線の端と角を丸めて描き、パレット色はテーマで解決する", async () => {
@@ -130,7 +130,7 @@ test("MCP でアイコンを探し、置き、名前を変え、インスタン�
   assert.equal(dispatchAgentRequest(api, "add_element", { type: "icon", icon: "no-such-icon", x: 0, y: 0, width: 32, height: 32 }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_icon", { id: added.data.id, icon: "cog" }).data?.icon, "cog");
   assert.equal(dispatchAgentRequest(api, "set_icon", { id: added.data.id, icon: "no-such-icon" }).ok, false);
-  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "button-icon", icon: "arrow-down", color: "#ff0000" }).ok, true);
+  assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "button-icon", override: { icon: "arrow-down", style: { color: "#ff0000" } } }).ok, true);
   const use = current.children[0];
-  assert.deepEqual(use.type === "instance" ? use.overrides["button-icon"] : undefined, { icon: "arrow-down", color: "#ff0000" });
+  assert.deepEqual(use.type === "instance" ? use.overrides["button-icon"] : undefined, { icon: "arrow-down", style: { color: "#ff0000" } });
 });

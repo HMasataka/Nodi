@@ -1,3 +1,4 @@
+import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 
 import { childNodes } from "@/document/childGroups.ts";
@@ -6,7 +7,7 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
 import { addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetInstanceOverride, resetSlot, setBlur, setBorder, setComponentSlot, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis } from "@/document/commands/index.ts";
-import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -196,8 +197,8 @@ export function listElements(document: Document, includeImageSource = false, mea
           ...(node.paddingRef ? { paddingRef: node.paddingRef } : {}), ...(node.gapRef ? { gapRef: node.gapRef } : {}),
           ...(node.theme === undefined ? {} : { theme: node.theme }) } : {}),
         ...(node.type === "image" && includeImageSource ? { source: node.source } : {}),
-        ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: Object.fromEntries(Object.entries(node.overrides).map(([key, { padding, ...override }]) =>
-          [key, structuredClone(padding === undefined ? override : { ...override, padding: compactPadding(padding) })])),
+        ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: Object.fromEntries(Object.entries(node.overrides).map(([key, override]) =>
+          [key, structuredClone(typeof override.padding === "object" && override.padding !== null ? { ...override, padding: compactPadding(override.padding as Padding) } : override)])),
           ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
         ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
         ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
@@ -557,10 +558,10 @@ export function createAgentApi(port: EditorPort) {
       return applyNewNode(createInstance(port.getDocument(), input));
     },
     setInstanceOverride(id: string, childId: string, patch: InstanceOverridePatch) {
-      return applyToElement(id, setInstanceOverride(port.getDocument(), id, childId, patch));
+      return applyToElement(id, setInstanceOverride(port.getDocument(), id, childId, patch, overrideValueIssues));
     },
-    resetInstanceOverride(id: string, childId: string, keys?: (keyof InstanceOverride)[]) {
-      return applyToElement(id, resetInstanceOverride(port.getDocument(), id, childId, keys));
+    resetInstanceOverride(id: string, childId: string, paths?: string[]) {
+      return applyToElement(id, resetInstanceOverride(port.getDocument(), id, childId, overrideValueIssues, paths));
     },
     setComponentSlot(componentId: string, nodeId: string, slot: boolean) {
       const result = setComponentSlot(port.getDocument(), componentId, nodeId, slot);
