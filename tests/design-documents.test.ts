@@ -455,6 +455,22 @@ test("フォントファイルはアセットでファミリごとにまとめ�
   assert.ok(used?.type === "frame" && used.children.some(({ name }) => name === "Control / Menu row with detail"));
 });
 
+test("線は太さの下で実線と破線を切り換え、破線では線と隙間の長さを並べる", async () => {
+  const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
+  const sheet = document.children.find((child) => child.id === "sheet_inspector");
+  if (sheet?.type !== "frame") assert.fail("sheet_inspector がありません");
+  const texts = (node: DocumentNode): string[] => node.type === "text" ? [node.content] : node.type === "frame" ? node.children.flatMap(texts) : [];
+  const findAll = (node: DocumentNode, match: (node: DocumentNode) => boolean): DocumentNode[] =>
+    [...(match(node) ? [node] : []), ...(node.type === "frame" ? node.children.flatMap((child) => findAll(child, match)) : [])];
+  const inspector = findAll(sheet, (node) => node.name === "Inspector / 矩形" && texts(node).includes("Drop zone"))[0];
+  if (!inspector) assert.fail("破線の線を持つ矩形のプロパティがありません");
+  const section = findAll(inspector, (node) => node.type === "frame" && texts(node)[0] === "線" && texts(node).includes("太さ"))[0];
+  if (!section) assert.fail("線の節がありません");
+  const labels = texts(section);
+  const order = ["太さ", "実線", "破線", "線", "隙間", "全辺"].map((label, index) => labels.indexOf(label, index === 3 ? 1 : 0));
+  assert.ok(order.every((position, index) => position >= 0 && (index === 0 || position > order[index - 1])), `線の節の並びが違います: ${labels.join(" / ")}`);
+});
+
 test("余白は角丸と同じく切り換えで4辺に分け、辺ごとに違う値ではまとめての欄を「混在」にする", async () => {
   const document = resolveDocumentInstances(await load());
   const contents = (node: DocumentNode, out: string[] = []): string[] => {

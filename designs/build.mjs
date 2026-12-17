@@ -365,6 +365,14 @@ const iconInspector = () => inspector("アイコン", "矢印", ["228", "12", "2
 const inspectorTitles = { frame: "フレーム", text: "テキスト", image: "画像", rectangle: "矩形と楕円", path: "パス", instance: "インスタンス" };
 for (const [kind, build] of Object.entries(inspectorKinds)) define(`inspector_${kind}`, `Inspector / ${inspectorTitles[kind]}`, build);
 define("inspector_icon", "Inspector / アイコン", iconInspector);
+// 破線の線。全辺の線のときだけ、太さの下で実線と破線を切り換え、破線では線と隙間の長さを並べる。辺ごとの線は実線だけなので、辺を選ぶと切り換えを出さない。
+define("inspector_rectangle_dashed", "Inspector / 矩形", () => inspector("矩形", "Drop zone", ["24", "24", "252", "176"], ["伸縮", "固定"], [
+  fixed("マスク", [checkboxRow("マスクとして使う", false)]),
+], [optional("塗り"),
+  optional("線", [colorField("Ink", "100%"), field("太さ", "1", { width: 248, labelWidth: 28 }), segmented(["実線", "破線"], 1, 248),
+    pair(field("線", "4", { labelWidth: 28 }), field("隙間", "2", { labelWidth: 28 })), segmented(["全辺", "上", "右", "下", "左"], 0, 248)]),
+  // 辺ごとの線は角丸と併用できないので、辺の切り換えを出す矩形は角丸 0 にする。
+  fixed("角丸", [cornerField("0")])]));
 // 余白を辺ごとに入力しているフレーム。上下 24・左右 16 のように辺ごとに違うので、まとめての欄は「混在」にして4辺を出す。
 define("inspector_frame_padding", "Inspector / フレーム", () => inspector("フレーム", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
   fixed("自動レイアウト", [segmented(["なし", "縦", "横"], 1, 248), field("間隔", "16", { width: 248, labelWidth: 28 }), paddingField("24", ["24", "16", "24", "16"]),
@@ -1083,6 +1091,7 @@ const screens = [
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "破線の線", node: column("Inspector panel", 280, [use("inspector_rectangle_dashed")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "余白を辺ごとに入力したフレーム", node: column("Inspector panel", 280, [use("inspector_frame_padding")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコン", node: column("Inspector panel", 280, [use("inspector_icon")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "アイコンの上書き", node: column("Inspector panel", 280, [use("inspector_override_icon")], { pad: 16, fill: 0, radius: 12 }) },
