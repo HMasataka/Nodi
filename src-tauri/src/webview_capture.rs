@@ -38,12 +38,25 @@ fn start_capture(
         .map_err(|error| error.to_string())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn start_capture(
+    webview: &tauri::Webview,
+    sender: mpsc::Sender<CaptureResult>,
+) -> Result<(), String> {
+    webview
+        .with_webview(move |platform| {
+            // with_webview の処理は UI のスレッドで動く。撮影の完了もこのスレッドへ通知される。
+            macos_capture::take_snapshot(platform.inner(), sender);
+        })
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn start_capture(
     _webview: &tauri::Webview,
     _sender: mpsc::Sender<CaptureResult>,
 ) -> Result<(), String> {
-    Err("この OS では編集画面を撮影できません（対応しているのは Windows）".to_string())
+    Err("この OS では編集画面を撮影できません（対応しているのは Windows と macOS）".to_string())
 }
 
 #[cfg(windows)]
@@ -98,5 +111,53 @@ mod windows_capture {
             IStream_Read(stream, bytes.as_mut_ptr().cast(), length)?;
             Ok(bytes)
         }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod macos_capture {
+    use std::{ffi::c_void, sync::mpsc};
+
+    use block2::RcBlock;
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+    use objc2_foundation::{NSDictionary, NSError};
+    use objc2_web_kit::WKWebView;
+
+    use super::CaptureResult;
+
+    /// `webview` は Tauri の `PlatformWebview::inner` が返す WKWebView。with_webview の処理の中でだけ使う。
+    pub fn take_snapshot(webview: *mut c_void, sender: mpsc::Sender<CaptureResult>) {
+        let Some(webview) = (unsafe { webview.cast::<WKWebView>().as_ref() }) else {
+            let _ = sender.send(Err("WebView を取得できません".to_string()));
+            return;
+        };
+        let handler = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
+            let result = match unsafe { image.as_ref() } {
+                Some(image) => png(image),
+                None => Err(unsafe { error.as_ref() }.map_or_else(
+                    || "編集画面を撮影できませんでした".to_string(),
+                    |error| error.localizedDescription().to_string(),
+                )),
+            };
+            let _ = sender.send(result);
+        });
+        // 設定を省くと、WebView の表示範囲を画面の解像度で撮る。
+        unsafe { webview.takeSnapshotWithConfiguration_completionHandler(None, &handler) };
+    }
+
+    fn png(image: &NSImage) -> CaptureResult {
+        let tiff = image
+            .TIFFRepresentation()
+            .ok_or("撮影した画像を読み取れません")?;
+        let bitmap =
+            NSBitmapImageRep::imageRepWithData(&tiff).ok_or("撮影した画像を読み取れません")?;
+        let png = unsafe {
+            bitmap.representationUsingType_properties(
+                NSBitmapImageFileType::PNG,
+                &NSDictionary::new(),
+            )
+        }
+        .ok_or("撮影した画像を PNG にできません")?;
+        Ok(png.to_vec())
     }
 }
