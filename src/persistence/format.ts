@@ -61,7 +61,9 @@ const normalizedAnimation = z.strictObject({ id, name, trigger: animationTrigger
   .refine((value) => new Set(value.tracks.map((track) => track.property)).size === value.tracks.length, "同じ属性のトラックを複数指定できません");
 // 属性ごとに参照する変数の ID。参照先があり、種類と属性が合うかは checkVariables で確かめる。
 const variableRefs = z.strictObject(Object.fromEntries(VARIABLE_TARGETS.map((target) => [target, id.optional()])) as Record<VariableTarget, z.ZodOptional<typeof id>>);
-const wireGeometry = { ...geometry, variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
+// 反転は裏返した向きだけを true で持つ。false は書かない（既定値の表し方を1つにする）。
+const flip = z.literal(true).optional();
+const wireGeometry = { ...geometry, flipX: flip, flipY: flip, variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
 const unit = z.number().finite().min(0).max(1);
 const point = z.strictObject({ x: unit, y: unit });
 const stop = z.strictObject({ position: unit, color });
@@ -292,6 +294,7 @@ function checkNotes(
   function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[], nested: boolean) {
     nodes.forEach((node, index) => {
       if (node.type === "note" && nested) context.addIssue({ code: "custom", path: [...path, index], message: `メモは文書の最上位にだけ置けます: ${node.name}` });
+      if (node.type === "note" && (node.flipX || node.flipY)) context.addIssue({ code: "custom", path: [...path, index], message: `メモは反転できません: ${node.name}` });
       for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path], true);
     });
   }
@@ -591,7 +594,7 @@ function checkPaletteReferences(
 
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
 
-const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
+const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
@@ -727,6 +730,8 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
     id: node.id, name: node.name, x: node.x, y: node.y, width: node.width, height: node.height,
     ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: node.variableRefs } : {}),
     ...(rotation === 0 ? {} : { rotation }),
+    ...(node.flipX ? { flipX: true as const } : {}),
+    ...(node.flipY ? { flipY: true as const } : {}),
     ...(node.visible ? {} : { visible: false }),
     ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
     ...(node.opacity === 1 ? {} : { opacity: node.opacity }),

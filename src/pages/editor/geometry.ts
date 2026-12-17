@@ -1,4 +1,4 @@
-import { composeTransform, IDENTITY_TRANSFORM, invertTransform, nodeTransform, rotatePoint, type Transform, transformPoint, transformVector } from "@/document/transform.ts";
+import { composeTransform, IDENTITY_TRANSFORM, invertTransform, nodeTransform, orientPoint, type Transform, transformPoint, transformVector } from "@/document/transform.ts";
 import type { Document, Geometry, RotatedGeometry } from "@/document/types.ts";
 import { listLocatedNodes, walkVisibleNodes } from "@/document/geometry.ts";
 
@@ -56,7 +56,7 @@ export function drawingGeometry(start: Point, end: Point, parent: Point | Transf
 
 export function geometryWithFixedCorner(node: RotatedGeometry, width: number, height: number): Geometry {
   const centerChange = { x: (width - node.width) / 2, y: (height - node.height) / 2 };
-  const rotated = rotatePoint(centerChange, node.rotation);
+  const rotated = orientPoint(centerChange, node);
   return { x: node.x + rotated.x - centerChange.x, y: node.y + rotated.y - centerChange.y, width, height };
 }
 
@@ -64,12 +64,12 @@ export function geometryWithFixedCorner(node: RotatedGeometry, width: number, he
 export type ResizeCorner = { x: 0 | 1; y: 0 | 1 };
 export const RESIZE_CORNERS: readonly ResizeCorner[] = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
 
-// つまみと反対の角を動かさずに大きさを変える。回転していても、反対の角の画面上の位置を保つ。
+// つまみと反対の角を動かさずに大きさを変える。回転・反転していても、反対の角の画面上の位置を保つ。
 export function geometryWithAnchor(node: RotatedGeometry, width: number, height: number, corner: ResizeCorner): Geometry {
   const anchorBefore = { x: (corner.x ? 0 : node.width) - node.width / 2, y: (corner.y ? 0 : node.height) - node.height / 2 };
   const anchorAfter = { x: (corner.x ? 0 : width) - width / 2, y: (corner.y ? 0 : height) - height / 2 };
-  const before = rotatePoint(anchorBefore, node.rotation);
-  const after = rotatePoint(anchorAfter, node.rotation);
+  const before = orientPoint(anchorBefore, node);
+  const after = orientPoint(anchorAfter, node);
   const center = { x: node.x + node.width / 2 + before.x - after.x, y: node.y + node.height / 2 + before.y - after.y };
   return { x: center.x - width / 2, y: center.y - height / 2, width, height };
 }

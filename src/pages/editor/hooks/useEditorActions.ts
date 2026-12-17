@@ -14,7 +14,7 @@ import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
-import { addAnimation, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, resetSlot, setAnimationTiming, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleVisibility } from "@/document/commands/index.ts";
+import { addAnimation, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetInstanceOverride, resetSlot, setAnimationTiming, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleFlip, toggleVisibility } from "@/document/commands/index.ts";
 import type { AnimatableProperty, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
@@ -125,6 +125,13 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     return true;
   }
 
+  // 反転の切り換え。選んでいる要素をそれぞれの中心で裏返す。
+  function flip(ids: string[], axis: "x" | "y"): boolean {
+    if (ids.length === 0) return false;
+    applyDocument(toggleFlip(designRef.current, ids, axis));
+    return true;
+  }
+
   function detachSelectedInstance() {
     if (!selectedId) return;
     const result = detachInstance(designRef.current, selectedId);
@@ -231,6 +238,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       clearSelection: (): boolean => { if (selectedIds.length === 0) return false; setSelectedIds([]); return true; },
       nudgeSelected,
       toggleSelectedVisible: (): boolean => toggleVisible(selectedIds),
+      flipSelected: (axis: "x" | "y"): boolean => flip(selectedIds, axis),
     },
     // レイヤーの目のボタン。選択には関わらず、押した行の要素だけを切り換える。
     toggleLayerVisible: (id: string) => { toggleVisible([id]); },
@@ -315,6 +323,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onDistribute: (axis: SpacingAxis, mode: "equal" | number) => applyDocument(distributeNodes(designRef.current, selectedIds, axis, mode)),
       onExportFrame: () => { void exportSelectedFrame(); },
       onToggleVisible: () => { toggleVisible(selectedIds); },
+      onFlip: (axis: "x" | "y") => { flip(selectedIds, axis); },
       onBindVariable: (target: VariableTarget, id: string | null) => { if (selected) applyDocument(bindVariable(designRef.current, selected.id, target, id)); },
       onFrameTheme: (theme: string | null) => { if (selected) applyDocument(setFrameTheme(designRef.current, selected.id, theme)); },
       isExporting,

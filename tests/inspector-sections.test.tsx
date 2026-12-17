@@ -44,13 +44,14 @@ test("「⋯」メニューから各操作を実行でき、フレームだけ�
   const called: string[] = [];
   const actions = { rename: () => called.push("rename"), duplicate: () => called.push("duplicate"), remove: () => called.push("remove"),
     reorder: (direction: string) => called.push(direction), createComponent: () => called.push("component"),
-    exportFrame: () => called.push("png"), copyId: () => called.push("copy"), toggleVisible: () => called.push("visible") };
+    exportFrame: () => called.push("png"), copyId: () => called.push("copy"), toggleVisible: () => called.push("visible"),
+    flip: (axis: string) => called.push(`flip-${axis}`) };
   const entries = moreMenuEntries(frame({ id: "node_8f3a2c" }), 1, false, actions);
   const items = entries.flatMap((entry) => entry.type === "item" ? [entry] : []);
   assert.deepEqual(items.map((item) => item.label),
-    ["名前を変更", "複製", "隠す", "削除", "最前面へ", "最背面へ", "コンポーネントを作成", "PNG に書き出す", "ID をコピー"]);
+    ["名前を変更", "複製", "隠す", "削除", "最前面へ", "最背面へ", "左右に反転", "上下に反転", "コンポーネントを作成", "PNG に書き出す", "ID をコピー"]);
   for (const item of items) item.onSelect();
-  assert.deepEqual(called, ["rename", "duplicate", "visible", "remove", "front", "back", "component", "png", "copy"]);
+  assert.deepEqual(called, ["rename", "duplicate", "visible", "remove", "front", "back", "flip-x", "flip-y", "component", "png", "copy"]);
   const hidden = moreMenuEntries(frame({ visible: false }), 1, false, actions).find((entry) => entry.type === "item" && entry.label === "表示する");
   assert.ok(hidden?.type === "item" && /H$/.test(hidden.shortcut ?? ""), "隠した要素では「表示する」とショートカットを出す");
   const note = entries.at(-1);

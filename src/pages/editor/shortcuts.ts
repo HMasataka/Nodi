@@ -6,6 +6,7 @@ export type Shortcut =
   | { id: "save" | "open" | "undo" | "redo" | "delete" | "duplicate" | "selectAll" | "deselect" | "toggleVisible" }
   | { id: "tool"; tool: DrawTool }
   | { id: "nudge"; dx: number; dy: number }
+  | { id: "flip"; axis: "x" | "y" }
   | { id: "reorder"; direction: "front" | "back" | "forward" | "backward" }
   | { id: "zoomIn" | "zoomOut" | "zoomReset" | "zoomFit" | "togglePreview" }
   | { id: "togglePanel"; panel: "left" | "right" | "timeline" };
@@ -79,6 +80,8 @@ function matchPrimaryAltKey(event: ShortcutKey): Shortcut | null {
 function matchPlainKey(event: ShortcutKey): Shortcut | null {
   if (event.shiftKey && (event.code === "Digit0" || event.key === ")")) return { id: "zoomReset" };
   if (event.shiftKey && (event.code === "Digit1" || event.key === "!")) return { id: "zoomFit" };
+  if (event.shiftKey && (event.code === "KeyH" || event.key === "H")) return { id: "flip", axis: "x" };
+  if (event.shiftKey && (event.code === "KeyV" || event.key === "V")) return { id: "flip", axis: "y" };
   const nudge = NUDGE[event.key];
   if (nudge) {
     const step = event.shiftKey ? LARGE_NUDGE : 1;
@@ -102,6 +105,12 @@ export function matchTextMarkKey(event: ShortcutKey, mac: boolean = isMacPlatfor
 // 入力中でも動かすショートカット。入力中の下書きを確定してから実行する。
 export function runsWhileEditing(id: ShortcutId): boolean {
   return id === "save" || id === "open";
+}
+
+// 反転のショートカット（修飾キーは Shift だけ）の表記。
+export function flipShortcutLabel(axis: "x" | "y", mac: boolean = isMacPlatform()): string {
+  const key = axis === "x" ? "H" : "V";
+  return mac ? `⇧${key}` : `Shift+${key}`;
 }
 
 // メニューなどに出す表記。macOS は記号、それ以外は Ctrl+ の形にする。

@@ -63,6 +63,7 @@ get_state {}
 - `reorder_element`: `id` の要素の重なり順を、同じ親の中で `direction`（`front`・`back`・`forward`・`backward`）に変える。
 - `set_text_content`: ID と本文でテキストを変更。
 - `set_element_geometry`: ID と親基準の `x`・`y`・`width`・`height`（px）で位置と寸法を変更。サイズモードが `hug` の向きの大きさを変えると、その向きは `fixed` になる（変えたかどうかは解決後の大きさと比べる）。
+- `set_flip`: `id` と `flipX`・`flipY`（真偽値、少なくとも一方）で、要素を中心を軸に左右・上下へ裏返す。`true` で裏返し、`false` で元の向きに戻し、指定しなかった向きは変えない。反転は回転より先に掛かり、位置と大きさは変わらない。メモは反転できない。要素の情報には裏返しているときだけ `flipX: true`・`flipY: true` が入る。
 - `set_layout_positioning`: `id` と `positioning`（`auto`・`absolute`）で、自動レイアウトのフレームの子を並びから外して親基準の `x`・`y` に置くか切り替える。`absolute` にするときは、並びで決まっていた位置と大きさに置く。要素の情報には `layoutPositioning: "absolute"` が入る。
 - `set_size_constraint`: `id`・`axis`（`width`・`height`）と、`mode`（`fixed`・`fill`・`hug`）・`min`・`max`（`null` で外す）でサイズモードを変更。テキストの自動幅は幅も高さも `hug`、幅固定・高さ自動は高さだけ `hug`。自動レイアウトのフレームを `hug` にすると、子・余白・間隔から大きさが決まる。`hug`・`fill` から `fixed` にすると、解決後の大きさを格納する。
 - `set_frame_layout`: `id` と、`layoutMode`（`none`・`vertical`・`horizontal`）・`padding`・`gap`・`alignItems`・`justifyContent`・`paddingRef`・`gapRef`（共通余白の ID、`null` で外して今の値を残す）でフレームの自動レイアウトを変更。`padding` は全辺共通の数値か `{ top, right, bottom, left }` の4辺で、直接指定すると共通余白の参照を外す。要素の情報の `padding` は、4辺が同じなら数値、違えば4辺で返す（共通余白を参照しているときはその値）。

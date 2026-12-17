@@ -157,6 +157,7 @@ function EditorPage() {
     duplicate: () => { actions.edit.duplicateSelected(); },
     selectAll: actions.edit.selectAll,
     toggleVisible: actions.edit.toggleSelectedVisible,
+    flip: ({ axis }) => actions.edit.flipSelected(axis),
     // 作成ツールを選んでいるときは選択ツールに戻し、選択ツールのときは選択を外す。
     deselect: () => {
       if (drawTool !== "select") { setDrawTool("select"); return true; }
