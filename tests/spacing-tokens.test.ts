@@ -6,7 +6,7 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { addSpacingToken, removeSpacingToken, renameSpacingToken, setFrameLayout, setSpacingToken } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { document, frame, rectangle, success } from "./support/factories.ts";
+import { document, frame, rectangle, sides, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 function design() {
@@ -32,7 +32,7 @@ test("共通値を複数フレームで参照し、改名・値変更・削除�
   const removed = success(removeSpacingToken(renamed, added.token.id));
   assert.equal(removed.spacing.length, 0);
   const frames = removed.children.filter((node) => node.type === "frame");
-  assert.deepEqual(frames.map(({ padding, paddingRef, gapRef }) => [padding, paddingRef, gapRef]), [[24, undefined, undefined], [24, undefined, undefined]]);
+  assert.deepEqual(frames.map(({ padding, paddingRef, gapRef }) => [padding, paddingRef, gapRef]), [[sides(24), undefined, undefined], [sides(24), undefined, undefined]]);
   assert.deepEqual(resolveDocumentLayout(removed).children.filter((node) => node.type === "frame").map((node) => node.children[0].x), [24, 24]);
   assert.deepEqual(success(parseDocument(success(serializeDocument(removed)))), removed);
   const history = commit(createHistory(base, true), changed);
@@ -44,11 +44,11 @@ test("参照を直接値で上書きでき、未定義ID・重複ID・不正値�
   const added = success(addSpacingToken(design(), "余白", 12));
   const referenced = success(setFrameLayout(added.document, "a", { paddingRef: added.token.id }));
   const detached = success(setFrameLayout(referenced, "a", { paddingRef: null }));
-  assert.equal(detached.children[0].type === "frame" && detached.children[0].padding, 12);
+  assert.deepEqual(detached.children[0].type === "frame" && detached.children[0].padding, sides(12));
   assert.equal(detached.children[0].type === "frame" && detached.children[0].paddingRef, undefined);
   const direct = success(setFrameLayout(referenced, "a", { padding: 3 }));
   assert.equal(direct.children[0].type === "frame" && direct.children[0].paddingRef, undefined);
-  assert.equal(direct.children[0].type === "frame" && direct.children[0].padding, 3);
+  assert.deepEqual(direct.children[0].type === "frame" && direct.children[0].padding, sides(3));
   assert.equal(setFrameLayout(added.document, "a", { gapRef: "missing" }).type, "Failure");
   assert.equal(setFrameLayout(added.document, "a", { gap: 5, gapRef: added.token.id }).type, "Failure");
   assert.equal(addSpacingToken(design(), "invalid", -1).type, "Failure");
@@ -74,5 +74,5 @@ test("MCP経由の共通値操作も同じ文書に適用される", () => {
   assert.equal(dispatchAgentRequest(api, "rename_spacing_token", { id, name: "新しい名前" }).ok, true);
   assert.equal(dispatchAgentRequest(api, "remove_spacing_token", { id }).ok, true);
   assert.equal(current.spacing.length, 0);
-  assert.equal(current.children[0].type === "frame" && current.children[0].padding, 20);
+  assert.deepEqual(current.children[0].type === "frame" && current.children[0].padding, sides(20));
 });

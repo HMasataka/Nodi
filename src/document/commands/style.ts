@@ -1,11 +1,13 @@
 import { Result } from "@praha/byethrow";
 
 import { knownFontFamily } from "@/document/fonts.ts";
+import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validColor } from "@/document/colorRef.ts";
 import { validFill } from "@/document/fill.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, STROKE_CAPS, STROKE_JOINS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 
@@ -49,6 +51,7 @@ export function setNodeStyle(
   const node = findNode(document, id);
   if (!node || (node.type !== "rectangle" && node.type !== "ellipse" && node.type !== "path")) return Result.fail(new Error(`図形が見つかりません: ${id}`));
   if (node.type !== "rectangle" && (patch.cornerRadii !== undefined || patch.border !== undefined)) return Result.fail(new Error("楕円やパスに角丸や辺線は設定できません"));
+  if (node.type !== "path" && hasStrokeShape(patch.stroke)) return Result.fail(new Error(STROKE_SHAPE_ERROR));
   const issue = boxStyleIssue(patch);
   if (issue) return Result.fail(new Error(issue));
   if (node.type === "rectangle" && borderCornerIssue({ ...node.style, ...patch })) return Result.fail(new Error("辺線と角丸は併用できません"));
@@ -73,11 +76,19 @@ export function setPath(document: Document, id: string, patch: { commands?: Vect
     ? { ...current, commands: structuredClone(commands), fillRule } : current);
 }
 
+const STROKE_SHAPE_ERROR = "線の端と角はパスの線だけに設定できます";
+const STROKE_KEYS = ["color", "width", "dash", "cap", "join"];
+
 function boxStyleIssue(patch: Partial<RectangleStyle>): string | undefined {
   if (Object.keys(patch).some((key) => !["fill", "stroke", "cornerRadii", "border"].includes(key))) return "未知のスタイル項目です";
   if (patch.fill !== undefined && !validFill(patch.fill)) return "塗りの色またはグラデーションが不正です";
   if (patch.stroke !== undefined && patch.stroke !== null &&
-    (typeof patch.stroke !== "object" || Object.keys(patch.stroke).some((key) => !["color", "width"].includes(key)) || !validColor(patch.stroke.color) || !Number.isFinite(patch.stroke.width) || patch.stroke.width < 0)) return "線の色と幅が不正です";
+    (typeof patch.stroke !== "object" || Object.keys(patch.stroke).some((key) => !STROKE_KEYS.includes(key)) || !validColor(patch.stroke.color) || !Number.isFinite(patch.stroke.width) || patch.stroke.width < 0)) return "線の色と幅が不正です";
+  if (patch.stroke && ((patch.stroke.cap !== undefined && !STROKE_CAPS.includes(patch.stroke.cap)) || (patch.stroke.join !== undefined && !STROKE_JOINS.includes(patch.stroke.join)))) return "線の端と角の指定が不正です";
+  if (patch.stroke && patch.stroke.dash !== undefined) {
+    const issue = strokeDashIssue(patch.stroke.dash);
+    if (issue) return issue;
+  }
   if (patch.cornerRadii !== undefined && cornerRadiiIssue(patch.cornerRadii)) return "角丸は 0 以上の有限の数値で指定してください";
   if (patch.border !== undefined && (patch.border === null || typeof patch.border !== "object" || Array.isArray(patch.border) ||
     Object.entries(patch.border).some(([side, edge]) => !["top", "right", "bottom", "left"].includes(side) || !edge || typeof edge !== "object" ||
@@ -97,7 +108,7 @@ function borderCornerIssue(style: RectangleStyle): boolean {
 function boxStylePatch(patch: Partial<RectangleStyle>): Partial<RectangleStyle> {
   return structuredClone({
     ...(patch.fill === undefined ? {} : { fill: patch.fill }),
-    ...(patch.stroke === undefined ? {} : { stroke: patch.stroke }),
+    ...(patch.stroke === undefined ? {} : { stroke: canonicalStroke(patch.stroke) }),
     ...(patch.cornerRadii === undefined ? {} : { cornerRadii: patch.cornerRadii }),
     ...(patch.border === undefined ? {} : { border: patch.border }),
   });
@@ -107,6 +118,7 @@ export function setFrameStyle(document: Document, id: string, patch: Partial<Fra
   const node = findNode(document, id);
   if (!node || node.type !== "frame") return Result.fail(new Error(`フレームが見つかりません: ${id}`));
   const { clipContent: clipping, ...style } = patch;
+  if (hasStrokeShape(style.stroke)) return Result.fail(new Error(STROKE_SHAPE_ERROR));
   const issue = boxStyleIssue(style);
   if (issue) return Result.fail(new Error(issue));
   if (borderCornerIssue({ ...node.style, ...style })) return Result.fail(new Error("辺線と角丸は併用できません"));

@@ -66,8 +66,9 @@ get_state {}
 - `set_flip`: `id` と `flipX`・`flipY`（真偽値、少なくとも一方）で、要素を中心を軸に左右・上下へ裏返す。`true` で裏返し、`false` で元の向きに戻し、指定しなかった向きは変えない。反転は回転より先に掛かり、位置と大きさは変わらない。メモは反転できない。要素の情報には裏返しているときだけ `flipX: true`・`flipY: true` が入る。
 - `set_layout_positioning`: `id` と `positioning`（`auto`・`absolute`）で、自動レイアウトのフレームの子を並びから外して親基準の `x`・`y` に置くか切り替える。`absolute` にするときは、並びで決まっていた位置と大きさに置く。要素の情報には `layoutPositioning: "absolute"` が入る。
 - `set_size_constraint`: `id`・`axis`（`width`・`height`）と、`mode`（`fixed`・`fill`・`hug`）・`min`・`max`（`null` で外す）でサイズモードを変更。テキストの自動幅は幅も高さも `hug`、幅固定・高さ自動は高さだけ `hug`。自動レイアウトのフレームを `hug` にすると、子・余白・間隔から大きさが決まる。`hug`・`fill` から `fixed` にすると、解決後の大きさを格納する。
+- `set_frame_layout`: `id` と、`layoutMode`（`none`・`vertical`・`horizontal`）・`padding`・`gap`・`alignItems`・`justifyContent`・`paddingRef`・`gapRef`（共通余白の ID、`null` で外して今の値を残す）でフレームの自動レイアウトを変更。`padding` は全辺共通の数値か `{ top, right, bottom, left }` の4辺で、直接指定すると共通余白の参照を外す。要素の情報の `padding` は、4辺が同じなら数値、違えば4辺で返す（共通余白を参照しているときはその値）。
 - 要素の情報には、既定（`fixed`）以外の `widthConstraint`・`heightConstraint` と、自動レイアウトや内容に合わせたあとの位置と大きさ `resolved`（格納値と違うときだけ）が入る。
-- `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。
+- `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width, dash? }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。`dash` は線と隙間の長さ（px）を交互に並べた 1〜8 個の配列で、省略すると実線（[文書形式](document-format.md)の `stroke`）。
 - `set_mask`: 矩形・楕円の `isMask` を真偽値で切り替える。マスクは後続の同じ親の兄弟を、次のマスクまでクリップする。未選択時のマスクはレイヤー一覧から選択する。
 - `set_visible`: 要素の表示 `visible` を真偽値で切り替える。隠した要素は編集画面・PNG 書き出しに描かず、範囲選択・スナップ・自動レイアウトの計算からも外す。レイヤー一覧と `get_state` の要素一覧には残る。隠したマスクは兄弟を切り抜かない。
 - `set_opacity`: 要素全体の不透明度 `opacity` を0〜1で設定する。フレームは子を含むグループに適用する。
@@ -79,7 +80,7 @@ get_state {}
 - `add_element` は `type: "note"`（キャンバスに置くメモ）と `content`、`x`・`y`、省略可能な `width`（既定 240）・`height`・`exportable` に対応する。メモは最上位にだけ置けるので `parentId` は受け取らず、`reparent_element` でフレームの中へも移せない。高さは本文に合わせる。要素の情報には `content` と `exportable` が入る。
 - `set_note`: メモの `content` と `exportable`（`true` で重なるフレームの PNG 書き出しにも描く）を変更する。
 - `set_icon`: アイコンの `icon`（同じアイコン集の中の名前）・`color`・`strokeWidth` を変更する。アイコン集にない名前はエラーになる。
-- `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
+- `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの `stroke` には端 `cap`（`butt`・`round`・`square`、既定 `butt`）と角 `join`（`miter`・`round`・`bevel`、既定 `miter`）を指定できる。`stroke` は丸ごと置き換えるので、残したい端と角も一緒に渡す。パス以外の線に `cap`・`join` を渡すとエラーになる。要素の情報では既定でない端と角だけを返す。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
 - `fill` に `type: "radial"`、正規化した `center`、短辺に対する0より大きく1以下の `radius`、線形と同じ `stops` を持つ放射状グラデーションも指定できる。
 - `set_frame_style`: フレームの `fill`・`stroke`・`cornerRadii` と `clipContent` を変更。スタイルの形式は矩形と共通。
 - `set_image_filters`: 画像の `filters` に明るさ・コントラスト・彩度・グレースケール・セピア・色相の変更項目を指定。未指定の項目は維持される。
@@ -117,7 +118,7 @@ get_state {}
 - `remove_component`: 未使用の定義を削除する。インスタンスが参照している定義は拒否する（先に `detach_instance` または削除が必要）。
 - `duplicate_component`: 定義を複製し、定義と子ツリーに新しい ID を割り当てる。
 - `add_instance`: `componentRef`・`x`・`y`（省略可能な `width`・`height`・`parentId`・`name`）でインスタンスを配置する。幅・高さの省略時は定義の寸法を使う。
-- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）と変更属性でオーバーライドする。属性は `content`・`fill`・`stroke`・`color`・`source`・`width`・`height`・`visible`・`opacity`・`cornerRadii`・フレームの `layoutMode`・`padding`・`gap`・`alignItems`・`justifyContent`・テキストの `fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`・アイコンの `icon`。要素の種類ごとに指定できる属性は [文書形式](document-format.md) のとおりで、合わない属性はエラーになる。`visible: true` で、定義では隠した子をこのインスタンスでだけ出せる。
+- `set_instance_override`: `id`（インスタンス）・`childId`（定義の子要素 ID、または入れ子のインスタンスの中を指す `入れ子のインスタンスID/子のID`）と変更属性でオーバーライドする。属性は `content`・`fill`・`stroke`・`color`・`source`・`width`・`height`・`visible`・`opacity`・`cornerRadii`・フレームの `layoutMode`・`padding`（全辺共通の数値か4辺）・`gap`・`alignItems`・`justifyContent`・テキストの `fontSize`・`fontWeight`・`fontFamily`・`lineHeight`・`letterSpacing`・`textAlign`・アイコンの `icon`。要素の種類ごとに指定できる属性は [文書形式](document-format.md) のとおりで、合わない属性はエラーになる。線の端と角（`stroke` の `cap`・`join`）はパスの子だけに指定できる。`visible: true` で、定義では隠した子をこのインスタンスでだけ出せる。
 - `reset_instance_override`: 指定した子（パスも可）のオーバーライドを解除し、定義側の値へ戻す。`keys`（属性名の配列）を渡すと、その属性の上書きだけを外し、ほかの属性の上書きは残す。上書きしていない属性や存在しないパスはエラーになる。
 - `detach_instance`: インスタンスをその時点の解決済み表示のまま通常要素へ切り離す。切り離したツリーには新しい ID を割り当てる。
 - `set_component_slot`: `componentId`・`nodeId`（定義の中のフレーム）・`slot`（真偽値）で、定義のフレームに slot の印を付ける・外す。子は既定の中身になる。外すと、そのフレームを指していたインスタンスの差し替えも外れる。
@@ -157,6 +158,7 @@ get_state {}
 
 ```text
 set_shape_style {"id":"nd_...","fill":null,"stroke":{"color":"#123456","width":2}}
+set_shape_style {"id":"nd_...","stroke":{"color":"#123456","width":1,"dash":[4,2]}}
 set_mask {"id":"nd_...","isMask":true}
 set_visible {"id":"nd_...","visible":false}
 set_frame_style {"id":"nd_...","fill":"#ffffff","stroke":null,"clipContent":false}

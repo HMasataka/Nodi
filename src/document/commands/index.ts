@@ -9,7 +9,7 @@ export { deleteNode, deleteNodes, duplicateNode, type LayerDirection, reorderNod
 export { setBorder, setFrameStyle, setImageFilters, setImageStyle, setNodeStyle, setPath, setTextContent, setTextMarkRange, setTextMarks, setTextStyle } from "@/document/commands/style.ts";
 export { addPaletteColor, detachPaletteColor, duplicatePaletteColor, importPalette, removePaletteColor, renamePaletteColor, setPaletteColor } from "@/document/commands/palette.ts";
 export { createComponent, duplicateComponent, removeComponent, renameComponent } from "@/document/commands/component.ts";
-export { createInstance, type CreateInstanceInput, detachInstance, fillSlot, resetInstanceOverride, resetSlot, setComponentSlot, setInstanceOverride } from "@/document/commands/instance.ts";
+export { createInstance, type CreateInstanceInput, detachInstance, fillSlot, resetInstanceOverride, resetSlot, setComponentSlot, setInstanceOverride, type InstanceOverridePatch } from "@/document/commands/instance.ts";
 export { type IconPatch, setIcon } from "@/document/commands/icon.ts";
 export { type NotePatch, setNote } from "@/document/commands/note.ts";
 export { addVariable, type AddVariableInput, bindVariable, duplicateVariable, nextVariableName, removeVariable, renameVariable, setFontVariable, setNumberVariable, setNumberVariableTheme } from "@/document/commands/variable.ts";

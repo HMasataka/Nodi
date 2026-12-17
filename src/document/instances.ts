@@ -21,10 +21,13 @@ export const OVERRIDE_KEYS: Record<DocumentNode["type"], readonly (keyof Instanc
   note: [],
 };
 
-/** 種類に合わない属性を含むなら、その属性名を返す（黙って無視しない）。 */
+/** 種類に合わない属性を含むなら、その属性名を返す（黙って無視しない）。線の端と角はパスの線だけが持つ。 */
 export function unsupportedOverrideKeys(type: DocumentNode["type"], override: object): string[] {
   const allowed = new Set<string>(OVERRIDE_KEYS[type]);
-  return Object.keys(override).filter((key) => !allowed.has(key));
+  const keys = Object.keys(override).filter((key) => !allowed.has(key));
+  const stroke = (override as InstanceOverride).stroke;
+  if (type === "path" || !allowed.has("stroke") || !stroke) return keys;
+  return [...keys, ...(["cap", "join"] as const).filter((key) => stroke[key] !== undefined).map((key) => `stroke.${key}`)];
 }
 
 /**

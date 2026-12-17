@@ -8,7 +8,7 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { setInstanceOverride } from "../src/document/commands/index.ts";
 import { applyOverride, resolveDocumentInstances } from "../src/document/instances.ts";
-import { component, corners, document, frame, image, instance, rectangle, success, text } from "./support/factories.ts";
+import { component, corners, document, frame, image, instance, rectangle, sides, success, text } from "./support/factories.ts";
 import type { Document, InstanceNode } from "../src/document/types.ts";
 import { InstanceOverrides, overriddenAttributes } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -25,11 +25,11 @@ function design(overrides: InstanceNode["overrides"] = {}): Document {
 }
 
 test("不透明度・角丸・フレームのレイアウト・文字のスタイルを上書きし、余白を直接指定したら共通余白の参照を外す", () => {
-  const root = applyOverride(tabs.node, { opacity: 0.5, cornerRadii: corners(8), layoutMode: "horizontal", padding: 0, alignItems: "center", justifyContent: "space-between" });
+  const root = applyOverride(tabs.node, { opacity: 0.5, cornerRadii: corners(8), layoutMode: "horizontal", padding: sides(0), alignItems: "center", justifyContent: "space-between" });
   assert.equal(root.type, "frame");
   if (root.type !== "frame") return;
   assert.deepEqual([root.opacity, root.style.cornerRadii, root.layoutMode, root.padding, root.paddingRef, root.alignItems, root.justifyContent, root.gap],
-    [0.5, corners(8), "horizontal", 0, undefined, "center", "space-between", 4]);
+    [0.5, corners(8), "horizontal", sides(0), undefined, "center", "space-between", 4]);
   const kept = applyOverride(tabs.node, { gap: 10 });
   assert.deepEqual(kept.type === "frame" ? [kept.paddingRef, kept.gap] : [], ["sp_tab", 10]);
   const label = applyOverride(text({ style: { color: "#000000" } }), { fontSize: 20, fontWeight: 700, fontFamily: "serif", lineHeight: 1.2, letterSpacing: 1, textAlign: "center", color: "#ff0000" });
@@ -40,14 +40,14 @@ test("不透明度・角丸・フレームのレイアウト・文字のスタ�
 });
 
 test("上書きしたレイアウトで自動レイアウトを解く", () => {
-  const resolved = resolveDocumentLayout(resolveDocumentInstances(design({ "tabs-root": { layoutMode: "horizontal", padding: 0, gap: 10 } }))).children[0];
+  const resolved = resolveDocumentLayout(resolveDocumentInstances(design({ "tabs-root": { layoutMode: "horizontal", padding: sides(0), gap: 10 } }))).children[0];
   assert.equal(resolved.type, "frame");
   if (resolved.type !== "frame") return;
   assert.deepEqual(resolved.children.map(({ x, y }) => [x, y]), [[0, 0], [70, 0], [140, 0]]);
 });
 
 test("新しい属性を保存し、種類に合わない属性と範囲外の値は読み込みで拒否する", () => {
-  const original = design({ "tabs-root": { layoutMode: "horizontal", padding: 0 }, "tab-label": { fontWeight: 700, opacity: 0.4 }, "tab-a": { cornerRadii: corners(6) } });
+  const original = design({ "tabs-root": { layoutMode: "horizontal", padding: sides(0) }, "tab-label": { fontWeight: 700, opacity: 0.4 }, "tab-a": { cornerRadii: corners(6) } });
   const json = JSON.parse(success(serializeDocument(original)));
   assert.deepEqual(success(parseDocument(JSON.stringify(json))), original);
   for (const overrides of [{ "tab-a": { fontSize: 12 } }, { "tab-label": { padding: 4 } }, { "tab-label": { fontWeight: 650 } }, { "tab-a": { opacity: 2 } }]) {

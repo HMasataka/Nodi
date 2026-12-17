@@ -482,3 +482,64 @@ test("反転は位置とサイズの節の切り換えと「⋯」メニュー�
   const pressed = toggles.filter((node) => node.type === "frame" && JSON.stringify(node.style.fill) === JSON.stringify({ type: "palette", id: "primary_050" }));
   assert.deepEqual(pressed.map((node) => texts(node)), [["左右に反転"]], "反転している向きだけを押された状態にしていません");
 });
+
+test("パスの線の節だけが、見出しを添えて線の端と角の形を選ぶ", async () => {
+  const document = await load();
+  const strokeSection = (kind: string) => {
+    const inspector = document.components.find(({ id }) => id === `inspector_${kind}`)?.node;
+    if (inspector?.type !== "frame") assert.fail(`inspector_${kind} がありません`);
+    const section = inspector.children.find(({ name }) => name === "線");
+    if (section?.type !== "frame") assert.fail(`inspector_${kind} に線の節がありません`);
+    return section;
+  };
+  const path = strokeSection("path");
+  for (const [label, choices] of [["端", ["平ら", "丸", "四角"]], ["角", ["尖り", "丸", "面取り"]]] as const) {
+    const row = path.children.find(({ name }) => name === label);
+    if (row?.type !== "frame") assert.fail(`線の節に「${label}」の行がありません`);
+    const [caption, control] = row.children;
+    assert.ok(caption.type === "text" && caption.content === label, `「${label}」の見出しがありません`);
+    // 既定（平らな端と尖った角）を選んだ状態で描く。
+    assert.ok(control.type === "instance" && control.componentRef === `segmented_${choices.join("_")}_0_212`, `「${label}」の選択肢が違います`);
+  }
+  for (const name of ["端", "角"]) assert.ok(!strokeSection("rectangle").children.some((child) => child.name === name), `矩形の線に「${name}」を出しています`);
+});
+
+test("線は太さの下で実線と破線を切り換え、破線では線と隙間の長さを並べる", async () => {
+  const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
+  const sheet = document.children.find((child) => child.id === "sheet_inspector");
+  if (sheet?.type !== "frame") assert.fail("sheet_inspector がありません");
+  const texts = (node: DocumentNode): string[] => node.type === "text" ? [node.content] : node.type === "frame" ? node.children.flatMap(texts) : [];
+  const findAll = (node: DocumentNode, match: (node: DocumentNode) => boolean): DocumentNode[] =>
+    [...(match(node) ? [node] : []), ...(node.type === "frame" ? node.children.flatMap((child) => findAll(child, match)) : [])];
+  const inspector = findAll(sheet, (node) => node.name === "Inspector / 矩形" && texts(node).includes("Drop zone"))[0];
+  if (!inspector) assert.fail("破線の線を持つ矩形のプロパティがありません");
+  const section = findAll(inspector, (node) => node.type === "frame" && texts(node)[0] === "線" && texts(node).includes("太さ"))[0];
+  if (!section) assert.fail("線の節がありません");
+  const labels = texts(section);
+  const order = ["太さ", "実線", "破線", "線", "隙間", "全辺"].map((label, index) => labels.indexOf(label, index === 3 ? 1 : 0));
+  assert.ok(order.every((position, index) => position >= 0 && (index === 0 || position > order[index - 1])), `線の節の並びが違います: ${labels.join(" / ")}`);
+});
+
+test("余白は角丸と同じく切り換えで4辺に分け、辺ごとに違う値ではまとめての欄を「混在」にする", async () => {
+  const document = resolveDocumentInstances(await load());
+  const contents = (node: DocumentNode, out: string[] = []): string[] => {
+    if (node.type === "text") out.push(node.content);
+    if (node.type === "frame") node.children.forEach((child) => contents(child, out));
+    return out;
+  };
+  const findAll = (node: DocumentNode, name: string, out: DocumentNode[] = []): DocumentNode[] => {
+    if (node.name === name) out.push(node);
+    if (node.type === "frame") node.children.forEach((child) => findAll(child, name, out));
+    return out;
+  };
+  const screen = document.children.find(({ id }) => id === "screen_panels_open");
+  const sheet = document.children.find(({ id }) => id === "sheet_inspector");
+  if (!screen || !sheet) assert.fail("画面かシートがありません");
+  const [toggle] = findAll(screen, "Padding");
+  assert.ok(toggle?.type === "frame" && toggle.children.some(({ name }) => name === "Control / Icon button / padding"), "余白の行に4辺の切り換えがありません");
+  assert.equal(findAll(screen, "Padding sides").length, 0, "まとめて入力しているときは4辺を出さない");
+  const [open] = findAll(sheet, "Padding sides");
+  if (open?.type !== "frame") assert.fail("4辺の入力がありません");
+  const labels = contents(open);
+  for (const label of ["混在", "上", "下", "左", "右"]) assert.ok(labels.includes(label), `${label} がありません`);
+});

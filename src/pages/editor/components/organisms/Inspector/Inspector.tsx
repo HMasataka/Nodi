@@ -1,3 +1,4 @@
+import { PADDING_SIDES } from "@/document/types.ts";
 import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import type { Animation, ComponentDefinition, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
@@ -170,7 +171,7 @@ function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | Rect
     <Section id="stroke" title="線" action={stroked
       ? { kind: "remove", label: "線を外す", onClick: () => onStyle("border" in style ? { stroke: null, border: {} } : { stroke: null }) }
       : { kind: "add", label: "線を追加", onClick: () => onStyle({ stroke: { ...DEFAULT_STROKE } }) }}>
-      {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} />}
+      {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
     </Section>
     {"cornerRadii" in style && <Section id="corners" title="角丸">
       <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />
@@ -345,7 +346,7 @@ export function Inspector(props: InspectorProps) {
           </div>}
         </Section>
         {node.type === "frame" && <Section id="layout" title="自動レイアウト">
-          <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${node.padding}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
+          <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${PADDING_SIDES.map((side) => node.padding[side]).join(",")}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
             node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
         </Section>}
         {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title="テーマ">
