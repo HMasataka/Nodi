@@ -455,6 +455,27 @@ test("フォントファイルはアセットでファミリごとにまとめ�
   assert.ok(used?.type === "frame" && used.children.some(({ name }) => name === "Control / Menu row with detail"));
 });
 
+test("パスの線の節だけが、見出しを添えて線の端と角の形を選ぶ", async () => {
+  const document = await load();
+  const strokeSection = (kind: string) => {
+    const inspector = document.components.find(({ id }) => id === `inspector_${kind}`)?.node;
+    if (inspector?.type !== "frame") assert.fail(`inspector_${kind} がありません`);
+    const section = inspector.children.find(({ name }) => name === "線");
+    if (section?.type !== "frame") assert.fail(`inspector_${kind} に線の節がありません`);
+    return section;
+  };
+  const path = strokeSection("path");
+  for (const [label, choices] of [["端", ["平ら", "丸", "四角"]], ["角", ["尖り", "丸", "面取り"]]] as const) {
+    const row = path.children.find(({ name }) => name === label);
+    if (row?.type !== "frame") assert.fail(`線の節に「${label}」の行がありません`);
+    const [caption, control] = row.children;
+    assert.ok(caption.type === "text" && caption.content === label, `「${label}」の見出しがありません`);
+    // 既定（平らな端と尖った角）を選んだ状態で描く。
+    assert.ok(control.type === "instance" && control.componentRef === `segmented_${choices.join("_")}_0_212`, `「${label}」の選択肢が違います`);
+  }
+  for (const name of ["端", "角"]) assert.ok(!strokeSection("rectangle").children.some((child) => child.name === name), `矩形の線に「${name}」を出しています`);
+});
+
 test("線は太さの下で実線と破線を切り換え、破線では線と隙間の長さを並べる", async () => {
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
   const sheet = document.children.find((child) => child.id === "sheet_inspector");

@@ -169,6 +169,11 @@ function segmented(labels, active, width) {
   }));
 }
 
+// 見出しを左に添えた切り換え。同じ文言の選択肢が並ぶ行（線の端と角など）を見分ける。
+function labeledSegmented(label, labels, active) {
+  return row(label, 248, [text(label, 28, { size: 11, tone: 5 }), segmented(labels, active, 212)], { gap: 8 });
+}
+
 function sectionHeader(title, action = "add", width = 248) {
   const ref = define(`sectionHeader_${action}_${width}`, "Inspector / Section header", () => {
     const label = text("見出し", action === "none" ? width : width - 24, { size: 11, tone: 8, weight: 600 });
@@ -344,7 +349,9 @@ const inspectorKinds = {
     fixed("角丸", [cornerField("0")])]),
   path: () => inspector("パス", "Arrow", ["228", "12", "16", "16"], ["固定", "固定"], [
     fixed("パス", [linkRow("点を編集", "pen"), segmented(["非ゼロ", "偶奇"], 0, 248)]),
-  ], [optional("塗り"), optional("線", [colorField("Ink", "100%"), field("太さ", "1.5", { width: 248, labelWidth: 28 })])]),
+  ], [optional("塗り"), optional("線", [colorField("Ink", "100%"), field("太さ", "1.5", { width: 248, labelWidth: 28 }),
+    // パスだけが線の端と角の形を選べる。既定は平らな端と尖った角。
+    labeledSegmented("端", ["平ら", "丸", "四角"], 0), labeledSegmented("角", ["尖り", "丸", "面取り"], 0)])]),
   instance: () => inspector("インスタンス", "Project card", ["364", "104", "300", "308"], ["固定", "内容"], [
     fixed("コンポーネント", [linkRow("Project card", "arrowRight")]),
     fixed("上書き", [overrideRow("Cover", ""), overrideRow("Title", "文言・文字色"), overrideRow("Meta", "文言")]),
