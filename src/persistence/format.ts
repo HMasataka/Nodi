@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
+import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import { unsupportedOverrideKeys } from "@/document/instances.ts";
 import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
@@ -73,7 +74,11 @@ const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.
   underline: z.literal(true).optional(), code: z.literal(true).optional() });
 const radius = z.number().finite().nonnegative();
 const cornerRadii = z.strictObject({ topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius });
-const stroke = z.strictObject({ color, width: radius }).nullable();
+const strokeDash = z.array(z.number()).superRefine((value, context) => {
+  const issue = strokeDashIssue(value);
+  if (issue) context.addIssue({ code: "custom", message: issue });
+});
+const stroke = z.strictObject({ color, width: radius, dash: strokeDash.optional() }).nullable();
 const shapeStyle = z.strictObject({ fill, stroke: stroke.optional() });
 const normalizedShapeStyle = z.strictObject({ fill, stroke });
 const vectorCommand = z.discriminatedUnion("kind", [

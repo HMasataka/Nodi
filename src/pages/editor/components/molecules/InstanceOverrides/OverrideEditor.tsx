@@ -13,6 +13,7 @@ import { PaddingFields } from "@/pages/editor/components/molecules/FrameLayoutEd
 import { SectionHeader } from "@/pages/editor/components/molecules/SectionHeader";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
+import { StrokeDashFields } from "@/pages/editor/components/molecules/StrokeEditor";
 import { uniformPadding } from "@/document/padding.ts";
 import { WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
 import type { Color, CornerRadii, DocumentNode, Fill, InstanceOverride, Padding, Stroke } from "@/document/types";
@@ -102,6 +103,7 @@ export function OverrideEditor({ target, override = {}, fontFamilies = [], recen
         <ColorField label="色" value={stroke.color} fallback="#000000" onChange={(color) => onSet({ stroke: { ...stroke, color } })} />
         <Field key={`stroke:${stroke.width}`} className="is-wide-label" label="太さ" type="number" min="0" step="any" value={String(stroke.width)}
           onCommit={(raw) => { const width = parse(raw); if (Number.isFinite(width) && width >= 0 && width !== stroke.width) onSet({ stroke: { ...stroke, width } }); }} />
+        <StrokeDashFields stroke={stroke} onChange={(next) => onSet({ stroke: next })} />
       </div>)] });
   }
   if (has("cornerRadii")) sections.push({ id: "corners", title: "角丸", fields: [slot("cornerRadii", "角丸",
