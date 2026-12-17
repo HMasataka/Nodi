@@ -1,0 +1,36 @@
+name: Check frontend
+
+on:
+  pull_request:
+    paths: &frontend-paths
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'samples/**'
+      - 'docs/shortcuts.md'
+      - 'index.html'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'tsconfig*.json'
+      - 'vite.config.ts'
+      - 'vitest.config.ts'
+      - '.oxlintrc.json'
+      - '.github/workflows/frontend.yml'
+  push:
+    branches: [main]
+    paths: *frontend-paths
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
