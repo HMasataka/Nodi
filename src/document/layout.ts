@@ -58,7 +58,7 @@ function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
   const widths = children.map((child) => clampTo(child, "width", naturalWidth(child, node, measure)));
   const gaps = node.gap * Math.max(0, children.length - 1);
   const inner = node.layoutMode === "horizontal" ? widths.reduce((sum, size) => sum + size, 0) + gaps : Math.max(0, ...widths);
-  return inner + node.padding * 2;
+  return inner + node.padding.left + node.padding.right;
 }
 
 /** 幅を `width` にしたとき、内容に合わせた高さ。テキストはその幅で折り返した高さ。 */
@@ -72,7 +72,7 @@ function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasur
   const heights = sized.children.map((child, index) => clampTo(child, "height", naturalHeight(child, widths[index], sized, measure)));
   const gaps = node.gap * Math.max(0, heights.length - 1);
   const inner = node.layoutMode === "vertical" ? heights.reduce((sum, size) => sum + size, 0) + gaps : Math.max(0, ...heights);
-  return inner + node.padding * 2;
+  return inner + node.padding.top + node.padding.bottom;
 }
 
 function naturalWidth(child: DocumentNode, parent: FrameNode, measure?: LayoutMeasure): number {
@@ -114,7 +114,7 @@ function resolveFrameChildren(frame: FrameNode, measure?: LayoutMeasure): Docume
 // 1. 幅を解決する。主軸（横並び）の fill は残りを分け、交差軸（縦並び）の fill は内寸まで伸ばす。
 function childWidths(frame: FrameNode, measure?: LayoutMeasure): number[] {
   const horizontal = frame.layoutMode === "horizontal";
-  const inner = Math.max(0, frame.width - frame.padding * 2);
+  const inner = Math.max(0, frame.width - frame.padding.left - frame.padding.right);
   const children = frame.children;
   const naturals = children.map((child) => naturalWidth(child, frame, measure));
   const fills = children.map((child) => modeIn(child, "width", frame) === "fill");
@@ -128,8 +128,8 @@ function childWidths(frame: FrameNode, measure?: LayoutMeasure): number[] {
 
 function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
   const horizontal = frame.layoutMode === "horizontal";
-  const innerW = Math.max(0, frame.width - frame.padding * 2);
-  const innerH = Math.max(0, frame.height - frame.padding * 2);
+  const innerW = Math.max(0, frame.width - frame.padding.left - frame.padding.right);
+  const innerH = Math.max(0, frame.height - frame.padding.top - frame.padding.bottom);
   const innerMain = horizontal ? innerW : innerH;
   const innerCross = horizontal ? innerH : innerW;
   const children = frame.children;
@@ -158,12 +158,15 @@ function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): Docu
   else if (frame.justifyContent === "end") offset = free;
   const spacing = frame.justifyContent === "space-between" && count > 1 ? free / (count - 1) : 0;
 
-  let main = frame.padding + offset;
+  // 主軸は始点側（横並びは左、縦並びは上）の余白から、交差軸も始点側の余白から測る。
+  const mainStart = horizontal ? frame.padding.left : frame.padding.top;
+  const crossStart = horizontal ? frame.padding.top : frame.padding.left;
+  let main = mainStart + offset;
   return children.map((child, index) => {
     const cross = horizontal ? heights[index] : widths[index];
-    const crossPosition = frame.alignItems === "center" ? frame.padding + (innerCross - cross) / 2
-      : frame.alignItems === "end" ? frame.padding + innerCross - cross
-      : frame.padding;
+    const crossPosition = frame.alignItems === "center" ? crossStart + (innerCross - cross) / 2
+      : frame.alignItems === "end" ? crossStart + innerCross - cross
+      : crossStart;
     const positioned: DocumentNode = horizontal
       ? { ...child, x: main, y: crossPosition, width: widths[index], height: heights[index] }
       : { ...child, x: crossPosition, y: main, width: widths[index], height: heights[index] };

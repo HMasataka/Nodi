@@ -1,11 +1,13 @@
 import { Result } from "@praha/byethrow";
 
-import { resolvedSpacing } from "@/document/spacing.ts";
-import { type Document, type FrameNode, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, SIZE_MODES, type SizeConstraint } from "@/document/types.ts";
+import { type Document, type FrameNode, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, type Padding, SIZE_MODES, type SizeConstraint } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { resolvedGap, resolvedPadding } from "@/document/spacing.ts";
+import { samePadding, toPadding } from "@/document/padding.ts";
 
-export type FrameLayoutPatch = Partial<Pick<FrameNode, "layoutMode" | "padding" | "gap" | "alignItems" | "justifyContent">> &
-  { paddingRef?: string | null; gapRef?: string | null };
+/** 余白は全辺共通の数値か4辺で指定できる。 */
+export type FrameLayoutPatch = Partial<Pick<FrameNode, "layoutMode" | "gap" | "alignItems" | "justifyContent">> &
+  { padding?: number | Padding; paddingRef?: string | null; gapRef?: string | null };
 export type SizeConstraintPatch = Partial<SizeConstraint>;
 export type SizeAxis = "width" | "height";
 
@@ -19,7 +21,8 @@ export function setFrameLayout(document: Document, id: string, patch: FrameLayou
     return Result.fail(new Error("変更するレイアウトを指定してください"));
   }
   if (patch.layoutMode !== undefined && !LAYOUT_MODES.includes(patch.layoutMode)) return Result.fail(new Error("レイアウト方向が不正です"));
-  if (patch.padding !== undefined && (typeof patch.padding !== "number" || !Number.isFinite(patch.padding) || patch.padding < 0)) return Result.fail(new Error("余白は 0 以上の有限値で指定してください"));
+  const padding = patch.padding === undefined ? undefined : toPadding(patch.padding);
+  if (padding === null) return Result.fail(new Error("余白は 0 以上の有限値（全辺共通）か、top・right・bottom・left の4辺で指定してください"));
   if (patch.gap !== undefined && (typeof patch.gap !== "number" || !Number.isFinite(patch.gap) || patch.gap < 0)) return Result.fail(new Error("間隔は 0 以上の有限値で指定してください"));
   for (const key of ["padding", "gap"] as const) {
     const refKey = key === "padding" ? "paddingRef" : "gapRef";
@@ -34,14 +37,14 @@ export function setFrameLayout(document: Document, id: string, patch: FrameLayou
   return updateNode(document, id, (current) => {
     if (current.type !== "frame") return current;
     const { paddingRef: previousPaddingRef, gapRef: previousGapRef, ...rest } = current;
-    const { paddingRef: _paddingRef, gapRef: _gapRef, ...values } = patch;
+    const { paddingRef: _paddingRef, gapRef: _gapRef, padding: _padding, ...values } = patch;
     const paddingRef = patch.padding !== undefined || patch.paddingRef === null ? undefined : patch.paddingRef ?? previousPaddingRef;
     const gapRef = patch.gap !== undefined || patch.gapRef === null ? undefined : patch.gapRef ?? previousGapRef;
-    const next: FrameNode = { ...rest, ...values,
-      ...(patch.paddingRef === null && patch.padding === undefined ? { padding: resolvedSpacing(document, current, "padding") } : {}),
-      ...(patch.gapRef === null && patch.gap === undefined ? { gap: resolvedSpacing(document, current, "gap") } : {}),
+    const next: FrameNode = { ...rest, ...values, ...(padding === undefined ? {} : { padding }),
+      ...(patch.paddingRef === null && patch.padding === undefined ? { padding: resolvedPadding(document, current) } : {}),
+      ...(patch.gapRef === null && patch.gap === undefined ? { gap: resolvedGap(document, current) } : {}),
       ...(paddingRef === undefined ? {} : { paddingRef }), ...(gapRef === undefined ? {} : { gapRef }) };
-    const changed = keys.some((key) => current[key] !== next[key]);
+    const changed = keys.some((key) => key === "padding" ? !samePadding(current.padding, next.padding) : current[key] !== next[key]);
     return changed ? next : current;
   });
 }

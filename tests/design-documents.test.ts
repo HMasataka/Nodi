@@ -470,3 +470,27 @@ test("線は太さの下で実線と破線を切り換え、破線では線と�
   const order = ["太さ", "実線", "破線", "線", "隙間", "全辺"].map((label, index) => labels.indexOf(label, index === 3 ? 1 : 0));
   assert.ok(order.every((position, index) => position >= 0 && (index === 0 || position > order[index - 1])), `線の節の並びが違います: ${labels.join(" / ")}`);
 });
+
+test("余白は角丸と同じく切り換えで4辺に分け、辺ごとに違う値ではまとめての欄を「混在」にする", async () => {
+  const document = resolveDocumentInstances(await load());
+  const contents = (node: DocumentNode, out: string[] = []): string[] => {
+    if (node.type === "text") out.push(node.content);
+    if (node.type === "frame") node.children.forEach((child) => contents(child, out));
+    return out;
+  };
+  const findAll = (node: DocumentNode, name: string, out: DocumentNode[] = []): DocumentNode[] => {
+    if (node.name === name) out.push(node);
+    if (node.type === "frame") node.children.forEach((child) => findAll(child, name, out));
+    return out;
+  };
+  const screen = document.children.find(({ id }) => id === "screen_panels_open");
+  const sheet = document.children.find(({ id }) => id === "sheet_inspector");
+  if (!screen || !sheet) assert.fail("画面かシートがありません");
+  const [toggle] = findAll(screen, "Padding");
+  assert.ok(toggle?.type === "frame" && toggle.children.some(({ name }) => name === "Control / Icon button / padding"), "余白の行に4辺の切り換えがありません");
+  assert.equal(findAll(screen, "Padding sides").length, 0, "まとめて入力しているときは4辺を出さない");
+  const [open] = findAll(sheet, "Padding sides");
+  if (open?.type !== "frame") assert.fail("4辺の入力がありません");
+  const labels = contents(open);
+  for (const label of ["混在", "上", "下", "左", "右"]) assert.ok(labels.includes(label), `${label} がありません`);
+});
