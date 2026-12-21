@@ -1,43 +1,95 @@
 # Nodi
 
-Tauri v2 と React / TypeScript (Vite) のデスクトップアプリです。
+Nodi は、Web サイトやアプリの画面をデザインするデスクトップエディタです。キャンバスで画面を組み立て、幅を変えたときのレイアウトや、ホバーやスクロールに合わせた動きをプレビューできます。デザインは画像も含めてローカルの `.nodi` ファイルに保存します。
+
+## インストールして試す
+
+[GitHub Releases の最新版](https://github.com/HMasataka/Nodi/releases/latest)から、使っている環境に合うファイルをダウンロードしてインストールします。
+
+| 環境                   | ダウンロードするファイル                        |
+| ---------------------- | ----------------------------------------------- |
+| macOS（Apple Silicon） | `aarch64.dmg` で終わるファイル                  |
+| Windows（x64）         | `x64-setup.exe` で終わるファイル、または `.msi` |
+
+最初は、架空のデザインスタジオのホームページで自動レイアウトと配色を試してみましょう。
+
+1. [studio.nodi](samples/studio.nodi) を GitHub の「Download raw file」で保存し、Nodi の「開く」から選びます。
+2. 「Studio / ホームページ」フレームを選び、目のアイコンでプレビューを開きます。幅を 1440 から 1024 に変えると、横に並んだカードが画面幅に合わせて縮みます。
+3. `Esc` で編集に戻り、パレットの「アクセント」の色を変えます。見出しの「moves」とボタンの色が一緒に変わります。
+4. 画面を画像で共有するには、フレームを選び、プロパティのメニューから「PNG に書き出す」を選びます。
+
+[サンプル一覧](samples/README.md)には、同じ設定画面をライト・ダークで並べた例や、SVG を編集可能なパスとして取り込む例もあります。
+
+## デザインを編集する
+
+- **配置を調整する** — フレームにテキスト、図形、画像、パスを配置します。自動レイアウトでは、子要素を親の幅に合わせたり、内容に合わせてフレームを伸縮させたりできます。
+- **部品を使い回す** — ボタンなどをコンポーネントとして定義し、配置した場所ごとに属性の組み合わせを選べます。文言や色だけを個別に上書きすることもできます。
+- **動きを確認する** — 読み込み時、ホバー時、スクロール時のアニメーションを設定し、タイムラインで途中の状態を確認できます。
+- **設計の意図を残す** — 要素に注記を付けると、プロパティパネルや MCP から読み返せます。
+
+`.nodi` は [JSON 形式の文書](docs/document-format.md)です。異常終了後に復元データが残っている場合は、次回起動時に「編集を復元」を選べます。復元した文書は未保存の状態で開くので、保存先を選び直してください。
+
+[ショートカット](docs/shortcuts.md) · [複数選択](docs/multi-selection.md) · [PNG 書き出し](docs/export-png.md) · [編集履歴](docs/revision-history.md) · [保存と復元](docs/recovery.md)
+
+## AI クライアントから操作する
+
+MCP 対応の AI クライアントから、起動中の Nodi で開いている文書を読み取ったり編集したりできます。保存前の文書も対象です。
+
+1. リポジトリを取得し、下記の開発環境で `pnpm install` を実行します。
+2. Nodi を起動し、クライアントに `node` で [scripts/mcp-server.ts](scripts/mcp-server.ts) を実行するサーバーを登録します。スクリプトは絶対パスで指定します。
+3. `list_instances` で文書を確認し、`instanceId` と `documentSessionId` を `select_instance` に渡します。起動中のアプリが 1 つでも選択が必要です。
+
+設定例と各ツールの使い方は [MCP 接続ガイド](docs/mcp.md)を参照してください。
 
 ## 開発
 
-開発環境は [Nix](https://nixos.org/) の flake で管理しています。Node.js・pnpm・Rust（cargo / rustfmt / clippy）が `nix develop` で揃います。
+### ソースから起動する
+
+macOS と Linux では、[Nix](https://nixos.org/) の flakes を有効にして、リポジトリのルートで次を実行します。macOS では Xcode Command Line Tools も必要です。
 
 ```sh
-nix develop          # direnv を使う場合は代わりに direnv allow
-pnpm install
+nix develop
+pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-[direnv](https://direnv.net/) と [nix-direnv](https://github.com/nix-community/nix-direnv) を導入済みなら、リポジトリで `direnv allow` するだけで同じ環境に自動で入ります（`.envrc`）。macOS では Xcode Command Line Tools が別途必要です。
+[flake.nix](flake.nix) で Node.js 24、pnpm、Rust、Linux 用の GTK・WebKitGTK などを用意します。direnv と nix-direnv を導入済みなら、`nix develop` の代わりに `direnv allow` を使えます。
 
-フロントエンドのみの確認は `pnpm dev`、配布用アプリの生成は `pnpm tauri build` で行います。
+`pnpm tauri dev` は Vite も起動します。ブラウザで UI だけを確認する場合は `pnpm dev` を使います。ファイルの読み書きや MCP 接続の確認にはデスクトップアプリが必要です。
 
-`nix develop`（または direnv）の環境では Kache が Rust コンパイラのラッパーとして有効になり、`pnpm tauri dev` にも引き継がれます。Kache のローカルストアはユーザー単位で共有されるため、worktree ごとの `src-tauri/target/` は分離したまま、同じツールチェーン・ビルド条件の成果物を再利用できます。`kache init` は不要です。
+### テストとビルド
 
-初回ビルドの後、別の worktree でビルドし、`kache stats --last-build` で再利用状況を確認できます。新しい worktree の依存関係を `target/` に先に複製する機能も使う場合は、`kache daemon start` を実行してください。
+リポジトリのルートで実行します。`pnpm build` は lint、型チェック、Vite のビルドを順に実行します。
 
-エディタの「保存」「開く」は Tauri のデスクトップアプリで使用します。`.nodi` ファイルの中身は JSON（[v1 形式](docs/document-format.md)）です。読み込みに失敗した場合は編集中のドキュメントを維持します。開いている `.nodi` ファイルが外部で更新された場合は、未保存の変更がなければ自動で再読み込みし、未保存の変更があれば確認してから再読み込みします。
+```sh
+pnpm test          # Vitest
+pnpm build         # フロントエンド
+pnpm tauri build   # 配布用アプリ（pnpm build を含む）
+```
 
-フレームを選択すると [PNG 書き出し](docs/export-png.md) で画面を共有できます。
+Rust のチェックは `src-tauri/` で実行します。
 
-画像は「画像を追加」から PNG・JPEG・WEBP・SVG（5 MB 以下）を選べます。画像データは `.nodi` ファイル内に埋め込まれます。
+```sh
+cargo fmt --check
+cargo test --locked --lib
+cargo clippy --locked --all-targets -- -D warnings
+```
 
-編集は「元に戻す」「やり直す」ボタン、または `⌘/Ctrl+Z` と `⌘/Ctrl+Shift+Z` で取り消し・再実行できます。
+### コードの構成
 
-起動中の履歴には [安定したリビジョン ID](docs/revision-history.md) が付きます。
+| 場所                                                         | 役割                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| [src/pages/editor/](src/pages/editor/)                       | React / TypeScript で作ったエディタの画面と操作                          |
+| [src/document/](src/document/)                               | 文書のデータ構造、編集処理、レイアウト、アニメーション                   |
+| [src/rendering/](src/rendering/)・[src/export/](src/export/) | 描画と書き出し                                                           |
+| [src/persistence/](src/persistence/)・[src/ipc/](src/ipc/)   | 文書の保存・復元とデスクトップ側との通信                                 |
+| [src/agent/](src/agent/)・[scripts/](scripts/)               | エディタを操作する処理と MCP サーバー                                    |
+| [src-tauri/src/](src-tauri/src/)                             | Tauri v2 / Rust によるファイルの読み書き・変更監視、MCP 接続、画面の撮影 |
 
-`pnpm test` で Vitest により TypeScript のテストを実行します。`pnpm lint` は TypeScript/JavaScript の `throw` 文を禁止し、`pnpm build` でも lint を実行します。失敗する操作は `@praha/byethrow` の `Result` で返します。
+各機能の配置は[フロントエンドの構成](docs/architecture/frontend.md)を参照してください。描画機能を追加するときは、[サンプル](samples/)も更新します。
 
-外部 AI クライアントとの接続は [MCP の手順](docs/mcp.md) を参照してください。
+## リリース
 
-フロントエンドの責務と配置は [構成メモ](docs/architecture/frontend.md) にまとめています。
-
-現在作成できる画面の例は [サンプル](samples/README.md) から開けます。新しい描画機能を追加するときはサンプルも更新します。
-
-## Recommended IDE Setup
-
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+1. [package.json](package.json) と [src-tauri/Cargo.toml](src-tauri/Cargo.toml) のバージョンを揃え、[src-tauri/Cargo.lock](src-tauri/Cargo.lock) にも反映します。Tauri は `package.json` のバージョンを参照します。
+2. 変更を `main` に取り込んだら、リリースするコミットに `v` とバージョンをつなげたタグ（例：`v0.2.0`）を付けて push します。
+3. [Release ワークフロー](.github/workflows/release.yml)がタグと `package.json` の一致を確認します。macOS と Windows の両方でビルドが成功すると、GitHub Releases に自動で公開されます。
