@@ -64,7 +64,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
         else apply({ underline: !underline });
       }} />
     </Overridable>
-    <TextStyleEditor key={`${node.id}:${JSON.stringify(node.style)}`} node={node} fontFamilies={fontFamilies} onChange={onTextStyle} binding={binding} />
+    <TextStyleEditor node={node} fontFamilies={fontFamilies} onChange={onTextStyle} binding={binding} />
     <div className="text-mark-controls" role="group" aria-label="選択範囲の装飾">
       <div className="text-mark-row">
         <span className="text-mark-caption">{canStyle ? `選択範囲（${graphemeSegments(draft.slice(selection.start, selection.end)).length} 文字）` : "選択範囲"}</span>
@@ -76,7 +76,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
           onClick={() => apply({ code: !code })} />
       </div>
       <div className="text-mark-color">
-        <ColorField key={`${node.id}:${selection.start}:${selection.end}:${color}`} label="文字色" value={color} fallback={node.style.color}
+        <ColorField key={`${selection.start}:${selection.end}`} label="文字色" value={color} fallback={node.style.color}
           disabled={!canStyle} onChange={(value) => apply({ color: value })} />
         <IconButton icon="reset" label="選択範囲の文字色を戻す" disabled={!canStyle} {...keepSelection} onClick={() => apply({ color: null })} />
       </div>

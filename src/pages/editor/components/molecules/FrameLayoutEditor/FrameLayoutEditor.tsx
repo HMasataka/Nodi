@@ -28,7 +28,14 @@ type SpacingKey = "gap" | "padding";
 // 共通余白を参照しているあいだは共通値を出して直接の入力を止める。辺ごとに値を入れると参照を外す。
 export function PaddingFields({ padding, token, onChange }: { padding: Padding; token?: SpacingToken; onChange(padding: number | Padding): void }) {
   const uniform = token ? token.value : uniformPaddingValue(padding);
-  const [separate, setSeparate] = useState(uniform === null);
+  const mixed = uniform === null;
+  const [separate, setSeparate] = useState(mixed);
+  const [wasMixed, setWasMixed] = useState(mixed);
+  // 開いた後に（元に戻すなどで）辺ごとの値が違うようになったときも、4辺を出す。
+  if (wasMixed !== mixed) {
+    setWasMixed(mixed);
+    if (mixed) setSeparate(true);
+  }
   const sides = token ? uniformPadding(token.value) : padding;
   return <div className="padding-fields">
     <div className="padding-row">

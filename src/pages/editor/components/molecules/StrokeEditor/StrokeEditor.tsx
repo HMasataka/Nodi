@@ -90,9 +90,9 @@ export function StrokeDashFields({ stroke, onChange }: { stroke: Stroke; onChang
     <Segmented<DashMode> label="線の種類" value={dash ? "dashed" : "solid"} options={DASH_MODES}
       onChange={(mode) => onChange(mode === "dashed" ? { ...solid, dash: [...DEFAULT_STROKE_DASH] } : solid)} />
     {dash && <div className="field-pair">
-      <Field key={`dash-line:${line}`} className="is-wide-label" label="線" type="number" min="0" step="any" value={String(line)}
+      <Field className="is-wide-label" label="線" type="number" min="0" step="any" value={String(line)}
         onCommit={(raw) => onChange({ ...solid, dash: [parseWidth(raw), gap] })} />
-      <Field key={`dash-gap:${gap}`} className="is-wide-label" label="隙間" type="number" min="0" step="any" value={String(gap)}
+      <Field className="is-wide-label" label="隙間" type="number" min="0" step="any" value={String(gap)}
         onCommit={(raw) => onChange({ ...solid, dash: [line, parseWidth(raw)] })} />
     </div>}
   </>;
