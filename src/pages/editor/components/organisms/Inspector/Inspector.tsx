@@ -1,8 +1,9 @@
-import { PADDING_SIDES } from "@/document/types.ts";
 import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import type { Animation, ComponentDefinition, ComponentVariant, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 import { type ReactNode, useContext, useState } from "react";
+
+import { useDraft } from "@/pages/editor/hooks/useDraft.ts";
 
 import { noteLabel } from "@/document/notes.ts";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
@@ -206,12 +207,12 @@ function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | Rect
       ? { kind: "remove", label: "線を外す", onClick: () => onStyle("border" in style ? { stroke: null, border: {} } : { stroke: null }) }
       : { kind: "add", label: "線を追加", onClick: () => onStyle({ stroke: { ...DEFAULT_STROKE } }) }}>
       <Overridable paths={["style.stroke", "style.border", "variableRefs.strokeWidth"]}>
-        {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
+        {stroked && <StrokeEditor style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
       </Overridable>
     </Section>
     {"cornerRadii" in style && <Section id="corners" title={OVERRIDE_LABELS["style.cornerRadii"]}>
       <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]}>
-        <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />
+        <CornerRadiiEditor radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />
       </Overridable>
     </Section>}
   </>;
@@ -243,11 +244,9 @@ function AnimationList({ animations, onOpen }: { animations: readonly Animation[
 
 // メモの本文と書き出しの扱い。本文は入力欄から離れたときに確定する。
 function NoteFields({ node, onNote }: { node: NoteNode; onNote(patch: NotePatch): void }) {
-  const [draft, setDraft] = useState(node.content);
+  const draft = useDraft(node.content, (content) => onNote({ content }));
   return <>
-    <textarea className="content-editor" value={draft} aria-label="メモの本文" placeholder="メモを入力"
-      onChange={(event) => setDraft(event.currentTarget.value)}
-      onBlur={() => { if (draft !== node.content) onNote({ content: draft }); }} />
+    <textarea className="content-editor" {...draft} aria-label="メモの本文" placeholder="メモを入力" />
     <Checkbox label="PNG 書き出しに含める" checked={node.exportable} onChange={(exportable) => onNote({ exportable })} />
   </>;
 }
@@ -262,6 +261,14 @@ function Section({ id, title, action, resetPaths, children }: { id: string; titl
     <SectionHeader id={`inspector-${id}`} title={title} action={action} reset={reset} />
     {children}
   </section>;
+}
+
+function SpacingInput({ value, onCommit }: { value: string; onCommit(spacing: number): void }) {
+  const draft = useDraft(value, (raw) => {
+    const spacing = Number(raw);
+    if (raw.trim() !== "" && Number.isFinite(spacing) && spacing >= 0) onCommit(spacing);
+  });
+  return <input className="text-input" type="number" min="0" step="any" placeholder="px" {...draft} onKeyDown={blurOnEnter} />;
 }
 
 // 複数を選んでいるときの整列と間隔。見出しのすぐ下に置く。
@@ -289,14 +296,7 @@ function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spa
           <span className="spacing-values">{intervals.map(({ distance }) => Number(distance.toFixed(2))).join(" / ")} px</span>
           <button className="file-button" type="button" onClick={() => onDistribute?.(axis, "equal")}>均等</button>
           <label>{axis === "x" ? "横間隔を指定" : "縦間隔を指定"}
-            <input className="text-input" key={`${axis}:${intervals.map(({ distance }) => distance).join(":")}`} type="number" min="0" step="any"
-              defaultValue={uniform && intervals[0].distance >= 0 ? Number(intervals[0].distance.toFixed(2)) : ""}
-              placeholder="px" onKeyDown={blurOnEnter}
-              onBlur={(event) => {
-                const raw = event.currentTarget.value.trim();
-                const value = Number(raw);
-                if (raw !== "" && Number.isFinite(value) && value >= 0) onDistribute?.(axis, value);
-              }} />
+            <SpacingInput value={uniform && intervals[0].distance >= 0 ? String(Number(intervals[0].distance.toFixed(2))) : ""} onCommit={(value) => onDistribute?.(axis, value)} />
           </label>
         </div>;
       })}
@@ -409,13 +409,14 @@ export function Inspector(props: InspectorProps) {
   return (
     <aside className="sidebar inspector" aria-label="プロパティ">
       <OverrideScopeContext.Provider value={scope}>
-      <div className="properties">
+      {/* 欄の入力や開閉の状態は要素ごとに持つ。要素が同じ間は、値が変わっても作り直さない（作り直すとフォーカスが消える）。 */}
+      <div key={node.id} className="properties">
         {editing ? <OverrideHeading node={node} editing={editing} /> : <div className="inspector-heading">
           <div className="inspector-title">
             <span className="inspector-kind"><LayerIcon type={node.type} icon={node.type === "icon" ? node.icon : undefined} />{KIND_LABELS[node.type]}</span>
             {node.type === "note" ? <span className="inspector-note-title">{noteLabel(node)}</span> : <>
               <label className="visually-hidden" htmlFor="node-name">名前</label>
-              <NameEditor key={`${node.id}:${node.name}`} node={node} onRename={onRename} />
+              <NameEditor node={node} onRename={onRename} />
             </>}
           </div>
           <Menu label="要素の操作" fixedTo={belowAlignedEnd} entries={moreMenuEntries(node, selectedCount, isExporting, {
@@ -436,10 +437,10 @@ export function Inspector(props: InspectorProps) {
         </SubScreen> : node.type === "note" ? <>
         {/* メモはデザインの要素ではないので、位置とサイズとメモの節だけを出す。高さは本文に合わせる。 */}
         <Section id="geometry" title="位置とサイズ">
-          <GeometryEditor key={`${node.id}:${shown.x}:${shown.y}:${shown.width}:${shown.height}`} node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
+          <GeometryEditor node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
         </Section>
         <Section id="note" title="メモ">
-          <NoteFields key={`${node.id}:${node.content}`} node={node} onNote={(patch) => props.onNote?.(patch)} />
+          <NoteFields node={node} onNote={(patch) => props.onNote?.(patch)} />
         </Section>
         </> : <>
         {/* 注記は名前と一緒に読めるよう、見出しの直下に置く。注記のない要素には節を出さない。上書きの状態では、定義の注記を上書きできるよう常に出す。 */}
@@ -447,7 +448,7 @@ export function Inspector(props: InspectorProps) {
           action={node.annotation === undefined && editing ? undefined : { kind: "remove", label: "注記を外す", onClick: () => { setAnnotating(null); if (node.annotation !== undefined) props.onAnnotation?.(null); } }}>
           <Overridable paths={["annotation"]}>
             <div onBlur={() => setAnnotating(null)}>
-              <AnnotationEditor key={`${node.id}:${node.annotation}`} annotation={node.annotation ?? null} autoFocus={!editing && node.annotation === undefined}
+              <AnnotationEditor annotation={node.annotation ?? null} autoFocus={!editing && node.annotation === undefined}
                 onCommit={(annotation) => props.onAnnotation?.(annotation)} />
             </div>
           </Overridable>
@@ -455,20 +456,19 @@ export function Inspector(props: InspectorProps) {
         {!editing && selectedCount > 1 && <SelectionTools selectedCount={selectedCount} onAlign={props.onAlign} textIcon={props.textIcon}
           onAlignTextIcon={props.onAlignTextIcon} spacing={props.spacing} onDistribute={props.onDistribute} />}
         <Section id="geometry" title="位置とサイズ">
-          <GeometryEditor key={`${node.id}:${shown.x}:${shown.y}:${shown.width}:${shown.height}`} node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
-          <SizeConstraintEditor key={`${node.id}:${JSON.stringify(node.widthConstraint)}:${JSON.stringify(node.heightConstraint)}`}
-            node={node} onChange={(axis, patch) => onSizeConstraint(axis, patch, shownSize)} />
+          <GeometryEditor node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
+          <SizeConstraintEditor node={node} onChange={(axis, patch) => onSizeConstraint(axis, patch, shownSize)} />
           {inAutoLayout && props.onLayoutPositioning && <Overridable paths={["layoutPositioning"]}>
             <Checkbox label={`${OVERRIDE_LABELS.layoutPositioning}（並びから外す）`} checked={node.layoutPositioning === "absolute"}
               onChange={(checked) => props.onLayoutPositioning?.(checked ? "absolute" : "auto", shownSize)} />
           </Overridable>}
           <div className="field-pair">
             <Overridable paths={["rotation"]}>
-              <Field key={`rotation:${node.id}:${node.rotation}`} className="is-wide-label" label={OVERRIDE_LABELS.rotation} type="number" step="any" value={String(node.rotation)}
+              <Field className="is-wide-label" label={OVERRIDE_LABELS.rotation} type="number" step="any" value={String(node.rotation)}
                 onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />
             </Overridable>
             <Overridable paths={["opacity"]}>
-              <Field key={`opacity:${node.id}:${node.opacity}`} className="is-wider-label" label={OVERRIDE_LABELS.opacity} type="number" min="0" max="100" step="any" value={formatPercent(node.opacity)}
+              <Field className="is-wider-label" label={OVERRIDE_LABELS.opacity} type="number" min="0" max="100" step="any" value={formatPercent(node.opacity)}
                 onCommit={(raw) => { const value = parsePercent(raw); if (value >= 0 && value <= 1 && value !== node.opacity) onOpacity(value); }} />
             </Overridable>
           </div>
@@ -487,8 +487,7 @@ export function Inspector(props: InspectorProps) {
         </Section>
         {node.type === "frame" && <Section id="layout" title="自動レイアウト">
           <Overridable paths={["layoutMode", "padding", "paddingRef", "gap", "gapRef", "alignItems", "justifyContent", "clipContent"]} label="自動レイアウト">
-            <FrameLayoutEditor key={`${node.id}:${node.layoutMode}:${PADDING_SIDES.map((side) => node.padding[side]).join(",")}:${node.gap}:${node.paddingRef}:${node.gapRef}:${spacingTokens.map((token) => `${token.id}:${token.name}:${token.value}`).join(":")}:${node.alignItems}:${node.justifyContent}`}
-              node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
+            <FrameLayoutEditor node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
           </Overridable>
         </Section>}
         {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title={OVERRIDE_LABELS.theme}>
@@ -502,7 +501,7 @@ export function Inspector(props: InspectorProps) {
             <IconPickerField icon={node.icon} recent={props.recentIcons} onPick={(icon) => { props.onUseIcon?.(icon); props.onIcon?.({ icon }); }} />
           </Overridable>
           <Overridable paths={["style.strokeWidth"]}>
-            <Field key={`${node.id}:${node.style.strokeWidth}`} className="is-wider-label" label={OVERRIDE_LABELS["style.strokeWidth"]} type="number" min="0" step="any" value={String(node.style.strokeWidth)}
+            <Field className="is-wider-label" label={OVERRIDE_LABELS["style.strokeWidth"]} type="number" min="0" step="any" value={String(node.style.strokeWidth)}
               onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value > 0 && value !== node.style.strokeWidth) props.onIcon?.({ strokeWidth: value }); }} />
           </Overridable>
         </Section>}
@@ -512,7 +511,7 @@ export function Inspector(props: InspectorProps) {
           </Overridable>
         </Section>}
         {node.type === "text" && <Section id="text" title="テキスト">
-          <TextAppearance key={node.id} node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} binding={binding} />
+          <TextAppearance node={node} fontFamilies={props.fontFamilies} onTextContent={onTextContent} onTextStyle={onTextStyle} onTextMarkRange={onTextMarkRange} binding={binding} />
         </Section>}
         {node.type === "text" && <Section id="textcolor" title="文字色">
           <Overridable paths={["style.color"]} label="文字色">
@@ -570,14 +569,14 @@ export function Inspector(props: InspectorProps) {
           onStyle={node.type === "frame" ? onFrameStyle : onShapeStyle} />}
         {node.type === "image" && <Section id="corners" title={OVERRIDE_LABELS["style.cornerRadii"]}>
           <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]}>
-            <CornerRadiiEditor key={node.id} radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} binding={binding} />
+            <CornerRadiiEditor radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} binding={binding} />
           </Overridable>
         </Section>}
         <Section id="effects" title="効果" resetPaths={["shadows", "blur"]} action={{ kind: "add", label: "効果を追加", onClick: () => {
           if (added.shadows) onShadows(added.shadows);
           else if (added.blur !== undefined) onBlur(added.blur);
         } }}>
-          <EffectsEditor key={node.id} shadows={node.shadows} blur={node.blur} onShadows={onShadows} onBlur={onBlur} />
+          <EffectsEditor shadows={node.shadows} blur={node.blur} onShadows={onShadows} onBlur={onBlur} />
         </Section>
         {/* アニメーションの設定はタイムラインで行う。タイムラインは選んだ要素（インスタンス）を編集するので、上書きの状態では並びを見るだけにする。 */}
         <Section id="animations" title={OVERRIDE_LABELS.animations} resetPaths={["animations"]}

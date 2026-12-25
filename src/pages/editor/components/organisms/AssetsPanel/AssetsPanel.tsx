@@ -355,9 +355,9 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
           {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme}
             options={themes.map((item) => ({ value: item, label: item }))} onChange={setEditingTheme} />}
           <div className="asset-color-editor">
-            <Field key={`hex:${theme}:${value}`} label="HEX" className="asset-color-hex" value={rgbColor(value).slice(1).toUpperCase()}
+            <Field key={`hex:${theme}`} label="HEX" className="asset-color-hex" value={rgbColor(value).slice(1).toUpperCase()}
               onCommit={(input) => recolor(parseHexInput(value, input))} />
-            <Field key={`alpha:${theme}:${value}`} label="A" className="asset-color-alpha" inputMode="numeric" value={String(alphaByte(value))}
+            <Field key={`alpha:${theme}`} label="A" className="asset-color-alpha" inputMode="numeric" value={String(alphaByte(value))}
               onCommit={(input) => recolor(parseAlphaInput(value, input))} />
             {ownValue && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onSetPaletteThemeColor?.(color.id, theme!, null)} />}
           </div>
@@ -508,7 +508,7 @@ function NumberVariableEditor({ variable, themes, theme, onTheme, onValue, onThe
   return <div className="asset-variable-editor">
     {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme} options={themes.map((item) => ({ value: item, label: item }))} onChange={onTheme} />}
     <div className="asset-variable-value">
-      <Field key={`${theme}:${value}`} label="値" className="is-wide-label" inputMode="decimal" value={String(value)} onCommit={(input) => {
+      <Field key={theme} label="値" className="is-wide-label" inputMode="decimal" value={String(value)} onCommit={(input) => {
         const next = parseSpacingInput(input);
         if (next === null || next === value) return;
         if (isDefault) onValue(next);
