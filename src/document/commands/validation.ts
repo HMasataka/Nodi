@@ -1,6 +1,8 @@
 import { Result } from "@praha/byethrow";
 
+import { collectNodes } from "@/document/commands/tree.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
+import { overriddenNodes } from "@/document/overrides.ts";
 import { type Document, type Geometry, ICON_LIBRARIES, type IconLibrary } from "@/document/types.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 
@@ -31,4 +33,19 @@ export function iconStyleIssue(document: Document, color: unknown, strokeWidth: 
   if (color !== undefined && !validColor(color)) return "アイコンの色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください";
   if (strokeWidth !== undefined && !(typeof strokeWidth === "number" && Number.isFinite(strokeWidth) && strokeWidth > 0)) return "線の太さは正の有限値で指定してください";
   return paletteReferenceIssue(document, color);
+}
+
+/**
+ * 数値の変数の値（既定の値か、テーマごとの値）を `value` にすると、参照している要素が保存できない組み合わせになるなら、その理由を返す。
+ * 上書きと組み合わせの差分は、定義の要素に重ねた結果で確かめる。
+ */
+export function numberVariableIssue(document: Document, variableId: string, value: number): string | null {
+  const nodes = [...collectNodes([...document.children, ...document.components.map((component) => component.node)]), ...overriddenNodes(document)];
+  for (const node of nodes) {
+    if (value === 0 && node.variableRefs?.fontSize === variableId) return "文字サイズから参照されている変数は 0 にできません";
+    if (value !== 0 && node.variableRefs?.cornerRadius === variableId && (node.type === "frame" || node.type === "rectangle") && Object.keys(node.style.border).length > 0) {
+      return "辺線のある要素の角丸から参照されている変数は 0 以外にできません";
+    }
+  }
+  return null;
 }

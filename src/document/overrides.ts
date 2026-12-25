@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { overrideTarget } from "@/document/overridePath.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
 import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import type { Document, DocumentNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
@@ -229,4 +230,13 @@ export function documentOverrides(document: Document): (OverridePlace & { overri
     [...(node.type === "instance" ? entries(definitionOf(node.componentRef), node.overrides) : []), ...childNodes(node).flatMap(collect)];
   return [...document.children.flatMap(collect), ...document.components.flatMap((component) =>
     [...collect(component.node), ...(component.variants ?? []).flatMap((variant) => entries(component.node, variant.overrides))])];
+}
+
+/** すべての上書きと組み合わせの差分について、指した定義の要素に重ねた結果。差分どうしを重ねた結果は含まない。 */
+export function overriddenNodes(document: Document): DocumentNode[] {
+  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
+  return documentOverrides(document).flatMap(({ definition, key, override }) => {
+    const target = definition && overrideTarget(definition, key, definitionOf);
+    return target ? [applyOverride(target, override)] : [];
+  });
 }

@@ -2,10 +2,10 @@ import { Result } from "@praha/byethrow";
 
 import { knownFontFamily } from "@/document/fonts.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
-import { validateName } from "@/document/commands/validation.ts";
 import type { Document, DocumentNode, FontVariable, InstanceOverride, NumberVariable, Variable, VariableTarget, VariableType } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
+import { numberVariableIssue, validateName } from "@/document/commands/validation.ts";
 import { syncVariableValues, TARGET_VARIABLE_TYPE, variableTargetsOf, withoutVariableRefs } from "@/document/variables.ts";
 
 const BASE_NAMES: Record<VariableType, string> = { number: "数値", font: "フォント" };
@@ -79,14 +79,14 @@ export function renameVariable(document: Document, id: string, name: string): Re
   return updateVariable(document, id, (variable) => variable.name === name ? variable : { ...variable, name });
 }
 
-/** 数値の変数の値（既定のテーマの値）を変える。文字サイズから参照されている変数は正の値に限る。 */
+/** 数値の変数の値（既定のテーマの値）を変える。文字サイズから参照されている変数は正の値、辺線のある要素の角丸から参照されている変数は 0 に限る。 */
 export function setNumberVariable(document: Document, id: string, value: number): Result.Result<Document, Error> {
   const issue = numberIssue(value);
   if (issue) return Result.fail(new Error(issue));
   return updateVariable(document, id, (variable) => {
     if (variable.type !== "number") return `数値の変数ではありません: ${variable.name}`;
-    if (value === 0 && usedFor(document, id, "fontSize")) return "文字サイズから参照されている変数は 0 にできません";
-    return variable.value === value ? variable : { ...variable, value };
+    if (variable.value === value) return variable;
+    return numberVariableIssue(document, id, value) ?? { ...variable, value };
   });
 }
 
@@ -98,8 +98,9 @@ export function setNumberVariableTheme(document: Document, id: string, theme: st
   if (value !== null) { const issue = numberIssue(value); if (issue) return Result.fail(new Error(issue)); }
   return updateVariable(document, id, (variable) => {
     if (variable.type !== "number") return `数値の変数ではありません: ${variable.name}`;
-    if (value === 0 && usedFor(document, id, "fontSize")) return "文字サイズから参照されている変数は 0 にできません";
     if ((variable.themes?.[theme] ?? null) === value) return variable;
+    const issue = value === null ? null : numberVariableIssue(document, id, value);
+    if (issue) return issue;
     const values = { ...variable.themes };
     if (value === null) delete values[theme];
     else values[theme] = value;
@@ -131,12 +132,6 @@ export function duplicateVariable(document: Document, id: string): Result.Result
 function mapAllNodes(document: Document, map: (node: DocumentNode) => DocumentNode): Document {
   const visit = (node: DocumentNode): DocumentNode => mapChildGroups(map(node), (nodes) => nodes.map(visit));
   return { ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node) })) };
-}
-
-function usedFor(document: Document, id: string, target: VariableTarget): boolean {
-  let used = false;
-  mapAllNodes(document, (node) => { if (node.variableRefs?.[target] === id) used = true; return node; });
-  return used;
 }
 
 /** 変数を外す。参照していた属性は、外す前の値（既定のテーマの値）のまま固定する。 */

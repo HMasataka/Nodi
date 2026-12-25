@@ -6,8 +6,8 @@ import { serializeDocument } from "../src/persistence/format.ts";
 import { spacingTokenUsage } from "../src/document/spacing.ts";
 import { testFontSource } from "./support/fontFile.ts";
 import { variantUsage } from "../src/document/instances.ts";
-import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeSpacingToken, removeTheme, removeVariable, renameTheme, setComponentSlot, setFontVariable, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
-import { component, document, failure, frame, instance, success, text } from "./support/factories.ts";
+import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeSpacingToken, removeTheme, removeVariable, renameTheme, setComponentSlot, setFontVariable, setNumberVariable, setNumberVariableTheme, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
+import { component, document, failure, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import type { Document, InstanceNode, InstanceOverride } from "../src/document/types.ts";
 
 function saved(doc: Document): Document {
@@ -121,4 +121,50 @@ test("フォントの変数だけが参照するフォントは、理由を付�
   const withText = saved({ ...original, children: [text({ style: { fontFamily: "X" } })] });
   assert.match(failure(removeFont(withText, "ft_x")).message, /1 個のテキストと 1 個のフォントの変数で/);
   saved(success(removeFont(success(setFontVariable(original, "title", { family: "serif" })), "ft_x")));
+});
+
+// 値 0 の変数を角丸で参照したあとに辺線を付けた要素を、文書・定義・上書きのどれかに持つ文書。
+const flat = { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 };
+const border = { top: { color: "#000000", width: 1 } };
+function borderedDocuments(): Document[] {
+  const base = { ...document(), themes: ["ライト", "ダーク"], variables: [{ id: "radius", name: "角丸", type: "number" as const, value: 0 }] };
+  const bordered = rectangle({ id: "bordered", variableRefs: { cornerRadius: "radius" }, style: { cornerRadii: flat, border } });
+  const plain = component({ node: frame({ id: "root", children: [rectangle({ id: "box", variableRefs: { cornerRadius: "radius" }, style: { cornerRadii: flat } })] }) });
+  return [
+    { ...base, children: [bordered] },
+    { ...base, components: [component({ node: frame({ id: "root", children: [bordered] }) })] },
+    { ...base, components: [plain], children: [instance({ overrides: { box: { style: { border } } } })] },
+    { ...base, components: [{ ...plain, properties: [{ name: "state", values: ["a"] }], variants: [{ values: { state: "a" }, overrides: { box: { style: { border } } } }] }] },
+  ].map(saved);
+}
+
+test("辺線のある要素が角丸で参照する変数は、テーマごとの値も含めて 0 以外にできない", () => {
+  for (const original of borderedDocuments()) {
+    const expected = "辺線のある要素の角丸から参照されている変数は 0 以外にできません";
+    assert.equal(failure(setNumberVariable(original, "radius", 8)).message, expected);
+    assert.equal(failure(setNumberVariableTheme(original, "radius", "ダーク", 8)).message, expected);
+    saved(success(setNumberVariableTheme(original, "radius", "ダーク", 0)));
+  }
+});
+
+test("上書きだけが文字サイズで参照する変数は、テーマごとの値も含めて 0 にできない", () => {
+  const base = { ...document(), themes: ["ライト", "ダーク"], variables: [{ id: "size", name: "文字", type: "number" as const, value: 16 }] };
+  const label = component({ node: frame({ id: "root", children: [text({ id: "label" })] }) });
+  const overrides = { label: { variableRefs: { fontSize: "size" } } };
+  for (const original of [
+    saved({ ...base, components: [label], children: [instance({ overrides })] }),
+    saved({ ...base, components: [{ ...label, properties: [{ name: "state", values: ["a"] }], variants: [{ values: { state: "a" }, overrides }] }] }),
+  ]) {
+    assert.match(failure(setNumberVariable(original, "size", 0)).message, /文字サイズから参照されている変数は 0 にできません/);
+    assert.match(failure(setNumberVariableTheme(original, "size", "ダーク", 0)).message, /文字サイズから参照されている変数は 0 にできません/);
+    saved(success(setNumberVariable(original, "size", 20)));
+  }
+});
+
+test("既定のテーマの削除で変数の既定の値が変わるときも、保存できない組み合わせになるなら拒否する", () => {
+  for (const original of borderedDocuments()) {
+    const themed = saved({ ...original, variables: [{ id: "radius", name: "角丸", type: "number", value: 0, themes: { "ダーク": 8 } }] });
+    assert.match(failure(removeTheme(themed, "ライト")).message, /辺線のある要素の角丸から参照されている変数は 0 以外にできません/);
+    saved(success(removeTheme(themed, "ダーク")));
+  }
 });
