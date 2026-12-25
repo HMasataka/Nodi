@@ -50,7 +50,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
   const keepSelection = { onMouseDown: (event: MouseEvent) => event.preventDefault() };
   return <>
     {/* 本文と装飾範囲は一組で上書きする（装飾範囲は本文の位置に結び付く）。 */}
-    <Overridable paths={["content", "marks"]} label="文言">
+    <Overridable paths={["content", "marks"]}>
     <ContentEditor value={draft}
       onChange={(value, start, end) => { setDraft(value); setSelection({ start, end }); }}
       onSelect={(start, end) => setSelection({ start, end })}

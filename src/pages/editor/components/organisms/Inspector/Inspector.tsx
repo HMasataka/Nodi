@@ -5,6 +5,7 @@ import type { Animation, ComponentDefinition, ComponentVariant, DocumentNode, El
 import { type ReactNode, useContext, useState } from "react";
 
 import { noteLabel } from "@/document/notes.ts";
+import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { applyOverride, overrideValueAt } from "@/document/overrides.ts";
 import { definitionSlots, findVariant, variantLabel } from "@/document/instances.ts";
 import { flipShortcutLabel, shortcutLabel } from "@/pages/editor/shortcuts.ts";
@@ -194,22 +195,22 @@ function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | Rect
   const stroked = hasStroke(style);
   const defaultFill = node.type === "frame" ? "#ffffff" : "#d9d9d9";
   return <>
-    <Section id="fill" title="塗り" action={style.fill === null
+    <Section id="fill" title={OVERRIDE_LABELS["style.fill"]} action={style.fill === null
       ? { kind: "add", label: "塗りを追加", onClick: () => onStyle({ fill: defaultFill }) }
       : { kind: "remove", label: "塗りを外す", onClick: () => onStyle({ fill: null }) }}>
-      <Overridable paths={["style.fill"]} label="塗り">
+      <Overridable paths={["style.fill"]}>
         {style.fill !== null && <FillEditor fill={style.fill} onChange={(fill) => onStyle({ fill })} />}
       </Overridable>
     </Section>
-    <Section id="stroke" title="線" action={stroked
+    <Section id="stroke" title={OVERRIDE_LABELS["style.stroke"]} action={stroked
       ? { kind: "remove", label: "線を外す", onClick: () => onStyle("border" in style ? { stroke: null, border: {} } : { stroke: null }) }
       : { kind: "add", label: "線を追加", onClick: () => onStyle({ stroke: { ...DEFAULT_STROKE } }) }}>
-      <Overridable paths={["style.stroke", "style.border", "variableRefs.strokeWidth"]} label="線">
+      <Overridable paths={["style.stroke", "style.border", "variableRefs.strokeWidth"]}>
         {stroked && <StrokeEditor key={node.id} style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
       </Overridable>
     </Section>
-    {"cornerRadii" in style && <Section id="corners" title="角丸">
-      <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]} label="角丸">
+    {"cornerRadii" in style && <Section id="corners" title={OVERRIDE_LABELS["style.cornerRadii"]}>
+      <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]}>
         <CornerRadiiEditor key={node.id} radii={style.cornerRadii} onChange={(cornerRadii) => onStyle({ cornerRadii })} binding={binding} />
       </Overridable>
     </Section>}
@@ -442,9 +443,9 @@ export function Inspector(props: InspectorProps) {
         </Section>
         </> : <>
         {/* 注記は名前と一緒に読めるよう、見出しの直下に置く。注記のない要素には節を出さない。上書きの状態では、定義の注記を上書きできるよう常に出す。 */}
-        {selectedCount === 1 && props.onAnnotation && (editing || node.annotation !== undefined || annotating === node.id) && <Section id="annotation" title="注記"
+        {selectedCount === 1 && props.onAnnotation && (editing || node.annotation !== undefined || annotating === node.id) && <Section id="annotation" title={OVERRIDE_LABELS.annotation}
           action={node.annotation === undefined && editing ? undefined : { kind: "remove", label: "注記を外す", onClick: () => { setAnnotating(null); if (node.annotation !== undefined) props.onAnnotation?.(null); } }}>
-          <Overridable paths={["annotation"]} label="注記">
+          <Overridable paths={["annotation"]}>
             <div onBlur={() => setAnnotating(null)}>
               <AnnotationEditor key={`${node.id}:${node.annotation}`} annotation={node.annotation ?? null} autoFocus={!editing && node.annotation === undefined}
                 onCommit={(annotation) => props.onAnnotation?.(annotation)} />
@@ -457,29 +458,29 @@ export function Inspector(props: InspectorProps) {
           <GeometryEditor key={`${node.id}:${shown.x}:${shown.y}:${shown.width}:${shown.height}`} node={{ ...node, ...shown }} onChange={(geometry) => onGeometry(geometry, shown)} />
           <SizeConstraintEditor key={`${node.id}:${JSON.stringify(node.widthConstraint)}:${JSON.stringify(node.heightConstraint)}`}
             node={node} onChange={(axis, patch) => onSizeConstraint(axis, patch, shownSize)} />
-          {inAutoLayout && props.onLayoutPositioning && <Overridable paths={["layoutPositioning"]} label="絶対位置">
-            <Checkbox label="絶対位置（並びから外す）" checked={node.layoutPositioning === "absolute"}
+          {inAutoLayout && props.onLayoutPositioning && <Overridable paths={["layoutPositioning"]}>
+            <Checkbox label={`${OVERRIDE_LABELS.layoutPositioning}（並びから外す）`} checked={node.layoutPositioning === "absolute"}
               onChange={(checked) => props.onLayoutPositioning?.(checked ? "absolute" : "auto", shownSize)} />
           </Overridable>}
           <div className="field-pair">
-            <Overridable paths={["rotation"]} label="回転">
-              <Field key={`rotation:${node.id}:${node.rotation}`} className="is-wide-label" label="回転" type="number" step="any" value={String(node.rotation)}
+            <Overridable paths={["rotation"]}>
+              <Field key={`rotation:${node.id}:${node.rotation}`} className="is-wide-label" label={OVERRIDE_LABELS.rotation} type="number" step="any" value={String(node.rotation)}
                 onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />
             </Overridable>
-            <Overridable paths={["opacity"]} label="不透明度">
-              <Field key={`opacity:${node.id}:${node.opacity}`} className="is-wider-label" label="不透明度" type="number" min="0" max="100" step="any" value={formatPercent(node.opacity)}
+            <Overridable paths={["opacity"]}>
+              <Field key={`opacity:${node.id}:${node.opacity}`} className="is-wider-label" label={OVERRIDE_LABELS.opacity} type="number" min="0" max="100" step="any" value={formatPercent(node.opacity)}
                 onCommit={(raw) => { const value = parsePercent(raw); if (value >= 0 && value <= 1 && value !== node.opacity) onOpacity(value); }} />
             </Overridable>
           </div>
           {props.onFlip && <div className="field-pair">
-            <Overridable paths={["flipX"]} label="左右に反転">
+            <Overridable paths={["flipX"]}>
               <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipX)} onClick={() => props.onFlip?.("x")}>
-                <Icon name="flipHorizontal" />左右に反転
+                <Icon name="flipHorizontal" />{OVERRIDE_LABELS.flipX}
               </button>
             </Overridable>
-            <Overridable paths={["flipY"]} label="上下に反転">
+            <Overridable paths={["flipY"]}>
               <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipY)} onClick={() => props.onFlip?.("y")}>
-                <Icon name="flipVertical" />上下に反転
+                <Icon name="flipVertical" />{OVERRIDE_LABELS.flipY}
               </button>
             </Overridable>
           </div>}
@@ -490,23 +491,23 @@ export function Inspector(props: InspectorProps) {
               node={node} tokens={spacingTokens} onChange={onFrameLayout} onClipContent={(clipContent) => onFrameStyle({ clipContent })} />
           </Overridable>
         </Section>}
-        {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title="テーマ">
-          <Overridable paths={["theme"]} label="テーマ">
-            <SelectField<string> label="テーマ" value={node.theme ?? ""} onChange={(value) => props.onFrameTheme?.(value === "" ? null : value)}
+        {node.type === "frame" && props.themes && props.themes.length > 0 && <Section id="theme" title={OVERRIDE_LABELS.theme}>
+          <Overridable paths={["theme"]}>
+            <SelectField<string> label={OVERRIDE_LABELS.theme} value={node.theme ?? ""} onChange={(value) => props.onFrameTheme?.(value === "" ? null : value)}
               options={[{ value: "", label: `親に従う（${props.inheritedTheme ?? props.themes[0]}）` }, ...props.themes.map((theme) => ({ value: theme, label: theme }))]} />
           </Overridable>
         </Section>}
-        {node.type === "icon" && <Section id="icon" title="アイコン">
-          <Overridable paths={["icon"]} label="アイコン">
+        {node.type === "icon" && <Section id="icon" title={OVERRIDE_LABELS.icon}>
+          <Overridable paths={["icon"]}>
             <IconPickerField icon={node.icon} recent={props.recentIcons} onPick={(icon) => { props.onUseIcon?.(icon); props.onIcon?.({ icon }); }} />
           </Overridable>
-          <Overridable paths={["style.strokeWidth"]} label="線の太さ">
-            <Field key={`${node.id}:${node.style.strokeWidth}`} className="is-wider-label" label="線の太さ" type="number" min="0" step="any" value={String(node.style.strokeWidth)}
+          <Overridable paths={["style.strokeWidth"]}>
+            <Field key={`${node.id}:${node.style.strokeWidth}`} className="is-wider-label" label={OVERRIDE_LABELS["style.strokeWidth"]} type="number" min="0" step="any" value={String(node.style.strokeWidth)}
               onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value > 0 && value !== node.style.strokeWidth) props.onIcon?.({ strokeWidth: value }); }} />
           </Overridable>
         </Section>}
         {node.type === "icon" && <Section id="iconcolor" title="色">
-          <Overridable paths={["style.color"]} label="色">
+          <Overridable paths={["style.color"]}>
             <ColorField label="色" value={node.style.color} fallback="#272b29" onChange={(color) => props.onIcon?.({ color })} />
           </Overridable>
         </Section>}
@@ -518,8 +519,8 @@ export function Inspector(props: InspectorProps) {
             <ColorField label="色" value={node.style.color} fallback="#222222" onChange={(color) => onTextStyle({ color })} />
           </Overridable>
         </Section>}
-        {node.type === "image" && <Section id="image" title="画像">
-          <Overridable paths={["source", "style.fit", "style.focalPoint", "style.filters"]} label="画像">
+        {node.type === "image" && <Section id="image" title={OVERRIDE_LABELS.source}>
+          <Overridable paths={["source", "style.fit", "style.focalPoint", "style.filters"]}>
             <ImageStyleEditor node={node} onChange={onImageStyle} onOpenAdjustments={() => setSubScreen({ id: node.id, kind: "adjustments" })} />
           </Overridable>
         </Section>}
@@ -527,13 +528,13 @@ export function Inspector(props: InspectorProps) {
           <Checkbox label="マスクとして使う" checked={node.isMask} onChange={onMask} />
         </Section>}
         {node.type === "path" && <Section id="path" title="パス">
-          <Overridable paths={["commands"]} label="点">
+          <Overridable paths={["commands"]}>
             <button type="button" className="link-row" onClick={() => setSubScreen({ id: node.id, kind: "points" })}>
               <span>点を編集</span><span className="link-row-note">{node.commands.filter((command) => command.kind !== "close").length} 点</span><Icon name="pen" />
             </button>
           </Overridable>
-          <Overridable paths={["fillRule"]} label="塗りの規則">
-            <Segmented<PathFillRule> label="塗りの規則" value={node.fillRule} options={FILL_RULES} onChange={(fillRule) => onPath({ fillRule })} />
+          <Overridable paths={["fillRule"]}>
+            <Segmented<PathFillRule> label={OVERRIDE_LABELS.fillRule} value={node.fillRule} options={FILL_RULES} onChange={(fillRule) => onPath({ fillRule })} />
           </Overridable>
         </Section>}
         {!editing && node.type === "instance" && <>
@@ -567,8 +568,8 @@ export function Inspector(props: InspectorProps) {
         </>}
         {(node.type === "frame" || node.type === "rectangle" || node.type === "ellipse" || node.type === "path") && <AppearanceSections node={node} binding={binding}
           onStyle={node.type === "frame" ? onFrameStyle : onShapeStyle} />}
-        {node.type === "image" && <Section id="corners" title="角丸">
-          <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]} label="角丸">
+        {node.type === "image" && <Section id="corners" title={OVERRIDE_LABELS["style.cornerRadii"]}>
+          <Overridable paths={["style.cornerRadii", "variableRefs.cornerRadius"]}>
             <CornerRadiiEditor key={node.id} radii={node.style.cornerRadii} onChange={(cornerRadii) => onImageStyle({ cornerRadii })} binding={binding} />
           </Overridable>
         </Section>}
@@ -579,7 +580,7 @@ export function Inspector(props: InspectorProps) {
           <EffectsEditor key={node.id} shadows={node.shadows} blur={node.blur} onShadows={onShadows} onBlur={onBlur} />
         </Section>
         {/* アニメーションの設定はタイムラインで行う。タイムラインは選んだ要素（インスタンス）を編集するので、上書きの状態では並びを見るだけにする。 */}
-        <Section id="animations" title="アニメーション" resetPaths={["animations"]}
+        <Section id="animations" title={OVERRIDE_LABELS.animations} resetPaths={["animations"]}
           action={editing ? undefined : { kind: "add", label: "アニメーションを追加", onClick: onAddAnimation }}>
           <AnimationList animations={node.animations} onOpen={editing ? undefined : onOpenAnimation} />
         </Section>
