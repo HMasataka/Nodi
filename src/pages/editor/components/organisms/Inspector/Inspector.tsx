@@ -108,6 +108,9 @@ interface InspectorProps {
   onFrameLayout(patch: FrameLayoutPatch): void;
   onSizeConstraint(axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }): void;
   onImageStyle(style: Partial<ImageStyle>): void;
+  /** ドラッグしている途中の画像の見た目。履歴に残さず、`onPreviewEnd` で1回の変更として確定するか元に戻す。 */
+  onImageStylePreview(style: Partial<ImageStyle>): void;
+  onPreviewEnd(commit: boolean): void;
   onPath(patch: { commands?: VectorPathCommand[]; fillRule?: PathFillRule }): void;
   onDuplicate(): void;
   onDelete(): void;
@@ -425,7 +428,7 @@ export function Inspector(props: InspectorProps) {
           })} trigger={(trigger) => <IconButton {...trigger} icon="more" label="要素の操作" />} />
         </div>}
         {node.type === "image" && subScreen?.id === node.id && subScreen.kind === "adjustments" ? <ImageAdjustments filters={node.style.filters}
-          onChange={(filters) => onImageStyle({ filters })} onBack={() => setSubScreen(null)} />
+          onChange={(filters) => onImageStyle({ filters })} onPreview={(filters) => props.onImageStylePreview({ filters })} onPreviewEnd={props.onPreviewEnd} onBack={() => setSubScreen(null)} />
         : node.type === "path" && subScreen?.id === node.id && subScreen.kind === "points" ? <SubScreen title="点を編集" onBack={() => setSubScreen(null)}>
           <PathPointEditor node={node} onChange={onPath} />
         </SubScreen> : node.type === "note" ? <>

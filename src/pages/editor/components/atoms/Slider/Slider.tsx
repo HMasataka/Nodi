@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useId } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef } from "react";
 
 export type SliderRange = { min: number; max: number; step: number };
 
@@ -34,7 +34,12 @@ type SliderProps = {
   label: string;
   value: number;
   defaultValue: number;
+  /** キーで変えた値。1回ごとに確定する。 */
   onChange(value: number): void;
+  /** ドラッグしている途中の値。確定するまでは仮の値として見た目だけを変える。 */
+  onPreview(value: number): void;
+  /** ドラッグの終わり。`commit` が true なら最後の仮の値を確定し、false なら元の値に戻す。 */
+  onPreviewEnd(commit: boolean): void;
   min?: number;
   max?: number;
   step?: number;
@@ -44,31 +49,54 @@ type SliderProps = {
 const KNOB = 12;
 
 // ラベル・レール・12px のつまみ・値を並べたスライダー。既定値から変えたときだけ値を濃く出す。
-export function Slider({ label, value, defaultValue, onChange, min = 0, max = 100, step = 1, format = String }: SliderProps) {
+export function Slider({ label, value, defaultValue, onChange, onPreview, onPreviewEnd, min = 0, max = 100, step = 1, format = String }: SliderProps) {
   const id = useId();
   const range = { min, max, step };
   const ratio = sliderRatio(value, range);
   const changed = value !== defaultValue;
-  const set = (next: number) => { if (next !== value) onChange(next); };
+  // ドラッグを始めたときの値と、最後に渡した仮の値。
+  const drag = useRef<{ start: number; current: number } | null>(null);
+  const endDrag = (commit: boolean) => {
+    const ended = drag.current;
+    drag.current = null;
+    if (ended) onPreviewEnd(commit && ended.current !== ended.start);
+  };
+  const latestEndDrag = useRef(endDrag);
+  latestEndDrag.current = endDrag;
+  // ドラッグの途中で欄が消えたときは、仮の値を残さず元に戻す。
+  useEffect(() => () => latestEndDrag.current(false), []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const next = sliderKeyValue(event.key, value, range);
     if (next === null) return;
     event.preventDefault();
-    set(next);
+    if (next !== value) onChange(next);
   }
   function fromPointer(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     const travel = rect.width - KNOB;
-    if (travel > 0) set(sliderValueAt((event.clientX - rect.left - KNOB / 2) / travel, range));
+    if (travel <= 0 || !drag.current) return;
+    const next = sliderValueAt((event.clientX - rect.left - KNOB / 2) / travel, range);
+    if (next === drag.current.current) return;
+    drag.current.current = next;
+    onPreview(next);
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    // 押したまま動かして文字が選ばれると、次に押したときにブラウザの文字のドラッグが始まり、操作が取り消される。
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.focus();
+    drag.current = { start: value, current: value };
+    fromPointer(event);
   }
 
   return <div className="slider">
     <span id={id} className="slider-label">{label}</span>
     <div className="slider-track" role="slider" tabIndex={0} aria-labelledby={id} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value}
       aria-valuetext={format(value)} onKeyDown={onKeyDown}
-      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); event.currentTarget.focus(); fromPointer(event); }}
-      onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) fromPointer(event); }}>
+      onPointerDown={onPointerDown}
+      onPointerMove={fromPointer} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)} onLostPointerCapture={() => endDrag(false)}>
       <span className="slider-rail" />
       {/* つまみの中心は両端から 6px 内側を動く。塗りはつまみの中心まで伸ばす。 */}
       <span className="slider-rail-filled" style={{ width: `calc(${ratio} * (100% - ${KNOB}px) + ${KNOB / 2}px)` }} />
