@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import type { AgentApi } from "@/agent/api.ts";
 import { agentInputs } from "@/agent/contracts.ts";
-import { dispatchAgentRequest } from "@/agent/bridge.ts";
+import { dispatchAgentRequest, parseInput } from "@/agent/bridge.ts";
 
 export interface DocumentSessionInfo {
   documentSessionId: string;
@@ -45,9 +45,9 @@ export async function dispatchCaptureRequest(getSession: () => DocumentSessionIn
   capture: (options: { frameId?: string; includeOverlays?: boolean }) => Promise<Result.Result<unknown, Error>>) {
   const failure = sessionFailure(getSession(), request);
   if (failure) return failure;
-  const parsed = agentInputs.capture_canvas.safeParse(request.args);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const result = await capture(parsed.data);
+  const input = parseInput(agentInputs.capture_canvas, request.args);
+  if (Result.isFailure(input)) return { ok: false, error: input.error.message } as const;
+  const result = await capture(input.value);
   if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
   return sessionFailure(getSession(), request) ?? { ok: true, data: result.value } as const;
 }
@@ -69,18 +69,18 @@ export async function dispatchFileRequest(getSession: () => DocumentSessionInfo,
 
 async function runFileRequest(getSession: () => DocumentSessionInfo, request: SessionRequest, files: DocumentFileActions): Promise<Result.Result<unknown, Error>> {
   if (request.method === "save_document") {
-    const parsed = agentInputs.save_document.safeParse(request.args);
-    return parsed.success ? files.save(parsed.data.path) : Result.fail(new Error(parsed.error.issues[0].message));
+    const input = parseInput(agentInputs.save_document, request.args);
+    return Result.isSuccess(input) ? files.save(input.value.path) : input;
   }
   if (request.method === "new_document") {
-    const parsed = agentInputs.new_document.safeParse(request.args);
-    if (!parsed.success) return Result.fail(new Error(parsed.error.issues[0].message));
+    const input = parseInput(agentInputs.new_document, request.args);
+    if (Result.isFailure(input)) return input;
     const created = files.create();
     return Result.isFailure(created) ? created : Result.succeed(getSession());
   }
-  const parsed = agentInputs.open_document.safeParse(request.args);
-  if (!parsed.success) return Result.fail(new Error(parsed.error.issues[0].message));
-  const opened = await files.open(parsed.data.path);
+  const input = parseInput(agentInputs.open_document, request.args);
+  if (Result.isFailure(input)) return input;
+  const opened = await files.open(input.value.path);
   return Result.isFailure(opened) ? opened : Result.succeed(getSession());
 }
 
@@ -100,9 +100,9 @@ export async function dispatchImageRequest(api: () => AgentApi, getSession: () =
   decode: (source: string) => Promise<Result.Result<ImageSize, Error>>) {
   const failure = sessionFailure(getSession(), request);
   if (failure) return failure;
-  const parsed = agentInputs.add_image.safeParse(request.args);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message } as const;
-  const { source, width, height, ...placement } = parsed.data;
+  const input = parseInput(agentInputs.add_image, request.args);
+  if (Result.isFailure(input)) return { ok: false, error: input.error.message } as const;
+  const { source, width, height, ...placement } = input.value;
   const natural = await decode(source);
   if (Result.isFailure(natural)) return { ok: false, error: natural.error.message } as const;
   const size = placedImageSize(natural.value, width, height);
