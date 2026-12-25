@@ -23,7 +23,7 @@ import { isTextEditingTarget } from "@/pages/editor/shortcuts.ts";
 
 export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>, [drawTool, setDrawToolState]: [DrawTool, (tool: DrawTool) => void], { resolved, shown }: ScreenDocuments) {
   const {
-    designRef, selectedIds, setSelectedId, setSelectedIds, setError, agentApi, isDialogOpen,
+    designRef, history, selectedIds, setSelectedId, setSelectedIds, setError, agentApi, isDialogOpen,
     beginPreview, previewDocument, finishPreview, stepHistory: stepDocumentHistory,
   } = session;
   const drag = useRef<DragState | null>(null);
@@ -54,8 +54,10 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
 
   function setDrawTool(tool: DrawTool) {
     cancelPathPointDrag();
-    if (tool !== "path") cancelPen();
-    if (tool !== "rectangle" && tool !== "ellipse") cancelDrawing();
+    if (tool !== drawTool) {
+      cancelPen();
+      cancelDrawing();
+    }
     setDrawToolState(tool);
   }
 
@@ -225,8 +227,14 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     finishPreview(designRef.current !== active.original);
   }
 
+  // 元に戻す・やり直すを今できるか。ボタンの表示と実行の両方で使う。
+  function canStepHistory(direction: "undo" | "redo"): boolean {
+    const steps = direction === "undo" ? history.past : history.future;
+    return steps.length > 0 && !drag.current && !pathDrag.current && !penRef.current;
+  }
+
   function stepHistory(direction: "undo" | "redo") {
-    if (!drag.current && !pathDrag.current && !penRef.current) stepDocumentHistory(direction);
+    if (canStepHistory(direction)) stepDocumentHistory(direction);
   }
 
   function beginDrawing(event: PointerEvent<HTMLDivElement>) {
@@ -333,7 +341,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
 
   return {
     drag, pathDrag, camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, drawTool, setDrawTool, drawing, pen, selection, guides, selectedPathPoint, slotDrop,
-    startDrag, startResize, continueDrag, finishDrag, stepHistory,
+    startDrag, startResize, continueDrag, finishDrag, stepHistory, canUndo: canStepHistory("undo"), canRedo: canStepHistory("redo"),
     startPan, continuePan, finishPan,
     onWorldPointerDown, updateDrawing, finishDrawing, cancelDrawing, updatePenCursor, finishPen,
     startPathPointDrag, continuePathPointDrag, finishPathPointDrag, cancelPathPointDrag,
