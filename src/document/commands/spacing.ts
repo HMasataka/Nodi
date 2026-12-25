@@ -45,7 +45,7 @@ export function removeSpacingToken(document: Document, id: string): Result.Resul
       ...(paddingRef && paddingRef !== id ? { paddingRef } : {}), ...(gapRef && gapRef !== id ? { gapRef } : {}),
       children: node.children.map(detach) };
   }
-  // インスタンスの上書きでの参照も、外す前の値の直接指定に置き換える。
+  // インスタンスの上書きと組み合わせの差分での参照も、外す前の値の直接指定に置き換える。
   const detachOverride = (override: InstanceOverride): InstanceOverride => {
     if (override.paddingRef !== id && override.gapRef !== id) return override;
     const { paddingRef, gapRef, ...rest } = override;

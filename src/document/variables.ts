@@ -77,11 +77,3 @@ export function withoutVariableRefs(node: DocumentNode, targets: readonly Variab
   const { variableRefs: _removed, ...plain } = node;
   return (Object.keys(rest).length === 0 ? plain : { ...plain, variableRefs: rest }) as DocumentNode;
 }
-
-/** 変数を参照している箇所の数。 */
-export function variableUsage(document: Document, id: string): number {
-  const count = (node: DocumentNode): number => Object.values(node.variableRefs ?? {}).filter((ref) => ref === id).length
-    + (node.type === "frame" ? node.children.reduce((sum, child) => sum + count(child), 0) : 0)
-    + (node.type === "instance" ? Object.values(node.slots ?? {}).flat().reduce((sum, child) => sum + count(child), 0) : 0);
-  return document.children.reduce((sum, node) => sum + count(node), 0) + document.components.reduce((sum, component) => sum + count(component.node), 0);
-}

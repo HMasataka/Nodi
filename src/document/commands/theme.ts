@@ -4,12 +4,12 @@ import { mapChildGroups } from "@/document/childGroups.ts";
 import { syncVariableValues } from "@/document/variables.ts";
 import { collectNodes, findNode, findParent, updateNode } from "@/document/commands/tree.ts";
 import { type Document, type DocumentNode, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Variable } from "@/document/types.ts";
-import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
+import { documentOverrides, mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 
 function frameThemes(document: Document): Set<string> {
   const nodes = [...collectNodes(document.children), ...collectNodes(document.components.map((component) => component.node))];
-  // インスタンスの上書きで指定したテーマも、使っているテーマに数える。
-  const overrides = nodes.flatMap((node) => node.type === "instance" ? Object.values(node.overrides).flatMap((override) => typeof override.theme === "string" ? [override.theme] : []) : []);
+  // インスタンスの上書きと組み合わせの差分で指定したテーマも、使っているテーマに数える。
+  const overrides = documentOverrides(document).flatMap((override) => typeof override.theme === "string" ? [override.theme] : []);
   return new Set([...nodes.flatMap((node) => node.type === "frame" && node.theme !== undefined ? [node.theme] : []), ...overrides]);
 }
 
@@ -150,7 +150,7 @@ export function removeTheme(document: Document, theme: string): Result.Result<Do
     const value = variable.themes?.[promoted] ?? variable.value;
     return value === variable.value ? variable : { ...variable, value };
   });
-  // インスタンスの上書きでそのテーマを指定していたフレームも、親のテーマに従わせる。
+  // インスタンスの上書きと組み合わせの差分でそのテーマを指定していたフレームも、親のテーマに従わせる。
   const clearOverride = (override: InstanceOverride): InstanceOverride | undefined => override.theme === theme ? removeOverridePath(override, "theme") : override;
   const updated = setThemes(mapDocumentOverrides({ ...document, palette, ...(variables ? { variables } : {}), children: document.children.map(clear),
     components: document.components.map((component) => ({ ...component, node: clear(component.node) })) }, clearOverride), rest);

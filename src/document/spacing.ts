@@ -1,4 +1,5 @@
 import { childNodes } from "@/document/childGroups.ts";
+import { documentOverrides } from "@/document/overrides.ts";
 import { uniformPadding } from "@/document/padding.ts";
 import type { Document, DocumentNode, FrameNode, Padding } from "@/document/types.ts";
 
@@ -24,11 +25,13 @@ export function resolveDocumentSpacing(document: Document): Document {
   return { ...document, children: document.children.map(resolve) };
 }
 
+/** 共通余白を参照している箇所（インスタンスの上書きと組み合わせの差分を含む）の数。 */
 export function spacingTokenUsage(document: Document, id: string): number {
+  const references = (item: { paddingRef?: unknown; gapRef?: unknown }) => Number(item.paddingRef === id) + Number(item.gapRef === id);
   function count(node: DocumentNode): number {
-    const own = node.type === "frame" ? Number(node.paddingRef === id) + Number(node.gapRef === id) : 0;
-    return own + childNodes(node).reduce((sum, child) => sum + count(child), 0);
+    return (node.type === "frame" ? references(node) : 0) + childNodes(node).reduce((sum, child) => sum + count(child), 0);
   }
   return document.children.reduce((sum, node) => sum + count(node), 0)
-    + document.components.reduce((sum, component) => sum + count(component.node), 0);
+    + document.components.reduce((sum, component) => sum + count(component.node), 0)
+    + documentOverrides(document).reduce((sum, override) => sum + references(override), 0);
 }
