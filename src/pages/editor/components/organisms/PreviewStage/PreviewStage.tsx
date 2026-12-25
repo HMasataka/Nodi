@@ -40,15 +40,15 @@ export function PreviewStage({ frame, spacing, onClose, closeOnEscape = true }: 
   const resolved = useMemo(() => resolvePreviewFrame(frame, width, spacing), [frame, width, spacing]);
   useEffect(() => {
     if (!closeOnEscape) return;
-    // Esc は選択の解除（ショートカット）より先に受け、プレビューを閉じるだけにする。
+    // Esc は、メニューや入力欄が使わなかったときに、選択の解除（window で受けるショートカット）より先に受け、プレビューを閉じるだけにする。
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       event.preventDefault();
-      event.stopImmediatePropagation();
+      event.stopPropagation();
       onClose();
     };
-    window.addEventListener("keydown", onKeyDown, { capture: true });
-    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose, closeOnEscape]);
   return <section className="preview-mode" aria-label="プレビュー">
     {/* 幅の切り換えは上中央に浮かべ、プリセットか入力欄で描く幅を変える。プリセット以外の幅のときは、どれも選ばない。 */}

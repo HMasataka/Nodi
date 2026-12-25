@@ -51,7 +51,8 @@ export function Dialog({ title, children, path, cancel, primary }: DialogProps) 
     (focusable[next] ?? dialog.current).focus();
   }
 
-  return <div className="dialog-scrim">
+  // 幕を押してもフォーカスをダイアログの外へ出さない。外に出ると Esc も Tab も効かなくなる。
+  return <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) event.preventDefault(); }}>
     <section ref={dialog} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={bodyId}
       tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="dialog-message">
