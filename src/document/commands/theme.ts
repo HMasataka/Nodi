@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
+import { numberVariableIssue } from "@/document/commands/validation.ts";
 import { syncVariableValues } from "@/document/variables.ts";
 import { collectNodes, findNode, findParent, updateNode } from "@/document/commands/tree.ts";
 import { type Document, type DocumentNode, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Variable } from "@/document/types.ts";
@@ -129,7 +130,7 @@ export function addTheme(document: Document, name: string = nextThemeName(docume
 
 /**
  * テーマを外す。そのテーマを指定していたフレームは親のテーマに従わせ、パレット色のそのテーマの値も外す。
- * 既定（最初）のテーマを外すときは次のテーマが既定になり、その値（なければ今の既定の値）をパレット色そのものの値にする。
+ * 既定（最初）のテーマを外すときは次のテーマが既定になり、その値（なければ今の既定の値）をパレット色と数値の変数そのものの値にする。
  */
 export function removeTheme(document: Document, theme: string): Result.Result<Document, Error> {
   const themes = document.themes ?? [];
@@ -145,14 +146,17 @@ export function removeTheme(document: Document, theme: string): Result.Result<Do
     const value = promoted === undefined ? color.color : color.themes?.[promoted] ?? color.color;
     return value === color.color ? color : { ...color, color: value };
   });
-  const variables = document.variables?.map((variable) => {
-    if (variable.type !== "number" || promoted === undefined) return variable;
-    const value = variable.themes?.[promoted] ?? variable.value;
-    return value === variable.value ? variable : { ...variable, value };
-  });
+  const variables: Variable[] = [];
+  for (const variable of document.variables ?? []) {
+    const value = variable.type !== "number" || promoted === undefined ? undefined : variable.themes?.[promoted];
+    if (variable.type !== "number" || value === undefined || value === variable.value) { variables.push(variable); continue; }
+    const issue = numberVariableIssue(document, variable.id, value);
+    if (issue) return Result.fail(new Error(`${variable.name}: ${issue}`));
+    variables.push({ ...variable, value });
+  }
   // インスタンスの上書きと組み合わせの差分でそのテーマを指定していたフレームも、親のテーマに従わせる。
   const clearOverride = (override: InstanceOverride): InstanceOverride | undefined => override.theme === theme ? removeOverridePath(override, "theme") : override;
-  const updated = setThemes(mapDocumentOverrides({ ...document, palette, ...(variables ? { variables } : {}), children: document.children.map(clear),
+  const updated = setThemes(mapDocumentOverrides({ ...document, palette, ...(document.variables ? { variables } : {}), children: document.children.map(clear),
     components: document.components.map((component) => ({ ...component, node: clear(component.node) })) }, clearOverride), rest);
   // 既定のテーマが変わると数値の変数の値も変わるので、格納している値をそろえる。
   return Result.isFailure(updated) ? updated : Result.succeed(syncVariableValues(updated.value));
