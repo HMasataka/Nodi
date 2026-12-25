@@ -44,7 +44,10 @@ export function ImageStyleEditor({ node: { style }, onChange, onOpenAdjustments 
 }
 
 // 色調整の下位の画面。見出しの左で戻り、右端で既定値に戻す。既定値から変えた行だけ値を濃く出す。
-export function ImageAdjustments({ filters, onChange, onBack }: { filters: ImageFilters; onChange(filters: ImageFilters): void; onBack(): void }) {
+// ドラッグの途中の値は仮の値として渡し、離したときに1回の変更として確定する。
+export function ImageAdjustments({ filters, onChange, onPreview, onPreviewEnd, onBack }: {
+  filters: ImageFilters; onChange(filters: ImageFilters): void; onPreview(filters: ImageFilters): void; onPreviewEnd(commit: boolean): void; onBack(): void;
+}) {
   return <div className="image-adjustments">
     <div className="image-adjustments-heading">
       <button type="button" className="image-adjustments-back" onClick={onBack}><Icon name="chevronLeft" /><span>色調整</span></button>
@@ -52,6 +55,7 @@ export function ImageAdjustments({ filters, onChange, onBack }: { filters: Image
     </div>
     {FILTER_SLIDERS.map(({ key, label, min, max, unit }) => <Slider key={key} label={label} min={min} max={max}
       value={toSlider(key, filters[key])} defaultValue={toSlider(key, DEFAULT_IMAGE_FILTERS[key])} format={(value) => `${value}${unit}`}
-      onChange={(value) => onChange({ ...filters, [key]: fromSlider(key, value) })} />)}
+      onChange={(value) => onChange({ ...filters, [key]: fromSlider(key, value) })}
+      onPreview={(value) => onPreview({ ...filters, [key]: fromSlider(key, value) })} onPreviewEnd={onPreviewEnd} />)}
   </div>;
 }

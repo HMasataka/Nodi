@@ -252,6 +252,13 @@ export function useEditorDocument() {
     setError(null);
   }
 
+  // 値を動かしている途中の編集を、履歴に残さず見た目に出す。終えるときは finishPreview を呼ぶ。
+  function previewEdit(result: Result.Result<Document, Error>) {
+    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    beginPreview();
+    previewDocument(result.value);
+  }
+
   function finishPreview(changed: boolean) {
     previewActive.current = false;
     if (changed) {
@@ -391,6 +398,6 @@ export function useEditorDocument() {
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
     error, setError, filePath, isBusy, isDirty, agentApi, confirmation, isDialogOpen, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
-    recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, withFileOperation, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
+    recordDocument, applyDocument, beginPreview, previewDocument, previewEdit, finishPreview, stepHistory, withFileOperation, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
   };
 }

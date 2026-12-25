@@ -16,7 +16,7 @@ import type { AnimatableProperty, Document, DocumentNode, FrameStyle, Geometry, 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
 export function useEditorActions(session: ReturnType<typeof useEditorDocument>, playback: { playhead: number; scrollProgress: number }) {
-  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, applyDocument, recordDocument, withFileOperation, agentApi, mcpSession } = session;
+  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, applyDocument, recordDocument, previewEdit, finishPreview, withFileOperation, agentApi, mcpSession } = session;
   const creation = useElementCreation(session);
   const [isExporting, setIsExporting] = useState(false);
   const exporting = useRef(false);
@@ -132,6 +132,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onFrameStyle: change(setFrameStyle),
       onFrameLayout: change(setFrameLayout),
       onImageStyle: change(setImageStyle),
+      onImageStylePreview: (value: Partial<ImageStyle>) => previewEdit(commit((document, id) => setImageStyle(document, id, value))),
       onLayoutPositioning: (positioning: LayoutPositioning, shown?: Geometry) => editOverride((document, id) => setLayoutPositioning(document, id, positioning, shown)),
       onSizeConstraint: (axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }) =>
         editOverride((document, id) => setNodeSizeConstraint(document, id, axis, patch, shown)),
@@ -360,6 +361,8 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
         if (selected) applyDocument(setNodeSizeConstraint(designRef.current, selected.id, axis, patch, shown));
       },
       onImageStyle: (value: Partial<ImageStyle>) => changeSelected(value, setImageStyle),
+      onImageStylePreview: (value: Partial<ImageStyle>) => { if (selected) previewEdit(setImageStyle(designRef.current, selected.id, value)); },
+      onPreviewEnd: finishPreview,
       onDuplicate: duplicateSelected,
       onDelete: deleteSelected,
       onReorder: (direction: LayerDirection) => { if (selectedId) reorderLayer(selectedId, direction); },
