@@ -20,6 +20,9 @@ const COLLECTION = 0x74746366; // "ttcf"
 
 interface Table { offset: number; length: number }
 
+// 中を読むテーブルの、読み取る項目までの長さ。どのフォントもこれより長いので、短ければ壊れている。
+const MINIMUM_TABLE_LENGTHS = new Map([["cmap", 4], ["name", 6], ["OS/2", 64], ["head", 46], ["fvar", 12]]);
+
 function tag(view: DataView, offset: number): string {
   return String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
 }
@@ -34,7 +37,9 @@ function readTables(view: DataView): Map<string, Table> | null {
     const offset = view.getUint32(record + 8);
     const length = view.getUint32(record + 12);
     if (offset + length > view.byteLength) return null;
-    tables.set(tag(view, record), { offset, length });
+    const name = tag(view, record);
+    if (length < (MINIMUM_TABLE_LENGTHS.get(name) ?? 0)) return null;
+    tables.set(name, { offset, length });
   }
   return tables;
 }
@@ -114,10 +119,10 @@ export function readFontFile(bytes: Uint8Array): Result.Result<FontFileInfo, Err
   const os2 = tables.get("OS/2");
   const head = tables.get("head");
   const fvar = tables.get("fvar");
-  const staticWeight = os2 && os2.length >= 6 ? view.getUint16(os2.offset + 4) : 400;
+  const staticWeight = os2 ? view.getUint16(os2.offset + 4) : 400;
   const weight = (fvar && readWeightAxis(view, fvar)) ?? [staticWeight, staticWeight];
-  const italicBySelection = os2 && os2.length >= 64 ? (view.getUint16(os2.offset + 62) & 0x1) !== 0 : false;
-  const italicByHead = head && head.length >= 46 ? (view.getUint16(head.offset + 44) & 0x2) !== 0 : false;
+  const italicBySelection = os2 ? (view.getUint16(os2.offset + 62) & 0x1) !== 0 : false;
+  const italicByHead = head ? (view.getUint16(head.offset + 44) & 0x2) !== 0 : false;
   return Result.succeed({
     family,
     style: italicBySelection || italicByHead ? "italic" : "normal",
