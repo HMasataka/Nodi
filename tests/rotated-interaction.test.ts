@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { drawPreviewStyle } from "../src/pages/editor/canvasStyles.ts";
+import { nodesInMarquee } from "./support/marquee.ts";
 import { absoluteGeometry, listLocatedNodes } from "../src/document/geometry.ts";
 import { alignNodes, moveNodes } from "../src/document/commands/index.ts";
 import { document, frame, rectangle, success } from "./support/factories.ts";
-import { drawingGeometry, geometryWithFixedCorner, nodesInBounds, resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
+import { drawingGeometry, geometryWithFixedCorner, resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
 import { nodeTransform, transformPoint } from "../src/document/transform.ts";
 import { snapMove, snapResize } from "../src/pages/editor/snapping.ts";
 
@@ -63,7 +64,7 @@ test("回転フレーム内の整列・グループ移動は世界差分を親�
 
 test("範囲選択と回転フレーム内の描画プレビューは回転後AABBとローカル変換を使う", () => {
   const rotated = rectangle({ rotation: 45, width: 40, height: 20 });
-  assert.deepEqual(nodesInBounds(document(rotated), { x: -1, y: -10, width: 2, height: 2 }), [rotated.id]);
+  assert.deepEqual(nodesInMarquee(document(rotated), { x: -1, y: -10, width: 3, height: 3 }), [rotated.id]);
   const parent = frame({ x: 100, y: 50, width: 100, height: 80, rotation: 90 });
   const transform = nodeTransform(parent);
   const start = transformPoint(transform, { x: 10, y: 20 });

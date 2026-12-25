@@ -2,33 +2,33 @@ import { Result } from "@praha/byethrow";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
+import { listLocatedNodes } from "@/document/geometry.ts";
 import { movePathPoint } from "@/document/pathEdit.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
-import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import { screenDeltaToDocument } from "@/pages/editor/viewport";
-import { toggleSelection } from "@/pages/editor/selection";
 import { useCanvasViewport } from "@/pages/editor/hooks/useCanvasViewport";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
-import { absoluteGeometry, listLocatedNodes } from "@/document/geometry.ts";
 import type { Document, DocumentNode, PathNode } from "@/document/types";
-import type { DragState, DrawingState, DrawTool, PenState, SelectionRegion } from "@/pages/editor/types";
-import { drawingGeometry, frameTransform, MIN_MARQUEE_SIZE, nodesInBounds, type ResizeCorner, resizeFromWorldDelta } from "@/pages/editor/geometry";
+import { dragGeometry, dropIntoSlot, parentTransformOf } from "@/pages/editor/dragging.ts";
+import type { DragState, DrawingState, DrawTool, PenState, ScreenDocuments, SelectionRegion } from "@/pages/editor/types";
+import { drawingGeometry, drawingParentTransform, marqueeTargets, type ResizeCorner } from "@/pages/editor/geometry";
 import { extendPen, finishPenInput, penLocalPoint } from "@/pages/editor/pen.ts";
-import { fillSlot, findNode, moveNode, moveNodes, setNodeGeometry, setPath } from "@/document/commands/index.ts";
-import { IDENTITY_TRANSFORM, invertTransform, transformPoint, transformVector } from "@/document/transform.ts";
+import { findNode, moveNodes, setNodeGeometry, setPath } from "@/document/commands/index.ts";
+import { invertTransform, type Transform, transformPoint } from "@/document/transform.ts";
+import { selectableIds, toggleSelection } from "@/pages/editor/selection";
 import { type SlotArea, slotAreas, slotDropTarget } from "@/pages/editor/slots.ts";
-import { type SnapGuide, snapMove, snapResize } from "@/pages/editor/snapping";
+import { type SnapGuide, snapMove } from "@/pages/editor/snapping";
 
 import { drawnElementInput } from "@/pages/editor/creation";
 import { isTextEditingTarget } from "@/pages/editor/shortcuts.ts";
 
-export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>, [drawTool, setDrawToolState]: [DrawTool, (tool: DrawTool) => void]) {
+export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>, [drawTool, setDrawToolState]: [DrawTool, (tool: DrawTool) => void], { resolved, shown }: ScreenDocuments) {
   const {
     designRef, selectedIds, setSelectedId, setSelectedIds, setError, agentApi, isDialogOpen,
     beginPreview, previewDocument, finishPreview, stepHistory: stepDocumentHistory,
   } = session;
   const drag = useRef<DragState | null>(null);
-  const pathDrag = useRef<{ original: Document; node: PathNode; index: number; part: PathPointPart; pointerId: number } | null>(null);
+  const pathDrag = useRef<{ original: Document; world: Transform; node: PathNode; index: number; part: PathPointPart; pointerId: number } | null>(null);
   const { camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, pan, spacePressed, startPan, continuePan, finishPan } = useCanvasViewport(session, drag, pathDrag);
   // 要素を slot の範囲へドラッグしているときの、入る先の slot。
   const [slotDrop, setSlotDrop] = useState<SlotArea | null>(null);
@@ -62,11 +62,13 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
 
   function startPathPointDrag(event: PointerEvent<SVGElement>, node: PathNode, index: number, part: PathPointPart) {
     if (event.button !== 0 || drag.current || pathDrag.current || spacePressed.current || drawTool !== "select") return;
+    const located = listLocatedNodes(resolved).find((item) => item.node.id === node.id);
+    if (!located) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     beginPreview();
-    pathDrag.current = { original: designRef.current, node, index, part, pointerId: event.pointerId };
+    pathDrag.current = { original: designRef.current, world: located.world, node, index, part, pointerId: event.pointerId };
     if (part === "anchor") setSelectedPathPoint({ nodeId: node.id, index });
   }
 
@@ -74,9 +76,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const active = pathDrag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const world = worldPoint(event);
-    const located = listLocatedNodes(active.original).find(({ node }) => node.id === active.node.id);
-    if (!located) return;
-    const local = transformPoint(invertTransform(located.world), world);
+    const local = transformPoint(invertTransform(active.world), world);
     const commands = movePathPoint(active.node.commands, active.index, active.part,
       { x: local.x / active.node.width, y: local.y / active.node.height });
     if (!commands) return;
@@ -126,7 +126,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       return;
     }
     const frameId = event.target instanceof Element ? event.target.closest("[data-frame-id]")?.getAttribute("data-frame-id") ?? null : null;
-    const parentTransform = frameId ? frameTransform(designRef.current, frameId) : IDENTITY_TRANSFORM;
+    const parentTransform = drawingParentTransform(designRef.current, shown, frameId);
     if (!parentTransform) return;
     const point = penLocalPoint(world, parentTransform);
     const next = { parentId: frameId, parentTransform, points: [point], cursor: point };
@@ -153,18 +153,18 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     event.currentTarget.setPointerCapture(event.pointerId);
     beginPreview();
     if (selectedIds.length > 1 && selectedIds.includes(node.id)) {
-      drag.current = { mode: "group", ids: selectedIds, original: designRef.current, pointerId: event.pointerId,
+      drag.current = { mode: "group", ids: selectedIds, original: designRef.current, resolved, pointerId: event.pointerId,
         clientX: event.clientX, clientY: event.clientY, zoom };
       return;
     }
     // 要素を slot の範囲へドラッグして入れられるよう、ドラッグを始めたときの slot の範囲を求めておく。
-    slotDrag.current = { areas: slotAreas(designRef.current, resolveForScreen(designRef.current)), target: null, dx: 0, dy: 0 };
+    slotDrag.current = { areas: slotAreas(designRef.current, resolved), target: null, dx: 0, dy: 0 };
     drag.current = {
       mode: "move", id: node.id, pointerId: event.pointerId,
-      original: designRef.current,
+      original: designRef.current, resolved,
       clientX: event.clientX, clientY: event.clientY,
       x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
-      parentTransform: listLocatedNodes(designRef.current).find(({ node: item }) => item.id === node.id)?.parent ?? IDENTITY_TRANSFORM, zoom,
+      parentTransform: parentTransformOf(resolved, node.id), zoom,
     };
     setSelectedId(node.id);
   }
@@ -177,10 +177,10 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     beginPreview();
     drag.current = {
       mode: "resize", corner, id: node.id, pointerId: event.pointerId,
-      original: designRef.current,
+      original: designRef.current, resolved,
       clientX: event.clientX, clientY: event.clientY,
       x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
-      parentTransform: listLocatedNodes(designRef.current).find(({ node: item }) => item.id === node.id)?.parent ?? IDENTITY_TRANSFORM, zoom,
+      parentTransform: parentTransformOf(resolved, node.id), zoom,
     };
     setSelectedId(node.id);
   }
@@ -191,7 +191,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const dx = screenDeltaToDocument(event.clientX - active.clientX, active.zoom);
     const dy = screenDeltaToDocument(event.clientY - active.clientY, active.zoom);
     if (active.mode === "group") {
-      const snapped = snapMove(active.original, active.ids, dx, dy, active.zoom);
+      const snapped = snapMove(active.resolved, active.ids, dx, dy, active.zoom);
       setGuides(snapped.guides);
       const moved = moveNodes(active.original, active.ids, snapped.dx, snapped.dy);
       if (Result.isFailure(moved)) { setError(moved.error.message); return; }
@@ -203,19 +203,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       slotDrag.current = { ...slotDrag.current, target, dx, dy };
       setSlotDrop(target);
     }
-    const proposed = active.mode === "resize"
-      ? resizeFromWorldDelta(active, active.parentTransform, { x: dx, y: dy }, active.corner)
-      : { x: active.x, y: active.y, width: active.width, height: active.height };
-    // スナップは右下のつまみの位置で合わせるため、ほかのつまみではスナップしない。
-    const snapped = active.mode === "resize"
-      ? active.corner && (!active.corner.x || !active.corner.y) ? { geometry: proposed, guides: [] as SnapGuide[] } : snapResize(active.original, active.id, proposed, active.zoom)
-      : (() => {
-        const result = snapMove(active.original, [active.id], dx, dy, active.zoom);
-        const local = transformVector(invertTransform(active.parentTransform), { x: result.dx, y: result.dy });
-        return { geometry: { x: active.x + local.x, y: active.y + local.y, width: active.width, height: active.height }, guides: result.guides };
-      })();
-    setGuides(snapped.guides);
-    const geometry = snapped.geometry;
+    const { geometry, guides: nextGuides } = dragGeometry(active, { x: dx, y: dy });
+    setGuides(nextGuides);
     const current = findNode(designRef.current, active.id);
     if (current && current.x === geometry.x && current.y === geometry.y && current.width === geometry.width && current.height === geometry.height) return;
     // つまみを掴んだときの大きさ（内容に合わせた解決後の値）を基準に、変えた向きだけを反映する。
@@ -235,11 +224,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     slotDrag.current = null;
     setSlotDrop(null);
     if (dropped && moved) {
-      // slot に入れるときは、要素を元の場所から移し、落とした位置が slot の中で同じ見た目の位置になるよう座標を直す。
-      const start = absoluteGeometry(active.original, active.id);
-      const filled = fillSlot(active.original, dropped.instanceId, dropped.key, [active.id]);
-      const placed = Result.isFailure(filled) || !start ? filled
-        : moveNode(filled.value, active.id, Math.round(start.x + moved.dx - dropped.bounds.x), Math.round(start.y + moved.dy - dropped.bounds.y));
+      const placed = dropIntoSlot(active, dropped, { x: moved.dx, y: moved.dy });
       if (Result.isFailure(placed)) { setError(placed.error.message); finishPreview(designRef.current !== active.original); return; }
       previewDocument(placed.value);
       finishPreview(true);
@@ -259,7 +244,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     event.stopPropagation();
     // メモはフレームの上でも最上位に置く。
     const frameId = drawTool === "note" || !(event.target instanceof Element) ? null : event.target.closest("[data-frame-id]")?.getAttribute("data-frame-id") ?? null;
-    const parentTransform = frameId ? frameTransform(designRef.current, frameId) : IDENTITY_TRANSFORM;
+    const parentTransform = drawingParentTransform(designRef.current, shown, frameId);
     if (!parentTransform) return;
     const start = worldPoint(event);
     const next = { pointerId: event.pointerId, tool: drawTool, start, end: start, parentId: frameId, parentTransform };
@@ -296,12 +281,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     selectionRef.current = null;
     setSelection(null);
     const end = worldPoint(event);
-    const bounds = drawingGeometry(active.start, end);
-    if (bounds.width < MIN_MARQUEE_SIZE || bounds.height < MIN_MARQUEE_SIZE) {
-      if (!active.additive) setSelectedIds([]);
-      return;
-    }
-    const ids = nodesInBounds(designRef.current, bounds);
+    const ids = marqueeTargets(shown, { start: active.start, end }, selectableIds(designRef.current)).map(({ id }) => id);
     setSelectedIds((current) => active.additive ? [...new Set([...current, ...ids])] : ids);
   }
 

@@ -1,3 +1,4 @@
+import { collectNodes } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode } from "@/document/types";
 
 export function toggleSelection(ids: string[], id: string): string[] {
@@ -18,4 +19,9 @@ export function selectAllIds(document: Document, selectedIds: readonly string[])
   }
   const nodes = first ? siblings(document.children) ?? document.children : document.children;
   return nodes.map((node) => node.id);
+}
+
+/** 選べる要素の ID。文書にある要素（slot の中身を含む）で、インスタンスの中の定義の要素は入らない。 */
+export function selectableIds(document: Document): Set<string> {
+  return new Set(collectNodes(document.children).map((node) => node.id));
 }

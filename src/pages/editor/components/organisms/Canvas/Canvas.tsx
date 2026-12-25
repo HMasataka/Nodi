@@ -24,6 +24,8 @@ interface CanvasProps extends NodeInteraction {
   drawing: DrawingState | null;
   pen: PenState | null;
   selection?: { start: { x: number; y: number }; end: { x: number; y: number } } | null;
+  /** 範囲選択で選べる要素の ID。省略時はすべての要素。 */
+  selectable?: ReadonlySet<string>;
   guides?: SnapGuide[];
   spacing?: { x?: SelectionSpacing; y?: SelectionSpacing; error?: string };
   textIcon?: { measurement?: TextIconAlignment; error?: string };
@@ -64,7 +66,7 @@ export function Canvas(props: CanvasProps) {
     onPathPointPointerCancel: props.onPathPointPointerCancel,
     selectedPathPoint: props.selectedPathPoint,
   };
-  const marqueeHits = selection ? marqueeTargets(design, selection) : [];
+  const marqueeHits = selection ? marqueeTargets(design, selection, props.selectable) : [];
   // 複数を選んでいるときは、まとめた範囲を枠・つまみ・寸法で示す。
   const groupBounds = selectedIds && selectedIds.length > 1 ? selectionBounds(design, selectedIds) : null;
   const preview = drawing ? drawingGeometry(drawing.start, drawing.end, drawing.parentTransform) : null;

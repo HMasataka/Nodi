@@ -20,6 +20,7 @@
 | `src/pages/editor/panelLayout.ts`・`hooks/usePanelLayout.ts` | 左右のパネルとタイムラインの開閉状態と列の幅 |
 | `src/pages/editor/components/molecules/TextAppearance/` | テキストの本文・選択範囲の装飾・文字の見た目の編集欄 |
 | `src/pages/editor/hooks/useCanvasInteraction.ts` | 要素のドラッグ・範囲選択・描画ツールと Undo / Redo |
+| `src/pages/editor/dragging.ts` | ドラッグの移動量から、要素の形とスナップのガイド、slot へ落としたあとの文書を求める計算 |
 | `src/pages/editor/hooks/useCanvasViewport.ts` | パン・ズーム、Space キー操作、MCP からの表示位置調整 |
 | `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す。編集画面の撮影・画像の追加・ファイル操作（保存・新規作成・開く）は、撮影や読み込みを待って非同期に応答する |
 | `src/pages/editor/canvasCapture.ts` | MCP の編集画面の撮影。選択枠などを隠して WebView を撮り、キャンバスの範囲を切り出して照合用の数値を付ける |
@@ -49,7 +50,7 @@
 
 画面からドキュメントを変更するときは `src/document/` の操作結果を `useEditorDocument` に渡す。MCP からの変更も同じ履歴を通る。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。
 
-画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばない。
+画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばない。キャンバスで押した位置と要素を突き合わせるとき（範囲選択、描き始め）は、さらに再生中のアニメーションを当てた、見えているとおりの文書を使う。どちらの座標も保存する値とは別のものなので、保存するときは元の文書の値を変える。
 
 依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts` と `validation.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。
 

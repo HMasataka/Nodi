@@ -7,7 +7,7 @@ import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { maskGroups } from "../src/document/masks.ts";
-import { nodesInBounds } from "../src/pages/editor/geometry.ts";
+import { nodesInMarquee } from "./support/marquee.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
@@ -47,7 +47,7 @@ test("隠した要素はキャンバス・範囲選択・PNG に出さず、レ�
   const markup = renderToStaticMarkup(<CanvasNodes nodes={[root]} selectedId={null} interaction={interaction} />);
   assert.match(markup, /aria-label="見える矩形"/);
   assert.doesNotMatch(markup, /隠したテキスト|隠した文字/);
-  assert.deepEqual(nodesInBounds(document(root), { x: 0, y: 0, width: 200, height: 100 }), ["root", "shown"]);
+  assert.deepEqual(nodesInMarquee(document(root), { x: 0, y: 0, width: 200, height: 100 }), ["root", "shown"]);
   assert.equal(root.children.length, 2);
 
   const texts: string[] = [];
