@@ -45,6 +45,8 @@
 
 依存方向は `atoms ← molecules ← organisms ← page`。下位のコンポーネントから上位のコンポーネントを import しない。各コンポーネントは専用フォルダに実装と re-export 専用の `index.ts` を置き、層全体のバレルは作らない。ページ固有の部品はまずそのページの `components/` に置く。
 
+`src/pages/editor/index.tsx` では、文書に属さない画面の状態（パネルの開閉、選んだツールなど）を `EditorPage` に、文書に属する画面の状態（プレビュー中か、開いている上書き、選んだパスの点など）を `DocumentEditor` より下に置く。`DocumentEditor` は文書を切り替えるたびに作り直すので、前の文書の状態は残らない。
+
 画面からドキュメントを変更するときは `src/document/` の操作結果を `useEditorDocument` に渡す。MCP からの変更も同じ履歴を通る。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。
 
 依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts` と `validation.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。

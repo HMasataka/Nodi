@@ -100,7 +100,7 @@ export function useEditorDocument() {
     applyFilePath(null);
     baseContentsRef.current = null;
     mcpSession.replace(null);
-    setDocumentSession((value) => value + 1);
+    startDocumentSession();
     setSelectedIds([]);
     revision.current += 1;
     setRecoveryStatus({ kind: "none" });
@@ -119,6 +119,12 @@ export function useEditorDocument() {
     setFilePath(path);
   }
 
+  // 画面は文書ごとに作り直すので、前の文書のドラッグはここで終わる。
+  function startDocumentSession() {
+    previewActive.current = false;
+    setDocumentSession((value) => value + 1);
+  }
+
   function replaceDocument(document: Document, path: string | null, contents: string | null) {
     const next = createHistory(document, true);
     historyRef.current = next;
@@ -129,7 +135,7 @@ export function useEditorDocument() {
     onDiskContentRef.current = contents;
     baseContentsRef.current = contents;
     mcpSession.replace(path);
-    setDocumentSession((value) => value + 1);
+    startDocumentSession();
     setSelectedIds([]);
     revision.current += 1;
     setError(null);

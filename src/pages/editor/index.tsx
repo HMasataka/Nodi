@@ -42,6 +42,7 @@ import "@/App.css";
 import { ActionChip } from "@/pages/editor/components/molecules/ActionChip";
 import { AssetsPanel } from "@/pages/editor/components/organisms/AssetsPanel";
 import { Dialog } from "@/pages/editor/components/molecules/Dialog";
+import type { DrawTool } from "@/pages/editor/types";
 import { FileChip } from "@/pages/editor/components/molecules/FileChip";
 import { FloatingTools } from "@/pages/editor/components/molecules/FloatingTools";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
@@ -54,21 +55,11 @@ const LEFT_PANEL_TABS: { value: LeftPanelTab; label: string }[] = [{ value: "lay
 // 拡大・縮小のショートカット1回分の倍率。
 const ZOOM_STEP = 1.25;
 
-function EditorPage() {
-  const session = useEditorDocument();
-  const interaction = useCanvasInteraction(session);
-  const playback = usePlayback();
+/** 文書に属さない画面の状態。文書を切り替えても残す。 */
+function useWorkspaceState() {
   const panels = usePanelLayout();
   const [leftTab, setLeftTab] = useState<LeftPanelTab>("layers");
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [clickedIds, setClickedIds] = useState<ReadonlySet<string>>(new Set());
-  const [scrollProgress, setScrollProgress] = useState(0);
-  // タイムラインで開いているアニメーション。プロパティのアニメーションの行からも切り換える。
-  const [activeAnimationId, setActiveAnimationId] = useState<string | null>(null);
-  // 上書きの状態で開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
-  const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
-  // アセットで選んだ組み合わせ。選んでいるあいだはキャンバスの要素を選ばず、右のプロパティでその組み合わせの差分を編集する。
-  const [selectedVariant, setSelectedVariant] = useState<{ componentId: string; values: Record<string, string> } | null>(null);
+  const drawToolState = useState<DrawTool>("select");
   // 最近使ったアイコン。見る人ごとの便利な記録なので、ブラウザに残す（読めなければ空から始める）。
   const [recentIcons, setRecentIcons] = useState<string[]>(() => {
     try { const saved = JSON.parse(window.localStorage.getItem(RECENT_ICONS_KEY) ?? "[]"); return Array.isArray(saved) ? saved.filter((name) => typeof name === "string" && hasIcon("lucide", name)) : []; }
@@ -79,6 +70,31 @@ function EditorPage() {
     try { window.localStorage.setItem(RECENT_ICONS_KEY, JSON.stringify(next)); } catch { /* 残せなくても使える */ }
     return next;
   });
+  return { panels, leftTab, setLeftTab, drawToolState, recentIcons, rememberIcon };
+}
+
+function EditorPage() {
+  const session = useEditorDocument();
+  const workspace = useWorkspaceState();
+  // 選んだ点や開いている欄など、文書に属する画面の状態は DocumentEditor より下に置く。文書を切り替えると作り直すので、前の文書の状態は残らない。
+  return <DocumentEditor key={session.documentSession} session={session} workspace={workspace} />;
+}
+
+type DocumentEditorProps = { session: ReturnType<typeof useEditorDocument>; workspace: ReturnType<typeof useWorkspaceState> };
+
+function DocumentEditor({ session, workspace }: DocumentEditorProps) {
+  const { panels, leftTab, setLeftTab, drawToolState, recentIcons, rememberIcon } = workspace;
+  const interaction = useCanvasInteraction(session, drawToolState);
+  const playback = usePlayback();
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [clickedIds, setClickedIds] = useState<ReadonlySet<string>>(new Set());
+  const [scrollProgress, setScrollProgress] = useState(0);
+  // タイムラインで開いているアニメーション。プロパティのアニメーションの行からも切り換える。
+  const [activeAnimationId, setActiveAnimationId] = useState<string | null>(null);
+  // 上書きの状態で開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
+  const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
+  // アセットで選んだ組み合わせ。選んでいるあいだはキャンバスの要素を選ばず、右のプロパティでその組み合わせの差分を編集する。
+  const [selectedVariant, setSelectedVariant] = useState<{ componentId: string; values: Record<string, string> } | null>(null);
   // プレビュー中か。選択がフレームでなくなったら（元に戻すなどで）プレビューを終える。
   const [previewing, setPreviewing] = useState(false);
   const closePreview = useCallback(() => setPreviewing(false), []);
