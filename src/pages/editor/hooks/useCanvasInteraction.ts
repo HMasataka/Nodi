@@ -26,7 +26,7 @@ import { isTextEditingTarget } from "@/pages/editor/shortcuts.ts";
 
 export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>) {
   const {
-    designRef, selectedIds, setSelectedId, setSelectedIds, setError, agentApi,
+    designRef, selectedIds, setSelectedId, setSelectedIds, setError, agentApi, isDialogOpen,
     beginPreview, previewDocument, finishPreview, stepHistory: stepDocumentHistory,
   } = session;
   const drag = useRef<DragState | null>(null);
@@ -344,6 +344,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (isDialogOpen) return;
       if (event.key === "Escape" && pathDrag.current) { cancelPathPointDrag(); event.preventDefault(); return; }
       if (event.key === "Escape" && drawingRef.current) {
         cancelDrawing();

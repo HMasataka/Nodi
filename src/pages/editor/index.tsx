@@ -86,7 +86,7 @@ function EditorPage() {
   const interactionState = { hoveredIds: new Set(hoveredId ? [hoveredId] : []), clickedIds };
   const resolveTriggers = (node: DocumentNode) => activeAnimationTriggers(node, interactionState);
   const { history, design, selectedId, selectedIds, selected, error, setError, filePath, isBusy, isDirty,
-    confirmation, recoveryStatus, restoreRecovery, discardRecovery, openFile, saveFile } = session;
+    confirmation, isDialogOpen, recoveryStatus, restoreRecovery, discardRecovery, openFile, saveFile } = session;
   // 埋め込んだフォントを読み込み、終わったら文字を測り直す（読み込み前は代わりの書体の寸法になる）。
   const [fontsLoaded, setFontsLoaded] = useState(0);
   // 読み込めなかったフォントファイル。アセットのフォントファイルの行で示す。
@@ -198,7 +198,7 @@ function EditorPage() {
       if (selected?.type !== "frame") return false;
       setPreviewing(true);
     },
-  });
+  }, isDialogOpen);
 
   return <ColorResolverContext.Provider value={colorResolver}>
     <PaletteContext.Provider value={design.palette}>
@@ -261,7 +261,7 @@ function EditorPage() {
             leftPanelOpen={panels.layout.left} onToggleLeftPanel={() => panels.toggle("left")}
             onOpen={() => { void openFile(); }} onSave={() => { void saveFile(); }} onImportSvg={actions.importSvg}
             onUndo={() => stepHistory("undo")} onRedo={() => stepHistory("redo")} />
-          {previewFrame && <PreviewStage frame={previewFrame} spacing={design.spacing} onClose={closePreview} />}
+          {previewFrame && <PreviewStage frame={previewFrame} spacing={design.spacing} onClose={closePreview} closeOnEscape={!isDialogOpen} />}
           <ActionChip zoom={zoom} rightPanelOpen={panels.layout.right} onToggleRightPanel={() => panels.toggle("right")}
             previewing={!!previewFrame} canPreview={selected?.type === "frame"} onTogglePreview={() => setPreviewing(!previewFrame)} />
           {!previewFrame && <FloatingTools drawTool={drawTool} onDrawToolChange={setDrawTool} onImportImage={actions.importImage}
