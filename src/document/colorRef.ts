@@ -10,6 +10,21 @@ export function validColor(value: unknown): value is Color {
 }
 
 /**
+ * `value`（色・塗り・スタイル・影・装飾など、色を含む値）の中の参照が文書のパレットにない色を指していれば、その理由を返す。
+ * 色を変えるコマンドは、形の検証に加えてこれを通す。
+ */
+export function paletteReferenceIssue(document: Document, value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  const { type, id } = value as { type?: unknown; id?: unknown };
+  if (type === "palette") return document.palette.some((item) => item.id === id) ? null : `参照先のパレット色が見つかりません: ${String(id)}`;
+  for (const item of Object.values(value)) {
+    const issue = paletteReferenceIssue(document, item);
+    if (issue) return issue;
+  }
+  return null;
+}
+
+/**
  * 色参照を解決して 6/8桁 HEX を返す。`theme` を渡すと、そのテーマの値があればそれを使い、なければ `color`（最初のテーマの値）を使う。
  * 参照先が見つからない場合は不透明な黒を返す（検証済み文書では発生しない）。
  */

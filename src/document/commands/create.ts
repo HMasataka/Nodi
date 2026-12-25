@@ -49,7 +49,7 @@ export function addNode(
     if (issue) return Result.fail(new Error(issue));
   }
   if (input.type === "icon") {
-    const issue = iconIssue(input.library ?? "lucide", input.icon) ?? iconStyleIssue(input.color, input.strokeWidth);
+    const issue = iconIssue(input.library ?? "lucide", input.icon) ?? iconStyleIssue(document, input.color, input.strokeWidth);
     if (issue) return Result.fail(new Error(issue));
   }
 

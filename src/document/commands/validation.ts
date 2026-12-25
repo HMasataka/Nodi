@@ -1,8 +1,8 @@
 import { Result } from "@praha/byethrow";
 
 import { hasIcon } from "@/document/iconLibrary.ts";
-import { validColor } from "@/document/colorRef.ts";
-import { type Geometry, ICON_LIBRARIES, type IconLibrary } from "@/document/types.ts";
+import { type Document, type Geometry, ICON_LIBRARIES, type IconLibrary } from "@/document/types.ts";
+import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 
 export function validateName(name: string): Result.Result<string, Error> {
   if (!name.trim()) return Result.fail(new Error("名前は空にできません"));
@@ -27,8 +27,8 @@ export function iconIssue(library: unknown, icon: unknown): string | null {
 }
 
 /** アイコンの色と線の太さが正しくなければ、その理由を返す。未指定の値は確かめない。 */
-export function iconStyleIssue(color: unknown, strokeWidth: unknown): string | null {
+export function iconStyleIssue(document: Document, color: unknown, strokeWidth: unknown): string | null {
   if (color !== undefined && !validColor(color)) return "アイコンの色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください";
   if (strokeWidth !== undefined && !(typeof strokeWidth === "number" && Number.isFinite(strokeWidth) && strokeWidth > 0)) return "線の太さは正の有限値で指定してください";
-  return null;
+  return paletteReferenceIssue(document, color);
 }
