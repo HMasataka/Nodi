@@ -84,7 +84,7 @@ export function TimelineTracks({ animation, node, current, selected, onSelect, o
           return <button key={keyframe.time} type="button" className={`timeline-keyframe${isSelected ? " is-selected" : ""}`}
             aria-label={`${PROPERTY_LABELS[track.property]} ${keyframe.time} ms のキーフレーム`} aria-pressed={isSelected}
             style={{ left: percent(keyframe.time, duration) }}
-            onPointerDown={(event) => { event.stopPropagation(); onSelect({ property: track.property, time: keyframe.time }); }} />;
+            onPointerDown={(event) => event.stopPropagation()} onClick={() => onSelect({ property: track.property, time: keyframe.time })} />;
         })}
       </div>)}
       <div className="timeline-playhead-line" role="slider" aria-label="再生位置" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.round(current)}
