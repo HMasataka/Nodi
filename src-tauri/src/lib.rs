@@ -15,6 +15,14 @@ fn resolve_mcp_request(
 }
 
 #[tauri::command]
+fn set_document_session(
+    session: serde_json::Value,
+    state: tauri::State<'_, mcp_bridge::BridgeState>,
+) -> Result<(), String> {
+    state.set_document_session(session)
+}
+
+#[tauri::command]
 fn read_document(path: String) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|error| error.to_string())
 }
@@ -91,6 +99,7 @@ pub fn run() {
             clear_recovery,
             write_png,
             resolve_mcp_request,
+            set_document_session,
             webview_capture::capture_webview,
             document_watcher::start_watch,
             document_watcher::stop_watch

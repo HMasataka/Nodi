@@ -10,7 +10,7 @@ import { createAgentApi } from "../src/agent/api.ts";
 import { createNodiRequest } from "../scripts/nodi-instances.ts";
 import { commit, createHistory, isDirty } from "../src/document/history.ts";
 import { createDocumentSession, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
-import { document, rectangle } from "./support/factories.ts";
+import { document, instanceInfo, rectangle } from "./support/factories.ts";
 
 async function startInstance(directory: string, name: string, port = 0) {
   const instanceId = randomUUID();
@@ -45,8 +45,7 @@ async function startInstance(directory: string, name: string, port = 0) {
       session.replace(`/designs/${name}.nodi`);
       replaceBeforeDispatch = false;
     }
-    const result = dispatchSessionRequest(api, session.info(ready), payload);
-    if (payload.method === "get_instance_info" && result.ok) result.data = { ...result.data, instanceId, pid: process.pid };
+    const result = payload.method === "get_instance_info" ? instanceInfo(session.info(ready), instanceId) : dispatchSessionRequest(api, session.info(ready), payload);
     response.end(JSON.stringify(result));
   });
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));

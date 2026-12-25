@@ -15,7 +15,7 @@ import { type CanvasCamera, captureCamera } from "../src/pages/editor/camera.ts"
 import { type CanvasCaptureSource, type CanvasView, type CaptureEnvironment, captureLayout, createCanvasCapture, MAX_CAPTURE_EDGE } from "../src/pages/editor/canvasCapture.ts";
 import { commit, createHistory, isDirty } from "../src/document/history.ts";
 import { createDocumentSession, dispatchCaptureRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
-import { document, rectangle } from "./support/factories.ts";
+import { document, instanceInfo, rectangle } from "./support/factories.ts";
 
 const element = {} as HTMLElement;
 
@@ -189,12 +189,11 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString());
-    const result = payload.method === "capture_canvas"
-      ? await dispatchCaptureRequest(() => session.info(), payload, async (options) => { captures += 1; const result = await capture(options); afterCapture(); return result; })
+    const answer = () => payload.method === "capture_canvas"
+      ? dispatchCaptureRequest(() => session.info(), payload, async (options) => { captures += 1; const result = await capture(options); afterCapture(); return result; })
       : dispatchSessionRequest(api, session.info(), payload);
-    if (payload.method === "get_instance_info" && result.ok) result.data = { ...result.data as object, instanceId, pid: process.pid };
     response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify(result));
+    response.end(JSON.stringify(payload.method === "get_instance_info" ? instanceInfo(session.info(), instanceId) : await answer()));
   });
   await new Promise<void>((done) => http.listen(0, "127.0.0.1", done));
   const directory = await mkdtemp(join(tmpdir(), "nodi-capture-"));
