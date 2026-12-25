@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { serializeDocument } from "../src/persistence/format.ts";
 import { spacingTokenUsage } from "../src/document/spacing.ts";
 import { variantUsage } from "../src/document/instances.ts";
-import { addComponentProperty, removeComponentProperty, removeComponentVariant, removeSpacingToken, removeTheme, removeVariable, renameTheme, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
+import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeSpacingToken, removeTheme, removeVariable, renameTheme, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
 import { component, document, failure, frame, instance, success } from "./support/factories.ts";
 import type { Document, InstanceNode, InstanceOverride } from "../src/document/types.ts";
 
@@ -90,4 +90,13 @@ test("上書きで選ばれている組み合わせは、理由を付けて削�
   assert.match(failure(removeComponentVariant(original, "cp_tab", { state: "b" })).message, /使っているインスタンスがある組み合わせは外せません: state=b/);
   assert.equal(variantUsage(original, "cp_tab", { state: "b" }), 3);
   saved(success(removeComponentVariant(original, "cp_tab", { state: "c" })));
+});
+
+test("slot の中だけで使っているコンポーネントは、理由を付けて削除を拒否する", () => {
+  const inner = component({ id: "cp_inner", node: frame({ id: "inner-root" }) });
+  const host = component({ id: "cp_host", node: frame({ id: "host-root", children: [frame({ id: "extra", slot: true })] }) });
+  const slotted = instance({ id: "host", componentRef: "cp_host", slots: { extra: [instance({ id: "slotted", componentRef: "cp_inner" })] } });
+  const inDocument = saved({ ...document(slotted), components: [inner, host] });
+  const inDefinition = saved({ ...document(), components: [inner, host, component({ id: "cp_page", node: frame({ id: "page-root", children: [slotted] }) })] });
+  for (const original of [inDocument, inDefinition]) assert.match(failure(removeComponent(original, "cp_inner")).message, /使用中のコンポーネントは削除できません/);
 });
