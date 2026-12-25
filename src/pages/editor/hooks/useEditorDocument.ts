@@ -17,7 +17,7 @@ import { commit, createHistory, isDirty as isDocumentDirty, markSaved, redo, und
 import { type ConfirmationRequest, externalChangeConfirmation, UNSAVED_OPEN_CONFIRMATION } from "@/pages/editor/confirmation.ts";
 import { createAgentApi, type FocusedViewport } from "@/agent/api";
 import { createDocument, findNode } from "@/document/commands/index.ts";
-import { openDocumentFile, parseDocumentContents, readDocumentContents, saveDocumentFile } from "@/persistence/documentFile";
+import { createDocumentFile, openDocumentFile, overwriteDocumentFile, parseDocumentContents, readDocumentContents, saveDocumentFile } from "@/persistence/documentFile";
 
 export function useEditorDocument() {
   const [mcpSession] = useState(createDocumentSession);
@@ -37,6 +37,8 @@ export function useEditorDocument() {
   const fileOperation = useRef(false);
   const filePathRef = useRef<string | null>(null);
   const onDiskContentRef = useRef<string | null>(null);
+  // 編集中の文書の元にしたファイルの内容。外部の変更を取り込まなかったときも変えず、MCP からの保存で外部の変更を上書きしないために使う。
+  const baseContentsRef = useRef<string | null>(null);
   const onExternalChangeRef = useRef<() => void>(() => {});
   const [confirmation, setConfirmation] = useState<(ConfirmationRequest & { resolve(answer: boolean): void }) | null>(null);
   const confirming = useRef(false);
@@ -91,6 +93,7 @@ export function useEditorDocument() {
     designRef.current = next.present;
     setDesign(next.present);
     applyFilePath(null);
+    baseContentsRef.current = null;
     mcpSession.replace(null);
     setDocumentSession((value) => value + 1);
     setSelectedIds([]);
@@ -111,13 +114,15 @@ export function useEditorDocument() {
     setFilePath(path);
   }
 
-  function replaceDocument(document: Document, path: string) {
+  function replaceDocument(document: Document, path: string, contents: string) {
     const next = createHistory(document, true);
     historyRef.current = next;
     setHistory(next);
     designRef.current = document;
     setDesign(document);
     applyFilePath(path);
+    onDiskContentRef.current = contents;
+    baseContentsRef.current = contents;
     mcpSession.replace(path);
     setDocumentSession((value) => value + 1);
     setSelectedIds([]);
@@ -155,7 +160,7 @@ export function useEditorDocument() {
         return;
       }
     }
-    replaceDocument(parsed.value, path);
+    replaceDocument(parsed.value, path, contents.value);
   }
 
   onExternalChangeRef.current = () => { void reloadFromDisk(); };
@@ -198,7 +203,7 @@ export function useEditorDocument() {
     focus: (id) => focusElementRef.current(id),
     measure: measureNode,
   });
-  useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"), captureCanvas);
+  useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"), captureCanvas, { save: saveFromAgent });
 
   function applyDocument(result: Result.Result<Document, Error>) {
     if (Result.isFailure(result)) { setError(result.error.message); return; }
@@ -262,8 +267,7 @@ export function useEditorDocument() {
     if (Result.isFailure(result)) { setError(result.error.message); return; }
     if (result.value === null) return;
     if (revision.current !== startedAt) { setError("読み込み中に編集されたため、現在のドキュメントを維持しました"); return; }
-    onDiskContentRef.current = result.value.contents;
-    replaceDocument(result.value.document, result.value.path);
+    replaceDocument(result.value.document, result.value.path, result.value.contents);
   }
 
   async function saveFile() {
@@ -289,22 +293,52 @@ export function useEditorDocument() {
     // 保存直後の自分の書き込みを外部変更と誤認しないよう、実際のディスク内容を記録する。
     const contents = await readDocumentContents(documentFiles, result.value);
     if (Result.isSuccess(contents)) onDiskContentRef.current = contents.value;
+    baseContentsRef.current = Result.isSuccess(contents) ? contents.value : null;
     fileOperation.current = false;
     setIsBusy(false);
-    mcpSession.saved(result.value);
+    finishSave(result.value, snapshot);
+  }
+
+  function finishSave(path: string, snapshot: Document) {
+    mcpSession.saved(path);
     const next = markSaved(historyRef.current, snapshot);
     historyRef.current = next;
     setHistory(next);
     setError(null);
     const current = designRef.current;
     queueRecovery(() => isDocumentDirty(next, current)
-      ? writeRecoveryDraft(recoveryFiles, { document: current, sourcePath: result.value })
+      ? writeRecoveryDraft(recoveryFiles, { document: current, sourcePath: path })
       : clearRecoveryDraft(recoveryFiles));
+  }
+
+  // MCP からの保存。画面で確認できないので、ほかのファイルや外部の変更を上書きする場合は必ずエラーで止める。
+  async function saveFromAgent(path?: string): Promise<Result.Result<{ filePath: string; revisionId: string }, Error>> {
+    const editable = ensureEditable();
+    if (Result.isFailure(editable)) return editable;
+    if (fileOperation.current) return Result.fail(new Error("別のファイル操作が終わるまで保存できません"));
+    const currentPath = filePathRef.current;
+    if (path === undefined && currentPath === null) return Result.fail(new Error("保存先がありません。path で保存先を指定してください"));
+    fileOperation.current = true;
+    setIsBusy(true);
+    const snapshot = designRef.current;
+    const revisionId = historyRef.current.presentRevisionId;
+    const result = path !== undefined
+      ? await createDocumentFile(documentFiles, snapshot, path)
+      : await overwriteDocumentFile(documentFiles, snapshot, currentPath!, baseContentsRef.current);
+    if (Result.isSuccess(result)) {
+      applyFilePath(result.value.path);
+      onDiskContentRef.current = result.value.contents;
+      baseContentsRef.current = result.value.contents;
+      finishSave(result.value.path, snapshot);
+    }
+    fileOperation.current = false;
+    setIsBusy(false);
+    return Result.isFailure(result) ? result : Result.succeed({ filePath: result.value.path, revisionId });
   }
 
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
     error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
-    recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, openFile, saveFile,
+    recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, openFile, saveFile, saveFromAgent,
   };
 }

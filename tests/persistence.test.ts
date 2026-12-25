@@ -22,6 +22,7 @@ function memoryFiles() {
       return files.get(path);
     },
     write: async (path, contents) => { files.set(path, contents); },
+    create: async (path, contents) => { files.set(path, contents); },
   };
 }
 
