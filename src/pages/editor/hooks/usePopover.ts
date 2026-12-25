@@ -66,5 +66,7 @@ export function usePopover({ place, defaultOpen = false }: PopoverOptions = {}):
     setState(place && button ? { placement: place(button) } : {});
   }
 
-  return { open, toggle, close, anchorProps: { ref: anchor }, style: state?.placement && { position: "fixed", ...state.placement } };
+  // CSS が決めた左右の位置を外し、渡された側だけで決める。両方が決まると、面がその間いっぱいに広がる。
+  const style: CSSProperties | undefined = state?.placement && { position: "fixed", left: "auto", right: "auto", ...state.placement };
+  return { open, toggle, close, anchorProps: { ref: anchor }, style };
 }

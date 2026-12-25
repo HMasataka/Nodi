@@ -29,7 +29,7 @@ test("項目・区切り・ショートカット表記・補足の行を出す",
   const markup = render(true);
   const [, controls] = markup.match(/aria-controls="([^"]+)"/) ?? [];
   assert.match(markup, /aria-expanded="true"/);
-  assert.match(markup, new RegExp(`<div id="${controls}" role="menu" aria-label="操作" class="menu menu-start">`));
+  assert.match(markup, new RegExp(`<div id="${controls}" role="menu" aria-label="操作" class="menu">`));
   assert.match(markup, /<button type="button" role="menuitem" class="menu-item" tabindex="-1"><span class="menu-item-label">複製<\/span><kbd class="menu-item-shortcut">⌘D<\/kbd><\/button>/);
   assert.match(markup, /<div role="separator" class="menu-separator"><\/div>/);
   assert.match(markup, /tabindex="-1" disabled=""><span class="menu-item-label">PNG に書き出す/);
