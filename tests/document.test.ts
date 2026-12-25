@@ -30,7 +30,7 @@ test("未知の項目、型の変換、不正な数値と無名の要素を拒�
   ]) {
     assert.ok(Array.isArray(failure(serializeDocument(invalid))));
   }
-  assert.match(failure(parseDocument("{invalid")).message, /JSON/);
+  assert.match(failure(parseDocument("{invalid"))[0].message, /JSON/);
 });
 
 test("スタイル項目の欠けた古い形のデータは移行せず拒否する", () => {
