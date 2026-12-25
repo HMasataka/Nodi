@@ -970,7 +970,7 @@ button {
 .property-values { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .variant-subheader .icon-button, .property-row .icon-button, .variant-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .property-value-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-16); }
-.property-value-chips .asset-rename { flex: none; width: 72px; }
+.property-value-chips .rename-input { flex: none; width: 72px; }
 .property-value-chips .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .value-chip { min-width: 56px; height: 24px; border: 1px solid var(--input-border); border-radius: 12px; padding: 0 var(--space-8); color: var(--text-body); background: var(--surface); font-size: var(--font-size-11); cursor: pointer; }
 /* フォントファイル。ファミリの行は名前をそのフォントで出し、ファイルの行を字下げして並べる。読み込めなかったファイルは名前を薄くする。 */
@@ -994,7 +994,7 @@ button {
 .theme-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .theme-row .icon-button[aria-expanded="true"] { background: var(--surface); }
 .asset-tag { flex: none; border-radius: var(--radius-4); padding: 0 var(--space-4); color: var(--text-label); background: var(--surface-muted); font-size: var(--font-size-11); line-height: 20px; }
-.asset-rename {
+.rename-input {
   flex: 1;
   min-width: 0;
   height: 24px;
@@ -1394,7 +1394,7 @@ button {
 .timeline-settings, .timeline-playback { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .timeline-settings { overflow-x: auto; }
 .timeline-animations { width: 160px; flex: none; }
-.timeline-name { width: 160px; flex: none; }
+.rename-input.timeline-name { width: 160px; flex: none; }
 .timeline-divider { flex: none; width: 1px; height: 20px; background: var(--line); }
 .timeline-trigger { width: 132px; flex: none; }
 .timeline-number { width: 104px; flex: none; }

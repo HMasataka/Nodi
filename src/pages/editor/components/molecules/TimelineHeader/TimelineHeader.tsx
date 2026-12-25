@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { AnimationTimingPatch } from "@/document/commands/index.ts";
 import type { Animation, AnimationTrigger } from "@/document/types";
 
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { RenameInput } from "@/pages/editor/components/atoms/RenameInput";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 
@@ -42,18 +43,22 @@ type TimelineHeaderProps = {
 // タイムラインの見出し。左にアニメーションの切り換え・追加・削除・名前の変更と、トリガー・長さ・遅延・繰り返しを、右に再生と現在時刻と閉じるを並べる。
 export function TimelineHeader({ animations, active, canAdd, playhead, playing, scrollProgress, onSelect, onAdd, onRemove, onSetTiming, onPlay, onPause, onClose }: TimelineHeaderProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   return <div className="timeline-header">
     <div className="timeline-settings">
       {active && renaming === active.id
-        ? <Field className="timeline-name" label="名前" value={active.name} autoFocus
-          onCommit={(raw) => { const name = raw.trim(); if (name && name !== active.name) onSetTiming(active.id, { name }); setRenaming(null); }} />
+        ? <RenameInput ref={nameInput} key={active.id} className="timeline-name" label="アニメーションの名前" value={active.name}
+          onDone={(name) => { setRenaming(null); if (name !== null) onSetTiming(active.id, { name }); }} />
         : animations.length > 0 && active
           ? <Segmented label="アニメーション" className="timeline-animations" value={active.id}
             options={animations.map((animation) => ({ value: animation.id, label: animation.name }))} onChange={onSelect} />
           : <span className="timeline-empty">アニメーションはまだありません</span>}
       <IconButton icon="plus" label="アニメーションを追加" disabled={!canAdd} onClick={onAdd} />
       {active && <>
-        <IconButton icon="pen" label="名前を変更" pressed={renaming === active.id} onClick={() => setRenaming(renaming === active.id ? null : active.id)} />
+        <IconButton icon="pen" label="名前を変更" pressed={renaming === active.id}
+          // 変更中に押したときは、押した時点で欄からフォーカスを移さず、離したときに確定して閉じる。先に閉じると、このクリックでまた開く。
+          onMouseDown={(event) => { if (renaming === active.id) event.preventDefault(); }}
+          onClick={() => { if (renaming === active.id) nameInput.current?.blur(); else setRenaming(active.id); }} />
         <IconButton icon="trash" label="アニメーションを削除" onClick={() => onRemove(active.id)} />
         <span className="timeline-divider" aria-hidden="true" />
         <SelectField<AnimationTrigger> className="is-wider-label timeline-trigger" label="トリガー" value={active.trigger} options={TRIGGERS}
