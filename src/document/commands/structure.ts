@@ -1,8 +1,8 @@
-import { collectNodes } from "@/document/documentNodes.ts";
 import { listLocatedNodes } from "@/document/geometry.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { Result } from "@praha/byethrow";
+import { collectNodes, mapPreserving } from "@/document/documentNodes.ts";
 import { composeTransform, IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformPoint } from "@/document/transform.ts";
 import { copyName, usedNodeIds } from "@/document/commands/naming.ts";
 import { copyTree, findNode, findParent } from "@/document/commands/tree.ts";
@@ -57,6 +57,70 @@ export interface ReparentOptions {
   measure?: LayoutMeasure;
 }
 
+/** 要素を指定した先へ移せなければ、その理由を返す。 */
+function reparentIssue(document: Document, node: DocumentNode, { parentId, index, keep = "visual" }: ReparentOptions): string | null {
+  if (keep !== "visual" && keep !== "local") return "keep は visual か local で指定してください";
+  if (index !== undefined && (!Number.isInteger(index) || index < 0)) return "位置は 0 以上の整数で指定してください";
+  if (parentId === null) return null;
+  const parent = findNode(document, parentId);
+  if (!parent) return `移す先が見つかりません: ${parentId}`;
+  if (collectNodes([node]).some((item) => item.id === parentId)) return "自分自身や子孫の中には移せません";
+  if (parent.type === "instance") return "インスタンスの中には移せません（slot の中身は fill_slot で差し替えます）";
+  if (parent.type !== "frame") return `フレームの中にだけ移せます: ${parent.name}`;
+  return node.type === "note" ? "メモは文書の最上位にだけ置けます" : null;
+}
+
+/** 新しい親の中でも同じ見た目の位置・大きさ・回転になるよう、格納する値を直した要素。位置を求められなければ、そのまま返す。 */
+function keepingAppearance(document: Document, node: DocumentNode, parentId: string | null, measure: LayoutMeasure | undefined): DocumentNode {
+  const located = listLocatedNodes(resolveDocumentLayout(resolveDocumentInstances(document), { measure }));
+  const current = located.find((entry) => entry.node.id === node.id);
+  const parentWorld = parentId === null ? IDENTITY_TRANSFORM : located.find((entry) => entry.node.id === parentId)?.world;
+  if (!current || !parentWorld) return node;
+  // 新しい親から見た変換。回転と反転は線形部分、位置は中心が移る先から求める（nodeTransform の逆）。
+  const local = composeTransform(invertTransform(parentWorld), current.world);
+  const { width, height } = current.node;
+  const center = transformPoint(local, { x: width / 2, y: height / 2 });
+  // 線形部分は R(rotation)·diag(scaleX, scaleY) で、行列式の符号は scaleX·scaleY。上下の反転は今のまま保ち、
+  // 裏返り（行列式が負）になるかどうかから左右の反転を決める。1列目は scaleX·(cos, sin) なので回転はそこから求める。
+  const mirrored = local.a * local.d - local.b * local.c < 0;
+  const flipX = mirrored !== Boolean(node.flipY);
+  const scaleX = flipX ? -1 : 1;
+  const rotation = normalizeRotation(Math.atan2(local.b * scaleX, local.a * scaleX) * 180 / Math.PI);
+  const round = (value: number) => Number(value.toFixed(6));
+  const moved: DocumentNode = { ...node, x: round(center.x - width / 2), y: round(center.y - height / 2), rotation: round(rotation),
+    ...(node.widthConstraint.mode === "hug" ? {} : { width }), ...(node.heightConstraint.mode === "hug" ? {} : { height }) };
+  delete moved.flipX;
+  return flipX ? { ...moved, flipX: true } : moved;
+}
+
+/** 移した結果が、親も兄弟の中の位置も見た目の値も今と同じか。 */
+function staysInPlace(document: Document, node: DocumentNode, moved: DocumentNode, parentId: string | null, index: number | undefined): boolean {
+  const parent = findParent(document, node.id);
+  if ((parent?.id ?? null) !== parentId || parent?.type === "instance") return false;
+  const siblings = parent?.type === "frame" ? parent.children : document.children;
+  const currentIndex = siblings.findIndex((item) => item.id === node.id);
+  const targetIndex = index === undefined ? siblings.length - 1 : Math.min(index, siblings.length - 1);
+  return currentIndex === targetIndex && (["x", "y", "width", "height", "rotation", "flipX", "flipY"] as const).every((key) => moved[key] === node[key]);
+}
+
+/** 要素を元の場所（フレームの子・slot の中身・最上位）から外し、移す先に入れる。 */
+function relocate(document: Document, moved: DocumentNode, parentId: string | null, index: number | undefined): Document {
+  function remove(nodes: DocumentNode[]): DocumentNode[] {
+    const position = nodes.findIndex((item) => item.id === moved.id);
+    if (position >= 0) return [...nodes.slice(0, position), ...nodes.slice(position + 1)];
+    return mapPreserving(nodes, (item) => mapChildGroups(item, remove));
+  }
+  const insert = (siblings: DocumentNode[]) => {
+    const position = index === undefined ? siblings.length : Math.min(index, siblings.length);
+    return [...siblings.slice(0, position), moved, ...siblings.slice(position)];
+  };
+  function place(nodes: DocumentNode[]): DocumentNode[] {
+    return nodes.map((item) => item.id === parentId && item.type === "frame" ? { ...item, children: insert(item.children) } : mapChildGroups(item, place));
+  }
+  const removed = remove(document.children);
+  return { ...document, children: parentId === null ? insert(removed) : place(removed) };
+}
+
 /**
  * 要素を別の親（フレームか最上位）へ移し、兄弟の中の位置を決める。同じ親なら重なり順だけを変える。
  * 自分自身や子孫の中、フレームでない要素（インスタンスを含む）の中へは移せない。slot の中身へは fill_slot で入れる。
@@ -65,70 +129,12 @@ export interface ReparentOptions {
 export function reparentNode(document: Document, id: string, options: ReparentOptions): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
-  const { parentId, index, keep = "visual" } = options;
-  if (keep !== "visual" && keep !== "local") return Result.fail(new Error("keep は visual か local で指定してください"));
-  if (index !== undefined && (!Number.isInteger(index) || index < 0)) return Result.fail(new Error("位置は 0 以上の整数で指定してください"));
-  if (parentId !== null) {
-    const parent = findNode(document, parentId);
-    if (!parent) return Result.fail(new Error(`移す先が見つかりません: ${parentId}`));
-    if (collectNodes([node]).some((item) => item.id === parentId)) return Result.fail(new Error("自分自身や子孫の中には移せません"));
-    if (parent.type === "instance") return Result.fail(new Error("インスタンスの中には移せません（slot の中身は fill_slot で差し替えます）"));
-    if (parent.type !== "frame") return Result.fail(new Error(`フレームの中にだけ移せます: ${parent.name}`));
-    if (node.type === "note") return Result.fail(new Error("メモは文書の最上位にだけ置けます"));
-  }
-
-  let moved: DocumentNode = node;
-  if (keep === "visual") {
-    const located = listLocatedNodes(resolveDocumentLayout(resolveDocumentInstances(document), { measure: options.measure }));
-    const current = located.find((entry) => entry.node.id === id);
-    const parentWorld = parentId === null ? IDENTITY_TRANSFORM : located.find((entry) => entry.node.id === parentId)?.world;
-    if (current && parentWorld) {
-      // 新しい親から見た変換。回転と反転は線形部分、位置は中心が移る先から求める（nodeTransform の逆）。
-      const local = composeTransform(invertTransform(parentWorld), current.world);
-      const { width, height } = current.node;
-      const center = transformPoint(local, { x: width / 2, y: height / 2 });
-      // 線形部分は R(rotation)·diag(scaleX, scaleY) で、行列式の符号は scaleX·scaleY。上下の反転は今のまま保ち、
-      // 裏返り（行列式が負）になるかどうかから左右の反転を決める。1列目は scaleX·(cos, sin) なので回転はそこから求める。
-      const mirrored = local.a * local.d - local.b * local.c < 0;
-      const flipY = Boolean(node.flipY);
-      const flipX = mirrored !== flipY;
-      const scaleX = flipX ? -1 : 1;
-      const rotation = normalizeRotation(Math.atan2(local.b * scaleX, local.a * scaleX) * 180 / Math.PI);
-      const round = (value: number) => Number(value.toFixed(6));
-      moved = { ...node, x: round(center.x - width / 2), y: round(center.y - height / 2), rotation: round(rotation),
-        ...(node.widthConstraint.mode === "hug" ? {} : { width }), ...(node.heightConstraint.mode === "hug" ? {} : { height }) };
-      delete moved.flipX;
-      if (flipX) moved = { ...moved, flipX: true };
-    }
-  }
-
-  // 親も位置も見た目の値も変わらないなら、文書をそのまま返す（履歴に空の変更を積まない）。
-  const currentParent = findParent(document, id);
-  if ((currentParent?.id ?? null) === parentId && currentParent?.type !== "instance") {
-    const siblings = currentParent?.type === "frame" ? currentParent.children : document.children;
-    const currentIndex = siblings.findIndex((item) => item.id === id);
-    const targetIndex = index === undefined ? siblings.length - 1 : Math.min(index, siblings.length - 1);
-    const same = (["x", "y", "width", "height", "rotation", "flipX", "flipY"] as const).every((key) => moved[key] === node[key]);
-    if (currentIndex === targetIndex && same) return Result.succeed(document);
-  }
-
-  // 元の場所（フレームの子・slot の中身・最上位）から外し、移す先に入れる。
-  function remove(nodes: DocumentNode[]): DocumentNode[] {
-    const index = nodes.findIndex((item) => item.id === id);
-    if (index >= 0) return [...nodes.slice(0, index), ...nodes.slice(index + 1)];
-    const updated = nodes.map((item) => mapChildGroups(item, remove));
-    return updated.every((item, position) => item === nodes[position]) ? nodes : updated;
-  }
-  const insert = (siblings: DocumentNode[]) => {
-    const position = index === undefined ? siblings.length : Math.min(index, siblings.length);
-    return [...siblings.slice(0, position), moved, ...siblings.slice(position)];
-  };
-  const removed = remove(document.children);
-  if (parentId === null) return Result.succeed({ ...document, children: insert(removed) });
-  function place(nodes: DocumentNode[]): DocumentNode[] {
-    return nodes.map((item) => item.id === parentId && item.type === "frame" ? { ...item, children: insert(item.children) } : mapChildGroups(item, place));
-  }
-  return Result.succeed({ ...document, children: place(removed) });
+  const issue = reparentIssue(document, node, options);
+  if (issue) return Result.fail(new Error(issue));
+  const { parentId, index, keep = "visual", measure } = options;
+  const moved = keep === "visual" ? keepingAppearance(document, node, parentId, measure) : node;
+  // 何も変わらないなら、文書をそのまま返す（履歴に空の変更を積まない）。
+  return Result.succeed(staysInPlace(document, node, moved, parentId, index) ? document : relocate(document, moved, parentId, index));
 }
 
 export function deleteNode(document: Document, id: string): Result.Result<Document, Error> {

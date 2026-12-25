@@ -30,6 +30,11 @@ function detachEdited(before: DocumentNode, after: DocumentNode): DocumentNode {
   return withoutVariableRefs(after, editedVariableTargets((path) => !sameValue(valueAt(before, path), valueAt(after, path))));
 }
 
+/** 要素のスタイルを変える。直接変えた属性の、変数の参照は外す。 */
+function updateStyle(document: Document, id: string, edit: (node: DocumentNode) => DocumentNode): Result.Result<Document, Error> {
+  return updateNode(document, id, (current) => detachEdited(current, edit(current)));
+}
+
 export function setNodeStyle(
   document: Document,
   id: string,
@@ -43,12 +48,12 @@ export function setNodeStyle(
   if (issue) return Result.fail(new Error(issue));
   if (node.type === "rectangle" && borderCornerIssue({ ...node.style, ...patch })) return Result.fail(new Error("辺線と角丸は併用できません"));
   const style = boxStylePatch(patch);
-  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => {
+  return updateStyle(document, id, (current) => {
     if (current.type === "rectangle") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
     if (current.type === "ellipse") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
     if (current.type === "path") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
     return current;
-  })(current)));
+  });
 }
 
 export function setPath(document: Document, id: string, patch: { commands?: VectorPathCommand[]; fillRule?: PathFillRule }): Result.Result<Document, Error> {
@@ -112,8 +117,8 @@ export function setFrameStyle(document: Document, id: string, patch: Partial<Fra
   if (patch.clipContent !== undefined && typeof patch.clipContent !== "boolean") return Result.fail(new Error("はみ出し表示の設定が不正です"));
   const clipContent = clipping ?? node.clipContent;
   const stylePatch = boxStylePatch(style);
-  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => current.type === "frame" && (clipContent !== current.clipContent || !matchesPatch(current.style, stylePatch))
-    ? { ...current, style: { ...current.style, ...stylePatch }, clipContent } : current)(current)));
+  return updateStyle(document, id, (current) => current.type === "frame" && (clipContent !== current.clipContent || !matchesPatch(current.style, stylePatch))
+    ? { ...current, style: { ...current.style, ...stylePatch }, clipContent } : current);
 }
 
 export function setBorder(document: Document, id: string, border: Border): Result.Result<Document, Error> {
@@ -138,12 +143,12 @@ export function setImageStyle(document: Document, id: string, patch: ImageStyleP
       typeof value !== "number" || !Number.isFinite(value) || (key !== "hueRotate" && value < 0) || (["grayscale", "sepia"].includes(key) && value > 1)))) {
     return Result.fail(new Error("画像フィルターの値が不正です"));
   }
-  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => current.type === "image" && !matchesPatch(current.style, patch) ? { ...current, style: {
+  return updateStyle(document, id, (current) => current.type === "image" && !matchesPatch(current.style, patch) ? { ...current, style: {
     ...current.style, ...(patch.fit === undefined ? {} : { fit: patch.fit }),
     ...(point === undefined ? {} : { focalPoint: { x: point.x, y: point.y } }),
     ...(patch.cornerRadii === undefined ? {} : { cornerRadii: structuredClone(patch.cornerRadii) }),
     ...(patch.filters === undefined ? {} : { filters: { ...current.style.filters, ...patch.filters } }),
-  } } : current)(current)));
+  } } : current);
 }
 
 export function setImageFilters(document: Document, id: string, filters: Partial<ImageFilters>): Result.Result<Document, Error> {
@@ -196,5 +201,5 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
   if (!isFontWeight(style.fontWeight)) return Result.fail(new Error(FONT_WEIGHT_ISSUE));
   if (!Number.isFinite(style.lineHeight) || style.lineHeight <= 0) return Result.fail(new Error("行高は正の有限値で指定してください"));
   if (!Number.isFinite(style.letterSpacing)) return Result.fail(new Error("字間は有限値で指定してください"));
-  return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => current.type === "text" && !sameValue(current.style, style) ? { ...current, style } : current)(current)));
+  return updateStyle(document, id, (current) => current.type === "text" && !sameValue(current.style, style) ? { ...current, style } : current);
 }

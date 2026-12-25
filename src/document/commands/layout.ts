@@ -13,37 +13,44 @@ export type SizeAxis = "width" | "height";
 
 const LAYOUT_KEYS = ["layoutMode", "padding", "gap", "paddingRef", "gapRef", "alignItems", "justifyContent"] as const;
 
+/** 並べ方の指定が正しくなければ、その理由を返す。 */
+function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string | null {
+  const keys = Object.keys(patch);
+  if (keys.length === 0 || keys.some((key) => !(LAYOUT_KEYS as readonly string[]).includes(key))) return "変更するレイアウトを指定してください";
+  if (patch.layoutMode !== undefined && !LAYOUT_MODES.includes(patch.layoutMode)) return "レイアウト方向が不正です";
+  if (patch.padding !== undefined && toPadding(patch.padding) === null) return "余白は 0 以上の有限値（全辺共通）か、top・right・bottom・left の4辺で指定してください";
+  if (patch.gap !== undefined && (typeof patch.gap !== "number" || !Number.isFinite(patch.gap) || patch.gap < 0)) return "間隔は 0 以上の有限値で指定してください";
+  for (const [value, ref] of [[patch.padding, patch.paddingRef], [patch.gap, patch.gapRef]]) {
+    if (ref === undefined || ref === null) continue;
+    if (value !== undefined) return "直接値と共通値を同時に指定できません";
+    if (typeof ref !== "string" || !document.spacing.some((token) => token.id === ref)) return `余白値が見つかりません: ${ref}`;
+  }
+  if (patch.alignItems !== undefined && !LAYOUT_ALIGNMENTS.includes(patch.alignItems)) return "交差軸の整列が不正です";
+  if (patch.justifyContent !== undefined && !LAYOUT_JUSTIFIES.includes(patch.justifyContent)) return "主軸の分配が不正です";
+  return null;
+}
+
+/** 並べ方の指定をフレームに重ねる。直接値を指定すると共通値の参照を外し、参照だけを外すと（`null`）見えていた値を直接値として残す。 */
+function withFrameLayout(document: Document, frame: FrameNode, patch: FrameLayoutPatch): FrameNode {
+  const { paddingRef: previousPaddingRef, gapRef: previousGapRef, ...rest } = frame;
+  const { paddingRef: _paddingRef, gapRef: _gapRef, padding, ...values } = patch;
+  const paddingRef = padding !== undefined || patch.paddingRef === null ? undefined : patch.paddingRef ?? previousPaddingRef;
+  const gapRef = patch.gap !== undefined || patch.gapRef === null ? undefined : patch.gapRef ?? previousGapRef;
+  return { ...rest, ...values, ...(padding === undefined ? {} : { padding: toPadding(padding)! }),
+    ...(patch.paddingRef === null && padding === undefined ? { padding: resolvedPadding(document, frame) } : {}),
+    ...(patch.gapRef === null && patch.gap === undefined ? { gap: resolvedGap(document, frame) } : {}),
+    ...(paddingRef === undefined ? {} : { paddingRef }), ...(gapRef === undefined ? {} : { gapRef }) };
+}
+
 export function setFrameLayout(document: Document, id: string, patch: FrameLayoutPatch): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node || node.type !== "frame") return Result.fail(new Error(`フレームが見つかりません: ${id}`));
+  const issue = frameLayoutIssue(document, patch);
+  if (issue) return Result.fail(new Error(issue));
   const keys = Object.keys(patch) as (keyof FrameLayoutPatch)[];
-  if (keys.length === 0 || keys.some((key) => !(LAYOUT_KEYS as readonly string[]).includes(key))) {
-    return Result.fail(new Error("変更するレイアウトを指定してください"));
-  }
-  if (patch.layoutMode !== undefined && !LAYOUT_MODES.includes(patch.layoutMode)) return Result.fail(new Error("レイアウト方向が不正です"));
-  const padding = patch.padding === undefined ? undefined : toPadding(patch.padding);
-  if (padding === null) return Result.fail(new Error("余白は 0 以上の有限値（全辺共通）か、top・right・bottom・left の4辺で指定してください"));
-  if (patch.gap !== undefined && (typeof patch.gap !== "number" || !Number.isFinite(patch.gap) || patch.gap < 0)) return Result.fail(new Error("間隔は 0 以上の有限値で指定してください"));
-  for (const key of ["padding", "gap"] as const) {
-    const refKey = key === "padding" ? "paddingRef" : "gapRef";
-    const ref = patch[refKey];
-    if (patch[key] !== undefined && ref !== undefined && ref !== null) return Result.fail(new Error("直接値と共通値を同時に指定できません"));
-    if (ref !== undefined && ref !== null && (typeof ref !== "string" || !document.spacing.some((token) => token.id === ref))) {
-      return Result.fail(new Error(`余白値が見つかりません: ${ref}`));
-    }
-  }
-  if (patch.alignItems !== undefined && !LAYOUT_ALIGNMENTS.includes(patch.alignItems)) return Result.fail(new Error("交差軸の整列が不正です"));
-  if (patch.justifyContent !== undefined && !LAYOUT_JUSTIFIES.includes(patch.justifyContent)) return Result.fail(new Error("主軸の分配が不正です"));
   return updateNode(document, id, (current) => {
     if (current.type !== "frame") return current;
-    const { paddingRef: previousPaddingRef, gapRef: previousGapRef, ...rest } = current;
-    const { paddingRef: _paddingRef, gapRef: _gapRef, padding: _padding, ...values } = patch;
-    const paddingRef = patch.padding !== undefined || patch.paddingRef === null ? undefined : patch.paddingRef ?? previousPaddingRef;
-    const gapRef = patch.gap !== undefined || patch.gapRef === null ? undefined : patch.gapRef ?? previousGapRef;
-    const next: FrameNode = { ...rest, ...values, ...(padding === undefined ? {} : { padding }),
-      ...(patch.paddingRef === null && patch.padding === undefined ? { padding: resolvedPadding(document, current) } : {}),
-      ...(patch.gapRef === null && patch.gap === undefined ? { gap: resolvedGap(document, current) } : {}),
-      ...(paddingRef === undefined ? {} : { paddingRef }), ...(gapRef === undefined ? {} : { gapRef }) };
+    const next = withFrameLayout(document, current, patch);
     const changed = keys.some((key) => key === "padding" ? !samePadding(current.padding, next.padding) : current[key] !== next[key]);
     return changed ? next : current;
   });
