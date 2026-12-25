@@ -21,6 +21,7 @@ async function startInstance(directory: string, name: string, port = 0) {
   let ready = true;
   let replaceBeforeDispatch = false;
   let beforeProbe: (() => Promise<void>) | undefined;
+  let rejection: { status: number; body: unknown } | undefined;
   const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null,
     apply(next) { history = commit(history, next); } });
   const requests: string[] = [];
@@ -34,6 +35,11 @@ async function startInstance(directory: string, name: string, port = 0) {
       return;
     }
     requests.push(payload.method);
+    if (rejection) {
+      response.writeHead(rejection.status).end(JSON.stringify(rejection.body));
+      rejection = undefined;
+      return;
+    }
     if (payload.method === "get_instance_info") await beforeProbe?.();
     if (replaceBeforeDispatch && payload.method !== "get_instance_info") {
       session.replace(`/designs/${name}.nodi`);
@@ -55,6 +61,7 @@ async function startInstance(directory: string, name: string, port = 0) {
     history: () => history,
     setReady: (value: boolean) => { ready = value; },
     changeOnNextRequest: () => { replaceBeforeDispatch = true; },
+    rejectNextRequest: (status: number, body: unknown) => { rejection = { status, body }; },
     setProbeHook: (hook: () => Promise<void>) => { beforeProbe = hook; },
     stop: async () => {
       if (stopped) return;
@@ -191,5 +198,45 @@ test("復元確認中はメタデータのみ取得でき、保存では文書�
     assert.notEqual(instance.session.info().documentSessionId, id);
     assert.equal(instance.session.info().filePath, null);
     assert.equal((await request("get_state")).ok, false);
+  } finally { await instance.stop(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test("大きすぎる要求は送らずに理由付きで失敗し、選び直さずに続けて操作できる", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "nodi-too-large-"));
+  const instance = await startInstance(directory, "large");
+  try {
+    const request = createNodiRequest(directory);
+    assert.equal((await request("select_instance", instance.selection())).ok, true);
+    // 文字数では上限に収まり、UTF-8 のバイト数では超える本文。
+    const result = await request("rename_element", { id: "rectangle", name: "あ".repeat(7_000_000) });
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? "", /大きすぎます/);
+    assert.deepEqual(instance.requests, ["get_instance_info"]);
+    assert.equal((await request("rename_element", { id: "rectangle", name: "続き" })).ok, true);
+    assert.equal(instance.history().present.children[0].name, "続き");
+  } finally { await instance.stop(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test("アプリが要求の内容を拒否しても選択を保ち、接続先が使えないときだけ選択を外す", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "nodi-rejected-"));
+  const instance = await startInstance(directory, "rejecting");
+  try {
+    const request = createNodiRequest(directory);
+    const selectable = async () => assert.equal((await request("select_instance", instance.selection())).ok, true);
+    await selectable();
+    for (const [status, code] of [[413, "request_too_large"], [400, "invalid_request"]] as const) {
+      instance.rejectNextRequest(status, { ok: false, code, error: `理由: ${code}` });
+      const rejected = await request("get_state");
+      assert.equal(rejected.ok, false);
+      assert.equal(rejected.error, `理由: ${code}`);
+      assert.equal((await request("get_state")).ok, true);
+    }
+    // 失敗の種類を返さない応答も、接続先が使えないものとして扱う。
+    for (const body of [{ ok: false, code: "target_unavailable", error: "使えません" }, { ok: false, error: "種類なし" }]) {
+      instance.rejectNextRequest(504, body);
+      assert.equal((await request("get_state")).ok, false);
+      assert.match((await request("get_state")).error ?? "", /select_instance/);
+      await selectable();
+    }
   } finally { await instance.stop(); await rm(directory, { recursive: true, force: true }); }
 });

@@ -24,17 +24,24 @@ export type NodiBridgeResponse = z.infer<typeof responseSchema>;
 export type NodiRequest = (method: string, args?: Record<string, unknown>) => Promise<NodiBridgeResponse>;
 const switchedSchema = z.object({ documentSessionId: z.string().min(1) });
 const SWITCHING_METHODS = ["new_document", "open_document"];
+/** 要求の本文の上限（バイト）。アプリ側の上限（src-tauri/src/mcp_bridge.rs の MAX_REQUEST_BYTES）と同じ値。 */
+const MAX_REQUEST_BYTES = 20_000_000;
 interface Selection { registration: Registration; documentSessionId: string }
 
 async function send(registration: Registration, method: string, args: Record<string, unknown>, documentSessionId?: string, timeout = 16_000): Promise<NodiBridgeResponse> {
+  const body = JSON.stringify({ instanceId: registration.instanceId, documentSessionId, method, args });
+  if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) {
+    return { ok: false, code: "request_too_large", error: `リクエストが大きすぎます（${MAX_REQUEST_BYTES.toLocaleString("ja-JP")} バイトまで）` };
+  }
   const response = await fetch(`http://127.0.0.1:${registration.port}/`, {
     method: "POST", headers: { "Content-Type": "application/json", "X-Nodi-Token": registration.token },
-    body: JSON.stringify({ instanceId: registration.instanceId, documentSessionId, method, args }),
+    body,
     signal: AbortSignal.timeout(timeout),
   });
   const parsed = responseSchema.safeParse(await response.json());
   if (!parsed.success) return { ok: false, code: "target_unavailable", error: "Nodiからの応答形式が不正です" };
-  if (!response.ok) return { ok: false, code: "target_unavailable", error: parsed.data.error ?? `Nodiへの接続に失敗しました (${response.status})` };
+  // 種類のない失敗は、Nodi 以外の応答の可能性があるため、接続先が使えないものとして扱う。
+  if (!response.ok) return { ok: false, code: parsed.data.code ?? "target_unavailable", error: parsed.data.error ?? `Nodiへの接続に失敗しました (${response.status})` };
   return parsed.data;
 }
 
