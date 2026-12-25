@@ -252,18 +252,25 @@ export function useEditorDocument() {
     } }));
   }
 
+  // ファイル操作は1つずつ行う。別の操作の途中なら `whenBusy` の結果を返し、始めた操作は途中で例外が出ても必ず終わらせる。
+  async function withFileOperation<T>(operation: () => Promise<T>, whenBusy: () => T): Promise<T> {
+    if (fileOperation.current) return whenBusy();
+    fileOperation.current = true;
+    setIsBusy(true);
+    try { return await operation(); }
+    finally {
+      fileOperation.current = false;
+      setIsBusy(false);
+    }
+  }
+
   async function openFile() {
     const editable = ensureEditable();
     if (Result.isFailure(editable)) { setError(editable.error.message); return; }
     if (fileOperation.current) return;
     if (isDocumentDirty(historyRef.current, designRef.current) && designRef.current.children.length > 0 && !await confirm(UNSAVED_OPEN_CONFIRMATION)) return;
-    if (fileOperation.current) return;
-    fileOperation.current = true;
-    setIsBusy(true);
     const startedAt = revision.current;
-    const result = await openDocumentFile(documentFiles);
-    fileOperation.current = false;
-    setIsBusy(false);
+    const result = await withFileOperation(() => openDocumentFile(documentFiles), () => Result.succeed(null));
     if (Result.isFailure(result)) { setError(result.error.message); return; }
     if (result.value === null) return;
     if (revision.current !== startedAt) { setError("読み込み中に編集されたため、現在のドキュメントを維持しました"); return; }
@@ -273,30 +280,18 @@ export function useEditorDocument() {
   async function saveFile() {
     const editable = ensureEditable();
     if (Result.isFailure(editable)) { setError(editable.error.message); return; }
-    if (fileOperation.current) return;
-    fileOperation.current = true;
-    setIsBusy(true);
-    const snapshot = designRef.current;
-    const result = await saveDocumentFile(documentFiles, snapshot, filePath);
-    if (Result.isFailure(result)) {
-      fileOperation.current = false;
-      setIsBusy(false);
-      setError(result.error.message);
-      return;
-    }
-    if (result.value === null) {
-      fileOperation.current = false;
-      setIsBusy(false);
-      return;
-    }
-    applyFilePath(result.value);
-    // 保存直後の自分の書き込みを外部変更と誤認しないよう、実際のディスク内容を記録する。
-    const contents = await readDocumentContents(documentFiles, result.value);
-    if (Result.isSuccess(contents)) onDiskContentRef.current = contents.value;
-    baseContentsRef.current = Result.isSuccess(contents) ? contents.value : null;
-    fileOperation.current = false;
-    setIsBusy(false);
-    finishSave(result.value, snapshot);
+    await withFileOperation(async () => {
+      const snapshot = designRef.current;
+      const result = await saveDocumentFile(documentFiles, snapshot, filePath);
+      if (Result.isFailure(result)) { setError(result.error.message); return; }
+      if (result.value === null) return;
+      applyFilePath(result.value);
+      // 保存直後の自分の書き込みを外部変更と誤認しないよう、実際のディスク内容を記録する。
+      const contents = await readDocumentContents(documentFiles, result.value);
+      if (Result.isSuccess(contents)) onDiskContentRef.current = contents.value;
+      baseContentsRef.current = Result.isSuccess(contents) ? contents.value : null;
+      finishSave(result.value, snapshot);
+    }, () => {});
   }
 
   function finishSave(path: string, snapshot: Document) {
@@ -315,32 +310,30 @@ export function useEditorDocument() {
   async function saveFromAgent(path?: string): Promise<Result.Result<{ filePath: string; revisionId: string }, Error>> {
     const editable = ensureEditable();
     if (Result.isFailure(editable)) return editable;
-    if (fileOperation.current) return Result.fail(new Error("別のファイル操作が終わるまで保存できません"));
-    const currentPath = filePathRef.current;
-    if (path === undefined && currentPath === null) return Result.fail(new Error("保存先がありません。path で保存先を指定してください"));
-    fileOperation.current = true;
-    setIsBusy(true);
-    const snapshot = designRef.current;
-    const revisionId = historyRef.current.presentRevisionId;
-    const result = path !== undefined
-      ? await createDocumentFile(documentFiles, snapshot, path)
-      : await overwriteDocumentFile(documentFiles, snapshot, currentPath!, baseContentsRef.current);
-    if (Result.isSuccess(result)) {
+    return withFileOperation(async () => {
+      const currentPath = filePathRef.current;
+      if (path === undefined && currentPath === null) return Result.fail(new Error("保存先がありません。path で保存先を指定してください"));
+      const snapshot = designRef.current;
+      const revisionId = historyRef.current.presentRevisionId;
+      const result = path !== undefined
+        ? await createDocumentFile(documentFiles, snapshot, path)
+        : await overwriteDocumentFile(documentFiles, snapshot, currentPath!, baseContentsRef.current);
+      if (Result.isFailure(result)) return result;
       applyFilePath(result.value.path);
       onDiskContentRef.current = result.value.contents;
       baseContentsRef.current = result.value.contents;
       finishSave(result.value.path, snapshot);
-    }
-    fileOperation.current = false;
-    setIsBusy(false);
-    return Result.isFailure(result) ? result : Result.succeed({ filePath: result.value.path, revisionId });
+      return Result.succeed({ filePath: result.value.path, revisionId });
+    }, () => Result.fail(new Error("別のファイル操作が終わるまで保存できません")));
   }
+
+  const switchWhileBusy = () => new Error("別のファイル操作が終わるまで文書を切り替えられません");
 
   // MCP から文書を切り替える前の確認。未保存の変更は、画面で確認せずに捨てない。
   function ensureReplaceable(): Result.Result<void, Error> {
     const editable = ensureEditable();
     if (Result.isFailure(editable)) return editable;
-    if (fileOperation.current) return Result.fail(new Error("別のファイル操作が終わるまで文書を切り替えられません"));
+    if (fileOperation.current) return Result.fail(switchWhileBusy());
     if (isDocumentDirty(historyRef.current, designRef.current)) return Result.fail(new Error("未保存の変更があります。save_document で保存してから切り替えてください"));
     return Result.succeed();
   }
@@ -355,11 +348,7 @@ export function useEditorDocument() {
   async function openFromAgent(path: string): Promise<Result.Result<void, Error>> {
     const replaceable = ensureReplaceable();
     if (Result.isFailure(replaceable)) return replaceable;
-    fileOperation.current = true;
-    setIsBusy(true);
-    const loaded = await readPathDocument({ read: documentFiles.readAt }, path);
-    fileOperation.current = false;
-    setIsBusy(false);
+    const loaded = await withFileOperation(() => readPathDocument({ read: documentFiles.readAt }, path), () => Result.fail(switchWhileBusy()));
     if (Result.isFailure(loaded)) return loaded;
     // 読み込みを待つ間に編集されたときは、その編集を残す。
     const stillReplaceable = ensureReplaceable();
@@ -371,6 +360,6 @@ export function useEditorDocument() {
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
     error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
-    recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
+    recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, withFileOperation, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
   };
 }

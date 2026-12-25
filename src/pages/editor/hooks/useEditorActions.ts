@@ -21,7 +21,7 @@ import type { AnimatableProperty, Document, DocumentNode, FrameStyle, Geometry, 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
 export function useEditorActions(session: ReturnType<typeof useEditorDocument>, playback: { playhead: number; scrollProgress: number }) {
-  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, applyDocument, recordDocument, agentApi } = session;
+  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, applyDocument, recordDocument, withFileOperation, agentApi } = session;
   const creation = useElementCreation(session);
   const [isExporting, setIsExporting] = useState(false);
   const exporting = useRef(false);
@@ -260,7 +260,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   }
 
   async function importPaletteFromFile() {
-    const opened = await openDocumentFile(documentFiles);
+    const opened = await withFileOperation(() => openDocumentFile(documentFiles), () => Result.succeed(null));
     if (Result.isFailure(opened)) { setError(opened.error.message); return; }
     if (opened.value === null) return;
     const entries = opened.value.document.palette.map((item) => ({ name: item.name, color: item.color }));
