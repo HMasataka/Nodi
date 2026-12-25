@@ -181,10 +181,11 @@ export function useEditorDocument() {
     return () => { documentWatch.stop().catch(() => {}); };
   }, [filePath]);
 
-  function recordDocument(document: Document) {
+  // 編集を履歴に残す。ドラッグ中などで受け付けなかったときは、理由を表示して false を返す。
+  function recordDocument(document: Document): boolean {
     const editable = ensureEditable();
-    if (Result.isFailure(editable)) { setError(editable.error.message); return; }
-    if (document === designRef.current) { setError(null); return; }
+    if (Result.isFailure(editable)) { setError(editable.error.message); return false; }
+    if (document === designRef.current) { setError(null); return true; }
     const next = commit(historyRef.current, document);
     historyRef.current = next;
     setHistory(next);
@@ -192,6 +193,7 @@ export function useEditorDocument() {
     setDesign(document);
     revision.current += 1;
     setError(null);
+    return true;
   }
 
   const agentApi = createAgentApi({
@@ -205,9 +207,9 @@ export function useEditorDocument() {
   });
   useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"), captureCanvas, { save: saveFromAgent, create: createFromAgent, open: openFromAgent });
 
-  function applyDocument(result: Result.Result<Document, Error>) {
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value);
+  function applyDocument(result: Result.Result<Document, Error>): boolean {
+    if (Result.isFailure(result)) { setError(result.error.message); return false; }
+    return recordDocument(result.value);
   }
 
   function previewDocument(document: Document) {

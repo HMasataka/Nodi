@@ -29,17 +29,14 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   function deleteSelected() {
     if (!selectedId) return;
     const result = selectedIds.length > 1 ? deleteNodes(designRef.current, selectedIds) : deleteNode(designRef.current, selectedId);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value);
-    setSelectedIds([]);
+    if (applyDocument(result)) setSelectedIds([]);
   }
 
   function duplicateSelected() {
     if (!selectedId) return;
     const result = duplicateNode(designRef.current, selectedId);
     if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
-    setSelectedId(result.value.node.id);
+    if (recordDocument(result.value.document)) setSelectedId(result.value.node.id);
   }
 
   function createComponentFromSelected() {
@@ -53,8 +50,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     const offset = (designRef.current.children.length % 6) * 28;
     const result = createInstance(designRef.current, { componentRef: componentId, x: 80 + offset, y: 80 + offset });
     if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
-    setSelectedId(result.value.node.id);
+    if (recordDocument(result.value.document)) setSelectedId(result.value.node.id);
   }
 
   function renameDefinition(componentId: string, name: string) {
@@ -113,7 +109,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       if (Result.isFailure(added)) { errors.push(`${file.name}: ${added.error.message}`); return; }
       current = added.value.document;
     });
-    if (current !== designRef.current) recordDocument(current);
+    if (current !== designRef.current && !recordDocument(current)) return;
     if (errors.length > 0) setError(errors.join("\n"));
   }
 
@@ -194,8 +190,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     if (!selectedId) return;
     const result = detachInstance(designRef.current, selectedId);
     if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
-    setSelectedId(result.value.node.id);
+    if (recordDocument(result.value.document)) setSelectedId(result.value.node.id);
   }
 
   async function exportSelectedFrame() {
@@ -415,8 +410,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
         if (!selectedId) return null;
         const result = addAnimation(designRef.current, selectedId, { name: "アニメーション", trigger: "load" });
         if (Result.isFailure(result)) { setError(result.error.message); return null; }
-        recordDocument(result.value.document);
-        return result.value.animation.id;
+        return recordDocument(result.value.document) ? result.value.animation.id : null;
       },
       onRemoveAnimation: (animationId: string) => {
         if (selectedId) applyDocument(removeAnimation(designRef.current, selectedId, animationId));
