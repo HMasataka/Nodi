@@ -24,7 +24,7 @@ import { type SnapGuide, snapMove, snapResize } from "@/pages/editor/snapping";
 import { drawnElementInput } from "@/pages/editor/creation";
 import { isTextEditingTarget } from "@/pages/editor/shortcuts.ts";
 
-export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>) {
+export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>, [drawTool, setDrawToolState]: [DrawTool, (tool: DrawTool) => void]) {
   const {
     designRef, selectedIds, setSelectedId, setSelectedIds, setError, agentApi, isDialogOpen,
     beginPreview, previewDocument, finishPreview, stepHistory: stepDocumentHistory,
@@ -32,7 +32,6 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
   const drag = useRef<DragState | null>(null);
   const pathDrag = useRef<{ original: Document; node: PathNode; index: number; part: PathPointPart; pointerId: number } | null>(null);
   const { camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, pan, spacePressed, startPan, continuePan, finishPan } = useCanvasViewport(session, drag, pathDrag);
-  const [drawTool, setDrawToolState] = useState<DrawTool>("select");
   // 要素を slot の範囲へドラッグしているときの、入る先の slot。
   const [slotDrop, setSlotDrop] = useState<SlotArea | null>(null);
   const slotDrag = useRef<{ areas: SlotArea[]; target: SlotArea | null; dx: number; dy: number } | null>(null);

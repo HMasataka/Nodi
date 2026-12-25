@@ -125,3 +125,11 @@ test("画面から保存した直後にファイルを読めなくても、次�
   await editor.act(async () => { success(await editor.current.saveFromAgent()); });
   assert.match(disk.files.get(PATH)!, /編集2/);
 });
+
+test("外部の変更の読み込み中に始めたドラッグは再読み込みで終わり、そのあとも編集できる", async () => {
+  const { editor, add } = await openedEditor();
+  disk.files.set(PATH, contentsWith("外部"));
+  await editor.act(() => { disk.notifyChange(); editor.current.beginPreview(); });
+  await add("編集");
+  assert.deepEqual(editor.current.design.children.map((node) => node.name), ["外部", "編集"]);
+});
