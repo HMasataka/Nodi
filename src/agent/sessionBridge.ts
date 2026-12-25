@@ -83,3 +83,35 @@ async function runFileRequest(getSession: () => DocumentSessionInfo, request: Se
   const opened = await files.open(parsed.data.path);
   return Result.isFailure(opened) ? opened : Result.succeed(getSession());
 }
+
+type ImageSize = { width: number; height: number };
+
+// 省いた大きさは、元の画像の縦横比で決める。
+function placedImageSize(natural: ImageSize, width?: number, height?: number): Result.Result<ImageSize, Error> {
+  if (width !== undefined && height !== undefined) return Result.succeed({ width, height });
+  if (!(natural.width > 0 && natural.height > 0)) return Result.fail(new Error("画像の大きさが分からないため、width と height を指定してください"));
+  if (width !== undefined) return Result.succeed({ width, height: width * natural.height / natural.width });
+  if (height !== undefined) return Result.succeed({ width: height * natural.width / natural.height, height });
+  return Result.succeed(natural);
+}
+
+/** 画像要素の追加。表示できるかの確認を待つため非同期に応答する。待つあいだに文書が切り替わったら追加しない。 */
+export async function dispatchImageRequest(api: () => AgentApi, getSession: () => DocumentSessionInfo, request: SessionRequest,
+  decode: (source: string) => Promise<Result.Result<ImageSize, Error>>) {
+  const failure = sessionFailure(getSession(), request);
+  if (failure) return failure;
+  const parsed = agentInputs.add_image.safeParse(request.args);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message } as const;
+  const { source, width, height, ...placement } = parsed.data;
+  const natural = await decode(source);
+  if (Result.isFailure(natural)) return { ok: false, error: natural.error.message } as const;
+  const size = placedImageSize(natural.value, width, height);
+  if (Result.isFailure(size)) return { ok: false, error: size.error.message } as const;
+  const switched = sessionFailure(getSession(), request);
+  if (switched) return switched;
+  const added = api().add({ type: "image", source, ...placement, ...size.value });
+  if (Result.isFailure(added)) return { ok: false, error: added.error.message } as const;
+  // 画像のデータは大きいので、結果には入れない（get_element で取得できる）。
+  const { source: _, ...element } = added.value;
+  return { ok: true, data: { ...element, naturalWidth: natural.value.width, naturalHeight: natural.value.height } } as const;
+}

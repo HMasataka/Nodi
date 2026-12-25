@@ -114,6 +114,7 @@ get_state {}
 - `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの `stroke` には端 `cap`（`butt`・`round`・`square`、既定 `butt`）と角 `join`（`miter`・`round`・`bevel`、既定 `miter`）を指定できる。`stroke` は丸ごと置き換えるので、残したい端と角も一緒に渡す。パス以外の線に `cap`・`join` を渡すとエラーになる。要素の情報では既定でない端と角だけを返す。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
 - `fill` に `type: "radial"`、正規化した `center`、短辺に対する0より大きく1以下の `radius`、線形と同じ `stops` を持つ放射状グラデーションも指定できる。
 - `set_frame_style`: フレームの `fill`・`stroke`・`cornerRadii` と `clipContent` を変更。スタイルの形式は矩形と共通。
+- `add_image`: `path` に PNG・JPEG・WEBP・SVG のファイル（5 MB まで）を指定し、文書に埋め込んだ画像要素を追加する。`x`・`y` は必須で、`name`・`parentId`・`width`・`height` は省略できる。`width`・`height` を両方省くと元の画像の大きさ、片方だけ省くと元の縦横比を保った大きさになる。ファイルは `add_font` と同じく MCP サーバーが読み、形式は拡張子ではなく中身で見分ける。対応しない形式・大きすぎるファイル・表示できない画像はエラーになり、文書は変わらない。結果は要素の情報と、元の大きさ `naturalWidth`・`naturalHeight`。
 - `set_image_filters`: 画像の `filters` に明るさ・コントラスト・彩度・グレースケール・セピア・色相の変更項目を指定。未指定の項目は維持される。
 - `set_text_style`: テキストの `fontSize`・`color`・`textAlign`・`fontFamily`（`default`・`system`・`serif`・`monospace`）・`fontWeight`（100〜900 の 100 刻み）・`lineHeight`（倍率）・`letterSpacing`（px、負値も可）を変更。
 - `set_text_marks`: テキスト本文の UTF-16 範囲 `start`・`end` と、その範囲の `color`・`fontWeight`・`underline: true`・`code: true` を配列で指定して置換。範囲は昇順・非重複で文字境界に揃える。
@@ -225,7 +226,7 @@ get_state {}
 - 途中で失敗したら何も変えず、`3 番目の操作（move_element）で失敗しました: …` のように、何番目（0 から数える）のどの操作で失敗したかを返す。
 - `args` の中の文字列 `"$0"` は 0 番目の操作の結果の `id`、`"$0.width"` は結果の `width` を指す。まだ実行していない操作や、結果にない値を指すとエラーになる。`"$"` で始まる文字列をそのまま渡すときは `"$$"` で始める（先頭の `$` を1つ外す）。
 - 結果は `{ results, changed }`。`results` は各操作の結果の配列、`changed` は文書が変わったか。途中の結果の要素の情報には `resolved` を含めない（毎回文書全体を解決しないため）。必要なら、あとで `get_element` を呼ぶ。
-- `batch`・`select_element`・`capture_canvas`・`save_document`・`new_document`・`open_document`・`add_font` は入れられない。
+- `batch`・`select_element`・`capture_canvas`・`save_document`・`new_document`・`open_document`・`add_font`・`add_image` は入れられない。
 
 ```json
 { "operations": [

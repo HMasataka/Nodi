@@ -4,8 +4,9 @@ import { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 import type { AgentApi } from "@/agent/api";
+import { decodeImage } from "@/ipc/imageFiles.ts";
 import { FILE_METHODS } from "@/agent/contracts.ts";
-import { dispatchCaptureRequest, dispatchFileRequest, dispatchSessionRequest, type DocumentFileActions, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
+import { dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest, dispatchSessionRequest, type DocumentFileActions, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
 
 export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateAction<string | null>>, getSession: () => DocumentSessionInfo,
   captureCanvas: (options: { frameId?: string; includeOverlays?: boolean }) => Promise<Result.Result<unknown, Error>>, fileActions: DocumentFileActions) {
@@ -22,14 +23,16 @@ export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateActi
     if (!isTauri()) return;
     let unlisten: (() => void) | undefined;
     let active = true;
+    async function respond(request: SessionRequest) {
+      const session = () => sessionRef.current();
+      if (request.method === "capture_canvas") return dispatchCaptureRequest(session, request, captureRef.current);
+      if (request.method === "add_image") return dispatchImageRequest(() => apiRef.current, session, request, decodeImage);
+      if (FILE_METHODS.some((method) => method === request.method)) return dispatchFileRequest(session, request, filesRef.current);
+      return dispatchSessionRequest(apiRef.current, session(), request);
+    }
     void listen<SessionRequest & { id: string }>("nodi:mcp-request", (event) => {
       const { id } = event.payload;
-      const response = event.payload.method === "capture_canvas"
-        ? dispatchCaptureRequest(() => sessionRef.current(), event.payload, captureRef.current)
-        : FILE_METHODS.some((method) => method === event.payload.method)
-          ? dispatchFileRequest(() => sessionRef.current(), event.payload, filesRef.current)
-          : Promise.resolve(dispatchSessionRequest(apiRef.current, sessionRef.current(), event.payload));
-      void response.then((value) => invoke("resolve_mcp_request", { id, response: value })).catch((error: unknown) => {
+      void respond(event.payload).then((value) => invoke("resolve_mcp_request", { id, response: value })).catch((error: unknown) => {
         setError(`MCP 応答に失敗しました: ${String(error)}`);
       });
     }).then((stop) => {

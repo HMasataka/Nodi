@@ -42,6 +42,10 @@ const overrideDiff = z.record(z.string(), z.unknown()).refine((value) => Object.
 const overridePaths = z.array(z.string().min(1)).min(1).optional();
 const variantValues = z.record(z.string(), z.string());
 
+/** 追加する画像の名前・親・位置・大きさ。大きさは省略できる。 */
+export const imagePlacement = { name: z.string().min(1).optional(), parentId: id.optional(), x: z.number(), y: z.number(),
+  width: z.number().positive().optional(), height: z.number().positive().optional() };
+
 /** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 */
 export const FILE_METHODS = ["save_document", "new_document", "open_document"] as const;
 
@@ -107,6 +111,7 @@ export const agentInputs = {
   duplicate_palette_color: idInput,
   list_fonts: z.strictObject({}),
   add_font: z.strictObject({ source: z.string().min(1) }),
+  add_image: z.strictObject({ source: z.string().min(1), ...imagePlacement }),
   remove_font: idInput,
   list_variables: z.strictObject({}),
   add_variable: z.discriminatedUnion("type", [
