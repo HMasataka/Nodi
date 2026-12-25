@@ -1,9 +1,11 @@
-import { agentInputs } from "../src/agent/contracts.ts";
+import { imageDataUri } from "./image-file.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { Result } from "@praha/byethrow";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
+import { agentInputs, imagePlacement } from "../src/agent/contracts.ts";
 import { createNodiRequest, instanceInputs, type NodiBridgeResponse, type NodiRequest } from "./nodi-instances.ts";
 
 type ToolSchema = (typeof agentInputs)[keyof typeof agentInputs] | (typeof instanceInputs)[keyof typeof instanceInputs];
@@ -99,6 +101,23 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
       isError: !response.ok,
     };
   });
+  // 画像もフォントと同じく、MCP サーバー側で読んで data URI にして渡す。
+  server.registerTool("add_image", {
+    description: "PNG・JPEG・WEBP・SVG の画像ファイル（5 MB まで）を path で指定して、文書に埋め込んだ画像要素として追加する。x・y は親基準（parentId を省くと文書の最上位）。width・height を両方省くと元の画像の大きさ、片方だけ省くと縦横比を保った大きさになる。元の大きさを naturalWidth・naturalHeight で返す。フィット・焦点・角丸は set_image_style で変える。PR 作成時は実画面の Before/After 画像を本文に添付し、正しさは数値とテストでも確認する。",
+    inputSchema: z.strictObject({ path: z.string().min(1), ...imagePlacement }),
+  }, async (args: unknown) => {
+    const { path, ...placement } = args as { path: string } & Record<string, unknown>;
+    const response: NodiBridgeResponse = await readFile(resolve(path))
+      .then((bytes): NodiBridgeResponse | Promise<NodiBridgeResponse> => {
+        const source = imageDataUri(bytes);
+        return Result.isFailure(source) ? { ok: false, error: source.error.message } : request("add_image", { source: source.value, ...placement });
+      })
+      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: String(error) }));
+    return {
+      content: [{ type: "text" as const, text: JSON.stringify(response.ok ? response.data : { error: response.error }) }],
+      isError: !response.ok,
+    };
+  });
   tool("remove_font", "埋め込んだフォントを ID で外す。そのファミリの最後のファイルで、使っているテキストがあればエラー（先に書体を変える）", agentInputs.remove_font, true);
   tool("list_variables", "数値とフォントの変数の一覧を取得。数値は value（既定のテーマ）と themes（ほかのテーマごとの値）、フォントは family と weight を持つ", agentInputs.list_variables);
   tool("add_variable", "変数を追加。type: number は value（0 以上、既定 0）、type: font は family（組み込みか埋め込んだフォントのファミリ名、既定 default）と weight（既定 400）。名前を省くと「数値 1」「フォント 1」のように付ける", agentInputs.add_variable, true);
@@ -118,7 +137,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_image_filters", "画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更", agentInputs.set_image_filters, true);
   tool("set_text_style", "テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間を変更（色は直接HEXまたはパレット参照）", agentInputs.set_text_style, true);
   tool("set_text_marks", "テキスト本文の装飾範囲を指定・置換（色・太さ・下線・インラインコード。色は直接HEXまたはパレット参照）", agentInputs.set_text_marks, true);
-  tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・capture_canvas・add_font と、文書を保存・作成・開く操作は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
+  tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・capture_canvas・add_font・add_image と、文書を保存・作成・開く操作は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
   tool("delete_element", "ID で要素とその子孫を削除", agentInputs.delete_element, true);
   tool("duplicate_element", "ID で要素と子孫を複製し、すべてに新しい ID を付ける", agentInputs.duplicate_element, true);
   tool("list_components", "文書のコンポーネント定義（ID・名前・子要素ツリー・属性と組み合わせ）を一覧取得", agentInputs.list_components);

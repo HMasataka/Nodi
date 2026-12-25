@@ -211,6 +211,8 @@ export interface IconNode extends NodeGeometry {
 
 export const IMAGE_SOURCE_PATTERN = /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,.+$/s;
 export const MAX_IMAGE_SOURCE_LENGTH = 8_000_000;
+/** 取り込む画像ファイルの大きさの上限。 */
+export const MAX_IMAGE_FILE_BYTES = 5_000_000;
 
 export interface FrameStyle extends BoxStyle {
   clipContent: boolean;
