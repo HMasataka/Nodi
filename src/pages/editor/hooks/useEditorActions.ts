@@ -21,7 +21,7 @@ import type { AnimatableProperty, Document, DocumentNode, FrameStyle, Geometry, 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
 export function useEditorActions(session: ReturnType<typeof useEditorDocument>, playback: { playhead: number; scrollProgress: number }) {
-  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, applyDocument, recordDocument, withFileOperation, agentApi } = session;
+  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, applyDocument, recordDocument, withFileOperation, agentApi, mcpSession } = session;
   const creation = useElementCreation(session);
   const [isExporting, setIsExporting] = useState(false);
   const exporting = useRef(false);
@@ -96,19 +96,25 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   }
 
   // 選んだ・ドロップしたフォントファイルを順に取り込み、1回の変更として残す（Undo 1回で戻る）。取り込めないファイルは理由を出して飛ばす。
+  // 読み込みを待つ間の編集を残すため、すべて読み終えてから、その時点の文書へまとめて足す。
   async function importFonts(files: File[]) {
+    const { documentSessionId } = mcpSession.info();
+    const loaded = await Promise.all(files.map((file) => file.arrayBuffer().then((buffer) => new Uint8Array(buffer), () => null)));
+    if (mcpSession.info().documentSessionId !== documentSessionId) {
+      setError("フォントの読み込み中に文書が切り替わったため、取り込みを中止しました");
+      return;
+    }
     let current = designRef.current;
     const errors: string[] = [];
-    for (const file of files) {
-      let bytes: Uint8Array;
-      try { bytes = new Uint8Array(await file.arrayBuffer()); }
-      catch { errors.push(`${file.name}: ファイルを読み取れません`); continue; }
+    files.forEach((file, index) => {
+      const bytes = loaded[index];
+      if (!bytes) { errors.push(`${file.name}: ファイルを読み取れません`); return; }
       const added = addFont(current, bytes);
-      if (Result.isFailure(added)) { errors.push(`${file.name}: ${added.error.message}`); continue; }
+      if (Result.isFailure(added)) { errors.push(`${file.name}: ${added.error.message}`); return; }
       current = added.value.document;
-    }
+    });
     if (current !== designRef.current) recordDocument(current);
-    setError(errors.length > 0 ? errors.join("\n") : null);
+    if (errors.length > 0) setError(errors.join("\n"));
   }
 
   /**
