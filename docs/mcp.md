@@ -4,13 +4,38 @@ Nodi デスクトップアプリを起動すると、外部 MCP クライアン�
 
 ## 接続
 
-1. `pnpm tauri dev` で Nodi を起動する。
-2. MCP クライアントのサーバー設定で、`node` と Nodi リポジトリ内の `scripts/mcp-server.ts` の絶対パスを指定する。
+1. Node.js 22.18 以降を用意し、Nodi を起動する。
+2. MCP クライアントのサーバー設定で、`node` とアプリに同梱した `nodi-mcp.mjs` の絶対パスを指定する。
 3. クライアントを再起動し、`nodi` サーバーのツールが表示されることを確認する。
 4. `list_instances` を呼び、起動中のアプリと文書を確認する。
 5. 一覧の `instanceId` と `documentSessionId` を `select_instance` へ渡して対象を選ぶ。アプリが1つでも選択は必須。
 
-設定例（`/path/to/Nodi` を実際のパスに置き換える）:
+`nodi-mcp.mjs` は、MCP サーバーを依存パッケージごと 1 ファイルにまとめたもの。置き場所はアプリと同じフォルダで、Windows では `nodi.exe` の隣（`x64-setup.exe` で入れた場合の既定は `%LOCALAPPDATA%\Nodi`）、macOS では `Nodi.app/Contents/Resources`。
+
+設定例（macOS で `/Applications` に入れた場合）:
+
+```json
+{
+  "mcpServers": {
+    "nodi": {
+      "command": "node",
+      "args": ["/Applications/Nodi.app/Contents/Resources/nodi-mcp.mjs"]
+    }
+  }
+}
+```
+
+### WSL から Windows 版につなぐ
+
+Nodi は Windows 側の `127.0.0.1` でだけ待ち受けるので、WSL の Node で動かした MCP サーバーからは届かない（WSL のネットワークが NAT モードの場合）。WSL の MCP クライアントには、Windows の `node.exe` で同梱のファイルを動かすよう登録する。接続情報は Windows 側の既定の場所から読むので、`NODI_INSTANCES_DIR` は要らない。
+
+```sh
+claude mcp add nodi -- node.exe 'C:\Users\<ユーザー名>\AppData\Local\Nodi\nodi-mcp.mjs'
+```
+
+### リポジトリから動かす
+
+開発中は、`pnpm install` したリポジトリの `scripts/mcp-server.ts` を `node` で直接動かせる。`pnpm tauri dev` で起動した Nodi にもつながる。
 
 ```json
 {
@@ -22,6 +47,8 @@ Nodi デスクトップアプリを起動すると、外部 MCP クライアン�
   }
 }
 ```
+
+同梱する `nodi-mcp.mjs` は `pnpm build:mcp`（[vite.mcp.config.ts](../vite.mcp.config.ts)）で `dist-mcp/` に作る。`pnpm build:app` は [src-tauri/tauri.release.conf.json](../src-tauri/tauri.release.conf.json) を重ねてこれを作り、アプリに入れる。引数なしの `pnpm tauri build` では同梱されない。
 
 各アプリはユーザーの設定ディレクトリの `com.hmasataka.nodi/instances/<instanceId>.json` に、自分の接続情報（ID・PID・ポート・トークン）を登録する。macOSの既定の親ディレクトリは `~/Library/Application Support`。MCPサーバーが読む登録ディレクトリは環境変数 `NODI_INSTANCES_DIR` で指定できる。登録ファイルには接続トークンが入るため、リポジトリへ追加しない。
 

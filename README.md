@@ -35,11 +35,11 @@ Nodi は、Web サイトやアプリの画面をデザインするデスクト�
 
 MCP 対応の AI クライアントから、起動中の Nodi で開いている文書を読み取ったり編集したりできます。保存前の文書も対象です。
 
-1. リポジトリを取得し、下記の開発環境で `pnpm install` を実行します。
-2. Nodi を起動し、クライアントに `node` で [scripts/mcp-server.ts](scripts/mcp-server.ts) を実行するサーバーを登録します。スクリプトは絶対パスで指定します。
+1. [Node.js](https://nodejs.org/) 22.18 以降をインストールします。
+2. Nodi を起動し、クライアントに `node` でアプリに同梱した `nodi-mcp.mjs` を実行するサーバーを登録します。ファイルは、Windows ではアプリ（`nodi.exe`）と同じフォルダ、macOS では `Nodi.app/Contents/Resources` にあります。
 3. `list_instances` で文書を確認し、`instanceId` と `documentSessionId` を `select_instance` に渡します。起動中のアプリが 1 つでも選択が必要です。
 
-設定例と各ツールの使い方は [MCP 接続ガイド](docs/mcp.md)を参照してください。
+設定例、WSL から Windows 版につなぐ方法、各ツールの使い方は [MCP 接続ガイド](docs/mcp.md)を参照してください。
 
 ## 開発
 
@@ -64,7 +64,7 @@ pnpm tauri dev
 ```sh
 pnpm test          # Vitest
 pnpm build         # フロントエンド
-pnpm tauri build   # 配布用アプリ（pnpm build を含む）
+pnpm build:app     # 配布用アプリ（pnpm build と MCP サーバーの同梱を含む）
 ```
 
 Rust のチェックは `src-tauri/` で実行します。
