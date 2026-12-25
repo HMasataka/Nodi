@@ -194,13 +194,17 @@ export function overrideDiff(before: DocumentNode, after: DocumentNode): Result.
   return unrepresentable.length > 0 ? Result.fail(new Error(`この変更は上書きで表せません: ${unrepresentable.join(", ")}`)) : Result.succeed(diff);
 }
 
+/** 上書きの場所。`definition` は上書きを掛ける定義のツリー、`key` はその中の要素を指すパス（overridePath.ts の overrideTarget で要素を探せる）。 */
+export interface OverridePlace { definition: DocumentNode | undefined; key: string }
+
 /** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分に `map` を適用する。`undefined` を返した上書きは外す。 */
-export function mapDocumentOverrides(document: Document, map: (override: InstanceOverride) => InstanceOverride | undefined): Document {
-  const mapOverrides = (overrides: Record<string, InstanceOverride>): Record<string, InstanceOverride> => {
+export function mapDocumentOverrides(document: Document, map: (override: InstanceOverride, place: OverridePlace) => InstanceOverride | undefined): Document {
+  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
+  const mapOverrides = (definition: DocumentNode | undefined, overrides: Record<string, InstanceOverride>): Record<string, InstanceOverride> => {
     let changed = false;
     const result: Record<string, InstanceOverride> = {};
     for (const [key, override] of Object.entries(overrides)) {
-      const next = map(override);
+      const next = map(override, { definition, key });
       if (next !== override) changed = true;
       if (next && Object.keys(next).length > 0) result[key] = next;
     }
@@ -209,16 +213,20 @@ export function mapDocumentOverrides(document: Document, map: (override: Instanc
   const visit = (node: DocumentNode): DocumentNode => {
     const mapped = mapChildGroups(node, (nodes) => nodes.map(visit));
     if (mapped.type !== "instance") return mapped;
-    const overrides = mapOverrides(mapped.overrides);
+    const overrides = mapOverrides(definitionOf(mapped.componentRef), mapped.overrides);
     return overrides === mapped.overrides ? mapped : { ...mapped, overrides };
   };
   return { ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node),
-    ...(component.variants ? { variants: component.variants.map((variant) => ({ ...variant, overrides: mapOverrides(variant.overrides) })) } : {}) })) };
+    ...(component.variants ? { variants: component.variants.map((variant) => ({ ...variant, overrides: mapOverrides(component.node, variant.overrides) })) } : {}) })) };
 }
 
 /** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分。 */
-export function documentOverrides(document: Document): InstanceOverride[] {
-  const collect = (node: DocumentNode): InstanceOverride[] => [...(node.type === "instance" ? Object.values(node.overrides) : []), ...childNodes(node).flatMap(collect)];
+export function documentOverrides(document: Document): (OverridePlace & { override: InstanceOverride })[] {
+  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
+  const entries = (definition: DocumentNode | undefined, overrides: Record<string, InstanceOverride>) =>
+    Object.entries(overrides).map(([key, override]) => ({ definition, key, override }));
+  const collect = (node: DocumentNode): (OverridePlace & { override: InstanceOverride })[] =>
+    [...(node.type === "instance" ? entries(definitionOf(node.componentRef), node.overrides) : []), ...childNodes(node).flatMap(collect)];
   return [...document.children.flatMap(collect), ...document.components.flatMap((component) =>
-    [...collect(component.node), ...(component.variants ?? []).flatMap((variant) => Object.values(variant.overrides))])];
+    [...collect(component.node), ...(component.variants ?? []).flatMap((variant) => entries(component.node, variant.overrides))])];
 }

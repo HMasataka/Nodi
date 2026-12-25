@@ -3,9 +3,10 @@ import { test } from "vitest";
 
 import { serializeDocument } from "../src/persistence/format.ts";
 import { spacingTokenUsage } from "../src/document/spacing.ts";
-import { component, document, frame, instance, success } from "./support/factories.ts";
-import type { Document, InstanceOverride } from "../src/document/types.ts";
-import { removeSpacingToken, removeTheme, removeVariable, renameTheme, setThemes } from "../src/document/commands/index.ts";
+import { variantUsage } from "../src/document/instances.ts";
+import { addComponentProperty, removeComponentProperty, removeComponentVariant, removeSpacingToken, removeTheme, removeVariable, renameTheme, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
+import { component, document, failure, frame, instance, success } from "./support/factories.ts";
+import type { Document, InstanceNode, InstanceOverride } from "../src/document/types.ts";
 
 function saved(doc: Document): Document {
   success(serializeDocument(doc));
@@ -50,4 +51,43 @@ test("余白の使用数は、インスタンスの上書きと組み合わせ�
   const original = referencedByVariant({ paddingRef: "space", gapRef: "space" });
   assert.equal(spacingTokenUsage(original, "space"), 2);
   assert.equal(spacingTokenUsage({ ...original, children: [instance({ overrides: { body: { gapRef: "space" } } })] }, "space"), 3);
+});
+
+// 入れ子のインスタンス（tab）の組み合わせを、文書のインスタンスの上書き・slot の中のインスタンスの上書き・組み合わせの差分が選んでいる文書。
+function selectedByOverrides(): Document {
+  const tab = component({ id: "cp_tab", node: frame({ id: "tab-root" }), properties: [{ name: "state", values: ["a", "b", "c"] }],
+    variants: ["a", "b", "c"].map((state) => ({ values: { state }, overrides: {} })) });
+  const bar = component({ id: "cp_bar", node: frame({ id: "bar-root", children: [instance({ id: "tab", componentRef: "cp_tab" }), frame({ id: "extra", slot: true })] }),
+    properties: [{ name: "size", values: ["s", "m"] }], variants: [{ values: { size: "s" }, overrides: {} }, { values: { size: "m" }, overrides: { tab: { variant: { state: "b" } } } }] });
+  const page = component({ id: "cp_page", node: frame({ id: "page-root", children: [instance({ id: "bar", componentRef: "cp_bar" })] }) });
+  return saved({ ...document(
+    instance({ id: "outer", componentRef: "cp_page", overrides: { "bar/tab": { opacity: 0.5, variant: { state: "b" } } } }),
+    instance({ id: "host", componentRef: "cp_bar", slots: { extra: [instance({ id: "inner", componentRef: "cp_bar", overrides: { tab: { variant: { state: "b" } } } })] } }),
+  ), components: [tab, bar, page] });
+}
+function selections(doc: Document): unknown[] {
+  const [outer, host] = doc.children as InstanceNode[];
+  return [outer.overrides["bar/tab"].variant, (host.slots!.extra[0] as InstanceNode).overrides.tab?.variant, doc.components[1].variants![1].overrides.tab?.variant];
+}
+const everywhere = (values: Record<string, string>) => [values, values, values];
+
+test("属性の追加・改名と値の改名を、上書きで選んだ組み合わせにも反映して保存できる", () => {
+  const original = selectedByOverrides();
+  assert.deepEqual(selections(saved(success(addComponentProperty(original, "cp_tab", "tone", ["light", "dark"])))), everywhere({ state: "b", tone: "light" }));
+  assert.deepEqual(selections(saved(success(updateComponentProperty(original, "cp_tab", "state", { name: "mode" })))), everywhere({ mode: "b" }));
+  assert.deepEqual(selections(saved(success(updateComponentProperty(original, "cp_tab", "state", { renames: { b: "active" } })))), everywhere({ state: "active" }));
+  // 同じ名前の属性を持つ別のコンポーネントの選択は変えない。
+  assert.deepEqual(selections(saved(success(updateComponentProperty(original, "cp_bar", "size", { name: "state" })))), everywhere({ state: "b" }));
+});
+
+test("属性を外すと、上書きで選んだ組み合わせからも外して保存できる", () => {
+  const withTone = success(addComponentProperty(selectedByOverrides(), "cp_tab", "tone", ["light"]));
+  assert.deepEqual(selections(saved(success(removeComponentProperty(withTone, "cp_tab", "tone")))), everywhere({ state: "b" }));
+});
+
+test("上書きで選ばれている組み合わせは、理由を付けて削除を拒否する", () => {
+  const original = selectedByOverrides();
+  assert.match(failure(removeComponentVariant(original, "cp_tab", { state: "b" })).message, /使っているインスタンスがある組み合わせは外せません: state=b/);
+  assert.equal(variantUsage(original, "cp_tab", { state: "b" }), 3);
+  saved(success(removeComponentVariant(original, "cp_tab", { state: "c" })));
 });

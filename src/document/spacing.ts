@@ -33,5 +33,5 @@ export function spacingTokenUsage(document: Document, id: string): number {
   }
   return document.children.reduce((sum, node) => sum + count(node), 0)
     + document.components.reduce((sum, component) => sum + count(component.node), 0)
-    + documentOverrides(document).reduce((sum, override) => sum + references(override), 0);
+    + documentOverrides(document).reduce((sum, { override }) => sum + references(override), 0);
 }
