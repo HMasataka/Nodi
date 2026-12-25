@@ -8,7 +8,7 @@ import { selectableIds } from "../src/pages/editor/selection.ts";
 import { absoluteGeometry, drawingGeometry, drawingParentTransform, marqueeTargets } from "../src/pages/editor/geometry.ts";
 import { addNode, findNode } from "../src/document/commands/index.ts";
 import { component, document, frame, instance, rectangle, success } from "./support/factories.ts";
-import { dragGeometry, dropIntoSlot, parentTransformOf } from "../src/pages/editor/dragging.ts";
+import { dragNode, dropIntoSlot, grabNode } from "../src/pages/editor/dragging.ts";
 import { finishPenInput, penLocalPoint } from "../src/pages/editor/pen.ts";
 
 // 縦の自動レイアウトに a・b・入れ子のフレームを並べる。保存した座標はどれも 0 で、画面では上から順に並ぶ。
@@ -23,9 +23,7 @@ function column(): Document {
 }
 
 function dragState(design: Document, id: string, mode: "move" | "resize" = "move") {
-  const resolved = resolveForScreen(design);
-  const { x, y, width, height, rotation } = findNode(resolved, id)!;
-  return { mode, id, original: design, resolved, pointerId: 1, clientX: 0, clientY: 0, zoom: 1, x, y, width, height, rotation, parentTransform: parentTransformOf(resolved, id) };
+  return { ...grabNode({ resolved: resolveForScreen(design) }, id)!, mode, original: design, pointerId: 1, clientX: 0, clientY: 0, zoom: 1 };
 }
 
 test("自動レイアウトの中では、画面で囲んだ要素を選ぶ", () => {
@@ -70,18 +68,18 @@ test("移動とリサイズは、画面に出ている位置の相手にスナ�
   const design = document(...(root.type === "frame" ? [{ ...root, children: [...root.children.slice(0, 2), nested] }] : []),
     rectangle({ id: "guide", x: 400, y: 280, width: 40, height: 40 }), rectangle({ id: "low", x: 400, y: 305, width: 7, height: 200 }));
   // dot は画面の (130, 250) にあり、下へ 26 動かすと guide の上端 280 まで 4 なので、30 動いてそろう。
-  const moved = dragGeometry(dragState(design, "dot"), { x: 0, y: 26 });
-  assert.equal(moved.geometry.y, 50);
+  const moved = dragNode(dragState(design, "dot"), { x: 0, y: 26 });
+  assert.equal(findNode(success(moved.document), "dot")!.y, 50);
   assert.ok(moved.guides.some((guide) => guide.orientation === "horizontal" && guide.position === 280));
   // 右下のつまみは画面の (150, 270) にあり、下へ 33 動かすと low の上端 305 にそろう。
-  assert.equal(dragGeometry(dragState(design, "dot", "resize"), { x: 0, y: 33 }).geometry.height, 55);
+  assert.equal(findNode(success(dragNode(dragState(design, "dot", "resize"), { x: 0, y: 33 }).document), "dot")!.height, 55);
 });
 
 test("slot の中の要素は、インスタンスの向きに合わせて動かす", () => {
   const design: Document = { ...document(instance({ id: "use", x: 0, y: 0, width: 100, height: 100, rotation: 90, slots: { body: [rectangle({ id: "first", x: 5, y: 5, width: 10, height: 10 })] } })),
     components: [component({ node: frame({ id: "root", width: 100, height: 100, children: [frame({ id: "body", width: 100, height: 100, slot: true })] }) })] };
-  const { geometry } = dragGeometry({ ...dragState(design, "first"), zoom: 100 }, { x: 0, y: 300 });
-  assert.deepEqual([geometry.x, geometry.y].map(Math.round), [305, 5]);
+  const { x, y } = findNode(success(dragNode({ ...dragState(design, "first"), zoom: 100 }, { x: 0, y: 300 }).document), "first")!;
+  assert.deepEqual([x, y].map(Math.round), [305, 5]);
 });
 
 test("自動レイアウトの中や回転した要素を slot に落とすと、落とした位置に置く", () => {
