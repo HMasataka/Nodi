@@ -145,7 +145,7 @@ export function removeVariable(document: Document, id: string): Result.Result<Do
   if (!variables.some((item) => item.id === id)) return Result.fail(new Error(`変数が見つかりません: ${id}`));
   const detached = mapDocumentOverrides(mapAllNodes(syncVariableValues(document), (node) => withoutVariableRefs(node,
     Object.entries(node.variableRefs ?? {}).flatMap(([target, ref]) => ref === id ? [target as VariableTarget] : []))),
-  // インスタンスの上書きでの参照も外す。上書きした値があればその値、なければ定義の値で描く。
+  // インスタンスの上書きと組み合わせの差分での参照も外す。上書きした値があればその値、なければ定義の値で描く。
   (override) => {
     const refs = Object.entries((override.variableRefs ?? {}) as Record<string, unknown>).filter(([, ref]) => ref === id);
     return refs.reduce<InstanceOverride | undefined>((current, [target]) => current && removeOverridePath(current, `variableRefs.${target}`), override);
