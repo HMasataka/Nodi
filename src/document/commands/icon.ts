@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { sameValue } from "@/document/sameValue.ts";
 import { type Color, type Document } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { iconIssue, iconStyleIssue } from "@/document/commands/validation.ts";
@@ -21,7 +22,6 @@ export function setIcon(document: Document, id: string, patch: IconPatch): Resul
   const icon = patch.icon ?? node.icon;
   const color = patch.color ?? node.style.color;
   const strokeWidth = patch.strokeWidth ?? node.style.strokeWidth;
-  const sameColor = JSON.stringify(color) === JSON.stringify(node.style.color);
-  if (icon === node.icon && sameColor && strokeWidth === node.style.strokeWidth) return Result.succeed(document);
+  if (icon === node.icon && sameValue(color, node.style.color) && strokeWidth === node.style.strokeWidth) return Result.succeed(document);
   return updateNode(document, id, (current) => current.type === "icon" ? { ...current, icon, style: { color, strokeWidth } } : current);
 }

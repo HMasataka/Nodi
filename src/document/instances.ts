@@ -1,15 +1,11 @@
 import { childNodes } from "@/document/childGroups.ts";
 import { normalizeRotation } from "@/document/transform.ts";
+import { sameValue } from "@/document/sameValue.ts";
 import { applyOverride, documentOverrides, mergeOverrides, type OverridePlace } from "@/document/overrides.ts";
 import type { ComponentDefinition, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
 import { overrideTarget, scopedOverrides } from "@/document/overridePath.ts";
 
 type Slots = Record<string, DocumentNode[]>;
-
-function sameVariantValues(a: Record<string, string>, b: Record<string, string>): boolean {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && b[key] === a[key]);
-}
 
 /**
  * 選んだ組み合わせ。選んでいなければ最初の組み合わせ。
@@ -17,7 +13,7 @@ function sameVariantValues(a: Record<string, string>, b: Record<string, string>)
  */
 export function findVariant<V extends { values: Record<string, string> }>(variants: readonly V[] | undefined, selection: Record<string, string> | undefined): V | undefined {
   if (selection === undefined) return variants?.[0];
-  return variants?.find((variant) => sameVariantValues(variant.values, selection));
+  return variants?.find((variant) => sameValue(variant.values, selection));
 }
 
 /** 組み合わせの値を、属性の並びの順に「 / 」でつないだ名前（例 `Dark / Regular`）。 */

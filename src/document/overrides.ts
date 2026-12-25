@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { overrideTarget } from "@/document/overridePath.ts";
+import { sameValue } from "@/document/sameValue.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
 import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import type { Document, DocumentNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
@@ -136,16 +137,6 @@ export function removeOverridePath(override: InstanceOverride, path: string): In
   const inner = removeOverridePath(override[key] as InstanceOverride, rest.join("."))!;
   const { [key]: _removed, ...remaining } = override;
   return Object.keys(inner).length === 0 ? remaining : { ...remaining, [key]: inner };
-}
-
-function sameValue(left: unknown, right: unknown): boolean {
-  if (left === right) return true;
-  if (Array.isArray(left) || Array.isArray(right)) {
-    return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, index) => sameValue(item, right[index]));
-  }
-  if (!isPlainObject(left) || !isPlainObject(right)) return false;
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  return [...keys].every((key) => sameValue(left[key], right[key]));
 }
 
 /** 要素から消えた属性を、上書きの差分で表す値。表せなければ undefined。 */

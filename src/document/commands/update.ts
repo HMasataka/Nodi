@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { resolveDocumentInstances } from "@/document/instances.ts";
+import { sameValue } from "@/document/sameValue.ts";
 import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import { type Document, type DocumentNode, type Geometry, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
@@ -226,7 +227,7 @@ export function setShadows(document: Document, id: string, shadows: Shadow[]): R
     if (issue) return Result.fail(new Error(`${index + 1} 番目の影: ${issue}`));
   }
   const next = shadows.map(({ kind, color, offsetX, offsetY, blur, spread }) => ({ kind, color, offsetX, offsetY, blur, spread }));
-  return updateNode(document, id, (node) => JSON.stringify(node.shadows) === JSON.stringify(next) ? node : { ...node, shadows: next });
+  return updateNode(document, id, (node) => sameValue(node.shadows, next) ? node : { ...node, shadows: next });
 }
 
 export function setBlur(document: Document, id: string, blur: number): Result.Result<Document, Error> {
