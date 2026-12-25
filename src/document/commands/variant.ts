@@ -59,6 +59,11 @@ function variantOf(component: ComponentDefinition, values: Values): Result.Resul
   return variant ? Result.succeed(variant) : Result.fail(new Error(`組み合わせが見つかりません: ${label(values)}`));
 }
 
+// 前にある組み合わせと同じ値を持つ、最初の組み合わせ。
+function duplicatedVariant(variants: readonly ComponentVariant[]): ComponentVariant | undefined {
+  return variants.find((variant) => findVariant(variants, variant.values) !== variant);
+}
+
 // 組み合わせは全属性の、宣言済みの値を指定する。
 function combinationIssue(properties: readonly ComponentProperty[], values: Values): Error | null {
   if (values === null || typeof values !== "object") return new Error("組み合わせは属性名と値の組で指定してください");
@@ -124,12 +129,8 @@ export function updateComponentProperty(
   const missing = variants.find((variant) => !nextValues.includes(variant.values[nextName]));
   if (missing) return Result.fail(new Error(`組み合わせが使っている値は外せません: ${nextName}=${missing.values[nextName]}`));
   const nextProperties = properties.map((item) => item === property ? { name: nextName, values: [...nextValues] } : item);
-  const keys = new Set<string>();
-  for (const variant of variants) {
-    const key = JSON.stringify(nextProperties.map((item) => variant.values[item.name]));
-    if (keys.has(key)) return Result.fail(new Error(`組み合わせが重複します: ${label(variant.values)}`));
-    keys.add(key);
-  }
+  const duplicated = duplicatedVariant(variants);
+  if (duplicated) return Result.fail(new Error(`組み合わせが重複します: ${label(duplicated.values)}`));
   const updated = replaceComponent(document, { ...component.value, properties: nextProperties, variants });
   return Result.succeed(mapVariantSelections(updated, componentId, ({ [name]: value, ...others }) => ({ ...others, [nextName]: rename(value) })));
 }
@@ -149,12 +150,8 @@ export function removeComponentProperty(document: Document, componentId: string,
     return { ...variant, values };
   });
   if (rest.length === 0 && variants.length > 1) return Result.fail(new Error("組み合わせが2つ以上あるうちは最後の属性を外せません。先に組み合わせを外してください"));
-  const keys = new Set<string>();
-  for (const variant of variants) {
-    const key = JSON.stringify(rest.map((property) => variant.values[property.name]));
-    if (keys.has(key)) return Result.fail(new Error(`属性を外すと組み合わせが重複します: ${label(variant.values)}`));
-    keys.add(key);
-  }
+  const duplicated = duplicatedVariant(variants);
+  if (duplicated) return Result.fail(new Error(`属性を外すと組み合わせが重複します: ${label(duplicated.values)}`));
   if (rest.length === 0 && variants.some((variant) => Object.keys(variant.overrides).length > 0)) {
     return Result.fail(new Error("差分を持つ組み合わせがあるうちは最後の属性を外せません。先に差分を外してください"));
   }

@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { knownFontFamily } from "@/document/fonts.ts";
+import { sameValue } from "@/document/sameValue.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validFill } from "@/document/fill.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
@@ -10,13 +11,6 @@ import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 import { patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
-
-function sameValue(current: unknown, next: unknown): boolean {
-  if (Object.is(current, next)) return true;
-  if (current === null || next === null || typeof current !== "object" || typeof next !== "object") return false;
-  const entries = Object.entries(next);
-  return entries.length === Object.keys(current).length && entries.every(([key, value]) => sameValue((current as Record<string, unknown>)[key], value));
-}
 
 function matchesPatch(current: object, patch: object): boolean {
   return Object.entries(patch).every(([key, value]) => {

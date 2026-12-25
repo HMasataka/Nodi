@@ -1,3 +1,4 @@
+import { sameValue } from "@/document/sameValue.ts";
 import { validColor } from "@/document/colorRef.ts";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout.ts";
 import { type TextMark, type TextMarkPatch } from "@/document/types.ts";
@@ -73,7 +74,7 @@ export function textMarkPatchIssue(content: string, start: number, end: number, 
 }
 
 function sameStyle(a: TextMark, b: TextMark): boolean {
-  return a.color === b.color && a.fontWeight === b.fontWeight && a.underline === b.underline && a.code === b.code;
+  return sameValue(a.color, b.color) && a.fontWeight === b.fontWeight && a.underline === b.underline && a.code === b.code;
 }
 
 export function patchTextMarks(marks: TextMark[], start: number, end: number, patch: TextMarkPatch): TextMark[] {

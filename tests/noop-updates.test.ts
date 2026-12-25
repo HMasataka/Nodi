@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { createAgentApi } from "../src/agent/api.ts";
+import { addAnimation, findNode, moveNode, removeKeyframe, renameNode, setAnimationTiming, setBorder, setFrameStyle, setIcon, setImageFilters, setImageStyle, setKeyframe, setMask, setNodeGeometry, setNodeStyle, setRotation, setShadows, setTextContent, setTextMarkRange, setTextMarks, setTextStyle } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty } from "../src/document/history.ts";
-import { corners, document, frame, image, rectangle, success, text } from "./support/factories.ts";
-import { findNode, moveNode, renameNode, setBorder, setFrameStyle, setImageFilters, setImageStyle, setMask, setNodeGeometry, setNodeStyle, setRotation, setTextContent, setTextMarks, setTextStyle } from "../src/document/commands/index.ts";
+import { corners, document, failure, frame, icon, image, paletteColor, rectangle, success, text } from "./support/factories.ts";
 
 test("同じ値の編集は文書参照と履歴・保存状態を変えない", () => {
   const original = document(frame({ children: [rectangle(), text(), image()] }));
@@ -60,4 +60,31 @@ test("MCP の無変更編集は apply を呼ばず新しいリビジョンを作
   success(api.setRotation("rectangle", 30));
   assert.equal(applications, 1);
   assert.equal(history.past.length, 1);
+});
+
+test("アニメーションの値が変わらない編集は文書参照と履歴を変えない", () => {
+  const added = success(addAnimation(document(rectangle()), "rectangle", { name: "動き", trigger: "load" }));
+  const { document: original, animation: { id } } = added;
+  const history = createHistory(original, true);
+  for (const updated of [
+    success(setAnimationTiming(original, "rectangle", id, { name: "動き", trigger: "load", duration: 1000, delay: 0, repeat: 1 })),
+    success(setKeyframe(original, "rectangle", id, "opacity", 1000, { time: 1000, value: 1, easing: "linear" })),
+  ]) assert.equal(commit(history, updated), history);
+});
+
+test("存在しないキーフレームの変更と削除は失敗する", () => {
+  const { document: original, animation: { id } } = success(addAnimation(document(rectangle()), "rectangle", { name: "動き", trigger: "load" }));
+  assert.equal(failure(setKeyframe(original, "rectangle", id, "opacity", 500, { value: 0 })).message, "キーフレームが見つかりません: opacity 500ms");
+  assert.equal(failure(setKeyframe(original, "rectangle", id, "x", 0, { value: 0 })).message, "キーフレームが見つかりません: x 0ms");
+  assert.equal(failure(removeKeyframe(original, "rectangle", id, "opacity", 500)).message, "キーフレームが見つかりません: opacity 500ms");
+});
+
+test("キーの順番だけが違う同じ値や、同じ文字範囲への同じ装飾では文書を変えない", () => {
+  const color = { type: "palette" as const, id: "pc1" };
+  const reordered = { id: "pc1", type: "palette" as const };
+  const shadow = { kind: "outer" as const, color, offsetX: 0, offsetY: 1, blur: 2, spread: 0 };
+  const original = { ...document(icon({ style: { color } }), rectangle({ shadows: [shadow] }), text({ marks: [{ start: 0, end: 4, color }] })), palette: [paletteColor()] };
+  assert.equal(success(setIcon(original, "icon", { color: reordered })), original);
+  assert.equal(success(setShadows(original, "rectangle", [{ ...shadow, color: reordered }])), original);
+  assert.equal(success(setTextMarkRange(original, "text", { content: "テキスト", start: 0, end: 2, patch: { color: reordered } })), original);
 });

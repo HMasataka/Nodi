@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { sameValue } from "@/document/sameValue.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { ANIMATABLE_PROPERTIES, type AnimatableProperty, type Animation, ANIMATION_TRIGGERS, type AnimationTrigger, type Document, type Easing, EASINGS, type Keyframe } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
@@ -12,6 +13,11 @@ function keyframeIssue(time: number, value: number, easing: Easing): string | un
   if (!Number.isFinite(time) || time < 0) return "キーフレームの時刻は 0 以上の有限値で指定してください";
   if (!Number.isFinite(value)) return "キーフレームの値は有限値で指定してください";
   if (!EASINGS.includes(easing)) return "緩急が不正です";
+}
+
+function missingKeyframe(animation: Animation, property: AnimatableProperty, time: number): Error | null {
+  const track = animation.tracks.find((item) => item.property === property);
+  return track?.keyframes.some((keyframe) => keyframe.time === time) ? null : new Error(`キーフレームが見つかりません: ${property} ${time}ms`);
 }
 
 export type AnimationTimingPatch = Partial<Pick<Animation, "name" | "trigger" | "duration" | "delay" | "repeat">>;
@@ -59,6 +65,7 @@ export function setAnimationTiming(document: Document, nodeId: string, animation
     const existing = animationIn(current, animationId);
     if (!existing) return current;
     const next = { ...existing, ...patch };
+    if (sameValue(existing, next)) return current;
     return { ...current, animations: current.animations.map((animation) => animation.id === animationId ? next : animation) };
   });
 }
@@ -86,7 +93,10 @@ export type KeyframePatch = Partial<Pick<Keyframe, "time" | "value" | "easing">>
 export function setKeyframe(document: Document, nodeId: string, animationId: string, property: AnimatableProperty, time: number, patch: KeyframePatch): Result.Result<Document, Error> {
   const node = findNode(document, nodeId);
   if (!node) return Result.fail(new Error(`要素が見つかりません: ${nodeId}`));
-  if (!animationIn(node, animationId)) return Result.fail(new Error(`アニメーションが見つかりません: ${animationId}`));
+  const target = animationIn(node, animationId);
+  if (!target) return Result.fail(new Error(`アニメーションが見つかりません: ${animationId}`));
+  const missing = missingKeyframe(target, property, time);
+  if (missing) return Result.fail(missing);
   const keys = Object.keys(patch);
   if (keys.length === 0 || keys.some((key) => !["time", "value", "easing"].includes(key))) return Result.fail(new Error("変更する項目を指定してください"));
   if (patch.time !== undefined && (typeof patch.time !== "number" || !Number.isFinite(patch.time) || patch.time < 0)) return Result.fail(new Error("キーフレームの時刻は 0 以上の有限値で指定してください"));
@@ -98,6 +108,7 @@ export function setKeyframe(document: Document, nodeId: string, animationId: str
     const keyframe = track?.keyframes.find((item) => item.time === time);
     if (!animation || !track || !keyframe) return current;
     const next = { ...keyframe, ...patch };
+    if (sameValue(keyframe, next)) return current;
     const keyframes = track.keyframes.map((item) => item.time === time ? next : item)
       .sort((a, b) => a.time - b.time);
     return { ...current, animations: current.animations.map((item) => item.id === animationId
@@ -108,7 +119,10 @@ export function setKeyframe(document: Document, nodeId: string, animationId: str
 export function removeKeyframe(document: Document, nodeId: string, animationId: string, property: AnimatableProperty, time: number): Result.Result<Document, Error> {
   const node = findNode(document, nodeId);
   if (!node) return Result.fail(new Error(`要素が見つかりません: ${nodeId}`));
-  if (!animationIn(node, animationId)) return Result.fail(new Error(`アニメーションが見つかりません: ${animationId}`));
+  const target = animationIn(node, animationId);
+  if (!target) return Result.fail(new Error(`アニメーションが見つかりません: ${animationId}`));
+  const missing = missingKeyframe(target, property, time);
+  if (missing) return Result.fail(missing);
   return updateNode(document, nodeId, (current) => {
     const animation = animationIn(current, animationId);
     if (!animation) return current;
