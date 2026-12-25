@@ -1,10 +1,10 @@
 import { Result } from "@praha/byethrow";
 
 import { locateSelection } from "@/document/geometry.ts";
-import { validColor } from "@/document/colorRef.ts";
 import { type Document, type DocumentNode, type Geometry, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
+import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 import { validateGeometry, validateName } from "@/document/commands/validation.ts";
 
 export function moveNodes(document: Document, ids: string[], dx: number, dy: number): Result.Result<Document, Error> {
@@ -206,7 +206,7 @@ export function shadowIssue(shadow: unknown): string | null {
 export function setShadows(document: Document, id: string, shadows: Shadow[]): Result.Result<Document, Error> {
   if (!Array.isArray(shadows)) return Result.fail(new Error("影は配列で指定してください"));
   for (const [index, shadow] of shadows.entries()) {
-    const issue = shadowIssue(shadow);
+    const issue = shadowIssue(shadow) ?? paletteReferenceIssue(document, shadow);
     if (issue) return Result.fail(new Error(`${index + 1} 番目の影: ${issue}`));
   }
   const next = shadows.map(({ kind, color, offsetX, offsetY, blur, spread }) => ({ kind, color, offsetX, offsetY, blur, spread }));
