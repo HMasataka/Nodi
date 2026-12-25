@@ -1,11 +1,11 @@
 import { Result } from "@praha/byethrow";
 
-import { findVariant } from "@/document/instances.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
-import type { OverrideValidator } from "@/document/overrides.ts";
-import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
+import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { findVariant, overriddenVariant, variantUsage } from "@/document/instances.ts";
 import { type InstanceOverridePatch, overridePatch, overridePatchFromEdit, withoutOverride } from "@/document/commands/instance.ts";
+import { mapDocumentOverrides, type OverrideValidator } from "@/document/overrides.ts";
 
 type Values = Record<string, string>;
 
@@ -35,19 +35,22 @@ function valuesIssue(values: unknown): Error | null {
   return new Set(values).size === values.length ? null : new Error("属性の値が重複しています");
 }
 
-// 文書と定義の中のすべてのインスタンス（slot の中身も含む）へ `update` を掛ける。
-function mapInstances(document: Document, update: (node: InstanceNode) => InstanceNode): Document {
+// コンポーネント `componentId` の組み合わせの選択（インスタンス自身と、入れ子のインスタンスを指す上書き・組み合わせの差分）へ `update` を掛ける。`undefined` を返した選択は外す。
+function mapVariantSelections(document: Document, componentId: string, update: (values: Values) => Values | undefined): Document {
+  const select = <T extends { variant?: unknown }>(item: T, values: Values): T => {
+    const { variant: _previous, ...rest } = item;
+    const variant = update(values);
+    return (variant ? { ...rest, variant } : rest) as T;
+  };
   const visit = (node: DocumentNode): DocumentNode => {
     const mapped = mapChildGroups(node, (nodes) => nodes.map(visit));
-    return mapped.type === "instance" ? update(mapped) : mapped;
+    return mapped.type === "instance" && mapped.componentRef === componentId && mapped.variant ? select(mapped, mapped.variant) : mapped;
   };
-  return { ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node) })) };
-}
-
-function collectInstances(document: Document): InstanceNode[] {
-  const found: InstanceNode[] = [];
-  mapInstances(document, (node) => { found.push(node); return node; });
-  return found;
+  return mapDocumentOverrides({ ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node) })) },
+    (override, place) => {
+      const values = overriddenVariant(document, componentId, override, place);
+      return values ? select(override, values) : override;
+    });
 }
 
 function variantOf(component: ComponentDefinition, values: Values): Result.Result<ComponentVariant, Error> {
@@ -84,7 +87,7 @@ export function addComponentProperty(document: Document, componentId: string, na
   const variants = component.value.variants ?? [{ values: {}, overrides: {} }];
   const updated = replaceComponent(document, { ...component.value, properties: [...properties, { name, values: [...values] }],
     variants: variants.map((variant) => ({ ...variant, values: { ...variant.values, [name]: first } })) });
-  return Result.succeed(mapInstances(updated, (node) => node.componentRef === componentId && node.variant ? { ...node, variant: { ...node.variant, [name]: first } } : node));
+  return Result.succeed(mapVariantSelections(updated, componentId, (selected) => ({ ...selected, [name]: first })));
 }
 
 /**
@@ -128,11 +131,7 @@ export function updateComponentProperty(
     keys.add(key);
   }
   const updated = replaceComponent(document, { ...component.value, properties: nextProperties, variants });
-  return Result.succeed(mapInstances(updated, (node) => {
-    if (node.componentRef !== componentId || !node.variant) return node;
-    const { [name]: value, ...rest } = node.variant;
-    return { ...node, variant: { ...rest, [nextName]: rename(value) } };
-  }));
+  return Result.succeed(mapVariantSelections(updated, componentId, ({ [name]: value, ...others }) => ({ ...others, [nextName]: rename(value) })));
 }
 
 /**
@@ -161,13 +160,7 @@ export function removeComponentProperty(document: Document, componentId: string,
   }
   const { properties: _properties, variants: _variants, ...plain } = component.value;
   const updated = replaceComponent(document, rest.length === 0 ? plain : { ...component.value, properties: rest, variants });
-  return Result.succeed(mapInstances(updated, (node) => {
-    if (node.componentRef !== componentId || !node.variant) return node;
-    const { [name]: _removed, ...values } = node.variant;
-    if (rest.length > 0) return { ...node, variant: values };
-    const { variant: _variant, ...instance } = node;
-    return instance;
-  }));
+  return Result.succeed(mapVariantSelections(updated, componentId, ({ [name]: _removed, ...values }) => rest.length > 0 ? values : undefined));
 }
 
 /** 組み合わせを足す。差分は空で、既定のツリーと同じ見た目から始まる。 */
@@ -181,7 +174,7 @@ export function addComponentVariant(document: Document, componentId: string, val
   return Result.succeed(replaceComponent(document, { ...component.value, variants: [...(component.value.variants ?? []), { values: { ...values }, overrides: {} }] }));
 }
 
-/** 組み合わせを外す。使っているインスタンス（選ばずに最初の組み合わせで描いているものを含む）があるときと、最後の組み合わせは拒否する。 */
+/** 組み合わせを外す。使っているインスタンス（選ばずに最初の組み合わせで描いているものと、上書きで選んでいるものを含む）があるときと、最後の組み合わせは拒否する。 */
 export function removeComponentVariant(document: Document, componentId: string, values: Values): Result.Result<Document, Error> {
   const component = findComponent(document, componentId);
   if (Result.isFailure(component)) return component;
@@ -189,8 +182,7 @@ export function removeComponentVariant(document: Document, componentId: string, 
   if (Result.isFailure(variant)) return variant;
   const variants = component.value.variants!;
   if (variants.length === 1) return Result.fail(new Error("最後の組み合わせは外せません。属性ごと外してください"));
-  const used = collectInstances(document).some((node) => node.componentRef === componentId && findVariant(variants, node.variant) === variant.value);
-  if (used) return Result.fail(new Error(`使っているインスタンスがある組み合わせは外せません: ${label(values)}`));
+  if (variantUsage(document, componentId, values) > 0) return Result.fail(new Error(`使っているインスタンスがある組み合わせは外せません: ${label(values)}`));
   return Result.succeed(replaceComponent(document, { ...component.value, variants: variants.filter((item) => item !== variant.value) }));
 }
 

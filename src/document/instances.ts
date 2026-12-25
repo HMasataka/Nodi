@@ -1,8 +1,8 @@
 import { childNodes } from "@/document/childGroups.ts";
 import { normalizeRotation } from "@/document/transform.ts";
-import { scopedOverrides } from "@/document/overridePath.ts";
-import { applyOverride, mergeOverrides } from "@/document/overrides.ts";
+import { applyOverride, documentOverrides, mergeOverrides, type OverridePlace } from "@/document/overrides.ts";
 import type { ComponentDefinition, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
+import { overrideTarget, scopedOverrides } from "@/document/overridePath.ts";
 
 type Slots = Record<string, DocumentNode[]>;
 
@@ -39,7 +39,14 @@ export function variantDefinitionNode(definition: ComponentDefinition, selection
   return visit(definition.node);
 }
 
-/** その組み合わせで描いているインスタンスの数（組み合わせを選ばずに最初の組み合わせで描いているものを含む）。 */
+/** 上書きが、コンポーネント `componentId` の入れ子のインスタンスに選んだ組み合わせ。選んでいなければ undefined。 */
+export function overriddenVariant(document: Document, componentId: string, override: InstanceOverride, { definition, key }: OverridePlace): Record<string, string> | undefined {
+  if (override.variant === undefined || !definition) return undefined;
+  const target = overrideTarget(definition, key, (ref) => document.components.find((component) => component.id === ref)?.node);
+  return target?.type === "instance" && target.componentRef === componentId ? override.variant as Record<string, string> : undefined;
+}
+
+/** その組み合わせを使っている箇所の数。インスタンス（組み合わせを選ばずに最初の組み合わせで描いているものを含む）と、入れ子のインスタンスの組み合わせを選んだ上書き・組み合わせの差分を数える。 */
 export function variantUsage(document: Document, componentId: string, values: Record<string, string>): number {
   const definition = document.components.find((component) => component.id === componentId);
   const target = findVariant(definition?.variants, values);
@@ -51,6 +58,10 @@ export function variantUsage(document: Document, componentId: string, values: Re
   };
   document.children.forEach(visit);
   document.components.forEach((component) => visit(component.node));
+  for (const { override, ...place } of documentOverrides(document)) {
+    const selected = overriddenVariant(document, componentId, override, place);
+    if (selected && findVariant(definition.variants, selected) === target) count += 1;
+  }
   return count;
 }
 

@@ -9,7 +9,7 @@ import { documentOverrides, mapDocumentOverrides, removeOverridePath } from "@/d
 function frameThemes(document: Document): Set<string> {
   const nodes = [...collectNodes(document.children), ...collectNodes(document.components.map((component) => component.node))];
   // インスタンスの上書きと組み合わせの差分で指定したテーマも、使っているテーマに数える。
-  const overrides = documentOverrides(document).flatMap((override) => typeof override.theme === "string" ? [override.theme] : []);
+  const overrides = documentOverrides(document).flatMap(({ override }) => typeof override.theme === "string" ? [override.theme] : []);
   return new Set([...nodes.flatMap((node) => node.type === "frame" && node.theme !== undefined ? [node.theme] : []), ...overrides]);
 }
 
