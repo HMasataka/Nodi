@@ -1,4 +1,5 @@
 import { DEFAULT_IMAGE_FILTERS, type ImageFilters, type ImageFit, type ImageNode, type ImageStyle } from "@/document/types";
+import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
@@ -31,8 +32,8 @@ export function ImageStyleEditor({ node: { style }, onChange, onOpenAdjustments 
     <Segmented<ImageFit> label="フィット" value={style.fit} options={FITS} onChange={(fit) => onChange({ fit })} />
     <div className="field-pair">
       {(["x", "y"] as const).map((axis) => <Field key={axis} className="is-wider-label" label={`焦点 ${axis.toUpperCase()}`} type="number" min="0" max="100" step="any"
-        value={String(Number((style.focalPoint[axis] * 100).toFixed(2)))}
-        onCommit={(raw) => onChange({ focalPoint: { ...style.focalPoint, [axis]: raw.trim() === "" ? NaN : Number(raw) / 100 } })} />)}
+        value={formatPercent(style.focalPoint[axis])}
+        onCommit={(raw) => onChange({ focalPoint: { ...style.focalPoint, [axis]: parsePercent(raw) } })} />)}
     </div>
     <button type="button" className="link-row" onClick={onOpenAdjustments}>
       <span>色調整</span>

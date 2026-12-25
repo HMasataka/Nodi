@@ -8,6 +8,7 @@ import { noteLabel } from "@/document/notes.ts";
 import { applyOverride, overrideValueAt } from "@/document/overrides.ts";
 import { definitionSlots, findVariant, variantLabel } from "@/document/instances.ts";
 import { flipShortcutLabel, shortcutLabel } from "@/pages/editor/shortcuts.ts";
+import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 
 import { Button } from "@/pages/editor/components/atoms/Button";
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
@@ -462,8 +463,8 @@ export function Inspector(props: InspectorProps) {
                 onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />
             </Overridable>
             <Overridable paths={["opacity"]} label="不透明度">
-              <Field key={`opacity:${node.id}:${node.opacity}`} className="is-wider-label" label="不透明度" type="number" min="0" max="100" step="any" value={String(node.opacity * 100)}
-                onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && value >= 0 && value <= 100 && value / 100 !== node.opacity) onOpacity(value / 100); }} />
+              <Field key={`opacity:${node.id}:${node.opacity}`} className="is-wider-label" label="不透明度" type="number" min="0" max="100" step="any" value={formatPercent(node.opacity)}
+                onCommit={(raw) => { const value = parsePercent(raw); if (value >= 0 && value <= 1 && value !== node.opacity) onOpacity(value); }} />
             </Overridable>
           </div>
           {props.onFlip && <div className="field-pair">
