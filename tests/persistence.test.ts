@@ -35,10 +35,10 @@ test("編集した文書を保存して読み直すと名前・ID・位置が一
   const moved = success(moveNode(created.document, created.node.id, 80, 96));
   const document = success(renameNode(moved, created.node.id, "送信ボタン"));
 
-  assert.equal(success(await saveDocumentFile(access, document, null)), "design.nodi");
+  assert.deepEqual(success(await saveDocumentFile(access, document, null)), { path: "design.nodi", contents: access.files.get("design.nodi") });
   access.select("design.nodi");
   assert.deepEqual(success(await openDocumentFile(access)).document, document);
-  assert.equal(success(await saveDocumentFile(access, document, "design.nodi")), "design.nodi");
+  assert.equal(success(await saveDocumentFile(access, document, "design.nodi"))?.path, "design.nodi");
   assert.equal(access.saveDialogCount, 1);
 });
 
@@ -115,7 +115,8 @@ test("parseDocumentContents は不正な内容を失敗として返す", () => {
 test("保存した内容は読み直しと一致し、自前の保存を外部変更と誤認しない", async () => {
   const access = memoryFiles();
   const document = success(addNode(createDocument(), { type: "rectangle", x: 0, y: 0, width: 10, height: 10 })).document;
-  const path = success(await saveDocumentFile(access, document, null));
-  const contents = success(await readDocumentContents(access, path));
+  const saved = success(await saveDocumentFile(access, document, null));
+  const contents = success(await readDocumentContents(access, saved.path));
   assert.equal(contents, success(serializeDocument(document)));
+  assert.equal(saved.contents, contents);
 });

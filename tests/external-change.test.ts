@@ -6,10 +6,10 @@ import { serializeDocument } from "../src/persistence/format.ts";
 import { useEditorActions } from "../src/pages/editor/hooks/useEditorActions.ts";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { useEditorShortcuts } from "../src/pages/editor/hooks/useEditorShortcuts.ts";
-import { document, rectangle, success } from "./support/factories.ts";
+import { document, failure, rectangle, success } from "./support/factories.ts";
 
 const PATH = "/designs/open.nodi";
-const disk = vi.hoisted(() => ({ files: new Map<string, string>(), notifyChange: () => {} }));
+const disk = vi.hoisted(() => ({ files: new Map<string, string>(), notifyChange: () => {}, afterWrite: () => {}, unreadable: false }));
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: async () => null }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
@@ -20,8 +20,8 @@ vi.mock("../src/ipc/documentWatch.ts", () => ({
 vi.mock("../src/ipc/documentFiles.ts", () => ({
   documentFiles: {
     pickOpen: async () => PATH,
-    read: async (path: string) => disk.files.get(path) ?? Promise.reject(new Error("ファイルがありません")),
-    write: async (path: string, contents: string) => { disk.files.set(path, contents); },
+    read: async (path: string) => (disk.unreadable ? undefined : disk.files.get(path)) ?? Promise.reject(new Error("ファイルがありません")),
+    write: async (path: string, contents: string) => { disk.files.set(path, contents); disk.afterWrite(); },
   },
 }));
 
@@ -52,7 +52,7 @@ async function confirmingEditor() {
   return { editor, press, changeOutside, answer };
 }
 
-beforeEach(() => { disk.files.clear(); vi.stubGlobal("navigator", { platform: "Linux" }); });
+beforeEach(() => { disk.files.clear(); disk.afterWrite = () => {}; disk.unreadable = false; vi.stubGlobal("navigator", { platform: "Linux" }); });
 
 test("ダイアログの表示中は保存・削除・元に戻すのショートカットが動かず、閉じると動く", async () => {
   const { editor, press, answer } = await confirmingEditor();
@@ -92,4 +92,36 @@ test("確認している間に文書が編集されたら、その編集を残�
   await answer(true);
   assert.deepEqual(names(editor), ["元", "未保存", "確認中の編集"]);
   assert.match(editor.current.session.error ?? "", /現在のドキュメントを維持しました/);
+});
+
+async function openedEditor() {
+  disk.files.set(PATH, contentsWith("元"));
+  const editor = await renderHook(useEditorDocument);
+  await editor.act(() => editor.current.openFile());
+  const add = (name: string) => editor.act(() => success(editor.current.agentApi.add({ type: "rectangle", name, x: 0, y: 0, width: 10, height: 10 })));
+  return { editor, add };
+}
+
+test("画面から保存した直後に外部で書き換えられたら、その変更に気づき、MCP からの保存で上書きしない", async () => {
+  const { editor, add } = await openedEditor();
+  await add("編集1");
+  const outside = contentsWith("外部");
+  disk.afterWrite = () => { disk.afterWrite = () => {}; disk.files.set(PATH, outside); };
+  await editor.act(() => editor.current.saveFile());
+  await add("編集2");
+  await editor.act(async () => { assert.match(failure(await editor.current.saveFromAgent()).message, /ほかで変更/); });
+  assert.equal(disk.files.get(PATH), outside);
+  await editor.act(() => disk.notifyChange());
+  assert.ok(editor.current.confirmation);
+});
+
+test("画面から保存した直後にファイルを読めなくても、次の MCP からの保存ができる", async () => {
+  const { editor, add } = await openedEditor();
+  await add("編集1");
+  disk.unreadable = true;
+  await editor.act(() => editor.current.saveFile());
+  disk.unreadable = false;
+  await add("編集2");
+  await editor.act(async () => { success(await editor.current.saveFromAgent()); });
+  assert.match(disk.files.get(PATH)!, /編集2/);
 });

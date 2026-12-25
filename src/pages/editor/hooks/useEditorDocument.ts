@@ -17,7 +17,7 @@ import { commit, createHistory, isDirty as isDocumentDirty, markSaved, redo, und
 import { type ConfirmationRequest, externalChangeConfirmation, UNSAVED_OPEN_CONFIRMATION } from "@/pages/editor/confirmation.ts";
 import { createAgentApi, type FocusedViewport } from "@/agent/api";
 import { createDocument, findNode } from "@/document/commands/index.ts";
-import { createDocumentFile, openDocumentFile, overwriteDocumentFile, parseDocumentContents, readDocumentContents, readPathDocument, saveDocumentFile } from "@/persistence/documentFile";
+import { createDocumentFile, openDocumentFile, overwriteDocumentFile, parseDocumentContents, readDocumentContents, readPathDocument, type SavedDocument, saveDocumentFile } from "@/persistence/documentFile";
 
 export function useEditorDocument() {
   const [mcpSession] = useState(createDocumentSession);
@@ -300,16 +300,15 @@ export function useEditorDocument() {
       const result = await saveDocumentFile(documentFiles, snapshot, filePath);
       if (Result.isFailure(result)) { setError(result.error.message); return; }
       if (result.value === null) return;
-      applyFilePath(result.value);
-      // 保存直後の自分の書き込みを外部変更と誤認しないよう、実際のディスク内容を記録する。
-      const contents = await readDocumentContents(documentFiles, result.value);
-      if (Result.isSuccess(contents)) onDiskContentRef.current = contents.value;
-      baseContentsRef.current = Result.isSuccess(contents) ? contents.value : null;
       finishSave(result.value, snapshot);
     }, () => {});
   }
 
-  function finishSave(path: string, snapshot: Document) {
+  function finishSave({ path, contents }: SavedDocument, snapshot: Document) {
+    applyFilePath(path);
+    // 自分の書き込みを外部の変更と取り違えないよう、書いた内容を記録する。
+    onDiskContentRef.current = contents;
+    baseContentsRef.current = contents;
     mcpSession.saved(path);
     const next = markSaved(historyRef.current, snapshot);
     historyRef.current = next;
@@ -334,10 +333,7 @@ export function useEditorDocument() {
         ? await createDocumentFile(documentFiles, snapshot, path)
         : await overwriteDocumentFile(documentFiles, snapshot, currentPath!, baseContentsRef.current);
       if (Result.isFailure(result)) return result;
-      applyFilePath(result.value.path);
-      onDiskContentRef.current = result.value.contents;
-      baseContentsRef.current = result.value.contents;
-      finishSave(result.value.path, snapshot);
+      finishSave(result.value, snapshot);
       return Result.succeed({ filePath: result.value.path, revisionId });
     }, () => Result.fail(new Error("別のファイル操作が終わるまで保存できません")));
   }
