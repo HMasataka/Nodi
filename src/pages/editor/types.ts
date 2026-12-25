@@ -1,7 +1,7 @@
-import type { Document } from "@/document/types";
 import type { Point } from "@/pages/editor/geometry";
 import type { RecoveryDraft } from "@/persistence/recovery";
 import type { Transform } from "@/document/transform.ts";
+import type { Document, DocumentNode } from "@/document/types";
 
 export type RecoveryStatus = { kind: "checking" } | { kind: "none" } | { kind: "available"; draft: RecoveryDraft } | { kind: "error"; message: string };
 
@@ -16,11 +16,8 @@ export interface SingleDragState {
   pointerId: number;
   clientX: number;
   clientY: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  rotation: number;
+  // 掴んだ要素の、resolved での値。アニメーションの途中の値は含まない。
+  base: DocumentNode;
   parentTransform: Transform;
   zoom: number;
 }

@@ -1,30 +1,56 @@
 import { Result } from "@praha/byethrow";
 
-import type { SingleDragState } from "@/pages/editor/types.ts";
+import { locateSelection } from "@/document/geometry.ts";
 import type { SlotArea } from "@/pages/editor/slots.ts";
-import type { Document, Geometry } from "@/document/types.ts";
-import { fillSlot, moveNode } from "@/document/commands/index.ts";
-import { IDENTITY_TRANSFORM, invertTransform, type Transform, transformVector } from "@/document/transform.ts";
-import { listLocatedNodes, locateSelection } from "@/document/geometry.ts";
+import type { Document, Geometry, PathNode, VectorPathCommand } from "@/document/types.ts";
+import { fillSlot, findNode, moveNode, setNodeGeometry } from "@/document/commands/index.ts";
+import { invertTransform, type Transform, transformPoint, transformVector } from "@/document/transform.ts";
+import { movePathPoint, type PathPointPart } from "@/document/pathEdit.ts";
 import { type Point, resizeFromWorldDelta } from "@/pages/editor/geometry.ts";
+import type { ScreenDocuments, SingleDragState } from "@/pages/editor/types.ts";
 import { type SnapGuide, snapMove, snapResize } from "@/pages/editor/snapping.ts";
 
-/** 解決済みの文書での、要素の親の座標から文書の座標への変換。 */
-export function parentTransformOf(resolved: Document, id: string): Transform {
-  return listLocatedNodes(resolved).find(({ node }) => node.id === id)?.parent ?? IDENTITY_TRANSFORM;
+/**
+ * 要素を掴んだときの基準。解決した文書から求める。画面に出している要素は、再生中のアニメーションの途中の値を持つことがあるので使わない。
+ * 文書の要素でなければ null。
+ */
+export function grabNode({ resolved }: Pick<ScreenDocuments, "resolved">, id: string): Pick<SingleDragState, "id" | "resolved" | "base" | "parentTransform"> | null {
+  const located = locateSelection(resolved, new Set([id]))[0];
+  return located ? { id, resolved, base: located.node, parentTransform: located.parent } : null;
 }
 
-/** 文書の座標で `delta` だけ動かしたときの、要素の形（親の座標）とガイド。 */
-export function dragGeometry(active: SingleDragState, delta: Point): { geometry: Geometry; guides: SnapGuide[] } {
-  if (active.mode === "resize") {
-    const proposed = resizeFromWorldDelta(active, active.parentTransform, delta, active.corner);
+// 文書の座標で `delta` だけ動かしたときの、解決後の要素の形（親の座標）とガイド。
+function dragGeometry({ mode, base, corner, id, parentTransform, resolved, zoom }: SingleDragState, delta: Point): { geometry: Geometry; guides: SnapGuide[] } {
+  if (mode === "resize") {
+    const proposed = resizeFromWorldDelta(base, parentTransform, delta, corner);
     // スナップは右下のつまみの位置で合わせるため、ほかのつまみではスナップしない。
-    if (active.corner && (!active.corner.x || !active.corner.y)) return { geometry: proposed, guides: [] };
-    return snapResize(active.resolved, active.id, proposed, active.zoom);
+    if (corner && (!corner.x || !corner.y)) return { geometry: proposed, guides: [] };
+    return snapResize(resolved, id, proposed, zoom);
   }
-  const snapped = snapMove(active.resolved, [active.id], delta.x, delta.y, active.zoom);
-  const local = transformVector(invertTransform(active.parentTransform), { x: snapped.dx, y: snapped.dy });
-  return { geometry: { x: active.x + local.x, y: active.y + local.y, width: active.width, height: active.height }, guides: snapped.guides };
+  const snapped = snapMove(resolved, [id], delta.x, delta.y, zoom);
+  const local = transformVector(invertTransform(parentTransform), { x: snapped.dx, y: snapped.dy });
+  return { geometry: { x: base.x + local.x, y: base.y + local.y, width: base.width, height: base.height }, guides: snapped.guides };
+}
+
+/**
+ * 要素を文書の座標で `delta` だけ動かした文書とガイド。
+ * 保存する位置は解決後の位置と違うことがある（自動レイアウトの中など）ので、動かした分だけを元の値に足す。
+ */
+export function dragNode(active: SingleDragState, delta: Point): { document: Result.Result<Document, Error>; guides: SnapGuide[] } {
+  const { original, id, base } = active;
+  const { geometry, guides } = dragGeometry(active, delta);
+  const stored = findNode(original, id);
+  if (!stored) return { document: Result.fail(new Error(`要素が見つかりません: ${id}`)), guides };
+  const shift = (from: number, before: number, after: number) => from === before ? after : from + after - before;
+  const next = { ...geometry, x: shift(stored.x, base.x, geometry.x), y: shift(stored.y, base.y, geometry.y) };
+  // つまみを掴んだときの大きさ（内容に合わせた解決後の値）を基準に、変えた向きだけを反映する。
+  return { document: setNodeGeometry(original, id, next, base), guides };
+}
+
+/** パスの点かハンドルを、文書の座標の `pointer` へ動かした命令。`world` は画面に出ているパスの座標から文書の座標への変換。 */
+export function dragPathPoint(node: PathNode, world: Transform, index: number, part: PathPointPart, pointer: Point): VectorPathCommand[] | null {
+  const local = transformPoint(invertTransform(world), pointer);
+  return movePathPoint(node.commands, index, part, { x: local.x / node.width, y: local.y / node.height });
 }
 
 /** 要素を元の場所から slot へ移し、落とした位置が slot の中でも同じ見た目の位置になるよう座標を直す。 */

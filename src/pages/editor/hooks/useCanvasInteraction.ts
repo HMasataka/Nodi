@@ -3,18 +3,17 @@ import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { listLocatedNodes } from "@/document/geometry.ts";
-import { movePathPoint } from "@/document/pathEdit.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
 import { screenDeltaToDocument } from "@/pages/editor/viewport";
+import type { Transform } from "@/document/transform.ts";
 import { useCanvasViewport } from "@/pages/editor/hooks/useCanvasViewport";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import type { Document, DocumentNode, PathNode } from "@/document/types";
-import { dragGeometry, dropIntoSlot, parentTransformOf } from "@/pages/editor/dragging.ts";
+import { dragNode, dragPathPoint, dropIntoSlot, grabNode } from "@/pages/editor/dragging.ts";
 import type { DragState, DrawingState, DrawTool, PenState, ScreenDocuments, SelectionRegion } from "@/pages/editor/types";
 import { drawingGeometry, drawingParentTransform, marqueeTargets, type ResizeCorner } from "@/pages/editor/geometry";
 import { extendPen, finishPenInput, penLocalPoint } from "@/pages/editor/pen.ts";
-import { findNode, moveNodes, setNodeGeometry, setPath } from "@/document/commands/index.ts";
-import { invertTransform, type Transform, transformPoint } from "@/document/transform.ts";
+import { findNode, moveNodes, setPath } from "@/document/commands/index.ts";
 import { selectableIds, toggleSelection } from "@/pages/editor/selection";
 import { type SlotArea, slotAreas, slotDropTarget } from "@/pages/editor/slots.ts";
 import { type SnapGuide, snapMove } from "@/pages/editor/snapping";
@@ -62,7 +61,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
 
   function startPathPointDrag(event: PointerEvent<SVGElement>, node: PathNode, index: number, part: PathPointPart) {
     if (event.button !== 0 || drag.current || pathDrag.current || spacePressed.current || drawTool !== "select") return;
-    const located = listLocatedNodes(resolved).find((item) => item.node.id === node.id);
+    const located = listLocatedNodes(shown).find((item) => item.node.id === node.id);
     if (!located) return;
     event.preventDefault();
     event.stopPropagation();
@@ -76,9 +75,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const active = pathDrag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const world = worldPoint(event);
-    const local = transformPoint(invertTransform(active.world), world);
-    const commands = movePathPoint(active.node.commands, active.index, active.part,
-      { x: local.x / active.node.width, y: local.y / active.node.height });
+    const commands = dragPathPoint(active.node, active.world, active.index, active.part, world);
     if (!commands) return;
     const result = setPath(active.original, active.node.id, { commands });
     if (Result.isFailure(result)) { setError(result.error.message); return; }
@@ -150,6 +147,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       setSelectedIds((ids) => toggleSelection(ids, node.id));
       return;
     }
+    const grabbed = grabNode({ resolved }, node.id);
+    if (!grabbed) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     beginPreview();
     if (selectedIds.length > 1 && selectedIds.includes(node.id)) {
@@ -160,11 +159,8 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     // 要素を slot の範囲へドラッグして入れられるよう、ドラッグを始めたときの slot の範囲を求めておく。
     slotDrag.current = { areas: slotAreas(designRef.current, resolved), target: null, dx: 0, dy: 0 };
     drag.current = {
-      mode: "move", id: node.id, pointerId: event.pointerId,
-      original: designRef.current, resolved,
-      clientX: event.clientX, clientY: event.clientY,
-      x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
-      parentTransform: parentTransformOf(resolved, node.id), zoom,
+      mode: "move", ...grabbed, original: designRef.current, pointerId: event.pointerId,
+      clientX: event.clientX, clientY: event.clientY, zoom,
     };
     setSelectedId(node.id);
   }
@@ -173,14 +169,13 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     if (event.button !== 0 || drag.current || spacePressed.current || drawTool !== "select") return;
     event.stopPropagation();
     event.preventDefault();
+    const grabbed = grabNode({ resolved }, node.id);
+    if (!grabbed) return;
     event.currentTarget.parentElement?.setPointerCapture(event.pointerId);
     beginPreview();
     drag.current = {
-      mode: "resize", corner, id: node.id, pointerId: event.pointerId,
-      original: designRef.current, resolved,
-      clientX: event.clientX, clientY: event.clientY,
-      x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
-      parentTransform: parentTransformOf(resolved, node.id), zoom,
+      mode: "resize", corner, ...grabbed, original: designRef.current, pointerId: event.pointerId,
+      clientX: event.clientX, clientY: event.clientY, zoom,
     };
     setSelectedId(node.id);
   }
@@ -203,14 +198,10 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       slotDrag.current = { ...slotDrag.current, target, dx, dy };
       setSlotDrop(target);
     }
-    const { geometry, guides: nextGuides } = dragGeometry(active, { x: dx, y: dy });
-    setGuides(nextGuides);
-    const current = findNode(designRef.current, active.id);
-    if (current && current.x === geometry.x && current.y === geometry.y && current.width === geometry.width && current.height === geometry.height) return;
-    // つまみを掴んだときの大きさ（内容に合わせた解決後の値）を基準に、変えた向きだけを反映する。
-    const moved = setNodeGeometry(active.original, active.id, geometry, { x: active.x, y: active.y, width: active.width, height: active.height });
-    if (Result.isFailure(moved)) { setError(moved.error.message); return; }
-    previewDocument(moved.value);
+    const moved = dragNode(active, { x: dx, y: dy });
+    setGuides(moved.guides);
+    if (Result.isFailure(moved.document)) { setError(moved.document.error.message); return; }
+    if (moved.document.value !== designRef.current) previewDocument(moved.document.value);
   }
 
   function finishDrag(pointerId: number) {
