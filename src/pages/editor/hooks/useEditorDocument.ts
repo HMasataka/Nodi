@@ -19,6 +19,10 @@ import { createAgentApi, type FocusedViewport } from "@/agent/api";
 import { createDocument, findNode } from "@/document/commands/index.ts";
 import { createDocumentFile, openDocumentFile, overwriteDocumentFile, parseDocumentContents, readDocumentContents, readPathDocument, type SavedDocument, saveDocumentFile } from "@/persistence/documentFile";
 
+function watchFailure(error: unknown): string {
+  return `ファイルの変更を監視できないため、ほかのアプリでの変更は反映されません: ${String(error)}`;
+}
+
 export function useEditorDocument() {
   const [mcpSession] = useState(createDocumentSession);
   const [history, setHistory] = useState(() => createHistory(createDocument(), true));
@@ -183,15 +187,24 @@ export function useEditorDocument() {
     let unlisten: (() => void) | undefined;
     let active = true;
     documentWatch.onChange(() => onExternalChangeRef.current())
-      .then((stop) => { if (active) unlisten = stop; })
-      .catch(() => {});
+      .then((stop) => {
+        if (active) unlisten = stop;
+        else stop();
+      })
+      .catch((error: unknown) => { if (active) setError(watchFailure(error)); });
     return () => { active = false; unlisten?.(); };
   }, []);
 
   useEffect(() => {
     if (!isTauri() || !filePath) return;
-    documentWatch.start(filePath).catch(() => {});
-    return () => { documentWatch.stop().catch(() => {}); };
+    let active = true;
+    documentWatch.start(filePath).catch((error: unknown) => { if (active) setError(watchFailure(error)); });
+    return () => {
+      active = false;
+      documentWatch.stop().catch(() => {
+        // 止められなくても困らない。次の監視を始めるときに前の監視は止まり、通知が届いても今のファイルの内容と比べてから扱う。
+      });
+    };
   }, [filePath]);
 
   // 編集を履歴に残す。ドラッグ中などで受け付けなかったときは、理由を表示して false を返す。
