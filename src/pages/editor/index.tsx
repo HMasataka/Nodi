@@ -99,7 +99,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const actions = useEditorActions(session, { playhead: playback.playhead, scrollProgress });
   const interactionState = { hoveredIds: new Set(hoveredId ? [hoveredId] : []), clickedIds };
   const resolveTriggers = (node: DocumentNode) => activeAnimationTriggers(node, interactionState);
-  const { history, design, selectedId, selectedIds, selected, error, setError, filePath, isBusy, isDirty,
+  const { design, selectedId, selectedIds, selected, error, setError, filePath, isBusy, isDirty,
     confirmation, isDialogOpen, recoveryStatus, restoreRecovery, discardRecovery, openFile, saveFile } = session;
   // 埋め込んだフォントを読み込み、終わったら文字を測り直す（読み込み前は代わりの書体の寸法になる）。
   const [fontsLoaded, setFontsLoaded] = useState(0);
@@ -164,7 +164,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const textIcon = textIconResult ? Result.isFailure(textIconResult) ? { error: textIconResult.error.message }
     : { measurement: textIconResult.value } : undefined;
   const { drag, pathDrag, camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, drawTool, setDrawTool, drawing, pen, selection, guides, selectedPathPoint,
-    startDrag, startResize, continueDrag, finishDrag, stepHistory, startPan, continuePan, finishPan,
+    startDrag, startResize, continueDrag, finishDrag, stepHistory, canUndo, canRedo, startPan, continuePan, finishPan,
     onWorldPointerDown, updateDrawing, finishDrawing, cancelDrawing, updatePenCursor, finishPen,
     startPathPointDrag, continuePathPointDrag, finishPathPointDrag, cancelPathPointDrag,
     updateSelection, finishSelection, cancelSelection } = interaction;
@@ -185,8 +185,6 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
     viewport.addEventListener("drop", onDrop);
     return () => { viewport.removeEventListener("dragover", onDragOver); viewport.removeEventListener("drop", onDrop); };
   }, [viewportRef]);
-  const canUndo = history.past.length > 0 && !drag.current && !pathDrag.current;
-  const canRedo = history.future.length > 0 && !drag.current && !pathDrag.current;
   useEditorShortcuts({
     save: () => { void saveFile(); },
     open: () => { void openFile(); },
