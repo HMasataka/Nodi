@@ -25,6 +25,11 @@ fn write_document(path: String, contents: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn create_document(path: String, contents: String) -> Result<(), String> {
+    document_storage::create_document(std::path::Path::new(&path), &contents)
+}
+
+#[tauri::command]
 fn read_recovery(
     app: tauri::AppHandle,
     state: tauri::State<'_, document_storage::RecoveryState>,
@@ -74,6 +79,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_document,
             write_document,
+            create_document,
             read_recovery,
             write_recovery,
             clear_recovery,

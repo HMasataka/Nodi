@@ -51,3 +51,18 @@ export async function dispatchCaptureRequest(getSession: () => DocumentSessionIn
   if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
   return sessionFailure(getSession(), request) ?? { ok: true, data: result.value } as const;
 }
+
+export interface DocumentFileActions {
+  save(path?: string): Promise<Result.Result<{ filePath: string; revisionId: string }, Error>>;
+}
+
+/** 文書のファイル操作。読み書きを待つため非同期に応答する。 */
+export async function dispatchFileRequest(session: DocumentSessionInfo, request: SessionRequest, files: DocumentFileActions) {
+  const failure = sessionFailure(session, request);
+  if (failure) return failure;
+  const parsed = agentInputs.save_document.safeParse(request.args);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message } as const;
+  const result = await files.save(parsed.data.path);
+  if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
+  return { ok: true, data: result.value } as const;
+}

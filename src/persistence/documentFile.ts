@@ -8,7 +8,11 @@ export interface DocumentFileAccess {
   pickSave(defaultPath?: string): Promise<string | null>;
   read(path: string): Promise<string>;
   write(path: string, contents: string): Promise<void>;
+  /** 新しいファイルとして書く。同じ名前のファイルがあれば失敗し、上書きしない。 */
+  create(path: string, contents: string): Promise<void>;
 }
+
+export interface SavedDocument { path: string; contents: string }
 
 export interface OpenedDocument {
   path: string;
@@ -99,4 +103,42 @@ export async function saveDocumentFile(
   })();
   if (Result.isFailure(written)) return written;
   return Result.succeed(path);
+}
+
+/** 新しいファイルに保存する。保存先の選択画面は出さない。 */
+export async function createDocumentFile(
+  access: DocumentFileAccess,
+  document: Document,
+  path: string,
+): Promise<Result.Result<SavedDocument, Error>> {
+  const serialized = serializeDocument(document);
+  if (Result.isFailure(serialized)) return Result.fail(documentError(serialized.error));
+  const created = await Result.fn({
+    try: () => access.create(path, serialized.value),
+    catch: (error) => fileError("ファイルを保存できません", error),
+  })();
+  if (Result.isFailure(created)) return created;
+  return Result.succeed({ path, contents: serialized.value });
+}
+
+/** 開いているファイルに上書き保存する。ディスクの内容が編集の元にした内容 `baseContents` と違えば、上書きせずに失敗する。 */
+export async function overwriteDocumentFile(
+  access: DocumentFileAccess,
+  document: Document,
+  path: string,
+  baseContents: string | null,
+): Promise<Result.Result<SavedDocument, Error>> {
+  const serialized = serializeDocument(document);
+  if (Result.isFailure(serialized)) return Result.fail(documentError(serialized.error));
+  const current = await readDocumentContents(access, path);
+  if (Result.isFailure(current)) return current;
+  if (current.value !== baseContents) {
+    return Result.fail(new Error("ファイルがほかで変更されているため、保存していません。アプリで内容を確認するか、path で別の保存先を指定してください"));
+  }
+  const written = await Result.fn({
+    try: () => access.write(path, serialized.value),
+    catch: (error) => fileError("ファイルを保存できません", error),
+  })();
+  if (Result.isFailure(written)) return written;
+  return Result.succeed({ path, contents: serialized.value });
 }

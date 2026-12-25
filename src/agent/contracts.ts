@@ -47,6 +47,7 @@ export const agentInputs = {
   get_element: idInput,
   select_element: idInput,
   capture_canvas: z.strictObject({ frameId: id.optional(), includeOverlays: z.boolean().optional() }),
+  save_document: z.strictObject({ path: z.string().min(1).optional() }),
   list_revisions: z.strictObject({}),
   get_revision_element: z.strictObject({ revisionId: id, elementId: id }),
   compare_revisions: z.strictObject({ fromRevisionId: id, toRevisionId: id, elementId: id }),

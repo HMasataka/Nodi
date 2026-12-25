@@ -10,4 +10,5 @@ export const documentFiles: DocumentFileAccess = {
   pickSave: (defaultPath) => save({ defaultPath, filters: [nodiFilter] }),
   read: (path) => invoke<string>("read_document", { path }),
   write: (path, contents) => invoke<void>("write_document", { path, contents }),
+  create: (path, contents) => invoke<void>("create_document", { path, contents }),
 };
