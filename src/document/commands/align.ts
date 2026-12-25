@@ -1,8 +1,8 @@
 import { Result } from "@praha/byethrow";
 
-import { findNode } from "@/document/commands/tree.ts";
+import type { Document } from "@/document/types.ts";
 import { locateSelection } from "@/document/geometry.ts";
-import type { Document, DocumentNode } from "@/document/types.ts";
+import { findNode, placeNodes } from "@/document/commands/tree.ts";
 import { invertTransform, transformVector } from "@/document/transform.ts";
 
 export type Alignment = "left" | "centerX" | "right" | "top" | "centerY" | "bottom";
@@ -29,22 +29,5 @@ export function alignNodes(document: Document, ids: string[], alignment: Alignme
     return [node.id, { x: node.x + local.x, y: node.y + local.y }] as const;
   }));
   if ([...positions.values()].some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))) return Result.fail(new Error("整列後の座標が不正です"));
-  let changed = false;
-  function update(nodes: DocumentNode[]): DocumentNode[] {
-    const next = nodes.map((node) => {
-      const position = positions.get(node.id);
-      if (position && (node.x !== position.x || node.y !== position.y)) {
-        changed = true;
-        return { ...node, ...position };
-      }
-      if (node.type === "frame" && !position) {
-        const children = update(node.children);
-        return children === node.children ? node : { ...node, children };
-      }
-      return node;
-    });
-    return next.every((node, index) => node === nodes[index]) ? nodes : next;
-  }
-  const children = update(document.children);
-  return Result.succeed(changed ? { ...document, children } : document);
+  return Result.succeed(placeNodes(document, positions));
 }

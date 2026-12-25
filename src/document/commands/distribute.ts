@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 
-import { findNode } from "@/document/commands/tree.ts";
-import type { Document, DocumentNode, Geometry } from "@/document/types.ts";
+import type { Document, Geometry } from "@/document/types.ts";
+import { findNode, placeNodes, selectionParents } from "@/document/commands/tree.ts";
 import { invertTransform, transformVector } from "@/document/transform.ts";
 import { type LocatedNode, locateSelection } from "@/document/geometry.ts";
 
@@ -15,21 +15,10 @@ function orderedSelection(document: Document, ids: string[], axis: SpacingAxis):
   if (unique.size < 3) return Result.fail(new Error("異なる3つ以上の要素を選択してください"));
   for (const id of unique) if (!findNode(document, id)) return Result.fail(new Error(`要素が見つかりません: ${id}`));
 
-  const parentIds = new Set<string | null>();
-  const selected: LocatedNode[] = [];
-  function walk(nodes: DocumentNode[], parentId: string | null, managed: boolean): void {
-    for (const node of nodes) {
-      if (unique.has(node.id)) {
-        parentIds.add(parentId);
-        if (managed) parentIds.add("auto-layout");
-      }
-      if (node.type === "frame") walk(node.children, node.id, node.layoutMode !== "none");
-    }
-  }
-  walk(document.children, null, false);
-  if (parentIds.has("auto-layout")) return Result.fail(new Error("自動レイアウトの子は分配できません"));
+  const { parentIds, inAutoLayout } = selectionParents(document, unique);
+  if (inAutoLayout) return Result.fail(new Error("自動レイアウトの子は分配できません"));
   if (parentIds.size !== 1) return Result.fail(new Error("同じ親の自由配置要素だけを選択してください"));
-  selected.push(...locateSelection(document, unique));
+  const selected = locateSelection(document, unique);
   if (selected.length !== unique.size) return Result.fail(new Error("親子の要素を同時に選択できません"));
   const start = (entry: LocatedNode) => entry.absolute[axis];
   selected.sort((a, b) => start(a) - start(b) || a.node.id.localeCompare(b.node.id));
@@ -69,23 +58,5 @@ export function distributeNodes(document: Document, ids: string[], axis: Spacing
     positions.set(entry.node.id, position);
     cursor += entry.absolute[size] + gap;
   }
-  function update(nodes: DocumentNode[]): DocumentNode[] {
-    let changed = false;
-    const next = nodes.map((node) => {
-      const position = positions.get(node.id);
-      if (position) {
-        if (node.x === position.x && node.y === position.y) return node;
-        changed = true;
-        return { ...node, ...position };
-      }
-      if (node.type !== "frame") return node;
-      const children = update(node.children);
-      if (children === node.children) return node;
-      changed = true;
-      return { ...node, children };
-    });
-    return changed ? next : nodes;
-  }
-  const children = update(document.children);
-  return Result.succeed(children === document.children ? document : { ...document, children });
+  return Result.succeed(placeNodes(document, positions));
 }

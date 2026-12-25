@@ -4,6 +4,7 @@ import { mapChildGroups } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { Result } from "@praha/byethrow";
 import { composeTransform, IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformPoint } from "@/document/transform.ts";
+import { copyName, usedNodeIds } from "@/document/commands/naming.ts";
 import { copyTree, findNode, findParent } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode } from "@/document/types.ts";
 import { type LayoutMeasure, resolveDocumentLayout } from "@/document/layout.ts";
@@ -140,14 +141,8 @@ export function duplicateNode(
 ): Result.Result<{ document: Document; node: DocumentNode }, Error> {
   const source = findNode(document, id);
   if (!source) return Result.fail(new Error(`要素が見つかりません: ${id}`));
-  const existing = collectNodes(document.children);
-  const ids = new Set(existing.map((node) => node.id));
-  const names = new Set(existing.map((node) => node.name));
-  let name = `${source.name} のコピー`;
-  let number = 2;
-  while (names.has(name)) name = `${source.name} のコピー ${number++}`;
-
-  const duplicated: DocumentNode = { ...copyTree(source, ids), x: source.x + 24, y: source.y + 24, name };
+  const name = copyName(source.name, collectNodes(document.children));
+  const duplicated: DocumentNode = { ...copyTree(source, usedNodeIds(document)), x: source.x + 24, y: source.y + 24, name };
   function insert(nodes: DocumentNode[]): DocumentNode[] {
     return nodes.flatMap((node) => {
       if (node.id === id) return [node, duplicated];

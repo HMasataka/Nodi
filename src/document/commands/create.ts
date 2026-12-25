@@ -5,6 +5,7 @@ import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_PADDING, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { iconIssue, iconStyleIssue, validateGeometry, validateName } from "@/document/commands/validation.ts";
+import { numberedName, uniqueId, usedNodeIds } from "@/document/commands/naming.ts";
 
 export type AddNodeInput = Geometry & { parentId?: string; name?: string } & (
   | { type: "frame" | "rectangle" | "ellipse" }
@@ -25,7 +26,6 @@ export function addNode(
 ): Result.Result<{ document: Document; node: DocumentNode }, Error> {
   const geometryResult = validateGeometry(input);
   if (Result.isFailure(geometryResult)) return geometryResult;
-  const existing = collectNodes(document.children);
   const parent = input.parentId === undefined ? undefined : findNode(document, input.parentId);
   if (input.parentId !== undefined && parent?.type !== "frame") {
     return Result.fail(new Error(`親フレームが見つかりません: ${input.parentId}`));
@@ -33,10 +33,7 @@ export function addNode(
   if (input.type === "note" && input.parentId !== undefined) return Result.fail(new Error("メモは文書の最上位にだけ置けます"));
 
   const baseName = input.type === "frame" ? "フレーム" : input.type === "text" ? "テキスト" : input.type === "ellipse" ? "楕円" : input.type === "image" ? "画像" : input.type === "path" ? "パス" : input.type === "icon" ? "アイコン" : input.type === "note" ? "メモ" : "矩形";
-  const names = new Set(existing.map((node) => node.name));
-  let number = 1;
-  while (names.has(`${baseName} ${number}`)) number++;
-  const name = input.name ?? `${baseName} ${number}`;
+  const name = input.name ?? numberedName(baseName, collectNodes(document.children).map((node) => node.name));
   const nameResult = validateName(name);
   if (Result.isFailure(nameResult)) return nameResult;
   if ((input.type === "text" || input.type === "note") && input.content !== undefined && typeof input.content !== "string") {
@@ -54,11 +51,7 @@ export function addNode(
     if (issue) return Result.fail(new Error(issue));
   }
 
-  const ids = new Set(existing.map((node) => node.id));
-  let id: string;
-  do {
-    id = `nd_${crypto.randomUUID()}`;
-  } while (ids.has(id));
+  const id = uniqueId("nd_", usedNodeIds(document));
 
   const geometry = { x: input.x, y: input.y, width: input.width, height: input.height, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
     widthConstraint: { mode: "fixed" as const }, heightConstraint: { mode: "fixed" as const }, animations: [] };

@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { numberedName } from "@/document/commands/naming.ts";
 import { numberVariableIssue } from "@/document/commands/validation.ts";
 import { syncVariableValues } from "@/document/variables.ts";
 import { type Document, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Variable } from "@/document/types.ts";
@@ -113,9 +114,7 @@ export function setFrameTheme(document: Document, id: string, theme: string | nu
 
 /** 追加するテーマの名前。「テーマ 1」から順に、使われていない番号を選ぶ。 */
 export function nextThemeName(themes: readonly string[]): string {
-  let number = 1;
-  while (themes.includes(`テーマ ${number}`)) number++;
-  return `テーマ ${number}`;
+  return numberedName("テーマ", themes);
 }
 
 /** テーマを末尾に足す。最初のテーマなら既定になり、パレット色の値はそのまま既定のテーマの値になる。 */

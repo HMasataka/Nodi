@@ -1,8 +1,8 @@
 import { Result } from "@praha/byethrow";
 
-import { findNode } from "@/document/commands/tree.ts";
 import { iconBounds } from "@/document/iconBounds.ts";
-import type { Document, DocumentNode, TextNode } from "@/document/types.ts";
+import type { Document, TextNode } from "@/document/types.ts";
+import { findNode, placeNodes, selectionParents } from "@/document/commands/tree.ts";
 import { invertTransform, transformPoint, transformVector } from "@/document/transform.ts";
 import { type LocatedNode, locateSelection } from "@/document/geometry.ts";
 
@@ -20,21 +20,10 @@ function singleLine(node: TextNode, countLines?: TextLineCounter): boolean {
 function selection(document: Document, ids: string[], countLines?: TextLineCounter) {
   if (new Set(ids).size !== 2) return Result.fail(new Error("1行のテキストとアイコンを1つずつ選択してください"));
   for (const id of ids) if (!findNode(document, id)) return Result.fail(new Error(`要素が見つかりません: ${id}`));
-  let commonParent: string | null | undefined;
-  let invalidParent = false;
-  function visit(nodes: DocumentNode[], parent: string | null, managed: boolean) {
-    for (const node of nodes) {
-      if (ids.includes(node.id)) {
-        if (commonParent === undefined) commonParent = parent;
-        else if (commonParent !== parent) invalidParent = true;
-        if (managed) invalidParent = true;
-      }
-      if (node.type === "frame") visit(node.children, node.id, node.layoutMode !== "none");
-    }
-  }
-  visit(document.children, null, false);
-  if (invalidParent) return Result.fail(new Error("同じ親の自由配置要素だけを選択してください"));
-  const entries = locateSelection(document, new Set(ids));
+  const selected = new Set(ids);
+  const { parentIds, inAutoLayout } = selectionParents(document, selected);
+  if (parentIds.size > 1 || inAutoLayout) return Result.fail(new Error("同じ親の自由配置要素だけを選択してください"));
+  const entries = locateSelection(document, selected);
   if (entries.length !== 2) return Result.fail(new Error("親子の要素を同時に選択できません"));
   const text = entries.find((entry): entry is LocatedNode & { node: TextNode } => entry.node.type === "text");
   const icon = entries.find(({ node }) => ["rectangle", "ellipse", "path", "image", "icon"].includes(node.type));
@@ -68,18 +57,5 @@ export function alignTextIcon(document: Document, ids: string[], countLines?: Te
   const x = icon.node.x + delta.x;
   const y = icon.node.y + delta.y;
   if (!Number.isFinite(x) || !Number.isFinite(y)) return Result.fail(new Error("整列後の座標が不正です"));
-  if (x === icon.node.x && y === icon.node.y) return Result.succeed(document);
-  function update(nodes: DocumentNode[]): DocumentNode[] {
-    let changed = false;
-    const next = nodes.map((node) => {
-      if (node.id === icon.node.id) { changed = true; return { ...node, x, y }; }
-      if (node.type !== "frame") return node;
-      const children = update(node.children);
-      if (children === node.children) return node;
-      changed = true;
-      return { ...node, children };
-    });
-    return changed ? next : nodes;
-  }
-  return Result.succeed({ ...document, children: update(document.children) });
+  return Result.succeed(placeNodes(document, new Map([[icon.node.id, { x, y }]])));
 }

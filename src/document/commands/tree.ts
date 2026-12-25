@@ -1,8 +1,9 @@
 import { Result } from "@praha/byethrow";
 
-import { mapTree } from "@/document/documentNodes.ts";
+import { uniqueId } from "@/document/commands/naming.ts";
 import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import type { Document, DocumentNode } from "@/document/types.ts";
+import { mapPreserving, mapTree } from "@/document/documentNodes.ts";
 
 export function findNode(document: Document, id: string): DocumentNode | undefined {
   function search(nodes: DocumentNode[]): DocumentNode | undefined {
@@ -28,16 +29,6 @@ export function findParent(document: Document, id: string): DocumentNode | undef
   return search(document.children, undefined) ?? undefined;
 }
 
-/** `used` にない新しい ID を作り、`used` に足す。 */
-export function uniqueId(prefix: string, used: Set<string>): string {
-  let id: string;
-  do {
-    id = `${prefix}${crypto.randomUUID()}`;
-  } while (used.has(id));
-  used.add(id);
-  return id;
-}
-
 /** 要素とその子孫（slot の中身を含む）を、新しい ID で写す。`copied` には、元の ID から新しい ID への対応を足す。 */
 export function copyTree(node: DocumentNode, used: Set<string>, copied = new Map<string, string>()): DocumentNode {
   return mapTree(node, (source) => {
@@ -45,6 +36,36 @@ export function copyTree(node: DocumentNode, used: Set<string>, copied = new Map
     copied.set(source.id, id);
     return { ...source, id };
   });
+}
+
+/** 要素を、ID ごとに指定した位置（親の座標）へ置く。変更がなければ入力と同じ参照を返す。 */
+export function placeNodes(document: Document, positions: ReadonlyMap<string, { x: number; y: number }>): Document {
+  function place(nodes: DocumentNode[]): DocumentNode[] {
+    return mapPreserving(nodes, (node) => {
+      const position = positions.get(node.id);
+      if (!position) return mapChildGroups(node, place);
+      return node.x === position.x && node.y === position.y ? node : { ...node, ...position };
+    });
+  }
+  const children = place(document.children);
+  return children === document.children ? document : { ...document, children };
+}
+
+/** 選んだ要素の親（最上位は null）と、自動レイアウトのフレームの子を含むか。slot の中身は調べない。 */
+export function selectionParents(document: Document, ids: ReadonlySet<string>): { parentIds: Set<string | null>; inAutoLayout: boolean } {
+  const parentIds = new Set<string | null>();
+  let inAutoLayout = false;
+  function walk(nodes: DocumentNode[], parentId: string | null, managed: boolean): void {
+    for (const node of nodes) {
+      if (ids.has(node.id)) {
+        parentIds.add(parentId);
+        inAutoLayout ||= managed;
+      }
+      if (node.type === "frame") walk(node.children, node.id, node.layoutMode !== "none");
+    }
+  }
+  walk(document.children, null, false);
+  return { parentIds, inAutoLayout };
 }
 
 export function updateNode(

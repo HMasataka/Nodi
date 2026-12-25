@@ -77,49 +77,34 @@ export function evaluateScrollAnimation(animation: Animation, progress: number):
   return evaluateAnimation(animation, animation.delay + clamped * animation.duration * animation.repeat);
 }
 
-/**
- * 文書の各要素に時刻 `timeMs` のアニメーション値を適用した文書を返す。入力は変更しない。
- * 位置・回転・不透明度を上書きする。`scale` は要素の属性として未対応のため反映しない。
- * `resolveTriggers` を渡すと、その要素で再生するトリガーだけに絞り込む（既定は全トリガー）。
- */
-export function applyAnimations(document: Document, timeMs: number, resolveTriggers?: TriggerResolver): Document {
+// 要素の `triggers` のアニメーションの値を `evaluate` で求め、文書のすべての要素に当てる。`scale` は要素の属性として未対応のため反映しない。
+function withAnimatedValues(document: Document, triggers: TriggerResolver | undefined, evaluate: (animation: Animation) => AnimatedValues): Document {
   function applyNode(node: DocumentNode): DocumentNode {
-    const triggers = resolveTriggers?.(node);
+    const active = triggers?.(node);
     const values: AnimatedValues = {};
-    for (const animation of node.animations) {
-      if (triggers && !triggers.has(animation.trigger)) continue;
-      Object.assign(values, evaluateAnimation(animation, timeMs));
-    }
-    const overrides: { x?: number; y?: number; rotation?: number; opacity?: number } = {};
-    if (values.x !== undefined) overrides.x = values.x;
-    if (values.y !== undefined) overrides.y = values.y;
-    if (values.rotation !== undefined) overrides.rotation = values.rotation;
-    if (values.opacity !== undefined) overrides.opacity = values.opacity;
+    for (const animation of node.animations) if (!active || active.has(animation.trigger)) Object.assign(values, evaluate(animation));
+    const { scale: _scale, ...attributes } = values;
     return node.type === "frame"
-      ? { ...node, ...overrides, children: node.children.map(applyNode) }
-      : { ...node, ...overrides };
+      ? { ...node, ...attributes, children: node.children.map(applyNode) }
+      : { ...node, ...attributes };
   }
   return { ...document, children: document.children.map(applyNode) };
 }
 
 /**
+ * 文書の各要素に時刻 `timeMs` のアニメーション値を適用した文書を返す。入力は変更しない。
+ * 位置・回転・不透明度を上書きする。
+ * `resolveTriggers` を渡すと、その要素で再生するトリガーだけに絞り込む（既定は全トリガー）。
+ */
+export function applyAnimations(document: Document, timeMs: number, resolveTriggers?: TriggerResolver): Document {
+  return withAnimatedValues(document, resolveTriggers, (animation) => evaluateAnimation(animation, timeMs));
+}
+
+const SCROLL_TRIGGERS: ReadonlySet<AnimationTrigger> = new Set(["scroll"]);
+
+/**
  * スクロール連動（trigger: scroll）のアニメーションだけを進行度 `progress` で適用した文書を返す。
  */
 export function applyScrollAnimations(document: Document, progress: number): Document {
-  function applyNode(node: DocumentNode): DocumentNode {
-    const values: AnimatedValues = {};
-    for (const animation of node.animations) {
-      if (animation.trigger !== "scroll") continue;
-      Object.assign(values, evaluateScrollAnimation(animation, progress));
-    }
-    const overrides: { x?: number; y?: number; rotation?: number; opacity?: number } = {};
-    if (values.x !== undefined) overrides.x = values.x;
-    if (values.y !== undefined) overrides.y = values.y;
-    if (values.rotation !== undefined) overrides.rotation = values.rotation;
-    if (values.opacity !== undefined) overrides.opacity = values.opacity;
-    return node.type === "frame"
-      ? { ...node, ...overrides, children: node.children.map(applyNode) }
-      : { ...node, ...overrides };
-  }
-  return { ...document, children: document.children.map(applyNode) };
+  return withAnimatedValues(document, () => SCROLL_TRIGGERS, (animation) => evaluateScrollAnimation(animation, progress));
 }
