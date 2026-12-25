@@ -48,6 +48,12 @@ pub fn create_document(path: &Path, contents: &str) -> Result<(), String> {
         })
 }
 
+/// 画面で選ばずにパスで指定された文書を読む。
+pub fn read_document_at(path: &Path) -> Result<String, String> {
+    check_document_path(path)?;
+    fs::read_to_string(path).map_err(|error| error.to_string())
+}
+
 /// 画面で選んでいないパスは、アプリの作業フォルダに左右されず、文書以外のファイルを指さないものだけを受け付ける。
 fn check_document_path(path: &Path) -> Result<(), String> {
     if !path.is_absolute() {
@@ -140,6 +146,16 @@ mod tests {
         for (path, message) in cases {
             assert!(create_document(&path, "").unwrap_err().contains(message));
         }
+        assert!(
+            read_document_at(Path::new("design.nodi"))
+                .unwrap_err()
+                .contains("絶対パス")
+        );
+        assert!(
+            read_document_at(&dir.join("design.json"))
+                .unwrap_err()
+                .contains("拡張子")
+        );
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
         fs::remove_dir_all(dir).unwrap();
     }

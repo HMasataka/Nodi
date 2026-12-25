@@ -7,6 +7,8 @@ export interface DocumentFileAccess {
   pickOpen(): Promise<string | null>;
   pickSave(defaultPath?: string): Promise<string | null>;
   read(path: string): Promise<string>;
+  /** 画面で選ばずにパスで指定された文書を読む。絶対パスの `.nodi` ファイルだけを受け付ける。 */
+  readAt(path: string): Promise<string>;
   write(path: string, contents: string): Promise<void>;
   /** 新しいファイルとして書く。同じ名前のファイルがあれば失敗し、上書きしない。 */
   create(path: string, contents: string): Promise<void>;
@@ -51,7 +53,7 @@ export async function openDocumentFile(
 }
 
 export async function readDocumentContents(
-  access: DocumentFileAccess,
+  access: Pick<DocumentFileAccess, "read">,
   path: string,
 ): Promise<Result.Result<string, Error>> {
   return Result.fn({
@@ -67,7 +69,7 @@ export function parseDocumentContents(contents: string): Result.Result<Document,
 }
 
 export async function readPathDocument(
-  access: DocumentFileAccess,
+  access: Pick<DocumentFileAccess, "read">,
   path: string,
 ): Promise<Result.Result<OpenedDocument, Error>> {
   const contents = await readDocumentContents(access, path);

@@ -17,7 +17,7 @@ import { commit, createHistory, isDirty as isDocumentDirty, markSaved, redo, und
 import { type ConfirmationRequest, externalChangeConfirmation, UNSAVED_OPEN_CONFIRMATION } from "@/pages/editor/confirmation.ts";
 import { createAgentApi, type FocusedViewport } from "@/agent/api";
 import { createDocument, findNode } from "@/document/commands/index.ts";
-import { createDocumentFile, openDocumentFile, overwriteDocumentFile, parseDocumentContents, readDocumentContents, saveDocumentFile } from "@/persistence/documentFile";
+import { createDocumentFile, openDocumentFile, overwriteDocumentFile, parseDocumentContents, readDocumentContents, readPathDocument, saveDocumentFile } from "@/persistence/documentFile";
 
 export function useEditorDocument() {
   const [mcpSession] = useState(createDocumentSession);
@@ -114,7 +114,7 @@ export function useEditorDocument() {
     setFilePath(path);
   }
 
-  function replaceDocument(document: Document, path: string, contents: string) {
+  function replaceDocument(document: Document, path: string | null, contents: string | null) {
     const next = createHistory(document, true);
     historyRef.current = next;
     setHistory(next);
@@ -203,7 +203,7 @@ export function useEditorDocument() {
     focus: (id) => focusElementRef.current(id),
     measure: measureNode,
   });
-  useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"), captureCanvas, { save: saveFromAgent });
+  useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"), captureCanvas, { save: saveFromAgent, create: createFromAgent, open: openFromAgent });
 
   function applyDocument(result: Result.Result<Document, Error>) {
     if (Result.isFailure(result)) { setError(result.error.message); return; }
@@ -336,9 +336,41 @@ export function useEditorDocument() {
     return Result.isFailure(result) ? result : Result.succeed({ filePath: result.value.path, revisionId });
   }
 
+  // MCP から文書を切り替える前の確認。未保存の変更は、画面で確認せずに捨てない。
+  function ensureReplaceable(): Result.Result<void, Error> {
+    const editable = ensureEditable();
+    if (Result.isFailure(editable)) return editable;
+    if (fileOperation.current) return Result.fail(new Error("別のファイル操作が終わるまで文書を切り替えられません"));
+    if (isDocumentDirty(historyRef.current, designRef.current)) return Result.fail(new Error("未保存の変更があります。save_document で保存してから切り替えてください"));
+    return Result.succeed();
+  }
+
+  function createFromAgent(): Result.Result<void, Error> {
+    const replaceable = ensureReplaceable();
+    if (Result.isFailure(replaceable)) return replaceable;
+    replaceDocument(createDocument(), null, null);
+    return Result.succeed();
+  }
+
+  async function openFromAgent(path: string): Promise<Result.Result<void, Error>> {
+    const replaceable = ensureReplaceable();
+    if (Result.isFailure(replaceable)) return replaceable;
+    fileOperation.current = true;
+    setIsBusy(true);
+    const loaded = await readPathDocument({ read: documentFiles.readAt }, path);
+    fileOperation.current = false;
+    setIsBusy(false);
+    if (Result.isFailure(loaded)) return loaded;
+    // 読み込みを待つ間に編集されたときは、その編集を残す。
+    const stillReplaceable = ensureReplaceable();
+    if (Result.isFailure(stillReplaceable)) return stillReplaceable;
+    replaceDocument(loaded.value.document, path, loaded.value.contents);
+    return Result.succeed();
+  }
+
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
     error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
-    recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, openFile, saveFile, saveFromAgent,
+    recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
   };
 }

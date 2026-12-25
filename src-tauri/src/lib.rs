@@ -20,6 +20,11 @@ fn read_document(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn read_document_at(path: String) -> Result<String, String> {
+    document_storage::read_document_at(std::path::Path::new(&path))
+}
+
+#[tauri::command]
 fn write_document(path: String, contents: String) -> Result<(), String> {
     document_storage::write_atomic(std::path::Path::new(&path), &contents)
 }
@@ -78,6 +83,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             read_document,
+            read_document_at,
             write_document,
             create_document,
             read_recovery,

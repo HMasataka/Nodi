@@ -47,6 +47,8 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
     return { content: [{ type: "image" as const, data: image.data, mimeType: image.mimeType }, { type: "text" as const, text: JSON.stringify(details) }] };
   });
   tool("save_document", "開いている文書を .nodi ファイルに保存し、保存先 filePath と保存したリビジョン revisionId を返す。path を省くと今のファイルに上書きする（ほかで変更されていたらエラー）。path を渡すと新しいファイルに保存し、以後はそのファイルを編集する。path は Nodi が動いている OS での絶対パスで、拡張子は .nodi。同じ名前のファイルがあればエラーになり、上書きしない", agentInputs.save_document);
+  tool("new_document", "空の新しい文書に切り替える。未保存の変更があればエラーになり、切り替えない（先に save_document で保存する）。切り替え後の文書の documentSessionId を返し、選び直さずに続けて操作できる", agentInputs.new_document);
+  tool("open_document", "path の .nodi ファイルを開いて切り替える。path は Nodi が動いている OS での絶対パス。未保存の変更があるとき、ファイルを読み込めないときはエラーになり、今の文書のまま変わらない。切り替え後の文書の documentSessionId を返し、選び直さずに続けて操作できる", agentInputs.open_document);
   tool("list_revisions", "現在のドキュメントのリビジョン ID・親 ID・現在/保存済み状態を作成順に取得", agentInputs.list_revisions);
   tool("get_revision_element", "指定時点の要素の親基準座標・回転角・ドキュメント基準の四隅と境界を取得", agentInputs.get_revision_element);
   tool("compare_revisions", "同じ要素の2時点の座標・寸法・回転角の符号付き差分を取得", agentInputs.compare_revisions);
@@ -116,7 +118,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   tool("set_image_filters", "画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更", agentInputs.set_image_filters, true);
   tool("set_text_style", "テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間を変更（色は直接HEXまたはパレット参照）", agentInputs.set_text_style, true);
   tool("set_text_marks", "テキスト本文の装飾範囲を指定・置換（色・太さ・下線・インラインコード。色は直接HEXまたはパレット参照）", agentInputs.set_text_marks, true);
-  tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・capture_canvas・save_document・add_font は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
+  tool("batch", "複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（5000 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の \"$0\" は 0 番目の操作の結果の id、\"$0.x\" は結果の x を指す（\"$$\" で始めると $ を1つ外した文字列）。batch・select_element・capture_canvas・add_font と、文書を保存・作成・開く操作は入れられない。結果の要素の情報には resolved を含めない", agentInputs.batch, true);
   tool("delete_element", "ID で要素とその子孫を削除", agentInputs.delete_element, true);
   tool("duplicate_element", "ID で要素と子孫を複製し、すべてに新しい ID を付ける", agentInputs.duplicate_element, true);
   tool("list_components", "文書のコンポーネント定義（ID・名前・子要素ツリー・属性と組み合わせ）を一覧取得", agentInputs.list_components);

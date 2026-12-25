@@ -1,3 +1,4 @@
+import { FILE_METHODS } from "@/agent/contracts.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 
@@ -103,8 +104,8 @@ export interface EditorPort {
 export interface BatchOperation { method: string; args?: Record<string, unknown> }
 type Dispatch = (api: AgentApi, method: string, args: unknown) => { ok: boolean; data?: unknown; error?: string };
 
-/** まとめて実行に入れられない操作。画面の表示を動かすもの、画面を撮るもの、ファイルを読むもの、入れ子のまとめて実行。 */
-export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "save_document", "add_font"] as const;
+/** まとめて実行に入れられない操作。画面の表示を動かすもの、画面を撮るもの、ファイルを読み書きするもの、入れ子のまとめて実行。 */
+export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "add_font", ...FILE_METHODS] as const;
 
 const REFERENCE = /^\$(\d+)((?:\.[A-Za-z0-9_]+)*)$/;
 

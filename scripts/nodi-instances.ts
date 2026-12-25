@@ -22,6 +22,8 @@ type Registration = z.infer<typeof registrationSchema>;
 type InstanceInfo = z.infer<typeof infoSchema>;
 export type NodiBridgeResponse = z.infer<typeof responseSchema>;
 export type NodiRequest = (method: string, args?: Record<string, unknown>) => Promise<NodiBridgeResponse>;
+const switchedSchema = z.object({ documentSessionId: z.string().min(1) });
+const SWITCHING_METHODS = ["new_document", "open_document"];
 interface Selection { registration: Registration; documentSessionId: string }
 
 async function send(registration: Registration, method: string, args: Record<string, unknown>, documentSessionId?: string, timeout = 16_000): Promise<NodiBridgeResponse> {
@@ -98,6 +100,9 @@ export function createNodiRequest(directory = defaultDirectory): NodiRequest {
     try {
       // 登録ファイルを読み直さず、選択したポート・トークン・文書セッションへ送信する。
       const response = await send(target.registration, method, args, target.documentSessionId);
+      // 自分の操作で切り替えた文書は、選び直さずに続けて操作できるようにする。
+      const switched = response.ok && SWITCHING_METHODS.includes(method) ? switchedSchema.safeParse(response.data) : null;
+      if (switched?.success && selected === target) selected = { ...target, documentSessionId: switched.data.documentSessionId };
       if ((response.code === "document_changed" || response.code === "target_unavailable") && selected === target) selected = null;
       return response;
     } catch {
