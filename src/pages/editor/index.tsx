@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { applyOverride } from "@/document/overrides.ts";
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
@@ -29,6 +29,7 @@ import { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useEditorShortcuts } from "@/pages/editor/hooks/useEditorShortcuts";
 import { usePanelLayout } from "@/pages/editor/hooks/usePanelLayout";
 import { usePlayback } from "@/pages/editor/hooks/usePlayback";
+import { usePreviewMode } from "@/pages/editor/hooks/usePreviewMode.ts";
 import { activeAnimationTriggers, applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
 import { definitionSlots, findVariant, variantDefinitionNode, variantUsage } from "@/document/instances.ts";
@@ -93,9 +94,6 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
   // アセットで選んだ組み合わせ。選んでいるあいだはキャンバスの要素を選ばず、右のプロパティでその組み合わせの差分を編集する。
   const [selectedVariant, setSelectedVariant] = useState<{ componentId: string; values: Record<string, string> } | null>(null);
-  // プレビュー中か。選択がフレームでなくなったら（元に戻すなどで）プレビューを終える。
-  const [previewing, setPreviewing] = useState(false);
-  const closePreview = useCallback(() => setPreviewing(false), []);
   const actions = useEditorActions(session, { playhead: playback.playhead, scrollProgress });
   const interactionState = { hoveredIds: new Set(hoveredId ? [hoveredId] : []), clickedIds };
   const resolveTriggers = (node: DocumentNode) => activeAnimationTriggers(node, interactionState);
@@ -132,7 +130,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const colorResolver = useMemo(() => createColorResolver(design.palette), [design.palette]);
   const spacingUsages = Object.fromEntries(design.spacing.map((token) => [token.id, spacingTokenUsage(design, token.id)]));
   const fileName = filePath?.split(/[\\/]/).pop() ?? "無題のドキュメント";
-  const previewFrame = previewing && selected?.type === "frame" ? selected : null;
+  const preview = usePreviewMode(selected);
   const selectedComponentName = selected?.type === "instance" ? design.components.find((component) => component.id === selected.componentRef)?.name : undefined;
   const selectedDefinition = selected?.type === "instance" ? design.components.find((component) => component.id === selected.componentRef) : undefined;
   // 上書きの欄には、インスタンスが選んだ組み合わせの差分を当てた定義の値を出す。
@@ -208,11 +206,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
     zoomReset: () => zoomTo(1),
     zoomFit: fitAll,
     togglePanel: ({ panel }) => panels.toggle(panel),
-    togglePreview: () => {
-      if (previewFrame) { setPreviewing(false); return; }
-      if (selected?.type !== "frame") return false;
-      setPreviewing(true);
-    },
+    togglePreview: preview.toggle,
   }, isDialogOpen);
 
   return <ColorResolverContext.Provider value={colorResolver}>
@@ -276,10 +270,11 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             leftPanelOpen={panels.layout.left} onToggleLeftPanel={() => panels.toggle("left")}
             onOpen={() => { void openFile(); }} onSave={() => { void saveFile(); }} onImportSvg={actions.importSvg}
             onUndo={() => stepHistory("undo")} onRedo={() => stepHistory("redo")} />
-          {previewFrame && <PreviewStage frame={previewFrame} spacing={design.spacing} onClose={closePreview} closeOnEscape={!isDialogOpen} />}
+          {/* 対象のフレームが替わったら作り直し、そのフレームの幅から始める。 */}
+          {preview.frame && <PreviewStage key={preview.frame.id} frame={preview.frame} spacing={design.spacing} onClose={preview.close} closeOnEscape={!isDialogOpen} />}
           <ActionChip zoom={zoom} rightPanelOpen={panels.layout.right} onToggleRightPanel={() => panels.toggle("right")}
-            previewing={!!previewFrame} canPreview={selected?.type === "frame"} onTogglePreview={() => setPreviewing(!previewFrame)} />
-          {!previewFrame && <FloatingTools drawTool={drawTool} onDrawToolChange={setDrawTool} onImportImage={actions.importImage}
+            previewing={!!preview.frame} canPreview={preview.canOpen} onTogglePreview={preview.toggle} />
+          {!preview.frame && <FloatingTools drawTool={drawTool} onDrawToolChange={setDrawTool} onImportImage={actions.importImage}
             timelineOpen={panels.layout.timeline} onToggleTimeline={() => panels.toggle("timeline")} recentIcons={recentIcons}
             onPickIcon={(name) => {
               const rect = viewportRef.current?.getBoundingClientRect();

@@ -25,6 +25,7 @@
 | `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す。編集画面の撮影・画像の追加・ファイル操作（保存・新規作成・開く）は、撮影や読み込みを待って非同期に応答する |
 | `src/pages/editor/canvasCapture.ts` | MCP の編集画面の撮影。選択枠などを隠して WebView を撮り、キャンバスの範囲を切り出して照合用の数値を付ける |
 | `src/pages/editor/shortcuts.ts`・`hooks/useEditorShortcuts.ts` | キーボードショートカットの判定と実行。割り当ては `docs/shortcuts.md` |
+| `src/pages/editor/hooks/usePreviewMode.ts` | プレビューの開閉と、対象のフレーム |
 | `src/pages/editor/hooks/usePopover.ts` | ボタンから開くメニュー・アイコンの選択肢・書体の選択肢に共通の、開閉（外側を押す・Esc・フォーカスの戻し）と置き場所 |
 | `src/pages/editor/hooks/usePlayback.ts` | アニメーション再生ヘッドの再生・停止・シーク |
 | `src/pages/editor/canvasStyles.ts`・`colorContext.ts` | キャンバスに描く要素の CSS と、文書の色参照を画面の部品で解決するための React コンテキスト |

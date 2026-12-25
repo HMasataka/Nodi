@@ -148,8 +148,6 @@ test("⌥⌘P でプレビューを切り換え、⌘B・⌘U は本文の選択
   assert.equal(matchTextMarkKey(key("b", { metaKey: true, shiftKey: true }), true), null);
   assert.equal(matchTextMarkKey(key("i", { metaKey: true }), true), null);
   const { readFile } = await import("node:fs/promises");
-  const page = await readFile(new URL("../src/pages/editor/index.tsx", import.meta.url), "utf8");
-  assert.match(page, /togglePreview: \(\) => \{\n {6}if \(previewFrame\) \{ setPreviewing\(false\); return; \}\n {6}if \(selected\?\.type !== "frame"\) return false;/);
   const docs = await readFile(new URL("../docs/shortcuts.md", import.meta.url), "utf8");
   for (const row of ["| 表示 | プレビューの切り換え | ⌥⌘P |", "| テキスト | 選択範囲の太字 | ⌘B |", "| テキスト | 選択範囲の下線 | ⌘U |"]) assert.ok(docs.includes(row), row);
 });

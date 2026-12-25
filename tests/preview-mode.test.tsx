@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
+import { useState } from "react";
+
+import type { DocumentNode } from "../src/document/types.ts";
+import { usePreviewMode } from "../src/pages/editor/hooks/usePreviewMode.ts";
 
 import { frame, rectangle } from "./support/factories.ts";
 import { parsePreviewWidth, PREVIEW_WIDTHS, PreviewStage, resolvePreviewFrame } from "../src/pages/editor/components/organisms/PreviewStage/PreviewStage.tsx";
@@ -19,11 +22,36 @@ test("選択中のフレームを左上の原点に置き直し、指定の幅�
   assert.doesNotMatch(markup, /resize-handle|is-selected/);
 });
 
-test("プレビュー中は作成ツールを出さず、フレームを選んでいるときだけプレビューに入る", async () => {
-  const page = await readFile(new URL("../src/pages/editor/index.tsx", import.meta.url), "utf8");
-  assert.match(page, /const previewFrame = previewing && selected\?\.type === "frame" \? selected : null;/);
-  assert.match(page, /\{!previewFrame && <FloatingTools /);
-  assert.match(page, /\{previewFrame && <PreviewStage frame=\{previewFrame\}/);
+test("フレームから選択が外れたらプレビューを終え、もう一度フレームを選んでも開く操作をするまで開かない", () => {
+  const card = frame({ id: "card" });
+  const wide = frame({ id: "wide" });
+  type Preview = ReturnType<typeof usePreviewMode>;
+  // 描画のたびに1つずつ操作を進め、操作の後に対象になっているフレームを記録する。
+  function targets(steps: ((preview: Preview, select: (node: DocumentNode | undefined) => void) => void)[]): (string | null)[] {
+    const shown: (string | null)[] = [];
+    function Harness() {
+      const [step, setStep] = useState(0);
+      const [selected, setSelected] = useState<DocumentNode | undefined>(card);
+      const preview = usePreviewMode(selected);
+      if (step > 0) shown[step - 1] = preview.frame?.id ?? null;
+      if (step < steps.length) { steps[step](preview, setSelected); setStep(step + 1); }
+      return null;
+    }
+    renderToStaticMarkup(<Harness />);
+    return shown;
+  }
+  assert.deepEqual(targets([
+    (preview) => preview.toggle(),
+    (_, select) => select(wide),
+    (_, select) => select(rectangle()),
+    (_, select) => select(card),
+    (preview) => preview.toggle(),
+    (_, select) => select(undefined),
+    (preview) => assert.equal(preview.toggle(), false),
+    (_, select) => select(card),
+    (preview) => preview.toggle(),
+    (preview) => preview.toggle(),
+  ]), ["card", "wide", null, null, "card", null, null, null, "card", null]);
 });
 
 test("上中央に 320・390・768・1024・1440 の切り換えと幅の入力欄を置き、今の幅を選ぶ", () => {
