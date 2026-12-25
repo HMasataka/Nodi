@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorField } from "../src/pages/editor/components/molecules/ColorField/ColorField.tsx";
 import { HEX_COLOR_PATTERN } from "../src/document/types.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { textMarkStyle } from "../src/pages/editor/canvasStyles.ts";
 import { alphaByte, rgbColor, withAlphaByte, withRgbColor } from "../src/document/color.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
@@ -69,7 +69,7 @@ test("SVGとPNGは同じ8桁色を塗り・線・文字へ渡す", async () => {
     measureText: () => ({ width: 12, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 4 }),
     fillText() { calls.push(this.fillStyle); } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(masked, { createCanvas: () => canvas as unknown as HTMLCanvasElement,
+  success(await renderSingleFramePng(masked, { createCanvas: () => canvas as unknown as HTMLCanvasElement,
     loadImage: async () => ({}) as HTMLImageElement }));
   assert.ok(calls.indexOf("#ffffff") < calls.indexOf("#11223380"));
   assert.ok(calls.filter((call) => call === "clip").length >= 2);

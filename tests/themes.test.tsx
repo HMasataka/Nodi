@@ -84,7 +84,7 @@ test("編集画面と PNG は、フレームのテーマを自身と子孫に効
   });
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
   const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
-  success(await renderFramePng(design.children[1] as never, environment, {}, design.palette));
+  success(await renderFramePng(design, "dark-screen", environment));
   assert.deepEqual(fills.filter((color) => color === "#ffffff" || color === "#111111"), ["#111111", "#111111", "#111111", "#ffffff"]);
 });
 

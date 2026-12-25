@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import type { Animation, Document, DocumentNode, Shadow } from "../src/document/types.ts";
@@ -102,7 +102,7 @@ test("編集画面と PNG はインスタンス自身の回転と不透明度で
   ctx.canvas = canvas;
   const pageNode = design.children[0];
   if (pageNode.type !== "frame") assert.fail("ページがフレームではありません");
-  success(await renderFramePng(pageNode, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }, { components: design.components }));
+  success(await renderSingleFramePng(pageNode, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }, { components: design.components }));
   assert.ok(calls.some(([method, angle]) => method === "rotate" && angle === Math.PI / 2), "PNG で回転していません");
   assert.ok(alphas.some((alpha) => Math.abs(alpha - 0.5) < 1e-9), "PNG で不透明度を掛けていません");
 });

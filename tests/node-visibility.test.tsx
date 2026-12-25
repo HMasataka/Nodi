@@ -8,7 +8,7 @@ import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { maskGroups } from "../src/document/masks.ts";
 import { nodesInBounds } from "../src/pages/editor/geometry.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, document, frame, instance, rectangle, success, text } from "./support/factories.ts";
@@ -56,7 +56,7 @@ test("隠した要素はキャンバス・範囲選択・PNG に出さず、レ�
     set: (target, key, value) => { target[key] = value; return true; },
   });
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  success(await renderFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement }));
+  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement }));
   assert.deepEqual(texts, []);
 });
 

@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { agentInputs } from "../src/agent/contracts.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { FillEditor } from "../src/pages/editor/components/molecules/FillEditor/FillEditor.tsx";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, ellipse, frame, rectangle, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -56,7 +56,7 @@ test("SVGとPNGは短辺基準の円形半径と同じ色ストップを使う",
       return { addColorStop(position: number, color: string) { record.stops.push([position, color]); } };
     } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(node, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+  success(await renderSingleFramePng(node, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
   assert.deepEqual(gradients[0], { points: [50, 75, 0, 50, 75, 40], stops: [[0, "#ff000080"], [0.5, "#112233"], [1, "#0000ff"]] });
   assert.deepEqual(gradients[1].points, [25, 75, 0, 25, 75, 40]);
   assert.match(renderToStaticMarkup(<FillEditor fill={gradient} onChange={() => {}} />), />半径<\/label>/);

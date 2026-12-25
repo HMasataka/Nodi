@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
@@ -78,7 +78,7 @@ test("SVG の辺色とパスは PNG と同じ順で、フレームの子要素�
     strokeStyle: "", lineWidth: 0, stroke() { calls.push(["stroke", this.strokeStyle]); },
   };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
   const colors = calls.filter(([kind]) => kind === "fill" || kind === "stroke").map(([, color]) => color);
   assert.deepEqual(colors, ["#ffffff", "#000000", "#abcdef", ...Object.values(border).map((edge) => edge.color), ...Object.values(border).map((edge) => edge.color)]);
   assert.ok(calls.some(([kind, x, y]) => kind === "line" && x === 17 && y === 2));

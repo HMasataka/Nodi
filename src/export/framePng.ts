@@ -1,10 +1,10 @@
+import { absoluteGeometry } from "@/document/geometry.ts";
 import { blurPixels } from "@/document/blur.ts";
 import { errorMessage } from "@/document/errors.ts";
 import { graphemeSegments } from "@/document/textLayout.ts";
 import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
-import { noteText } from "@/document/notes.ts";
 import { orientPoint } from "@/document/transform.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
@@ -13,11 +13,13 @@ import { Result } from "@praha/byethrow";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import { alphaChannel, innerShadowAlpha, opaqueBounds, outerShadowAlpha, tintAlpha } from "@/rendering/shadowPixels.ts";
 import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
-import { type Border, type Color, type ComponentDefinition, type Document, type DocumentNode, type EmbeddedFont, type FrameNode, type IconNode, NOTE_STYLE, type NoteNode, type PaletteColor, type Shadow, type SpacingToken } from "@/document/types.ts";
+import { type Border, type Color, type Document, type DocumentNode, type EmbeddedFont, type FrameNode, type IconNode, NOTE_STYLE, type Shadow } from "@/document/types.ts";
 import { borderPaths, boxShape, ellipseShape, roundedRectPath, type ShapePaths, tracePath, vectorShape } from "@/document/shapePath.ts";
 import { createColorResolver, type ThemedColorResolver } from "@/document/colorRef.ts";
 import { createLayoutMeasure, layoutTextLines, textFragmentStyle } from "@/rendering/textLayout.ts";
+import { exportableNotes, noteText } from "@/document/notes.ts";
 import { filterPixels, hasImageFilters } from "@/document/imageFilters.ts";
+import { findNode, inheritedTheme } from "@/document/commands/index.ts";
 import { maskGroups, maskPath } from "@/document/masks.ts";
 
 export interface PngRenderEnvironment {
@@ -354,40 +356,37 @@ async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, envi
 export interface PngRenderOptions {
   timeMs?: number;
   scrollProgress?: number;
-  components?: ComponentDefinition[];
-  spacing?: SpacingToken[];
-  /** 文書に埋め込んだフォント。測る前に読み込み、編集画面と同じ字形・寸法で描く。 */
-  fonts?: EmbeddedFont[];
-  /** フレームの上に重ねて描くメモ。位置はフレームの左上を原点にする（`exportableNotes` で選ぶ）。 */
-  notes?: NoteNode[];
 }
 
-export async function renderFramePng(frame: FrameNode, environment: PngRenderEnvironment = browserEnvironment, options: PngRenderOptions = {}, palette: PaletteColor[] = []): Promise<Result.Result<Blob, Error>> {
+/** 文書の中のフレームを PNG に描く。文書全体を解決してから取り出すため、親の並び・テーマ・変数は編集画面と同じになる。 */
+export async function renderFramePng(document: Document, frameId: string, environment: PngRenderEnvironment = browserEnvironment, options: PngRenderOptions = {}): Promise<Result.Result<Blob, Error>> {
   try {
     const canvas = environment.createCanvas();
-    canvas.width = Math.round(frame.width);
-    canvas.height = Math.round(frame.height);
     const ctx = canvas.getContext("2d");
     if (!ctx) return Result.fail(new Error("PNG の描画領域を作成できません"));
-    if (options.fonts?.length && environment.loadFonts) {
-      const loaded = await environment.loadFonts(options.fonts);
+    // 測る前に埋め込んだフォントを読み込み、編集画面と同じ字形・寸法で描く。
+    if (document.fonts?.length && environment.loadFonts) {
+      const loaded = await environment.loadFonts(document.fonts);
       if (Result.isFailure(loaded)) return loaded;
     }
-    const resolve = createColorResolver(palette);
-    // 編集画面と同じ解決エンジンを通し、インスタンスと自動レイアウトを解決してから描画する。
-    const document: Document = { version: 1, children: [{ ...frame, x: 0, y: 0 }, ...(options.notes ?? [])], palette, spacing: options.spacing ?? [], components: options.components ?? [] };
-    const [resolved, ...notes] = resolveDocumentLayout(resolveDocumentInstances(document),
-      { measure: createLayoutMeasure(ctx) }).children as [FrameNode, ...DocumentNode[]];
+    const resolved = resolveDocumentLayout(resolveDocumentInstances(document), { measure: createLayoutMeasure(ctx) });
+    const frame = findNode(resolved, frameId);
+    const bounds = absoluteGeometry(resolved, frameId);
+    if (!frame || !bounds) return Result.fail(new Error(`要素が見つかりません: ${frameId}`));
+    if (frame.type !== "frame") return Result.fail(new Error(`フレームではありません: ${frameId}`));
+    canvas.width = Math.round(frame.width);
+    canvas.height = Math.round(frame.height);
+    const resolve = createColorResolver(document.palette).withTheme(inheritedTheme(resolved, frameId));
     // 指定した時刻（状態）のアニメーションを適用してから描画する。
     const timeMs = options.timeMs ?? 0;
-    const animated = applyScrollAnimations(applyAnimations({ version: 1, children: [resolved], palette, spacing: [], components: [] }, timeMs, () => new Set(["load"])), options.scrollProgress ?? 0).children[0] as FrameNode;
+    const animated = applyScrollAnimations(applyAnimations({ version: 1, children: [{ ...frame, x: 0, y: 0 }], palette: document.palette, spacing: [], components: [] }, timeMs, () => new Set(["load"])), options.scrollProgress ?? 0).children[0] as FrameNode;
     ctx.beginPath();
     ctx.rect(0, 0, canvas.width, canvas.height);
     ctx.clip();
     const painted = await paintNode(ctx, animated, environment, resolve);
     if (Result.isFailure(painted)) return painted;
     // メモはアニメーションしないので、解決した位置のまま最前面に描く。
-    for (const note of notes) {
+    for (const note of exportableNotes(resolved, bounds)) {
       const paintedNote = await paintNode(ctx, note, environment, resolve);
       if (Result.isFailure(paintedNote)) return paintedNote;
     }

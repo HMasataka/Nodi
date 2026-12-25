@@ -7,7 +7,7 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { imageContentStyle } from "../src/pages/editor/canvasStyles.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { addNode, createDocument, deleteNode, duplicateNode, findNode, setImageStyle, setNodeGeometry } from "../src/document/commands/index.ts";
 import { commit, createHistory, undo } from "../src/document/history.ts";
 import { failure, frame, image, success } from "./support/factories.ts";
@@ -104,7 +104,7 @@ test("PNG は DOM と同じ焦点配置を用い、contain の余白を背景色
       moveTo() {}, lineTo() {}, closePath() {}, fill() {}, fillRect: (...args) => calls.push(["fillRect", ...args]),
       drawImage: (...args) => calls.push(["drawImage", ...args]) };
     const picture = { naturalWidth: 400, naturalHeight: 200 };
-    const result = await renderFramePng(frame({ width: 100, height: 100, children: [node] }), {
+    const result = await renderSingleFramePng(frame({ width: 100, height: 100, children: [node] }), {
       createCanvas: () => ({ getContext: () => ctx, toBlob: (callback) => callback(new Blob(["png"])) }),
       loadImage: async () => picture,
     });

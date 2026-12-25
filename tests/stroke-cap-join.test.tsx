@@ -9,7 +9,7 @@ import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { component, document, frame, instance, path, rectangle, success } from "./support/factories.ts";
 import type { Document, DocumentNode } from "../src/document/types.ts";
@@ -61,7 +61,7 @@ test("編集画面の SVG と PNG で、パスの線の端と角を同じ形で�
     stroke() { strokes.push([this.strokeStyle, this.lineCap, this.lineJoin, this.miterLimit]); } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
   // 矩形の閉じた内側線は既定の形で描く（前に描いたパスの形を引き継がない）。
-  const rendered = await renderFramePng(frame({ style: { fill: null, stroke: null }, children: [node, rectangle({ style: { fill: null, stroke: { color: "#445566", width: 1 } } })] }),
+  const rendered = await renderSingleFramePng(frame({ style: { fill: null, stroke: null }, children: [node, rectangle({ style: { fill: null, stroke: { color: "#445566", width: 1 } } })] }),
     { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement });
   success(rendered);
   assert.deepEqual(strokes, [["#112233", "round", "bevel", 4], ["#445566", "butt", "miter", 4]]);

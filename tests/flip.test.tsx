@@ -7,7 +7,7 @@ import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { listLocatedNodes } from "../src/document/geometry.ts";
 import { matchShortcut } from "../src/pages/editor/shortcuts.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { commit, createHistory, undo } from "../src/document/history.ts";
@@ -135,7 +135,7 @@ test("PNG は中心へ移してから回転し、反転の scale を掛ける", 
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
   ctx.canvas = canvas;
   const child = rectangle({ x: 10, y: 20, width: 40, height: 20, rotation: 90, flipX: true });
-  success(await renderFramePng(frame({ children: [child] }), { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+  success(await renderSingleFramePng(frame({ children: [child] }), { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
   const transforms = calls.filter(([method]) => ["translate", "rotate", "scale"].includes(method as string));
   assert.deepEqual(transforms.slice(1), [["translate", 10, 20], ["translate", 20, 10], ["rotate", Math.PI / 2], ["scale", -1, 1], ["translate", -20, -10]]);
 });

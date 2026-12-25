@@ -2,16 +2,11 @@ import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 import { useRef, useState } from "react";
 
-import { absoluteGeometry } from "@/document/geometry.ts";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { documentFiles } from "@/ipc/documentFiles";
-import { exportableNotes } from "@/document/notes.ts";
-import { measureNode } from "@/rendering/measure.ts";
 import { openDocumentFile } from "@/persistence/documentFile.ts";
 import { pngFiles } from "@/ipc/pngFiles";
 import { renderFramePng } from "@/export/framePng";
-import { resolveDocumentInstances } from "@/document/instances.ts";
-import { resolveDocumentLayout } from "@/document/layout.ts";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
@@ -198,11 +193,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     exporting.current = true;
     setIsExporting(true);
     try {
-      // 含める設定のメモは、内容に合わせた高さで重なりを判断して、フレームの上に重ねる。
-      const laidOut = resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode });
-      const bounds = absoluteGeometry(laidOut, selected.id);
-      const notes = bounds ? exportableNotes(laidOut, bounds) : [];
-      const rendered = await renderFramePng(selected, undefined, { timeMs: playback.playhead, scrollProgress: playback.scrollProgress, components: designRef.current.components, spacing: designRef.current.spacing, fonts: designRef.current.fonts, notes }, designRef.current.palette);
+      const rendered = await renderFramePng(designRef.current, selected.id, undefined, { timeMs: playback.playhead, scrollProgress: playback.scrollProgress });
       if (Result.isFailure(rendered)) { setError(rendered.error.message); return; }
       const name = selected.name.trim().replace(/[\\/:*?"<>|]/g, "_") || "frame";
       const saved = await savePng(pngFiles, rendered.value, `${name}.png`);

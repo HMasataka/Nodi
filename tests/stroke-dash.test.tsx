@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { StrokeEditor } from "../src/pages/editor/components/molecules/StrokeEditor/StrokeEditor.tsx";
 import { bindVariable, setFrameStyle, setInstanceOverride, setNodeStyle } from "../src/document/commands/index.ts";
@@ -85,7 +85,7 @@ test("編集画面は stroke-dasharray、PNG は setLineDash で同じ並びを�
     stroke() { dashes.push(current); },
   };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
   assert.deepEqual(dashes, [[], [4, 2]]);
   assert.deepEqual(current, [], "破線を描いたあとに実線へ戻していません");
 });

@@ -6,7 +6,7 @@ import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { document, frame, icon, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode, FrameNode, SizeConstraint, TextNode } from "../src/document/types.ts";
 import { type LayoutMeasure, resolveDocumentLayout } from "../src/document/layout.ts";
@@ -97,7 +97,7 @@ test("PNG は編集画面と同じ計測で内容に合わせた大きさに描�
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
   const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
   const screen = frame({ id: "screen", width: 300, height: 100, style: { fill: null }, children: [button("Continue", { style: { fill: "#ff0000" } })] });
-  success(await renderFramePng(screen, environment));
+  success(await renderSingleFramePng(screen, environment));
   // 背景の矩形の右端（最初に塗った図形の最大 x）が、文字幅 8×8+4 に余白・アイコン・間隔を足した幅になる。
   assert.equal(Math.max(...filled[0].map(([x]) => x)), 12 + 16 + 8 + (8 * 8 + 4) + 12);
 });
