@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { fontFamilyUsage } from "../src/document/fonts.ts";
 import { serializeDocument } from "../src/persistence/format.ts";
 import { spacingTokenUsage } from "../src/document/spacing.ts";
+import { testFontSource } from "./support/fontFile.ts";
 import { variantUsage } from "../src/document/instances.ts";
-import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeSpacingToken, removeTheme, removeVariable, renameTheme, setComponentSlot, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
-import { component, document, failure, frame, instance, success } from "./support/factories.ts";
+import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeSpacingToken, removeTheme, removeVariable, renameTheme, setComponentSlot, setFontVariable, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
+import { component, document, failure, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, InstanceNode, InstanceOverride } from "../src/document/types.ts";
 
 function saved(doc: Document): Document {
@@ -109,4 +111,14 @@ test("定義の中の slot に入れたフレームには slot の印を付け�
   const original = saved({ ...document(), components: [host, page] });
   assert.match(failure(setComponentSlot(original, "cp_page", "slotted", true)).message, /定義の中に要素が見つかりません: slotted/);
   saved(success(setComponentSlot(original, "cp_page", "own", true)));
+});
+
+test("フォントの変数だけが参照するフォントは、理由を付けて削除を拒否する", () => {
+  const font = { id: "ft_x", family: "X", style: "normal" as const, weight: [400, 400] as [number, number], source: testFontSource({ family: "X" }) };
+  const original = saved({ ...document(), fonts: [font], variables: [{ id: "title", name: "見出し", type: "font", family: "X", weight: 400 }] });
+  assert.equal(failure(removeFont(original, "ft_x")).message, "X は 1 個のフォントの変数で使われているため外せません。先に書体を変えてください");
+  assert.equal(fontFamilyUsage(original, "X"), 1);
+  const withText = saved({ ...original, children: [text({ style: { fontFamily: "X" } })] });
+  assert.match(failure(removeFont(withText, "ft_x")).message, /1 個のテキストと 1 個のフォントの変数で/);
+  saved(success(removeFont(success(setFontVariable(original, "title", { family: "serif" })), "ft_x")));
 });

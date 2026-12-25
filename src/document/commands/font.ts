@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { decodeFontSource, encodeFontSource, readFontFile } from "@/document/fontFile.ts";
 import { type Document, type EmbeddedFont, FONT_SOURCE_PATTERN, MAX_FONT_SOURCE_LENGTH } from "@/document/types.ts";
-import { fontFamilyNameIssue, fontFamilyUsage } from "@/document/fonts.ts";
+import { fontFamilyNameIssue, fontFamilyUsage, fontVariableUsage } from "@/document/fonts.ts";
 
 /**
  * ttf・otf のフォントファイル（バイト列か data URI）を文書に埋め込む。ファミリ名・太さ・斜体はファイルから読む。
@@ -30,15 +30,17 @@ export function addFont(document: Document, file: Uint8Array | string): Result.R
   return Result.succeed({ document: { ...document, fonts: [...fonts, font] }, font });
 }
 
-/** 埋め込んだフォントを外す。ファミリの最後のファイルで、そのファミリを使うテキストがあるときはエラーにする（黙って書体を変えない）。 */
+/** 埋め込んだフォントを外す。ファミリの最後のファイルで、そのファミリを使うテキストかフォントの変数があるときはエラーにする（黙って書体を変えない）。 */
 export function removeFont(document: Document, id: string): Result.Result<Document, Error> {
   const fonts = document.fonts ?? [];
   const font = fonts.find((item) => item.id === id);
   if (!font) return Result.fail(new Error(`フォントが見つかりません: ${id}`));
   const remaining = fonts.filter((item) => item.id !== id);
   if (!remaining.some((item) => item.family === font.family)) {
-    const usage = fontFamilyUsage(document, font.family);
-    if (usage > 0) return Result.fail(new Error(`${font.family} は ${usage} 個のテキストで使われているため外せません。先に書体を変えてください`));
+    const variables = fontVariableUsage(document, font.family);
+    const texts = fontFamilyUsage(document, font.family) - variables;
+    const users = [...(texts > 0 ? [`${texts} 個のテキスト`] : []), ...(variables > 0 ? [`${variables} 個のフォントの変数`] : [])];
+    if (users.length > 0) return Result.fail(new Error(`${font.family} は ${users.join("と ")}で使われているため外せません。先に書体を変えてください`));
   }
   const { fonts: _fonts, ...rest } = document;
   return Result.succeed(remaining.length > 0 ? { ...rest, fonts: remaining } : rest);
