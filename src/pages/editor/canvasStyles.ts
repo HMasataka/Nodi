@@ -98,7 +98,7 @@ function nodeBoxStyle(node: NodeGeometry, shadowFilterId?: string): CSSPropertie
     ...orientationStyle(node) };
 }
 
-export function frameNodeStyle(node: FrameNode, _resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
+export function frameNodeStyle(node: FrameNode, shadowFilterId?: string): CSSProperties {
   return { ...nodeBoxStyle(node, shadowFilterId), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
 }
 
@@ -144,7 +144,7 @@ export function textMarkStyle(node: TextNode, mark: TextMark, resolve: (color: C
   };
 }
 
-export function shapeNodeStyle(node: RectangleNode | EllipseNode | PathNode | IconNode, _resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
+export function shapeNodeStyle(node: RectangleNode | EllipseNode | PathNode | IconNode, shadowFilterId?: string): CSSProperties {
   return nodeBoxStyle(node, shadowFilterId);
 }
 
@@ -152,7 +152,7 @@ function cornerRadiiCss(radii: CornerRadii): string {
   return `${radii.topLeft}px ${radii.topRight}px ${radii.bottomRight}px ${radii.bottomLeft}px`;
 }
 
-export function imageNodeStyle(node: ImageNode, _resolve: (color: Color) => string, shadowFilterId?: string): CSSProperties {
+export function imageNodeStyle(node: ImageNode, shadowFilterId?: string): CSSProperties {
   return { ...nodeBoxStyle(node, shadowFilterId), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
 }
 

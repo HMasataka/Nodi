@@ -233,7 +233,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
 
   if (node.type === "frame") return (
     <div className={`canvas-frame${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      data-frame-id={node.id} role="group" aria-label={node.name} style={frameNodeStyle(node, resolve, shadowFilterId)}
+      data-frame-id={node.id} role="group" aria-label={node.name} style={frameNodeStyle(node, shadowFilterId)}
       onPointerDown={(event) => { if (event.target === event.currentTarget) onNodePointerDown(event, node); }}
       {...pointerEvents}>
       {shadowDefs}
@@ -267,7 +267,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   );
   if (node.type === "image") return (
     <button type="button" className={`canvas-image${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={imageNodeStyle(node, resolve, shadowFilterId)}
+      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={imageNodeStyle(node, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
       {shadowDefs}
       <svg viewBox={`0 0 ${node.width} ${node.height}`} aria-hidden="true">
@@ -281,7 +281,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   );
   if (node.type === "path") return <Fragment>
     <button type="button" className={`canvas-node${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, resolve, shadowFilterId)}
+      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
       {shadowDefs}
       {shapeSvg(vectorShape(node, resolve), clipId, node.width, node.height)}
@@ -291,7 +291,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   </Fragment>;
   if (node.type === "icon") return (
     <button type="button" className={`canvas-node canvas-icon${selectedIds.includes(node.id) ? " is-selected" : ""}`}
-      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, resolve, shadowFilterId)}
+      aria-label={node.name} aria-pressed={selectedIds.includes(node.id)} style={shapeNodeStyle(node, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
       {shadowDefs}
       {iconSvg(node, resolve)}
@@ -321,7 +321,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
     <button type="button"
       className={`canvas-node${node.isMask ? " canvas-mask is-selected" : selectedIds.includes(node.id) ? " is-selected" : ""}`}
       aria-label={node.name} aria-pressed={selectedIds.includes(node.id)}
-      style={shapeNodeStyle(node, resolve, shadowFilterId)}
+      style={shapeNodeStyle(node, shadowFilterId)}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
       {shadowDefs}
       {node.isMask

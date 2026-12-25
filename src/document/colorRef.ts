@@ -2,9 +2,14 @@ import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { mapDocumentOverrides } from "@/document/overrides.ts";
 import { type Border, type BoxStyle, type Color, type Document, type DocumentNode, type Fill, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Shadow, type ShapeStyle, SIDES, type Stroke, type TextMark, type TextStyle } from "@/document/types.ts";
 
+/** 直接の 6/8桁 HEX か。パレットの色そのもののように、参照を使えない場所の値を確かめる。 */
+export function isHexColor(value: unknown): value is string {
+  return typeof value === "string" && HEX_COLOR_PATTERN.test(value);
+}
+
 /** 直接の 6/8桁 HEX かパレット参照かを判定する。 */
 export function validColor(value: unknown): value is Color {
-  if (typeof value === "string") return HEX_COLOR_PATTERN.test(value);
+  if (typeof value === "string") return isHexColor(value);
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const ref = value as Record<string, unknown>;
   return ref.type === "palette" && typeof ref.id === "string" && ref.id.trim().length > 0;

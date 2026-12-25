@@ -106,9 +106,9 @@ test("インスタンスは定義のルートの反転に自身の反転を重�
 });
 
 test("編集画面は回転の後ろに反転の scale を並べ、反転した要素の寸法の札を読める向きに戻す", () => {
-  assert.equal(shapeNodeStyle(rectangle({ rotation: 30, flipX: true }), resolveHex).transform, "rotate(30deg) scale(-1, 1)");
+  assert.equal(shapeNodeStyle(rectangle({ rotation: 30, flipX: true })).transform, "rotate(30deg) scale(-1, 1)");
   assert.equal(textNodeStyle(text({ flipY: true }), resolveHex).transform, "scale(1, -1)");
-  assert.equal(shapeNodeStyle(rectangle(), resolveHex).transform, undefined);
+  assert.equal(shapeNodeStyle(rectangle()).transform, undefined);
   const interaction = { onNodePointerDown: () => {}, onResizePointerDown: () => {}, onNodePointerMove: () => {}, onNodePointerUp: () => {}, onImageError: () => {} };
   const markup = renderToStaticMarkup(<CanvasNode node={frame({ id: "outer", flipX: true, children: [rectangle({ id: "inner", flipX: true }), rectangle({ id: "plain" })] })}
     selectedId="plain" interaction={interaction} />);

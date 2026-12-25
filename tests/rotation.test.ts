@@ -112,5 +112,5 @@ test("DOM スタイルは全ノード種別で中心回転し、未回転なら 
     assert.equal(computed.width, node.width);
     assert.equal(computed.left, node.x);
   }
-  assert.equal(shapeNodeStyle(rectangle(), resolveHex).transform, undefined);
+  assert.equal(shapeNodeStyle(rectangle()).transform, undefined);
 });

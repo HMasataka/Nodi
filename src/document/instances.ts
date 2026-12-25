@@ -16,6 +16,11 @@ export function findVariant<V extends { values: Record<string, string> }>(varian
   return variants?.find((variant) => sameValue(variant.values, selection));
 }
 
+/** エラーの文で組み合わせを示す書き方（例 `theme=Dark, size=Regular`）。画面に出す名前は `variantLabel`。 */
+export function variantValuesText(values: Record<string, string>): string {
+  return Object.entries(values).map(([key, value]) => `${key}=${value}`).join(", ");
+}
+
 /** 組み合わせの値を、属性の並びの順に「 / 」でつないだ名前（例 `Dark / Regular`）。 */
 export function variantLabel(properties: readonly { name: string }[] | undefined, values: Record<string, string>): string {
   return (properties ?? []).map((property) => values[property.name]).join(" / ");

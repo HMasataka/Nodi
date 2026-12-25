@@ -1,9 +1,10 @@
 import { Result } from "@praha/byethrow";
 
+import { isHexColor } from "@/document/colorRef.ts";
 import { numberedName } from "@/document/commands/naming.ts";
 import { numberVariableIssue } from "@/document/commands/validation.ts";
 import { syncVariableValues } from "@/document/variables.ts";
-import { type Document, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Variable } from "@/document/types.ts";
+import { type Document, type InstanceOverride, type PaletteColor, type Variable } from "@/document/types.ts";
 import { documentNodes, mapDocumentNodes } from "@/document/documentNodes.ts";
 import { documentOverrides, mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 import { findNode, findParent, updateNode } from "@/document/commands/tree.ts";
@@ -86,7 +87,7 @@ export function setPaletteThemeColor(document: Document, id: string, theme: stri
   if (!target) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
   if (!themes.includes(theme)) return Result.fail(new Error(`テーマが見つかりません: ${theme}`));
   if (themes[0] === theme) return Result.fail(new Error(`最初のテーマの値はパレットの色そのものを変えてください: ${theme}`));
-  if (color !== null && (typeof color !== "string" || !HEX_COLOR_PATTERN.test(color))) {
+  if (color !== null && !isHexColor(color)) {
     return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
   }
   if ((target.themes?.[theme] ?? null) === color) return Result.succeed(document);

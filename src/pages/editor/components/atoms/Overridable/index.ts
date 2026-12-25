@@ -1,1 +1,1 @@
-export { Overridable, type OverrideScope, OverrideScopeContext, useOverriddenPaths } from "@/pages/editor/components/atoms/Overridable/Overridable";
+export { Overridable, type OverrideScope, OverrideScopeContext, useOverrideState } from "@/pages/editor/components/atoms/Overridable/Overridable";

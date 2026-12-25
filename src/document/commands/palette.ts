@@ -1,13 +1,9 @@
 import { Result } from "@praha/byethrow";
 
-import { detachPaletteReferences } from "@/document/colorRef.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { copyName, newItemId, uniqueId } from "@/document/commands/naming.ts";
-import { type Document, HEX_COLOR_PATTERN, type PaletteColor } from "@/document/types.ts";
-
-function validColor(color: string): boolean {
-  return typeof color === "string" && HEX_COLOR_PATTERN.test(color);
-}
+import { detachPaletteReferences, isHexColor } from "@/document/colorRef.ts";
+import { type Document, type PaletteColor } from "@/document/types.ts";
 
 export function addPaletteColor(
   document: Document,
@@ -15,7 +11,7 @@ export function addPaletteColor(
 ): Result.Result<{ document: Document; color: PaletteColor }, Error> {
   const name = validateName(input.name);
   if (Result.isFailure(name)) return name;
-  if (!validColor(input.color)) return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
+  if (!isHexColor(input.color)) return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
   const color: PaletteColor = { id: newItemId("pc_", document.palette), name: input.name, color: input.color };
   return Result.succeed({ document: { ...document, palette: [...document.palette, color] }, color });
 }
@@ -30,7 +26,7 @@ export function renamePaletteColor(document: Document, id: string, name: string)
 }
 
 export function setPaletteColor(document: Document, id: string, color: string): Result.Result<Document, Error> {
-  if (!validColor(color)) return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
+  if (!isHexColor(color)) return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
   const target = document.palette.find((item) => item.id === id);
   if (!target) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
   if (target.color === color) return Result.succeed(document);
@@ -54,7 +50,7 @@ export function duplicatePaletteColor(document: Document, id: string): Result.Re
 export function importPalette(document: Document, entries: { name: string; color: string }[]): Result.Result<{ document: Document; colors: PaletteColor[] }, Error> {
   for (const entry of entries) {
     if (Result.isFailure(validateName(entry.name))) return Result.fail(new Error("名前は空にできません"));
-    if (!validColor(entry.color)) return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
+    if (!isHexColor(entry.color)) return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
   }
   const ids = new Set(document.palette.map((item) => item.id));
   const colors: PaletteColor[] = entries.map((entry) => ({ id: uniqueId("pc_", ids), name: entry.name, color: entry.color }));

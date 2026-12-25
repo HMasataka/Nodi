@@ -6,7 +6,7 @@ import { validateName } from "@/document/commands/validation.ts";
 import { collectNodes, mapDocumentNodes, mapTree } from "@/document/documentNodes.ts";
 import { copyTree, findNode, updateNode } from "@/document/commands/tree.ts";
 import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, newNodeAttributes } from "@/document/types.ts";
-import { findVariant, resolveInstanceNode, variantSize } from "@/document/instances.ts";
+import { findVariant, resolveInstanceNode, variantSize, variantValuesText } from "@/document/instances.ts";
 import { mergeOverrides, overrideDiff, type OverrideValidator, removeOverridePath } from "@/document/overrides.ts";
 import { overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
 import { uniqueId, usedNodeIds } from "@/document/commands/naming.ts";
@@ -32,7 +32,7 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
   }
   if (input.variant !== undefined && !definition.variants) return Result.fail(new Error(`組み合わせを持たないコンポーネントです: ${definition.id}`));
   const variant = findVariant(definition.variants, input.variant);
-  if (input.variant !== undefined && !variant) return Result.fail(new Error(`組み合わせが見つかりません: ${Object.entries(input.variant).map(([key, value]) => `${key}=${value}`).join(", ")}`));
+  if (input.variant !== undefined && !variant) return Result.fail(new Error(`組み合わせが見つかりません: ${variantValuesText(input.variant)}`));
   const size = variantSize(definition, variant);
   const width = input.width ?? size.width;
   const height = input.height ?? size.height;
