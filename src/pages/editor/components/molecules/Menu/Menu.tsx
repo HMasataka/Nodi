@@ -1,6 +1,7 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 
 import { Icon } from "@/pages/editor/components/atoms/Icon";
+import { type PopoverPlacement, usePopover } from "@/pages/editor/hooks/usePopover.ts";
 
 export type MenuEntry =
   | { type: "item"; label: string; shortcut?: string; disabled?: boolean; onSelect(): void;
@@ -35,44 +36,23 @@ type MenuProps = {
   trigger(props: MenuTriggerProps): ReactNode;
   align?: "start" | "end";
   defaultOpen?: boolean;
-  // スクロールする領域の外に開くときの位置。開いたボタンを受け取り、画面上の位置を返す。メニューは position: fixed で置く。
-  fixedTo?(anchor: HTMLElement): { top: number; left: number };
+  // スクロールする領域の外に開くときの位置。開いたボタンを受け取り、画面上の位置を返す。
+  fixedTo?(opener: HTMLElement): PopoverPlacement;
 };
 
 // ボタンから開くメニュー。外側のクリック・Esc・項目の選択で閉じ、開いたボタンにフォーカスを戻す。
 export function Menu({ label, entries, trigger, align = "start", defaultOpen = false, fixedTo }: MenuProps) {
   const id = useId();
-  const [open, setOpen] = useState(defaultOpen);
-  const anchor = useRef<HTMLDivElement>(null);
+  const { open, toggle, close, anchorProps, style } = usePopover({ place: fixedTo, defaultOpen });
   const items = useRef<(HTMLButtonElement | null)[]>([]);
-  const [fixedPosition, setFixedPosition] = useState<CSSProperties | null>(null);
   const enabled = entries.flatMap((entry, index) => (entry.type === "item" && !entry.disabled ? [index] : []));
 
-  function close(restoreFocus: boolean) {
-    setOpen(false);
-    if (restoreFocus) anchor.current?.querySelector<HTMLElement>("[aria-haspopup='menu']")?.focus();
-  }
-
-  useLayoutEffect(() => {
-    const opener = anchor.current?.querySelector<HTMLElement>("[aria-haspopup='menu']");
-    if (!open || !fixedTo || !opener) { setFixedPosition(null); return; }
-    setFixedPosition({ position: "fixed", ...fixedTo(opener) });
-    // 開いたときの位置で固定する。
-  }, [open]);
-
   useEffect(() => {
-    if (!open) return;
-    items.current[enabled[0]]?.focus();
-    const onPointerDown = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    if (open) items.current[enabled[0]]?.focus();
     // 項目へのフォーカスは開いたときだけ移し、項目が変わっても動かさない。
   }, [open]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") { event.preventDefault(); close(true); return; }
     if (event.key === "Tab") { close(false); return; }
     const current = items.current.findIndex((item) => item === document.activeElement);
     const next = nextMenuIndex(event.key, current, enabled);
@@ -81,9 +61,9 @@ export function Menu({ label, entries, trigger, align = "start", defaultOpen = f
     items.current[next]?.focus();
   }
 
-  return <div className="menu-anchor" ref={anchor}>
-    {trigger({ "aria-haspopup": "menu", "aria-expanded": open, "aria-controls": id, onClick: () => setOpen((value) => !value) })}
-    {open ? <div id={id} role="menu" aria-label={label} className={`menu menu-${align}`} style={fixedPosition ?? undefined} onKeyDown={onKeyDown}>
+  return <div className="menu-anchor" {...anchorProps}>
+    {trigger({ "aria-haspopup": "menu", "aria-expanded": open, "aria-controls": id, onClick: toggle })}
+    {open ? <div id={id} role="menu" aria-label={label} className={`menu menu-${align}`} style={style} onKeyDown={onKeyDown}>
       {entries.map((entry, index) => {
         if (entry.type === "separator") return <div key={index} role="separator" className="menu-separator" />;
         if (entry.type === "note") return <div key={index} role="presentation" className="menu-note">{entry.content}</div>;

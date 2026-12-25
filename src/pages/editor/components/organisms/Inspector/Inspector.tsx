@@ -29,6 +29,7 @@ import { TextAppearance } from "@/pages/editor/components/molecules/TextAppearan
 import { TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader";
 
 import { IconPickerField } from "@/pages/editor/components/molecules/IconPicker";
+import type { PopoverPlacement } from "@/pages/editor/hooks/usePopover.ts";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { ANNOTATION_EDITOR_ID, AnnotationEditor } from "@/pages/editor/components/molecules/AnnotationEditor";
 import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
@@ -182,9 +183,9 @@ export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExp
 }
 
 // 「⋯」メニューは、プロパティの列からはみ出さないよう、ボタンの右端にそろえて下に開く。
-export function belowAlignedEnd(opener: HTMLElement): { top: number; left: number } {
+export function belowAlignedEnd(opener: HTMLElement): PopoverPlacement {
   const rect = opener.getBoundingClientRect();
-  return { top: rect.bottom + 8, left: Math.max(8, rect.right - 200) };
+  return { top: rect.bottom + 8, left: `max(8px, calc(${rect.right}px - var(--popover-width)))` };
 }
 
 // 見た目の節。塗りと線は未設定なら＋で足し、設定済みなら−で外す。角丸は矩形とフレームだけが持つ。

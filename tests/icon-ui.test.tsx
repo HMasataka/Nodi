@@ -31,7 +31,7 @@ test("作成ツールの画像の次にアイコンを置き、選択肢は検�
   const labels = [...tools.matchAll(/aria-label="([^"]+)" title=/g)].map(([, label]) => label);
   assert.deepEqual(labels.slice(6, 8), ["画像", "アイコン"]);
 
-  const picker = renderToStaticMarkup(<IconPicker selected="heart" recent={["heart", "star"]} onPick={noOp} onClose={noOp} />);
+  const picker = renderToStaticMarkup(<IconPicker selected="heart" recent={["heart", "star"]} onPick={noOp} />);
   assert.match(picker, /aria-label="アイコンを検索"/);
   assert.match(picker, /<h3 class="icon-picker-heading">最近使ったもの<\/h3><div class="icon-picker-grid">.*?aria-label="heart".*?aria-label="star"/);
   assert.match(picker, /class="icon-picker-tile is-selected" aria-label="heart" title="heart" aria-pressed="true"/);
