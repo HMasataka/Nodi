@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { errorMessage } from "@/document/errors.ts";
 import type { Geometry } from "@/document/types.ts";
 import { cameraWorldPoint, type CanvasCamera } from "@/pages/editor/camera.ts";
 
@@ -130,7 +131,7 @@ export function createCanvasCapture(source: CanvasCaptureSource, environment: Ca
         scale: layout.width / layout.region.width, downscale: layout.downscale,
       });
     } catch (error) {
-      return Result.fail(error instanceof Error ? error : new Error(String(error)));
+      return Result.fail(new Error(errorMessage(error)));
     } finally {
       restore();
       shown?.value.restore();

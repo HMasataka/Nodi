@@ -70,6 +70,6 @@ test("画像の形式を中身から見分け、対応しない形式と大き�
     [Buffer.from('﻿<?xml version="1.0"?>\n<!-- 図 -->\n<!DOCTYPE svg>\n<svg viewBox="0 0 1 1"></svg>'), "svg+xml"],
   ] as const) assert.equal(success(imageDataUri(bytes)), `data:image/${type};base64,${bytes.toString("base64")}`);
   for (const text of ["GIF89a", "<html><svg></svg></html>", "text"]) assert.match(failure(imageDataUri(Buffer.from(text))).message, /PNG、JPEG、WEBP、SVG/);
-  assert.match(failure(imageDataUri(Buffer.alloc(0))).message, /5 MB/);
+  assert.equal(failure(imageDataUri(Buffer.alloc(0))).message, "画像のファイルが空です");
   assert.match(failure(imageDataUri(Buffer.concat([Buffer.from(png), Buffer.alloc(5_000_000)]))).message, /5 MB/);
 });

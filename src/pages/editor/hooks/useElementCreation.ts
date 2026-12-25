@@ -1,9 +1,9 @@
 import { Result } from "@praha/byethrow";
 
-import { importSvgPaths } from "@/document/svgPath.ts";
 import { readImageFile } from "@/ipc/imageFiles";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { type CreateKind, creationInput, iconCreationInput, imageCreationInput } from "@/pages/editor/creation";
+import { importSvgPaths, svgSizeIssue } from "@/document/svgPath.ts";
 
 export function useElementCreation(session: ReturnType<typeof useEditorDocument>) {
   const { agentApi, designRef, selected, setError, setSelectedId } = session;
@@ -29,10 +29,9 @@ export function useElementCreation(session: ReturnType<typeof useEditorDocument>
   }
 
   async function importSvg(file: File) {
-    if (!file.name.toLowerCase().endsWith(".svg") || file.size === 0 || file.size > 1_000_000) {
-      setError("1MB以下のSVGファイルを選んでください");
-      return;
-    }
+    if (!file.name.toLowerCase().endsWith(".svg")) { setError("SVGファイルを選んでください"); return; }
+    const sizeIssue = svgSizeIssue(file.size);
+    if (sizeIssue) { setError(sizeIssue); return; }
     let source: string;
     try { source = await file.text(); }
     catch { setError("SVGファイルを読み取れません"); return; }

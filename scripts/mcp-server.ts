@@ -1,3 +1,4 @@
+import { errorMessage } from "../src/document/errors.ts";
 import { imageDataUri } from "./image-file.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import { readFile } from "node:fs/promises";
@@ -25,7 +26,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
     const evidenceNote = modifiesDesign ? " PR 作成時は実画面の Before/After 画像を本文に添付し、正しさは数値とテストでも確認する。" : "";
     server.registerTool(name, { description: description + evidenceNote, inputSchema }, async (args: unknown) => {
       const response: NodiBridgeResponse = await request(name, args as Record<string, unknown>)
-        .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: String(error) }));
+        .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: errorMessage(error) }));
       return {
         content: [{ type: "text" as const, text: JSON.stringify(response.ok ? response.data : { error: response.error }) }],
         isError: !response.ok,
@@ -43,7 +44,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
     inputSchema: agentInputs.capture_canvas,
   }, async (args: unknown) => {
     const response: NodiBridgeResponse = await request("capture_canvas", args as Record<string, unknown>)
-      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: String(error) }));
+      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: errorMessage(error) }));
     if (!response.ok) return { content: [{ type: "text" as const, text: JSON.stringify({ error: response.error }) }], isError: true };
     const { image, ...details } = response.data as { image: { mimeType: string; data: string } };
     return { content: [{ type: "image" as const, data: image.data, mimeType: image.mimeType }, { type: "text" as const, text: JSON.stringify(details) }] };
@@ -95,7 +96,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
     const { path } = args as { path: string };
     const response: NodiBridgeResponse = await readFile(resolve(path))
       .then((bytes) => request("add_font", { source: `data:font/ttf;base64,${bytes.toString("base64")}` }))
-      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: String(error) }));
+      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: errorMessage(error) }));
     return {
       content: [{ type: "text" as const, text: JSON.stringify(response.ok ? response.data : { error: response.error }) }],
       isError: !response.ok,
@@ -112,7 +113,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
         const source = imageDataUri(bytes);
         return Result.isFailure(source) ? { ok: false, error: source.error.message } : request("add_image", { source: source.value, ...placement });
       })
-      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: String(error) }));
+      .catch((error: unknown): NodiBridgeResponse => ({ ok: false, error: errorMessage(error) }));
     return {
       content: [{ type: "text" as const, text: JSON.stringify(response.ok ? response.data : { error: response.error }) }],
       isError: !response.ok,

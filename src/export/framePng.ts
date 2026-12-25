@@ -1,4 +1,5 @@
 import { blurPixels } from "@/document/blur.ts";
+import { errorMessage } from "@/document/errors.ts";
 import { graphemeSegments } from "@/document/textLayout.ts";
 import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
@@ -393,6 +394,6 @@ export async function renderFramePng(frame: FrameNode, environment: PngRenderEnv
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     return blob ? Result.succeed(blob) : Result.fail(new Error("PNG を生成できません"));
   } catch (error) {
-    return Result.fail(new Error(`PNG を生成できません: ${error instanceof Error ? error.message : String(error)}`));
+    return Result.fail(new Error(`PNG を生成できません: ${errorMessage(error)}`));
   }
 }

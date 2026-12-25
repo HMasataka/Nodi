@@ -3,6 +3,7 @@ import { Result } from "@praha/byethrow";
 import { decodeFontSource } from "@/document/fontFile.ts";
 import type { EmbeddedFont } from "@/document/types.ts";
 import { embeddedFontCssName } from "@/document/fonts.ts";
+import { errorMessage } from "@/document/errors.ts";
 
 // 登録済みのフォント。ID ごとに1つ。データは変わらないので、同じ ID は読み直さない。
 const registered = new Map<string, Promise<Result.Result<FontFace, Error>>>();
@@ -14,7 +15,7 @@ function register(font: EmbeddedFont, fonts: FontFaceSet): Promise<Result.Result
   const face = new FontFace(embeddedFontCssName(font.family), bytes.slice().buffer, { weight, style: font.style });
   return face.load().then(
     (loaded) => { fonts.add(loaded); return Result.succeed(loaded); },
-    (error: unknown) => Result.fail(new Error(`フォントを読み込めません: ${font.family}（${error instanceof Error ? error.message : String(error)}）`)),
+    (error: unknown) => Result.fail(new Error(`フォントを読み込めません: ${font.family}（${errorMessage(error)}）`)),
   );
 }
 

@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { describeIssues } from "@/document/issues.ts";
 import type { Document } from "@/document/types.ts";
+import { errorMessage } from "@/document/errors.ts";
 import { parseDocument, serializeDocument } from "@/persistence/format.ts";
 
 export interface DocumentFileAccess {
@@ -25,7 +26,7 @@ export interface OpenedDocument {
 }
 
 function fileError(action: string, error: unknown): Error {
-  return new Error(`${action}: ${error instanceof Error ? error.message : String(error)}`);
+  return new Error(`${action}: ${errorMessage(error)}`);
 }
 
 export async function openDocumentFile(

@@ -5,6 +5,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 
 import type { AgentApi } from "@/agent/api";
 import { decodeImage } from "@/ipc/imageFiles.ts";
+import { errorMessage } from "@/document/errors.ts";
 import { FILE_METHODS } from "@/agent/contracts.ts";
 import { dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest, dispatchSessionRequest, type DocumentFileActions, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
 
@@ -33,12 +34,12 @@ export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateActi
     void listen<SessionRequest & { id: string }>("nodi:mcp-request", (event) => {
       const { id } = event.payload;
       void respond(event.payload).then((value) => invoke("resolve_mcp_request", { id, response: value })).catch((error: unknown) => {
-        setError(`MCP 応答に失敗しました: ${String(error)}`);
+        setError(`MCP 応答に失敗しました: ${errorMessage(error)}`);
       });
     }).then((stop) => {
       if (active) unlisten = stop;
       else stop();
-    }).catch((error: unknown) => setError(`MCP 接続に失敗しました: ${String(error)}`));
+    }).catch((error: unknown) => setError(`MCP 接続に失敗しました: ${errorMessage(error)}`));
     return () => { active = false; unlisten?.(); };
   }, [setError]);
 }
