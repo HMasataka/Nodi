@@ -1,0 +1,64 @@
+import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+
+/** 画面上の置き場所。スクロールする領域の外に出せるよう、position: fixed で置く。 */
+export type PopoverPlacement = Pick<CSSProperties, "top" | "left" | "right">;
+
+type PopoverOptions = {
+  /** 開いたボタンから置き場所を求める。省くと CSS の位置のまま開く。 */
+  place?(opener: HTMLElement): PopoverPlacement;
+  defaultOpen?: boolean;
+};
+
+export type Popover = {
+  open: boolean;
+  /** 開くボタンを押したとき。開いていれば閉じる。 */
+  toggle(): void;
+  /** 閉じる。`restoreFocus` が true なら、フォーカスを開くボタンに戻す。 */
+  close(restoreFocus: boolean): void;
+  /** 開くボタン（aria-haspopup を持つ）と、開いた面を包む要素に付ける。 */
+  anchorProps: { ref: RefObject<HTMLDivElement | null>; onKeyDown(event: KeyboardEvent<HTMLElement>): void };
+  /** 開いた面に付ける。 */
+  style: CSSProperties | undefined;
+};
+
+/** プロパティの左隣に、欄の上端をそろえて置く。面の幅は CSS の --popover-width から取る。 */
+export function besideInspector(opener: HTMLElement): PopoverPlacement {
+  const field = opener.getBoundingClientRect();
+  const panel = opener.closest("aside")?.getBoundingClientRect() ?? field;
+  return { top: field.top, left: `max(8px, calc(${panel.left}px - var(--popover-width) - 8px))` };
+}
+
+// ボタンから開くメニューや選択肢の、開閉と置き場所。外側を押すか Esc で閉じる。
+export function usePopover({ place, defaultOpen = false }: PopoverOptions = {}): Popover {
+  const [state, setState] = useState<{ placement?: PopoverPlacement } | null>(defaultOpen ? {} : null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const open = state !== null;
+  const opener = () => anchor.current?.querySelector<HTMLElement>("[aria-haspopup]") ?? null;
+
+  useEffect(() => {
+    if (!open) return;
+    // キャンバスの要素のように、押したことを上へ伝えない場所でも閉じるよう、伝わる前に受ける。
+    const onPointerDown = (event: PointerEvent) => { if (!anchor.current?.contains(event.target as Node)) setState(null); };
+    document.addEventListener("pointerdown", onPointerDown, { capture: true });
+    return () => document.removeEventListener("pointerdown", onPointerDown, { capture: true });
+  }, [open]);
+
+  function close(restoreFocus: boolean) {
+    setState(null);
+    if (restoreFocus) opener()?.focus();
+  }
+
+  function toggle() {
+    if (open) { setState(null); return; }
+    const button = opener();
+    setState(place && button ? { placement: place(button) } : {});
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!open || event.key !== "Escape") return;
+    event.preventDefault();
+    close(true);
+  }
+
+  return { open, toggle, close, anchorProps: { ref: anchor, onKeyDown }, style: state?.placement && { position: "fixed", ...state.placement } };
+}

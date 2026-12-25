@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import type { PopoverPlacement } from "@/pages/editor/hooks/usePopover.ts";
+
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
@@ -28,11 +30,10 @@ export interface VariableBindings {
   onBind(target: VariableTarget, id: string | null): void;
 }
 
-const MENU_WIDTH = 200;
 // 選択肢は欄の左端にそろえて 4px 下に開き、画面の右端からはみ出すときは左へ寄せる。
-export function belowField(opener: HTMLElement): { top: number; left: number } {
+export function belowField(opener: HTMLElement): PopoverPlacement {
   const field = (opener.closest(".field, .variable-binding") ?? opener).getBoundingClientRect();
-  return { top: field.bottom + 4, left: Math.max(8, Math.min(field.left, window.innerWidth - MENU_WIDTH - 8)) };
+  return { top: field.bottom + 4, left: `max(8px, min(${field.left}px, calc(100vw - var(--popover-width) - 8px)))` };
 }
 
 interface VariableBindingProps {

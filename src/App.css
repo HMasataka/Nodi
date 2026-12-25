@@ -9,6 +9,9 @@
   /* キャンバスの倍率。キャンバスの中で、倍率に依らず画面上で同じ太さ・大きさに描く表示に使う。キャンバスが値を上書きする。 */
   --canvas-zoom: 1;
 
+  /* ボタンから開く面の幅。メニューの最小の幅で、選択肢は自分の幅で上書きする。置き場所の計算（usePopover.ts など）もこの値を使う。 */
+  --popover-width: 200px;
+
   /* 寸法の段。designs/README.md の「共通の約束」に合わせる。行高は文字サイズ+4px を4の倍数に切り上げた値 */
   --space-0: 0;
   --space-4: 4px;
@@ -229,14 +232,16 @@ button {
   transform: translateX(-50%);
 }
 /* アイコンの選択肢。作成ツールからは作成ツールの左端にそろえて 8px 上に、アイコンの欄からはプロパティの左隣に開く。 */
-.floating-tools > .icon-picker { position: absolute; bottom: calc(100% + var(--space-8)); left: 0; }
+.floating-tools-icon { display: contents; }
+.floating-tools .icon-picker { position: absolute; bottom: calc(100% + var(--space-8)); left: 0; }
 .icon-picker {
+  --popover-width: 300px;
   z-index: 20;
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   box-sizing: border-box;
-  width: 300px;
+  width: var(--popover-width);
   max-height: 420px;
   border: 1px solid var(--line);
   border-radius: var(--radius-12);
@@ -261,7 +266,7 @@ button {
 .font-picker-field.is-open { background: var(--accent-soft); color: var(--accent-ink); }
 .font-picker-value { overflow: hidden; flex: 1; min-width: 0; font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
 .font-picker-field > .icon:last-child { color: var(--text-label); }
-.font-picker { z-index: 20; display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box; width: 260px; max-height: 420px; overflow-y: auto;
+.font-picker { --popover-width: 260px; z-index: 20; display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box; width: var(--popover-width); max-height: 420px; overflow-y: auto;
   border: 1px solid var(--line); border-radius: var(--radius-12); padding: var(--space-8); background: var(--surface); box-shadow: 0 8px 24px var(--menu-shadow); }
 .font-picker .icon-picker-heading { margin-top: var(--space-4); }
 .properties .font-picker .icon-picker-search input,
@@ -723,7 +728,7 @@ button {
   flex-direction: column;
   gap: var(--space-4);
   box-sizing: border-box;
-  min-width: 200px;
+  min-width: var(--popover-width);
   border: 1px solid var(--line);
   border-radius: var(--radius-12);
   padding: var(--space-8);
