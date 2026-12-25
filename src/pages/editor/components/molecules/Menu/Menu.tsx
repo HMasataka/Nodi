@@ -34,14 +34,13 @@ type MenuProps = {
   label: string;
   entries: readonly MenuEntry[];
   trigger(props: MenuTriggerProps): ReactNode;
-  align?: "start" | "end";
   defaultOpen?: boolean;
   // スクロールする領域の外に開くときの位置。開いたボタンを受け取り、画面上の位置を返す。
   fixedTo?(opener: HTMLElement): PopoverPlacement;
 };
 
 // ボタンから開くメニュー。外側のクリック・Esc・項目の選択で閉じ、開いたボタンにフォーカスを戻す。
-export function Menu({ label, entries, trigger, align = "start", defaultOpen = false, fixedTo }: MenuProps) {
+export function Menu({ label, entries, trigger, defaultOpen = false, fixedTo }: MenuProps) {
   const id = useId();
   const { open, toggle, close, anchorProps, style } = usePopover({ place: fixedTo, defaultOpen });
   const items = useRef<(HTMLButtonElement | null)[]>([]);
@@ -63,7 +62,7 @@ export function Menu({ label, entries, trigger, align = "start", defaultOpen = f
 
   return <div className="menu-anchor" {...anchorProps}>
     {trigger({ "aria-haspopup": "menu", "aria-expanded": open, "aria-controls": id, onClick: toggle })}
-    {open ? <div id={id} role="menu" aria-label={label} className={`menu menu-${align}`} style={style} onKeyDown={onKeyDown}>
+    {open ? <div id={id} role="menu" aria-label={label} className="menu" style={style} onKeyDown={onKeyDown}>
       {entries.map((entry, index) => {
         if (entry.type === "separator") return <div key={index} role="separator" className="menu-separator" />;
         if (entry.type === "note") return <div key={index} role="presentation" className="menu-note">{entry.content}</div>;

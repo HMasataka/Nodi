@@ -185,7 +185,7 @@ export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExp
 // 「⋯」メニューは、プロパティの列からはみ出さないよう、ボタンの右端にそろえて下に開く。
 export function belowAlignedEnd(opener: HTMLElement): PopoverPlacement {
   const rect = opener.getBoundingClientRect();
-  return { top: rect.bottom + 8, left: `max(8px, calc(${rect.right}px - var(--popover-width)))` };
+  return { top: rect.bottom + 8, right: `calc(100vw - ${rect.right}px)` };
 }
 
 // 見た目の節。塗りと線は未設定なら＋で足し、設定済みなら−で外す。角丸は矩形とフレームだけが持つ。
@@ -417,7 +417,7 @@ export function Inspector(props: InspectorProps) {
               <NameEditor key={`${node.id}:${node.name}`} node={node} onRename={onRename} />
             </>}
           </div>
-          <Menu label="要素の操作" align="end" fixedTo={belowAlignedEnd} entries={moreMenuEntries(node, selectedCount, isExporting, {
+          <Menu label="要素の操作" fixedTo={belowAlignedEnd} entries={moreMenuEntries(node, selectedCount, isExporting, {
             rename: () => { const input = window.document.getElementById("node-name") as HTMLInputElement | null; input?.focus(); input?.select(); },
             duplicate: onDuplicate, remove: onDelete, reorder: onReorder, createComponent: onCreateComponent, exportFrame: onExportFrame,
             copyId: () => onCopyId(node.id), toggleVisible: props.onToggleVisible, flip: props.onFlip,
