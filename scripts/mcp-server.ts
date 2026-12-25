@@ -141,7 +141,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
   return server;
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (import.meta.main) {
   createNodiMcpServer().connect(new StdioServerTransport()).catch((error: unknown) => {
     console.error(error);
     process.exitCode = 1;
