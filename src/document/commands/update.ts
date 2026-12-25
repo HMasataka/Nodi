@@ -1,12 +1,20 @@
 import { Result } from "@praha/byethrow";
 
-import { locateSelection } from "@/document/geometry.ts";
+import { resolveDocumentInstances } from "@/document/instances.ts";
+import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import { type Document, type DocumentNode, type Geometry, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
-import { invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
+import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
+import { listLocatedNodes, locateSelection } from "@/document/geometry.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 import { validateGeometry, validateName } from "@/document/commands/validation.ts";
 
+// 選んだ要素のうち、祖先が選ばれていないもの。
+function selectionRoots(nodes: DocumentNode[], selected: ReadonlySet<string>): DocumentNode[] {
+  return nodes.flatMap((node) => selected.has(node.id) ? [node] : selectionRoots(childNodes(node), selected));
+}
+
+/** 選んだ要素（slot に入れた要素を含む）を、文書の座標で同じ量だけ動かす。親も選ばれている要素は、親と一緒に動くので位置を変えない。 */
 export function moveNodes(document: Document, ids: string[], dx: number, dy: number): Result.Result<Document, Error> {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) return Result.fail(new Error("移動量は有限の数値で指定してください"));
   const selected = new Set(ids);
@@ -16,19 +24,27 @@ export function moveNodes(document: Document, ids: string[], dx: number, dy: num
     if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
   }
   if (dx === 0 && dy === 0) return Result.succeed(document);
-  const positions = new Map(locateSelection(document, selected).map(({ node, parent }) => {
-    const delta = transformVector(invertTransform(parent), { x: dx, y: dy });
+  const roots = selectionRoots(document.children, selected);
+  const parents = new Map(locateSelection(document, selected).map(({ node, parent }) => [node.id, parent]));
+  // slot の中身の親は定義の slot のフレームなので、向きはインスタンスを解決した文書で調べる。
+  if (roots.some((node) => !parents.has(node.id))) {
+    for (const { node, parent } of listLocatedNodes(resolveDocumentInstances(document))) if (!parents.has(node.id)) parents.set(node.id, parent);
+  }
+  const positions = new Map(roots.map((node) => {
+    const delta = transformVector(invertTransform(parents.get(node.id) ?? IDENTITY_TRANSFORM), { x: dx, y: dy });
     return [node.id, { x: node.x + delta.x, y: node.y + delta.y }] as const;
   }));
   if ([...positions.values()].some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))) return Result.fail(new Error("移動後の座標が不正です"));
   function move(nodes: DocumentNode[]): DocumentNode[] {
-    return nodes.map((node) => {
+    const moved = nodes.map((node) => {
       const position = positions.get(node.id);
-      if (position) return { ...node, ...position };
-      return node.type === "frame" ? { ...node, children: move(node.children) } : node;
+      if (!position) return mapChildGroups(node, move);
+      return node.x === position.x && node.y === position.y ? node : { ...node, ...position };
     });
+    return moved.every((node, index) => node === nodes[index]) ? nodes : moved;
   }
-  return Result.succeed({ ...document, children: move(document.children) });
+  const children = move(document.children);
+  return Result.succeed(children === document.children ? document : { ...document, children });
 }
 
 export function renameNode(document: Document, id: string, name: string): Result.Result<Document, Error> {
