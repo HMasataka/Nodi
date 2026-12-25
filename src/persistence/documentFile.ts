@@ -15,6 +15,7 @@ export interface DocumentFileAccess {
   create(path: string, contents: string): Promise<void>;
 }
 
+/** 保存した結果。`contents` は書いた内容で、このあとの外部の変更を見分けるために使う。 */
 export interface SavedDocument { path: string; contents: string }
 
 export interface OpenedDocument {
@@ -73,7 +74,7 @@ export async function saveDocumentFile(
   access: DocumentFileAccess,
   document: Document,
   currentPath: string | null,
-): Promise<Result.Result<string | null, Error>> {
+): Promise<Result.Result<SavedDocument | null, Error>> {
   const serialized = serializeDocument(document);
   if (Result.isFailure(serialized)) return Result.fail(new Error(describeIssues(serialized.error)));
 
@@ -93,7 +94,7 @@ export async function saveDocumentFile(
     catch: (error) => fileError("ファイルを保存できません", error),
   })();
   if (Result.isFailure(written)) return written;
-  return Result.succeed(path);
+  return Result.succeed({ path, contents: serialized.value });
 }
 
 /** 新しいファイルに保存する。保存先の選択画面は出さない。 */

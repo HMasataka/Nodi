@@ -31,13 +31,13 @@ test("未保存の編集を元ファイルとは別に復元し、保存・Undo 
   assert.equal(isDirty(history), true);
   history = commit(history, success(moveNode(history.present, original.node.id, 30, 10)));
   const writes = [];
-  const savedPath = success(await saveDocumentFile({
+  const saved = success(await saveDocumentFile({
     pickOpen: async () => null,
     pickSave: async () => "/documents/recovered.nodi",
     read: async () => "",
     write: async (path) => { writes.push(path); },
   }, history.present, null));
-  assert.equal(savedPath, "/documents/recovered.nodi");
+  assert.equal(saved?.path, "/documents/recovered.nodi");
   assert.deepEqual(writes, ["/documents/recovered.nodi"]);
   history = markSaved(history);
   assert.equal(isDirty(history), false);
