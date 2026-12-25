@@ -1,9 +1,17 @@
 mod document_storage;
 mod document_watcher;
+mod files;
 mod mcp_bridge;
 mod mcp_registry;
 mod webview_capture;
 use tauri::Manager;
+
+/// 復元データと、MCP の接続情報を置くフォルダ。
+fn config_directory(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map_err(|error| error.to_string())
+}
 
 #[tauri::command]
 fn resolve_mcp_request(
@@ -34,7 +42,7 @@ fn read_document_at(path: String) -> Result<String, String> {
 
 #[tauri::command]
 fn write_document(path: String, contents: String) -> Result<(), String> {
-    document_storage::write_atomic(std::path::Path::new(&path), &contents)
+    files::write_atomic(std::path::Path::new(&path), &contents)
 }
 
 #[tauri::command]
@@ -47,10 +55,7 @@ fn read_recovery(
     app: tauri::AppHandle,
     state: tauri::State<'_, document_storage::RecoveryState>,
 ) -> Result<Option<String>, String> {
-    let directory = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| error.to_string())?;
+    let directory = config_directory(&app)?;
     state.run(|| document_storage::read_recovery(&directory))
 }
 
@@ -60,10 +65,7 @@ fn write_recovery(
     state: tauri::State<'_, document_storage::RecoveryState>,
     contents: String,
 ) -> Result<(), String> {
-    let directory = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| error.to_string())?;
+    let directory = config_directory(&app)?;
     state.run(|| document_storage::write_recovery(&directory, &contents))
 }
 
@@ -72,16 +74,13 @@ fn clear_recovery(
     app: tauri::AppHandle,
     state: tauri::State<'_, document_storage::RecoveryState>,
 ) -> Result<(), String> {
-    let directory = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| error.to_string())?;
+    let directory = config_directory(&app)?;
     state.run(|| document_storage::clear_recovery(&directory))
 }
 
 #[tauri::command]
 fn write_png(path: String, bytes: Vec<u8>) -> Result<(), String> {
-    document_storage::write_atomic(std::path::Path::new(&path), &bytes)
+    files::write_atomic(std::path::Path::new(&path), &bytes)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -121,7 +120,7 @@ pub fn run() {
                 let _ = bridge.cleanup();
             }
             if let tauri::RunEvent::Exit = event
-                && let Ok(directory) = app.path().app_config_dir()
+                && let Ok(directory) = config_directory(app)
                 && let Some(state) = app.try_state::<document_storage::RecoveryState>()
             {
                 let _ = state.run(|| document_storage::clear_recovery(&directory));

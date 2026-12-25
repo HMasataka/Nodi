@@ -1,4 +1,5 @@
-use atomicwrites::{AtomicFile, OverwriteBehavior};
+use crate::files::{remove_if_exists, write_atomic_with};
+use atomicwrites::OverwriteBehavior;
 use std::{
     fs,
     io::Write,
@@ -20,25 +21,20 @@ impl Registration {
             "instanceId": instance_id, "pid": std::process::id(), "port": port, "token": token,
         });
         // 完成した接続情報だけを公開し、Unixではトークンを公開前から所有者だけに制限する。
-        AtomicFile::new(&path, OverwriteBehavior::AllowOverwrite)
-            .write(|file| {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    file.set_permissions(fs::Permissions::from_mode(0o600))?;
-                }
-                file.write_all(details.to_string().as_bytes())
-            })
-            .map_err(|error| error.to_string())?;
+        write_atomic_with(&path, OverwriteBehavior::AllowOverwrite, |file| {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                file.set_permissions(fs::Permissions::from_mode(0o600))?;
+            }
+            file.write_all(details.to_string().as_bytes())
+        })
+        .map_err(|error| error.to_string())?;
         Ok(Self { instance_id, path })
     }
 
     pub fn remove(&self) -> Result<(), String> {
-        match fs::remove_file(&self.path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error.to_string()),
-        }
+        remove_if_exists(&self.path)
     }
 }
 

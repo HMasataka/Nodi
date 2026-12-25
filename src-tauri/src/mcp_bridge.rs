@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, Mutex, mpsc},
     time::Duration,
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use tiny_http::{Method, Request, Response, Server, StatusCode};
 
 /// MCP からのリクエスト本文の上限。埋め込むフォント（data URI で 16,000,000 文字まで）を送れるよう余裕を持たせる。
@@ -50,10 +50,7 @@ impl BridgeState {
             .ok_or("MCP ブリッジのポートを取得できません")?
             .port();
         let token = uuid::Uuid::new_v4().to_string();
-        let directory = app
-            .path()
-            .app_config_dir()
-            .map_err(|error| error.to_string())?;
+        let directory = crate::config_directory(&app)?;
         let registration = crate::mcp_registry::Registration::create(&directory, port, &token)?;
 
         let state = Self {
