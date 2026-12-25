@@ -2,6 +2,7 @@ import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
 import type { Color, Fill, FillStop, LinearFill, RadialFill } from "@/document/types.ts";
 import { DEFAULT_LINEAR_FILL, DEFAULT_RADIAL_FILL } from "@/document/fill.ts";
+import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { Field } from "@/pages/editor/components/atoms/Field";
@@ -13,7 +14,6 @@ type FillKind = "solid" | "linear" | "radial";
 type Gradient = LinearFill | RadialFill;
 
 const KINDS: readonly { value: FillKind; label: string }[] = [{ value: "solid", label: "単色" }, { value: "linear", label: "線形" }, { value: "radial", label: "放射状" }];
-const percent = (value: number) => String(Number((value * 100).toFixed(2)));
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
 
 export function gradientOf(fill: Fill): Gradient | null {
@@ -45,16 +45,16 @@ export function moveStop(stops: readonly FillStop[], index: number, position: nu
 }
 
 function cssGradient(gradient: Gradient, resolve: (color: Color) => string): string {
-  const stops = gradient.stops.map((stop) => `${resolve(stop.color)} ${percent(stop.position)}%`).join(", ");
+  const stops = gradient.stops.map((stop) => `${resolve(stop.color)} ${formatPercent(stop.position)}%`).join(", ");
   return gradient.type === "linear" ? `linear-gradient(90deg, ${stops})` : `radial-gradient(circle, ${stops})`;
 }
 
 function PointFields({ label, point, onChange }: { label: string; point: { x: number; y: number }; onChange(point: { x: number; y: number }): void }) {
   return <div className="field-pair">
     {(["x", "y"] as const).map((axis) => <Field key={axis} className="is-wider-label" label={`${label} ${axis.toUpperCase()}`} type="number" min="0" max="100" step="any"
-      value={percent(point[axis])} onCommit={(raw) => {
-        const value = Number(raw) / 100;
-        if (raw.trim() !== "" && value >= 0 && value <= 1) onChange({ ...point, [axis]: value });
+      value={formatPercent(point[axis])} onCommit={(raw) => {
+        const value = parsePercent(raw);
+        if (value >= 0 && value <= 1) onChange({ ...point, [axis]: value });
       }} />)}
   </div>;
 }
@@ -90,8 +90,8 @@ function GradientStops({ gradient, selected, onSelect, onChange }: { gradient: G
       onPointerDown={(event) => { const added = addStop(gradient.stops, ratioAt(event.clientX)); onChange(added.stops, added.index); }} />
     <div className="gradient-markers">
       {shown.stops.map((stop, index) => <button key={index} type="button" className={`gradient-marker${index === shown.index ? " is-selected" : ""}`}
-        aria-label={`色の位置 ${percent(stop.position)}%`} aria-pressed={index === shown.index}
-        style={{ left: `clamp(0px, calc(${percent(stop.position)}% - 6px), calc(100% - 12px))`, ...(index === shown.index ? {} : { background: resolve(stop.color) }) }}
+        aria-label={`色の位置 ${formatPercent(stop.position)}%`} aria-pressed={index === shown.index}
+        style={{ left: `clamp(0px, calc(${formatPercent(stop.position)}% - 6px), calc(100% - 12px))`, ...(index === shown.index ? {} : { background: resolve(stop.color) }) }}
         onPointerDown={(event) => {
           onSelect(index);
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -122,10 +122,10 @@ export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onCh
     {gradient && stop && <>
       <GradientStops gradient={gradient} selected={current} onSelect={setSelected} onChange={updateStops} />
       <div className="gradient-stop-row">
-        <Field className="is-wide-label" label="位置" type="number" min="0" max="100" step="any" value={percent(stop.position)}
+        <Field className="is-wide-label" label="位置" type="number" min="0" max="100" step="any" value={formatPercent(stop.position)}
           onCommit={(raw) => {
-            const value = Number(raw) / 100;
-            if (raw.trim() !== "" && value >= 0 && value <= 1) { const moved = moveStop(gradient.stops, current, value); updateStops(moved.stops, moved.index); }
+            const value = parsePercent(raw);
+            if (value >= 0 && value <= 1) { const moved = moveStop(gradient.stops, current, value); updateStops(moved.stops, moved.index); }
           }} />
         <ColorField label="色" value={stop.color} fallback="#ffffff"
           onChange={(color) => update({ stops: gradient.stops.map((item, offset) => offset === current ? { ...item, color } : item) })} />
@@ -137,8 +137,8 @@ export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onCh
         <PointFields label="終点" point={gradient.end} onChange={(end) => update({ end })} />
       </> : <>
         <PointFields label="中心" point={gradient.center} onChange={(center) => update({ center })} />
-        <Field className="is-wide-label" label="半径" type="number" min="0" max="100" step="any" value={percent(gradient.radius)}
-          onCommit={(raw) => { const value = Number(raw) / 100; if (raw.trim() !== "" && value > 0 && value <= 1) update({ radius: value }); }} />
+        <Field className="is-wide-label" label="半径" type="number" min="0" max="100" step="any" value={formatPercent(gradient.radius)}
+          onCommit={(raw) => { const value = parsePercent(raw); if (value > 0 && value <= 1) update({ radius: value }); }} />
       </>}
     </>}
   </div>;
