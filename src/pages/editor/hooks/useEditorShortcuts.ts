@@ -12,6 +12,10 @@ export function useEditorShortcuts(handlers: ShortcutHandlers) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing) return;
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "r") {
+        event.preventDefault();
+        return;
+      }
       const shortcut = matchShortcut(event);
       const handler = shortcut ? latest.current[shortcut.id] as ((value: Shortcut) => boolean | void) | undefined : undefined;
       if (!shortcut || !handler) return;
