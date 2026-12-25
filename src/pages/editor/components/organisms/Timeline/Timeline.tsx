@@ -33,13 +33,9 @@ export function activeAnimation(animations: readonly Animation[], id: string | n
 export function Timeline({ node, playback, scrollProgress, onScrollProgress, activeAnimationId, onSelectAnimation, onClose, onAddAnimation, onRemoveAnimation, onSetTiming, onAddKeyframe, onSetKeyframe, onRemoveKeyframe }: TimelineProps) {
   const animations = node?.animations ?? [];
   const animation = activeAnimation(animations, activeAnimationId);
-  const [selectedKeyframe, setSelectedKeyframe] = useState<KeyframeRef | null>(null);
   // スクロールのトリガーでは再生しないので、再生位置の線をスクロールの進み具合として動かす。
   const scroll = animation?.trigger === "scroll";
   const time = animation && scroll ? scrollTime(animation, scrollProgress) : playback.playhead;
-  const current = animation ? localTime(animation, time) : 0;
-  const keyframe = animation && selectedKeyframe
-    ? animation.tracks.find((track) => track.property === selectedKeyframe.property)?.keyframes.find((item) => item.time === selectedKeyframe.time) ?? null : null;
 
   return <div className="timeline" aria-label="タイムライン">
     <TimelineHeader animations={animations} active={animation} canAdd={!!node} playhead={playback.playhead} playing={playback.playing}
@@ -47,10 +43,31 @@ export function Timeline({ node, playback, scrollProgress, onScrollProgress, act
       onSelect={onSelectAnimation} onAdd={() => { const id = onAddAnimation(); if (id) onSelectAnimation(id); }} onRemove={onRemoveAnimation}
       onSetTiming={onSetTiming} onPlay={playback.play} onPause={playback.pause} onClose={onClose} />
     {!node && <p className="timeline-empty">要素を選ぶとアニメーションを追加できます。</p>}
-    {node && animation && <TimelineTracks animation={animation} node={node} current={current} selected={selectedKeyframe}
-      onSelect={setSelectedKeyframe} onSeek={(local) => scroll ? onScrollProgress(scrollProgressAt(animation, local)) : playback.seek(animation.delay + local)}
-      onAddTrack={(property, keyframe) => { onAddKeyframe(animation.id, property, keyframe); setSelectedKeyframe({ property, time: keyframe.time }); }} />}
-    {animation && <KeyframeSettings keyframe={keyframe} canAdd={animation.tracks.length > 0}
+    {/* キーフレームの選択は、要素とアニメーションごとに持つ。どちらかが替わったら作り直して外す。 */}
+    {node && animation && <KeyframeEditor key={`${node.id}:${animation.id}`} node={node} animation={animation} time={time}
+      onSeek={(local) => scroll ? onScrollProgress(scrollProgressAt(animation, local)) : playback.seek(animation.delay + local)}
+      onAddKeyframe={onAddKeyframe} onSetKeyframe={onSetKeyframe} onRemoveKeyframe={onRemoveKeyframe} />}
+  </div>;
+}
+
+type KeyframeEditorProps = Pick<TimelineProps, "onAddKeyframe" | "onSetKeyframe" | "onRemoveKeyframe"> & {
+  node: DocumentNode;
+  animation: Animation;
+  /** 再生位置（遅延と繰り返しを含む時刻）。 */
+  time: number;
+  onSeek(local: number): void;
+};
+
+// 1つのアニメーションのトラックと、選んだキーフレームの設定。
+function KeyframeEditor({ node, animation, time, onSeek, onAddKeyframe, onSetKeyframe, onRemoveKeyframe }: KeyframeEditorProps) {
+  const [selectedKeyframe, setSelectedKeyframe] = useState<KeyframeRef | null>(null);
+  const current = localTime(animation, time);
+  const keyframe = selectedKeyframe
+    ? animation.tracks.find((track) => track.property === selectedKeyframe.property)?.keyframes.find((item) => item.time === selectedKeyframe.time) ?? null : null;
+  return <>
+    <TimelineTracks animation={animation} node={node} current={current} selected={selectedKeyframe} onSelect={setSelectedKeyframe} onSeek={onSeek}
+      onAddTrack={(property, keyframe) => { onAddKeyframe(animation.id, property, keyframe); setSelectedKeyframe({ property, time: keyframe.time }); }} />
+    <KeyframeSettings keyframe={keyframe} canAdd={animation.tracks.length > 0}
       onTime={(time) => { if (!selectedKeyframe || !keyframe) return; onSetKeyframe(animation.id, selectedKeyframe.property, keyframe.time, { time }); setSelectedKeyframe({ ...selectedKeyframe, time }); }}
       onValue={(value) => { if (selectedKeyframe && keyframe) onSetKeyframe(animation.id, selectedKeyframe.property, keyframe.time, { value }); }}
       onEasing={(easing) => { if (selectedKeyframe && keyframe) onSetKeyframe(animation.id, selectedKeyframe.property, keyframe.time, { easing }); }}
@@ -63,6 +80,6 @@ export function Timeline({ node, playback, scrollProgress, onScrollProgress, act
         onAddKeyframe(animation.id, property, { time: at, value, easing: "linear" });
         setSelectedKeyframe({ property, time: at });
       }}
-      onRemove={() => { if (selectedKeyframe && keyframe) { onRemoveKeyframe(animation.id, selectedKeyframe.property, keyframe.time); setSelectedKeyframe(null); } }} />}
-  </div>;
+      onRemove={() => { if (selectedKeyframe && keyframe) { onRemoveKeyframe(animation.id, selectedKeyframe.property, keyframe.time); setSelectedKeyframe(null); } }} />
+  </>;
 }
