@@ -3,15 +3,22 @@ import type { z } from "zod";
 
 import type { AgentApi } from "@/agent/api.ts";
 import { agentInputs } from "@/agent/contracts.ts";
+import { describeIssues } from "@/document/issues.ts";
 import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH } from "@/document/types.ts";
+
+/** MCP の要求の引数を確かめる。不正なら、どの項目がなぜ不正かを文にして返す。 */
+export function parseInput<Input>(schema: z.ZodType<Input>, args: unknown): Result.Result<Input, Error> {
+  const parsed = Result.parse(schema, args);
+  return Result.isSuccess(parsed) ? parsed : Result.fail(new Error(describeIssues(parsed.error)));
+}
 
 function withInput<Input, Output>(
   schema: z.ZodType<Input>,
   args: unknown,
   action: (input: Input) => Result.Result<Output, Error>,
 ): Result.Result<Output, Error> {
-  const parsed = schema.safeParse(args);
-  return parsed.success ? action(parsed.data) : Result.fail(new Error(parsed.error.issues[0].message));
+  const input = parseInput(schema, args);
+  return Result.isSuccess(input) ? action(input.value) : input;
 }
 
 export type AgentResponse = { ok: true; data: unknown } | { ok: false; error: string };
