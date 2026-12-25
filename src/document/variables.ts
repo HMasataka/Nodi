@@ -1,19 +1,48 @@
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
-import type { Document, DocumentNode, NumberVariable, Variable, VariableRefs, VariableTarget, VariableType } from "@/document/types.ts";
-
-/** 属性が参照できる変数の種類。 */
-export const TARGET_VARIABLE_TYPE: Record<VariableTarget, VariableType> = { cornerRadius: "number", strokeWidth: "number", fontSize: "number", font: "font" };
+import { type Document, type DocumentNode, type FontVariable, type NumberVariable, type Variable, VARIABLE_TARGETS, type VariableRefs, type VariableTarget } from "@/document/types.ts";
 
 /** 要素の種類ごとに、変数を参照できる属性。 */
+const NODE_VARIABLE_TARGETS = {
+  frame: ["cornerRadius", "strokeWidth"], rectangle: ["cornerRadius", "strokeWidth"], image: ["cornerRadius"], ellipse: ["strokeWidth"], path: ["strokeWidth"],
+  text: ["fontSize", "font"], icon: [], instance: [], note: [],
+} as const satisfies Record<DocumentNode["type"], readonly VariableTarget[]>;
+
 export function variableTargetsOf(type: DocumentNode["type"]): readonly VariableTarget[] {
-  switch (type) {
-    case "frame": case "rectangle": return ["cornerRadius", "strokeWidth"];
-    case "image": return ["cornerRadius"];
-    case "ellipse": case "path": return ["strokeWidth"];
-    case "text": return ["fontSize", "font"];
-    default: return [];
-  }
+  return NODE_VARIABLE_TARGETS[type];
+}
+
+/** 変数を参照できる属性の決まり。`paths` は変数の値を入れる属性パスで、ここを直接変えると参照を外す。`apply` は変数の値を要素に入れる。 */
+type VariableTargetRule = { paths: readonly string[] } & (
+  | { variableType: "number"; apply(node: DocumentNode, value: number): DocumentNode }
+  | { variableType: "font"; apply(node: DocumentNode, value: FontVariable): DocumentNode }
+);
+
+/** 属性ごとの決まり。`NODE_VARIABLE_TARGETS` のどの種類にもない属性は `never` になり、足し忘れが型エラーになる。 */
+export const VARIABLE_TARGET_RULES: { [Target in VariableTarget]: Target extends (typeof NODE_VARIABLE_TARGETS)[DocumentNode["type"]][number] ? VariableTargetRule : never } = {
+  cornerRadius: {
+    variableType: "number", paths: ["style.cornerRadii"],
+    apply: (node, radius) => node.type === "frame" || node.type === "rectangle" || node.type === "image"
+      ? { ...node, style: { ...node.style, cornerRadii: { topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius } } } as typeof node : node,
+  },
+  strokeWidth: {
+    variableType: "number", paths: ["style.stroke.width"],
+    apply: (node, width) => (node.type === "frame" || node.type === "rectangle" || node.type === "ellipse" || node.type === "path") && node.style.stroke
+      ? { ...node, style: { ...node.style, stroke: { ...node.style.stroke, width } } } as typeof node : node,
+  },
+  fontSize: {
+    variableType: "number", paths: ["style.fontSize"],
+    apply: (node, fontSize) => node.type === "text" ? { ...node, style: { ...node.style, fontSize } } : node,
+  },
+  font: {
+    variableType: "font", paths: ["style.fontFamily", "style.fontWeight"],
+    apply: (node, { family, weight }) => node.type === "text" ? { ...node, style: { ...node.style, fontFamily: family, fontWeight: weight } } : node,
+  },
+};
+
+/** 値を直接変えた属性パス（`edited` が true を返すもの）から、変数の参照を外す属性を求める。外さないと、変えた値が描画で変数の値に戻る。 */
+export function editedVariableTargets(edited: (path: string) => boolean): VariableTarget[] {
+  return VARIABLE_TARGETS.filter((target) => VARIABLE_TARGET_RULES[target].paths.some(edited));
 }
 
 /** テーマでの数値の変数の値。既定（最初）のテーマと、値を持たないテーマでは `value` を使う。 */
@@ -25,27 +54,13 @@ export function numberVariableValue(variable: NumberVariable, theme: string | un
 export function applyVariables(node: DocumentNode, variables: readonly Variable[], theme: string | undefined, themes: readonly string[]): DocumentNode {
   const refs = node.variableRefs;
   if (!refs) return node;
-  const find = <T extends VariableType>(target: VariableTarget, type: T) => {
-    const id = refs[target];
-    const variable = id === undefined ? undefined : variables.find((item) => item.id === id);
-    return variable?.type === type ? variable as Extract<Variable, { type: T }> : undefined;
-  };
-  const number = (target: VariableTarget) => { const variable = find(target, "number"); return variable ? numberVariableValue(variable, theme, themes) : undefined; };
-  let next = node;
-  const radius = number("cornerRadius");
-  if (radius !== undefined && (next.type === "frame" || next.type === "rectangle" || next.type === "image")) {
-    next = { ...next, style: { ...next.style, cornerRadii: { topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius } } } as typeof next;
-  }
-  const strokeWidth = number("strokeWidth");
-  if (strokeWidth !== undefined && (next.type === "frame" || next.type === "rectangle" || next.type === "ellipse" || next.type === "path") && next.style.stroke) {
-    next = { ...next, style: { ...next.style, stroke: { ...next.style.stroke, width: strokeWidth } } } as typeof next;
-  }
-  if (next.type === "text") {
-    const fontSize = number("fontSize");
-    const font = find("font", "font");
-    if (fontSize !== undefined || font) next = { ...next, style: { ...next.style, ...(fontSize === undefined ? {} : { fontSize }), ...(font ? { fontFamily: font.family, fontWeight: font.weight } : {}) } };
-  }
-  return next;
+  return variableTargetsOf(node.type).reduce((current, target) => {
+    const variable = refs[target] === undefined ? undefined : variables.find((item) => item.id === refs[target]);
+    const rule = VARIABLE_TARGET_RULES[target];
+    if (variable?.type === "number" && rule.variableType === "number") return rule.apply(current, numberVariableValue(variable, theme, themes));
+    if (variable?.type === "font" && rule.variableType === "font") return rule.apply(current, variable);
+    return current;
+  }, node);
 }
 
 /** 文書の中の参照を、フレームのテーマ（最上位では `theme`、省略時は既定のテーマ）での変数の値で置き換えた文書を返す。描画の前に通す。 */

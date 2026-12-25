@@ -20,6 +20,43 @@ export function createDocument(): Document {
   return { version: 1, children: [], palette: [], spacing: [], components: [] };
 }
 
+// インスタンスは createInstance で作る。
+const BASE_NAMES: Record<Exclude<DocumentNode["type"], "instance">, string> = {
+  frame: "フレーム", rectangle: "矩形", ellipse: "楕円", text: "テキスト", image: "画像", path: "パス", icon: "アイコン", note: "メモ",
+};
+
+function contentIssue(content: unknown): string | null {
+  return content === undefined || typeof content === "string" ? null : "本文は文字列で指定してください";
+}
+
+/** 種類ごとの指定が正しくなければ、その理由を返す。 */
+function inputIssue(document: Document, input: AddNodeInput): string | null {
+  switch (input.type) {
+    case "frame": case "rectangle": case "ellipse": return null;
+    case "text": case "note": return contentIssue(input.content);
+    case "image": return typeof input.source !== "string" || input.source.length > MAX_IMAGE_SOURCE_LENGTH || !IMAGE_SOURCE_PATTERN.test(input.source) ? "画像データが不正です" : null;
+    case "path": return vectorPathIssue(input.commands, input.fillRule ?? DEFAULT_PATH_FILL_RULE);
+    case "icon": return iconIssue(input.library ?? DEFAULT_ICON_LIBRARY, input.icon) ?? iconStyleIssue(document, input.color, input.strokeWidth);
+  }
+}
+
+function newNode(input: AddNodeInput, id: string, name: string): DocumentNode {
+  const common = { id, name, x: input.x, y: input.y, width: input.width, height: input.height, ...newNodeAttributes() };
+  switch (input.type) {
+    case "frame": return { ...common, type: "frame", style: structuredClone(DEFAULT_FRAME_STYLE), clipContent: true,
+      layoutMode: DEFAULT_LAYOUT_MODE, padding: { ...DEFAULT_LAYOUT_PADDING }, gap: DEFAULT_LAYOUT_GAP, alignItems: DEFAULT_LAYOUT_ALIGNMENT, justifyContent: DEFAULT_LAYOUT_JUSTIFY, children: [] };
+    case "rectangle": return { ...common, type: "rectangle", isMask: false, style: structuredClone(DEFAULT_RECTANGLE_STYLE) };
+    case "ellipse": return { ...common, type: "ellipse", isMask: false, style: { fill: DEFAULT_RECTANGLE_STYLE.fill, stroke: structuredClone(DEFAULT_RECTANGLE_STYLE.stroke) } };
+    case "text": return { ...common, type: "text", content: input.content ?? "テキスト", style: { ...DEFAULT_TEXT_STYLE } };
+    case "image": return { ...common, type: "image", source: input.source, style: structuredClone(DEFAULT_IMAGE_STYLE) };
+    case "path": return { ...common, type: "path", commands: structuredClone(input.commands), fillRule: input.fillRule ?? DEFAULT_PATH_FILL_RULE, style: structuredClone(DEFAULT_PATH_STYLE) };
+    case "icon": return { ...common, type: "icon", library: input.library ?? DEFAULT_ICON_LIBRARY, icon: input.icon,
+      style: { color: input.color ?? DEFAULT_ICON_STYLE.color, strokeWidth: input.strokeWidth ?? DEFAULT_ICON_STYLE.strokeWidth } };
+    // 高さは本文に合わせる。格納する高さは、本文を測れないときの代わり。
+    case "note": return { ...common, type: "note", heightConstraint: { mode: "hug" }, content: input.content ?? "", exportable: input.exportable ?? false };
+  }
+}
+
 export function addNode(
   document: Document,
   input: AddNodeInput,
@@ -32,48 +69,13 @@ export function addNode(
   }
   if (input.type === "note" && input.parentId !== undefined) return Result.fail(new Error("メモは文書の最上位にだけ置けます"));
 
-  const baseName = input.type === "frame" ? "フレーム" : input.type === "text" ? "テキスト" : input.type === "ellipse" ? "楕円" : input.type === "image" ? "画像" : input.type === "path" ? "パス" : input.type === "icon" ? "アイコン" : input.type === "note" ? "メモ" : "矩形";
-  const name = input.name ?? numberedName(baseName, collectNodes(document.children).map((node) => node.name));
+  const name = input.name ?? numberedName(BASE_NAMES[input.type], collectNodes(document.children).map((node) => node.name));
   const nameResult = validateName(name);
   if (Result.isFailure(nameResult)) return nameResult;
-  if ((input.type === "text" || input.type === "note") && input.content !== undefined && typeof input.content !== "string") {
-    return Result.fail(new Error("本文は文字列で指定してください"));
-  }
-  if (input.type === "image" && (typeof input.source !== "string" || input.source.length > MAX_IMAGE_SOURCE_LENGTH || !IMAGE_SOURCE_PATTERN.test(input.source))) {
-    return Result.fail(new Error("画像データが不正です"));
-  }
-  if (input.type === "path") {
-    const issue = vectorPathIssue(input.commands, input.fillRule ?? DEFAULT_PATH_FILL_RULE);
-    if (issue) return Result.fail(new Error(issue));
-  }
-  if (input.type === "icon") {
-    const issue = iconIssue(input.library ?? DEFAULT_ICON_LIBRARY, input.icon) ?? iconStyleIssue(document, input.color, input.strokeWidth);
-    if (issue) return Result.fail(new Error(issue));
-  }
+  const issue = inputIssue(document, input);
+  if (issue) return Result.fail(new Error(issue));
 
-  const id = uniqueId("nd_", usedNodeIds(document));
-
-  const geometry = { x: input.x, y: input.y, width: input.width, height: input.height, ...newNodeAttributes() };
-  const node: DocumentNode = input.type === "frame"
-    ? { id, name, type: "frame", ...geometry, style: structuredClone(DEFAULT_FRAME_STYLE), clipContent: true,
-      layoutMode: DEFAULT_LAYOUT_MODE, padding: { ...DEFAULT_LAYOUT_PADDING }, gap: DEFAULT_LAYOUT_GAP, alignItems: DEFAULT_LAYOUT_ALIGNMENT, justifyContent: DEFAULT_LAYOUT_JUSTIFY, children: [] }
-    : input.type === "text"
-      ? { id, name, type: "text", ...geometry, content: input.content ?? "テキスト", style: { ...DEFAULT_TEXT_STYLE } }
-      : input.type === "image"
-        ? { id, name, type: "image", ...geometry, source: input.source, style: structuredClone(DEFAULT_IMAGE_STYLE) }
-      : input.type === "path"
-        ? { id, name, type: "path", ...geometry, commands: structuredClone(input.commands), fillRule: input.fillRule ?? DEFAULT_PATH_FILL_RULE,
-          style: structuredClone(DEFAULT_PATH_STYLE) }
-      : input.type === "icon"
-        ? { id, name, type: "icon", ...geometry, library: input.library ?? DEFAULT_ICON_LIBRARY, icon: input.icon,
-          style: { color: input.color ?? DEFAULT_ICON_STYLE.color, strokeWidth: input.strokeWidth ?? DEFAULT_ICON_STYLE.strokeWidth } }
-      : input.type === "note"
-        // 高さは本文に合わせる。格納する高さは、本文を測れないときの代わり。
-        ? { id, name, type: "note", ...geometry, heightConstraint: { mode: "hug" as const }, content: input.content ?? "", exportable: input.exportable ?? false }
-      : input.type === "ellipse"
-        ? { id, name, type: "ellipse", ...geometry, isMask: false, style: { fill: DEFAULT_RECTANGLE_STYLE.fill, stroke: structuredClone(DEFAULT_RECTANGLE_STYLE.stroke) } }
-        : { id, name, type: "rectangle", ...geometry, isMask: false, style: structuredClone(DEFAULT_RECTANGLE_STYLE) };
-
+  const node = newNode(input, uniqueId("nd_", usedNodeIds(document)), name);
   if (parent === undefined) {
     return Result.succeed({ document: { ...document, children: [...document.children, node] }, node });
   }

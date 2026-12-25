@@ -3,10 +3,11 @@ import { Result } from "@praha/byethrow";
 import { sameValue } from "@/document/sameValue.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validFill } from "@/document/fill.ts";
+import { valueAt } from "@/document/overrides.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { withoutVariableRefs } from "@/document/variables.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
+import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
@@ -26,15 +27,7 @@ function matchesPatch(current: object, patch: object): boolean {
 // 変数を参照している属性を直接変えたら、その参照を外す（変えた値が描画で変数の値に戻らないように）。
 function detachEdited(before: DocumentNode, after: DocumentNode): DocumentNode {
   if (before === after || !after.variableRefs) return after;
-  const style = (node: DocumentNode) => "style" in node ? node.style as unknown as Record<string, unknown> : {};
-  const [previous, next] = [style(before), style(after)];
-  const changed: VariableTarget[] = [];
-  if (!sameValue(previous.cornerRadii, next.cornerRadii)) changed.push("cornerRadius");
-  const width = (value: unknown) => value && typeof value === "object" ? (value as { width?: number }).width : null;
-  if (width(previous.stroke) !== width(next.stroke)) changed.push("strokeWidth");
-  if (previous.fontSize !== next.fontSize) changed.push("fontSize");
-  if (previous.fontFamily !== next.fontFamily || previous.fontWeight !== next.fontWeight) changed.push("font");
-  return withoutVariableRefs(after, changed);
+  return withoutVariableRefs(after, editedVariableTargets((path) => !sameValue(valueAt(before, path), valueAt(after, path))));
 }
 
 export function setNodeStyle(

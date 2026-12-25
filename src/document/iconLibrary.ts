@@ -1,20 +1,19 @@
 import lucide from "@/document/icons/lucide.json";
-import type { PathCommand } from "@/document/shapePath.ts";
-import { ICON_VIEWBOX, type IconLibrary, type IconNode } from "@/document/types.ts";
+import { ICON_VIEWBOX, type IconLibrary, type IconNode, type VectorPathCommand } from "@/document/types.ts";
 
 
 // scripts/build-lucide-icons.ts が作るデータ。名前ごとに [線のパス, 塗るパス?]。パスは 24×24 の座標の M / L / C / Z だけ。
 const LIBRARIES: Record<IconLibrary, { version: string; icons: Record<string, string[]> }> = { lucide };
 
 export interface IconPaths {
-  stroke: PathCommand[];
-  fill: PathCommand[];
+  stroke: VectorPathCommand[];
+  fill: VectorPathCommand[];
 }
 
 const cache = new Map<string, IconPaths>();
 
-function parsePath(d: string): PathCommand[] {
-  const commands: PathCommand[] = [];
+function parsePath(d: string): VectorPathCommand[] {
+  const commands: VectorPathCommand[] = [];
   for (const [, letter, values] of d.matchAll(/([MLCZ])([^MLCZ]*)/g)) {
     const numbers = values.trim() === "" ? [] : values.trim().split(" ").map(Number);
     if (letter === "M") commands.push({ kind: "move", x: numbers[0], y: numbers[1] });
@@ -62,21 +61,21 @@ export function iconPaths(library: IconLibrary, name: string): IconPaths | undef
 }
 
 export interface IconShape {
-  stroke: PathCommand[];
-  fill: PathCommand[];
+  stroke: VectorPathCommand[];
+  fill: VectorPathCommand[];
   /** 要素の座標での線の太さ。 */
   strokeWidth: number;
 }
 
-function scalePath(commands: PathCommand[], scale: number, offsetX: number, offsetY: number): PathCommand[] {
+function scalePath(commands: VectorPathCommand[], scale: number, offsetX: number, offsetY: number): VectorPathCommand[] {
   const x = (value: number) => offsetX + value * scale;
   const y = (value: number) => offsetY + value * scale;
-  return commands.map((command) => {
+  return commands.map((command): VectorPathCommand => {
     switch (command.kind) {
       case "move":
       case "line": return { kind: command.kind, x: x(command.x), y: y(command.y) };
       case "cubic": return { kind: "cubic", x1: x(command.x1), y1: y(command.y1), x2: x(command.x2), y2: y(command.y2), x: x(command.x), y: y(command.y) };
-      default: return command;
+      case "close": return command;
     }
   });
 }
