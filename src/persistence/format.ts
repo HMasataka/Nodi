@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import { z } from "zod";
 
 import { canonicalStroke } from "@/document/stroke.ts";
+import { childGroups } from "@/document/childGroups.ts";
 import { errorMessage } from "@/document/errors.ts";
 import { findVariant } from "@/document/instances.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
@@ -11,7 +12,6 @@ import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
 import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, type OverrideIssue } from "@/document/overrides.ts";
-import { childGroups, childNodes } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { fontFamilyNameIssue, isBuiltinFontFamily } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
@@ -199,87 +199,154 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
 
 const componentDefinition = z.strictObject({ id, name, node: nodeSchema, properties: z.array(componentProperty).min(1).optional(), variants: z.array(wireComponentVariant).min(1).optional() });
 
-function checkUniqueIds(
-  document: { children: (WireNode | DocumentNode)[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
-  const seen = new Set<string>();
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      const nodePath = [...path, index];
-      if (seen.has(node.id)) context.addIssue({ code: "custom", path: [...nodePath, "id"], message: `ID が重複しています: ${node.id}` });
-      seen.add(node.id);
-      if (node.type === "text" && node.marks) {
-        const issue = textMarkIssue(node.content, node.marks);
-        if (issue) context.addIssue({ code: "custom", path: [...nodePath, "marks"], message: issue });
-      }
-      for (const group of childGroups(node)) visit(group.nodes, [...nodePath, ...group.path]);
-    });
+type AnyNode = WireNode | DocumentNode;
+type IssuePath = (string | number)[];
+type Issues = { addIssue(issue: { code: "custom"; path: IssuePath; message: string }): void };
+type ComponentLike = { id: string; node: AnyNode; properties?: { name: string; values: string[] }[]; variants?: { values: Record<string, string>; overrides?: Record<string, InstanceOverride> }[] };
+/** 検証する文書。保存形式と内部モデルのどちらも渡せるよう、検証で見る項目だけを持つ。 */
+interface CheckedDocument {
+  children: AnyNode[];
+  components?: ComponentLike[];
+  palette?: PaletteColor[];
+  spacing?: SpacingToken[];
+  themes?: string[];
+  fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[];
+  variables?: Variable[];
+}
+
+/** たどっている要素。`inDefinition` はコンポーネントの定義の中か（slot に差し替えた中身は定義の外のもの）。 */
+interface NodeEntry<N> { node: N; path: IssuePath; inDefinition: boolean }
+
+/** 要素の木をたどるときに呼ぶ関数。問題を報告する順番は、どこで呼ばれるかで決まる。 */
+interface NodeVisitor<N> {
+  /** 子より先。 */
+  enter?(entry: NodeEntry<N>): void;
+  /** インスタンスの slot の、差し替えた中身の前。 */
+  slot?(entry: NodeEntry<N>, key: string, path: IssuePath): void;
+  /** 子より後。 */
+  leave?(entry: NodeEntry<N>): void;
+}
+interface DocumentVisitor<N, C> extends NodeVisitor<N> {
+  enterComponent?(component: C, path: IssuePath): void;
+  leaveComponent?(component: C, path: IssuePath): void;
+}
+
+function walkNode<N extends AnyNode>(entry: NodeEntry<N>, visitor: NodeVisitor<N>) {
+  const { node, path, inDefinition } = entry;
+  visitor.enter?.(entry);
+  for (const group of childGroups(node)) {
+    const groupPath = [...path, ...group.path];
+    if (node.type === "instance") visitor.slot?.(entry, String(group.path[1]), groupPath);
+    group.nodes.forEach((child, index) => walkNode({ node: child, path: [...groupPath, index], inDefinition: inDefinition && node.type !== "instance" }, visitor));
   }
-  visit(document.children, ["children"]);
+  visitor.leave?.(entry);
+}
+
+function walkChildren<N extends AnyNode>(document: { children: N[] }, visitor: NodeVisitor<N>) {
+  document.children.forEach((node, index) => walkNode({ node, path: ["children", index], inDefinition: false }, visitor));
+}
+
+function walkComponents<N extends AnyNode, C extends { node: N }>(document: { components?: C[] }, visitor: DocumentVisitor<N, C>) {
+  (document.components ?? []).forEach((component, index) => {
+    const path = ["components", index];
+    visitor.enterComponent?.(component, path);
+    walkNode({ node: component.node, path: [...path, "node"], inDefinition: true }, visitor);
+    visitor.leaveComponent?.(component, path);
+  });
+}
+
+/** 文書の要素と、コンポーネントの定義の中の要素を、slot の中身も含めてたどる。 */
+function walkDocument<N extends AnyNode, C extends { node: N }>(document: { children: N[]; components?: C[] }, visitor: DocumentVisitor<N, C>) {
+  walkChildren(document, visitor);
+  walkComponents(document, visitor);
+}
+
+/** 上書きの1つ。`target` は指した要素、`root` は定義のルートを指しているか（組み合わせの差分はルートも指せるので、常に false）。 */
+interface OverrideEntry<N> { key: string; override: InstanceOverride; path: IssuePath; target: N | undefined; root: boolean }
+
+/** インスタンスの上書きと、コンポーネントの組み合わせの差分をたどる。定義のないインスタンスの上書きは飛ばす。 */
+function walkOverrides<N extends AnyNode, C extends { id: string; node: N; variants?: { overrides?: Record<string, InstanceOverride> }[] }>(
+  document: { children: N[]; components?: C[] }, visit: (entry: OverrideEntry<N>) => void) {
+  const components = new Map((document.components ?? []).map((component) => [component.id, component.node]));
+  const definitionOf = (ref: string) => components.get(ref);
+  const visitAll = (definition: N, overrides: Record<string, InstanceOverride> | undefined, path: IssuePath, allowRoot: boolean) => {
+    for (const [key, override] of Object.entries(overrides ?? {})) {
+      visit({ key, override, path: [...path, key], target: overrideTarget(definition, key, definitionOf),
+        root: !allowRoot && pointsToDefinitionRoot(definition, key, definitionOf) });
+    }
+  };
+  walkDocument<N, C>(document, {
+    leave({ node, path }) {
+      if (node.type !== "instance") return;
+      const definition = definitionOf(node.componentRef);
+      if (definition) visitAll(definition, node.overrides, [...path, "overrides"], false);
+    },
+    leaveComponent(component, path) {
+      component.variants?.forEach((variant, index) => visitAll(component.node, variant.overrides, [...path, "variants", index, "overrides"], true));
+    },
+  });
+}
+
+/** 渡した ID が前に渡したものと重なっていれば報告する関数を作る。 */
+function duplicateIdCheck(context: Issues): (id: string, path: IssuePath) => void {
+  const seen = new Set<string>();
+  return (id, path) => {
+    if (seen.has(id)) context.addIssue({ code: "custom", path: [...path, "id"], message: `ID が重複しています: ${id}` });
+    seen.add(id);
+  };
+}
+
+function checkTextMarks({ node, path }: NodeEntry<AnyNode>, context: Issues) {
+  if (node.type !== "text" || !node.marks) return;
+  const issue = textMarkIssue(node.content, node.marks);
+  if (issue) context.addIssue({ code: "custom", path: [...path, "marks"], message: issue });
+}
+
+// 文書の要素の ID は、文書の中で重ならない。コンポーネントの定義の中の ID とは重なってもよい。
+function checkChildren(document: CheckedDocument, context: Issues) {
+  const checkId = duplicateIdCheck(context);
+  walkChildren(document, { enter(entry) { checkId(entry.node.id, entry.path); checkTextMarks(entry, context); } });
+}
+
+// コンポーネントの ID と定義の中の要素の ID は、すべてのコンポーネントを通して重ならない。
+function checkDefinitions(document: CheckedDocument, context: Issues) {
+  const checkId = duplicateIdCheck(context);
+  walkComponents<AnyNode, ComponentLike>(document, {
+    enterComponent(component, path) { checkId(component.id, path); },
+    enter(entry) { checkId(entry.node.id, entry.path); checkTextMarks(entry, context); },
+  });
 }
 
 // slot はコンポーネントの定義の中のフレームだけに付けられる。インスタンスの slot のキーは、定義の slot のフレームを指さなければならない。
-function checkSlots(
-  document: { children: (WireNode | DocumentNode)[]; components?: { id: string; node: WireNode | DocumentNode }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkSlots(document: CheckedDocument, context: Issues) {
   const components = new Map((document.components ?? []).map((component) => [component.id, component.node]));
   const definitionOf = (ref: string) => components.get(ref);
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[], inDefinition: boolean) {
-    nodes.forEach((node, index) => {
-      const nodePath = [...path, index];
-      if (node.type === "frame" && node.slot && !inDefinition) context.addIssue({ code: "custom", path: [...nodePath, "slot"], message: "slot はコンポーネントの定義の中のフレームにだけ付けられます" });
-      if (node.type === "frame") visit(node.children, [...nodePath, "children"], inDefinition);
-      if (node.type !== "instance") return;
-      const definition = components.get(node.componentRef);
-      for (const [key, content] of Object.entries(node.slots ?? {})) {
-        const target = definition ? overrideTarget(definition, key, definitionOf) : undefined;
-        if (definition && !(target?.type === "frame" && target.slot)) context.addIssue({ code: "custom", path: [...nodePath, "slots", key], message: `slot が見つかりません: ${key}` });
-        // 差し替えた中身は定義の外のものなので、その中に slot は置けない。
-        visit(content, [...nodePath, "slots", key], false);
-      }
-    });
-  }
-  visit(document.children, ["children"], false);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"], true));
+  walkDocument(document, {
+    enter({ node, path, inDefinition }) {
+      if (node.type === "frame" && node.slot && !inDefinition) context.addIssue({ code: "custom", path: [...path, "slot"], message: "slot はコンポーネントの定義の中のフレームにだけ付けられます" });
+    },
+    slot({ node }, key, path) {
+      const definition = node.type === "instance" ? definitionOf(node.componentRef) : undefined;
+      if (!definition) return;
+      const target = overrideTarget(definition, key, definitionOf);
+      if (!(target?.type === "frame" && target.slot)) context.addIssue({ code: "custom", path, message: `slot が見つかりません: ${key}` });
+    },
+  });
 }
 
-type Issues = { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void };
-type VariantLike = { values: Record<string, string>; overrides?: Record<string, Record<string, unknown>> };
-type ComponentLike = { id: string; node: WireNode | DocumentNode; properties?: { name: string; values: string[] }[]; variants?: VariantLike[] };
-
 // オーバーライド（インスタンスの上書きと組み合わせの差分）のキーは、定義のツリー（入れ子のインスタンスはその定義）の中の要素を指さなければならない。
-function checkOverrideKeys(document: { children: (WireNode | DocumentNode)[]; components?: ComponentLike[] }, context: Issues) {
-  const components = new Map((document.components ?? []).map((component) => [component.id, component.node]));
-  const definitionOf = (ref: string) => components.get(ref);
-  // インスタンスの上書きは定義のルートを指せない（ルートはインスタンス自身の属性で決める）。組み合わせの差分はルートも指せる。
-  function checkEntries(definition: WireNode | DocumentNode, overrides: Record<string, Record<string, unknown>>, path: (string | number)[], allowRoot: boolean) {
-    for (const [key, override] of Object.entries(overrides)) {
-      const target = overrideTarget(definition, key, definitionOf);
-      if (!target) { context.addIssue({ code: "custom", path: [...path, key], message: `オーバーライド対象が見つかりません: ${key}` }); continue; }
-      if (!allowRoot && pointsToDefinitionRoot(definition, key, definitionOf)) { context.addIssue({ code: "custom", path: [...path, key], message: `定義のルートは上書きできません（インスタンス自身の属性で指定します）: ${key}` }); continue; }
-      const excluded = excludedOverrideKeys(target.type, override);
-      if (excluded.length > 0) context.addIssue({ code: "custom", path: [...path, key], message: `${target.type} には上書きできない属性です: ${excluded.join(", ")}` });
-    }
-  }
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-      if (node.type !== "instance") return;
-      const definition = components.get(node.componentRef);
-      if (definition) checkEntries(definition, node.overrides ?? {}, [...path, index, "overrides"], false);
-    });
-  }
-  visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => {
-    visit([component.node], ["components", index, "node"]);
-    (component.variants ?? []).forEach((variant, position) => checkEntries(component.node, variant.overrides ?? {}, ["components", index, "variants", position, "overrides"], true));
+// インスタンスの上書きは定義のルートを指せない（ルートはインスタンス自身の属性で決める）。組み合わせの差分はルートも指せる。
+function checkOverrideKeys(document: CheckedDocument, context: Issues) {
+  walkOverrides<AnyNode, ComponentLike>(document, ({ key, override, path, target, root }) => {
+    if (!target) { context.addIssue({ code: "custom", path, message: `オーバーライド対象が見つかりません: ${key}` }); return; }
+    if (root) { context.addIssue({ code: "custom", path, message: `定義のルートは上書きできません（インスタンス自身の属性で指定します）: ${key}` }); return; }
+    const excluded = excludedOverrideKeys(target.type, override);
+    if (excluded.length > 0) context.addIssue({ code: "custom", path, message: `${target.type} には上書きできない属性です: ${excluded.join(", ")}` });
   });
 }
 
 // 属性と組み合わせは一緒に持ち、組み合わせは全属性の宣言済みの値を重複なく指定する。インスタンスは定義にある組み合わせだけを選べる。
-function checkVariants(document: { children: (WireNode | DocumentNode)[]; components?: ComponentLike[] }, context: Issues) {
+function checkVariants(document: CheckedDocument, context: Issues) {
   const components = new Map((document.components ?? []).map((component) => [component.id, component]));
   (document.components ?? []).forEach((component, index) => {
     const at = ["components", index];
@@ -309,18 +376,17 @@ function checkVariants(document: { children: (WireNode | DocumentNode)[]; compon
       combinations.add(combination);
     });
   });
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-      if (node.type !== "instance" || node.variant === undefined) return;
-      const definition = components.get(node.componentRef);
-      if (!definition) return;
-      if (definition.variants === undefined) context.addIssue({ code: "custom", path: [...path, index, "variant"], message: `組み合わせを持たないコンポーネントです: ${definition.id}` });
-      else if (!findVariant(definition.variants, node.variant)) context.addIssue({ code: "custom", path: [...path, index, "variant"], message: `組み合わせが見つかりません: ${variantLabel(node.variant)}` });
-    });
-  }
-  visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+  walkDocument(document, { leave({ node, path }) {
+    const issue = node.type === "instance" ? variantSelectionIssue(components.get(node.componentRef), node.variant) : null;
+    if (issue) context.addIssue({ code: "custom", path: [...path, "variant"], message: issue });
+  } });
+}
+
+/** インスタンスが選んだ組み合わせが定義になければ、その理由を返す。選んでいないときと、定義がないときは確かめない。 */
+function variantSelectionIssue(definition: ComponentLike | undefined, selection: Record<string, string> | undefined): string | null {
+  if (!definition || selection === undefined) return null;
+  if (definition.variants === undefined) return `組み合わせを持たないコンポーネントです: ${definition.id}`;
+  return findVariant(definition.variants, selection) ? null : `組み合わせが見つかりません: ${variantLabel(selection)}`;
 }
 
 function variantLabel(values: Record<string, string>): string {
@@ -328,27 +394,18 @@ function variantLabel(values: Record<string, string>): string {
 }
 
 // メモはデザインの要素ではないので、文書の最上位にだけ置ける（フレーム・コンポーネント・slot の中には置けない）。
-function checkNotes(
-  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[], nested: boolean) {
-    nodes.forEach((node, index) => {
-      if (node.type === "note" && nested) context.addIssue({ code: "custom", path: [...path, index], message: `メモは文書の最上位にだけ置けます: ${node.name}` });
-      if (node.type === "note" && (node.flipX || node.flipY)) context.addIssue({ code: "custom", path: [...path, index], message: `メモは反転できません: ${node.name}` });
-      if (node.type === "note" && node.annotation !== undefined) context.addIssue({ code: "custom", path: [...path, index], message: `メモには注記を付けられません: ${node.name}` });
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path], true);
-    });
-  }
-  visit(document.children, ["children"], false);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"], true));
+function checkNotes(document: CheckedDocument, context: Issues) {
+  walkDocument(document, { enter({ node, path }) {
+    if (node.type !== "note") return;
+    // 最上位の要素の位置は ["children", 番号]。
+    if (path.length > 2) context.addIssue({ code: "custom", path, message: `メモは文書の最上位にだけ置けます: ${node.name}` });
+    if (node.flipX || node.flipY) context.addIssue({ code: "custom", path, message: `メモは反転できません: ${node.name}` });
+    if (node.annotation !== undefined) context.addIssue({ code: "custom", path, message: `メモには注記を付けられません: ${node.name}` });
+  } });
 }
 
 // 変数の ID と名前、テーマごとの値のテーマ、フォントの書体を確かめ、要素の参照は種類に合う属性から、ある変数を指すものに限る。
-function checkVariables(
-  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[]; themes?: string[]; fonts?: { family: string }[]; variables?: Variable[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkVariables(document: CheckedDocument, context: Issues) {
   const variables = document.variables ?? [];
   const ids = new Set<string>();
   const others = new Set((document.themes ?? []).slice(1));
@@ -364,44 +421,28 @@ function checkVariables(
       context.addIssue({ code: "custom", path: ["variables", index, "family"], message: `書体が見つかりません: ${item.family}` });
     }
   });
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      const allowed = variableTargetsOf(node.type);
-      for (const [target, ref] of Object.entries(node.variableRefs ?? {})) {
-        const at = [...path, index, "variableRefs", target];
-        const found = variables.find((item) => item.id === ref);
-        if (!allowed.includes(target as VariableTarget)) context.addIssue({ code: "custom", path: at, message: `${node.type} は ${target} に変数を参照できません` });
-        else if (!found) context.addIssue({ code: "custom", path: at, message: `変数が見つかりません: ${ref}` });
-        else if (found.type !== TARGET_VARIABLE_TYPE[target as VariableTarget]) context.addIssue({ code: "custom", path: at, message: `${target} には${TARGET_VARIABLE_TYPE[target as VariableTarget] === "number" ? "数値" : "フォント"}の変数を参照してください: ${found.name}` });
-        else if (target === "fontSize" && found.type === "number" && [found.value, ...Object.values(found.themes ?? {})].some((value) => value <= 0)) context.addIssue({ code: "custom", path: at, message: `文字サイズには正の値の変数を参照してください: ${found.name}` });
-      }
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-    });
-  }
-  visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+  walkDocument(document, { enter({ node, path }) {
+    const allowed = variableTargetsOf(node.type);
+    for (const [target, ref] of Object.entries(node.variableRefs ?? {})) {
+      const at = [...path, "variableRefs", target];
+      const found = variables.find((item) => item.id === ref);
+      if (!allowed.includes(target as VariableTarget)) context.addIssue({ code: "custom", path: at, message: `${node.type} は ${target} に変数を参照できません` });
+      else if (!found) context.addIssue({ code: "custom", path: at, message: `変数が見つかりません: ${ref}` });
+      else if (found.type !== TARGET_VARIABLE_TYPE[target as VariableTarget]) context.addIssue({ code: "custom", path: at, message: `${target} には${TARGET_VARIABLE_TYPE[target as VariableTarget] === "number" ? "数値" : "フォント"}の変数を参照してください: ${found.name}` });
+      else if (target === "fontSize" && found.type === "number" && [found.value, ...Object.values(found.themes ?? {})].some((value) => value <= 0)) context.addIssue({ code: "custom", path: at, message: `文字サイズには正の値の変数を参照してください: ${found.name}` });
+    }
+  } });
 }
 
 // アイコンの名前は、そのアイコン集にあるものに限る（描けない名前を黙って置かない）。
-function checkIcons(
-  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      if (node.type === "icon" && !hasIcon(node.library, node.icon)) context.addIssue({ code: "custom", path: [...path, index, "icon"], message: `アイコンが見つかりません: ${node.library}/${node.icon}` });
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-    });
-  }
-  visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+function checkIcons(document: CheckedDocument, context: Issues) {
+  walkDocument(document, { enter({ node, path }) {
+    if (node.type === "icon" && !hasIcon(node.library, node.icon)) context.addIssue({ code: "custom", path: [...path, "icon"], message: `アイコンが見つかりません: ${node.library}/${node.icon}` });
+  } });
 }
 
 // 埋め込んだフォントの ID とファミリ名・太さの範囲を確かめ、テキストの書体は組み込みか埋め込んだファミリ名に限る。
-function checkFonts(
-  document: { children: (WireNode | DocumentNode)[]; components?: { node: WireNode | DocumentNode }[]; fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkFonts(document: CheckedDocument, context: Issues) {
   const ids = new Set<string>();
   const faces = new Set<string>();
   const families = new Set<string>();
@@ -418,24 +459,16 @@ function checkFonts(
     families.add(font.family);
   });
   const known = (family: string) => isBuiltinFontFamily(family) || families.has(family);
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      if (node.type === "text" && node.style.fontFamily !== undefined && !known(node.style.fontFamily)) {
-        context.addIssue({ code: "custom", path: [...path, index, "style", "fontFamily"], message: `書体が見つかりません: ${node.style.fontFamily}` });
-      }
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-    });
-  }
-  visit(document.children, ["children"]);
   // 上書きと組み合わせの差分の書体は、重ねた結果の検証（overrideValueIssues）で確かめる。
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+  walkDocument(document, { enter({ node, path }) {
+    if (node.type === "text" && node.style.fontFamily !== undefined && !known(node.style.fontFamily)) {
+      context.addIssue({ code: "custom", path: [...path, "style", "fontFamily"], message: `書体が見つかりません: ${node.style.fontFamily}` });
+    }
+  } });
 }
 
 // テーマ名は重複させない。パレット色のテーマごとの値は最初以外のテーマだけに持たせ、フレームのテーマは宣言済みの名前に限る。
-function checkThemes(
-  document: { children: (WireNode | DocumentNode)[]; palette?: PaletteColor[]; components?: { node: WireNode | DocumentNode }[]; themes?: string[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkThemes(document: CheckedDocument, context: Issues) {
   const themes = document.themes ?? [];
   const seen = new Set<string>();
   themes.forEach((theme, index) => {
@@ -448,20 +481,12 @@ function checkThemes(
       if (!others.has(theme)) context.addIssue({ code: "custom", path: ["palette", index, "themes", theme], message: themes[0] === theme ? `最初のテーマの値は color に指定してください: ${theme}` : `テーマが見つかりません: ${theme}` });
     }
   });
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      if (node.type === "frame" && node.theme !== undefined && !seen.has(node.theme)) context.addIssue({ code: "custom", path: [...path, index, "theme"], message: `テーマが見つかりません: ${node.theme}` });
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-    });
-  }
-  visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+  walkDocument(document, { enter({ node, path }) {
+    if (node.type === "frame" && node.theme !== undefined && !seen.has(node.theme)) context.addIssue({ code: "custom", path: [...path, "theme"], message: `テーマが見つかりません: ${node.theme}` });
+  } });
 }
 
-function checkUniquePaletteIds(
-  document: { palette?: PaletteColor[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkUniquePaletteIds(document: CheckedDocument, context: Issues) {
   const seen = new Set<string>();
   (document.palette ?? []).forEach((color, index) => {
     if (seen.has(color.id)) context.addIssue({ code: "custom", path: ["palette", index, "id"], message: `ID が重複しています: ${color.id}` });
@@ -469,82 +494,35 @@ function checkUniquePaletteIds(
   });
 }
 
-function checkSpacingReferences(
-  document: { children: (WireNode | DocumentNode)[]; spacing?: SpacingToken[]; components?: { node: WireNode | DocumentNode }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkSpacingReferences(document: CheckedDocument, context: Issues) {
   const ids = new Set<string>();
   (document.spacing ?? []).forEach((token, index) => {
     if (ids.has(token.id)) context.addIssue({ code: "custom", path: ["spacing", index, "id"], message: `ID が重複しています: ${token.id}` });
     ids.add(token.id);
   });
-  function visit(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      if (node.type === "frame") {
-        for (const key of ["paddingRef", "gapRef"] as const) {
-          if (node[key] !== undefined && !ids.has(node[key])) context.addIssue({ code: "custom", path: [...path, index, key], message: `余白値が見つかりません: ${node[key]}` });
-        }
-      }
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-    });
-  }
-  visit(document.children, ["children"]);
-  (document.components ?? []).forEach((component, index) => visit([component.node], ["components", index, "node"]));
+  walkDocument(document, { enter({ node, path }) {
+    if (node.type !== "frame") return;
+    for (const key of ["paddingRef", "gapRef"] as const) {
+      if (node[key] !== undefined && !ids.has(node[key])) context.addIssue({ code: "custom", path: [...path, key], message: `余白値が見つかりません: ${node[key]}` });
+    }
+  } });
 }
 
-function checkUniqueComponentIds(
-  document: { components?: { id: string; node: WireNode | DocumentNode }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
-  const seen = new Set<string>();
-  function visitNodes(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      const nodePath = [...path, index];
-      if (seen.has(node.id)) context.addIssue({ code: "custom", path: [...nodePath, "id"], message: `ID が重複しています: ${node.id}` });
-      seen.add(node.id);
-      if (node.type === "text" && node.marks) {
-        const issue = textMarkIssue(node.content, node.marks);
-        if (issue) context.addIssue({ code: "custom", path: [...nodePath, "marks"], message: issue });
-      }
-      for (const group of childGroups(node)) visitNodes(group.nodes, [...nodePath, ...group.path]);
-    });
-  }
-  (document.components ?? []).forEach((component, index) => {
-    if (seen.has(component.id)) context.addIssue({ code: "custom", path: ["components", index, "id"], message: `ID が重複しています: ${component.id}` });
-    seen.add(component.id);
-    visitNodes([component.node], ["components", index, "node"]);
-  });
-}
-
-function collectInstanceRefs(node: WireNode | DocumentNode, refs: Set<string>) {
-  if (node.type === "instance") refs.add(node.componentRef);
-  childNodes(node).forEach((child) => collectInstanceRefs(child, refs));
-}
-
-function checkComponentReferences(
-  document: { children: (WireNode | DocumentNode)[]; components?: { id: string; node: WireNode | DocumentNode }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkComponentReferences(document: CheckedDocument, context: Issues) {
   const components = document.components ?? [];
   const componentIds = new Set(components.map((component) => component.id));
-  function checkDangling(nodes: (WireNode | DocumentNode)[], path: (string | number)[]) {
-    nodes.forEach((node, index) => {
-      const nodePath = [...path, index];
-      if (node.type === "instance" && !componentIds.has(node.componentRef)) {
-        context.addIssue({ code: "custom", path: [...nodePath, "componentRef"], message: `コンポーネント定義が見つかりません: ${node.componentRef}` });
-      }
-      for (const group of childGroups(node)) checkDangling(group.nodes, [...nodePath, ...group.path]);
-    });
-  }
-  checkDangling(document.children, ["children"]);
-  components.forEach((component, index) => checkDangling([component.node], ["components", index, "node"]));
+  walkDocument(document, { enter({ node, path }) {
+    if (node.type === "instance" && !componentIds.has(node.componentRef)) {
+      context.addIssue({ code: "custom", path: [...path, "componentRef"], message: `コンポーネント定義が見つかりません: ${node.componentRef}` });
+    }
+  } });
 
   const graph = new Map<string, Set<string>>();
   for (const component of components) graph.set(component.id, new Set());
   for (const component of components) {
-    const refs = new Set<string>();
-    collectInstanceRefs(component.node, refs);
-    for (const ref of refs) if (graph.has(ref)) graph.get(component.id)!.add(ref);
+    walkNode({ node: component.node, path: [], inDefinition: true }, { enter({ node }) {
+      if (node.type === "instance" && graph.has(node.componentRef)) graph.get(component.id)!.add(node.componentRef);
+    } });
   }
   const visiting = new Set<string>();
   const visited = new Set<string>();
@@ -565,10 +543,7 @@ function checkComponentReferences(
   }
 }
 
-function checkPaletteReferences(
-  document: { children: (WireNode | DocumentNode)[]; palette?: PaletteColor[]; components?: { node: WireNode | DocumentNode; variants?: { overrides?: Record<string, unknown> }[] }[] },
-  context: { addIssue(issue: { code: "custom"; path: (string | number)[]; message: string }): void },
-) {
+function checkPaletteReferences(document: CheckedDocument, context: Issues) {
   const ids = new Set((document.palette ?? []).map((item) => item.id));
   const visitColor = (value: unknown, path: (string | number)[]) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return;
@@ -600,7 +575,8 @@ function checkPaletteReferences(
     }
     if ("color" in style) visitColor(style.color, [...path, "color"]);
   };
-  const visitNode = (value: unknown, path: (string | number)[]) => {
+  // 要素と上書きの差分は、色を持つ属性の形が同じ。
+  const visitAttributes = (value: unknown, path: (string | number)[]) => {
     if (!value || typeof value !== "object") return;
     const node = value as Record<string, unknown>;
     if (Array.isArray(node.shadows)) {
@@ -612,30 +588,32 @@ function checkPaletteReferences(
         if (mark && typeof mark === "object") visitColor((mark as { color?: unknown }).color, [...path, "marks", index, "color"]);
       });
     }
-    if (node.type === "instance" && node.overrides && typeof node.overrides === "object") {
-      for (const [key, override] of Object.entries(node.overrides as Record<string, unknown>)) {
-        visitNode(override, [...path, "overrides", key]);
-      }
-    }
-    if (node.type === "frame" && Array.isArray(node.children)) {
-      node.children.forEach((child, index) => visitNode(child, [...path, "children", index]));
-    }
-    if (node.type === "instance" && node.slots && typeof node.slots === "object") {
-      for (const [key, nodes] of Object.entries(node.slots as Record<string, unknown>)) {
-        if (Array.isArray(nodes)) nodes.forEach((child, index) => visitNode(child, [...path, "slots", key, index]));
-      }
-    }
   };
-  document.children.forEach((node, index) => visitNode(node, ["children", index]));
-  (document.components ?? []).forEach((component, index) => {
-    visitNode(component.node, ["components", index, "node"]);
-    (component.variants ?? []).forEach((variant, position) => {
-      for (const [key, override] of Object.entries(variant.overrides ?? {})) visitNode(override, ["components", index, "variants", position, "overrides", key]);
-    });
+  const visitOverrides = (overrides: Record<string, InstanceOverride> | undefined, path: (string | number)[]) => {
+    for (const [key, override] of Object.entries(overrides ?? {})) visitAttributes(override, [...path, "overrides", key]);
+  };
+  walkDocument<AnyNode, ComponentLike>(document, {
+    enter({ node, path }) {
+      visitAttributes(node, path);
+      if (node.type === "instance") visitOverrides(node.overrides, path);
+    },
+    leaveComponent(component, path) {
+      component.variants?.forEach((variant, index) => visitOverrides(variant.overrides, [...path, "variants", index]));
+    },
   });
 }
 
-export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences);
+// 保存形式と内部モデルの両方に掛ける検証。報告する問題はこの順に並ぶ。
+const DOCUMENT_CHECKS: readonly ((document: CheckedDocument, context: Issues) => void)[] = [
+  checkThemes, checkVariables, checkFonts, checkIcons, checkNotes, checkOverrideKeys, checkVariants, checkSlots,
+  checkChildren, checkUniquePaletteIds, checkDefinitions, checkComponentReferences, checkPaletteReferences, checkSpacingReferences,
+];
+
+function checkDocument(document: CheckedDocument, context: Issues) {
+  for (const check of DOCUMENT_CHECKS) check(document, context);
+}
+
+export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkDocument);
 
 const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeVariants = () => [
@@ -659,7 +637,7 @@ export function internalNodeAttributes(): Record<DocumentNode["type"], string[]>
 const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema, properties: z.array(componentProperty).min(1).optional(), variants: z.array(componentVariant).min(1).optional() });
 
 const internalDocumentBase = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional() });
-export const internalDocumentSchema = internalDocumentBase.superRefine(checkThemes).superRefine(checkVariables).superRefine(checkFonts).superRefine(checkIcons).superRefine(checkNotes).superRefine(checkOverrideKeys).superRefine(checkVariants).superRefine(checkSlots).superRefine(checkUniqueIds).superRefine(checkUniquePaletteIds).superRefine(checkUniqueComponentIds).superRefine(checkComponentReferences).superRefine(checkPaletteReferences).superRefine(checkSpacingReferences).superRefine(checkOverrideValues);
+export const internalDocumentSchema = internalDocumentBase.superRefine(checkDocument).superRefine(checkOverrideValues);
 
 function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   return {
@@ -911,8 +889,6 @@ function compactNode(node: DocumentNode): WireNode {
   }
 }
 
-type IssuePath = (string | number)[];
-
 /**
  * 上書きを定義の要素へ重ねた結果が、要素として正しいかを確かめる。範囲・組み合わせの規則と、
  * 文書の中の参照（テーマ・変数・共通余白・パレット色・書体・アイコン）は要素と同じ検証に通す。`path` は重ねた要素の中の位置。
@@ -928,22 +904,18 @@ export function overrideValueIssues(document: Document, target: DocumentNode, ov
   const parsed = internalNodeSchema.safeParse(node);
   if (!parsed.success) return parsed.error.issues.map((issue) => ({ path: issue.path.filter((key): key is string | number => typeof key !== "symbol"), message: issue.message }));
   const issues: OverrideIssue[] = [];
-  const context = { addIssue(issue: { path: IssuePath; message: string }) {
+  const context: Issues = { addIssue(issue: { path: IssuePath; message: string }) {
     // 文書全体の項目（パレット・変数の一覧など）の問題は文書そのものの検証で扱うので、要素の中の問題だけを集める。
     const at = issue.path[0] === "palette" ? issue.path.slice(1) : issue.path;
     if (at[0] === "children" && at[1] === 0) issues.push({ path: at.slice(2), message: issue.message });
   } };
-  const probe = { children: [node], palette: document.palette, spacing: document.spacing, components: [], themes: document.themes, fonts: document.fonts, variables: document.variables };
-  for (const check of [checkThemes, checkVariables, checkFonts, checkIcons, checkPaletteReferences, checkSpacingReferences]) check(probe, context as Issues);
-  if (node.type === "text" && node.marks) {
-    const issue = textMarkIssue(node.content, node.marks);
-    if (issue) issues.push({ path: ["marks"], message: issue });
-  }
+  const probe: CheckedDocument = { children: [node], palette: document.palette, spacing: document.spacing, components: [], themes: document.themes, fonts: document.fonts, variables: document.variables };
+  for (const check of [checkThemes, checkVariables, checkFonts, checkIcons, checkPaletteReferences, checkSpacingReferences]) check(probe, context);
+  checkTextMarks({ node, path: ["children", 0], inDefinition: false }, context);
   // 入れ子のインスタンスの組み合わせは、その定義にある組み合わせに限る。
-  if (node.type === "instance" && node.variant !== undefined) {
-    const definition = document.components.find((component) => component.id === node.componentRef);
-    if (!definition?.variants) issues.push({ path: ["variant"], message: `組み合わせを持たないコンポーネントです: ${node.componentRef}` });
-    else if (!findVariant(definition.variants, node.variant)) issues.push({ path: ["variant"], message: `組み合わせが見つかりません: ${variantLabel(node.variant)}` });
+  if (node.type === "instance") {
+    const issue = variantSelectionIssue(document.components.find((component) => component.id === node.componentRef), node.variant);
+    if (issue) issues.push({ path: ["variant"], message: issue });
   }
   return issues;
 }
@@ -953,27 +925,11 @@ export function overrideValueIssues(document: Document, target: DocumentNode, ov
  * `path` は文書の中の上書きの位置から始まる。
  */
 export function documentOverrideIssues(document: Document): OverrideIssue[] {
-  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
   const issues: OverrideIssue[] = [];
-  function checkEntries(definition: DocumentNode, overrides: Record<string, InstanceOverride>, path: IssuePath, allowRoot: boolean) {
-    for (const [key, override] of Object.entries(overrides)) {
-      const target = overrideTarget(definition, key, definitionOf);
-      if (!target || (!allowRoot && pointsToDefinitionRoot(definition, key, definitionOf))) continue;
-      for (const issue of overrideValueIssues(document, target, override)) issues.push({ path: [...path, key, ...issue.path], message: issue.message });
-    }
-  }
-  function visit(nodes: DocumentNode[], path: IssuePath) {
-    nodes.forEach((node, index) => {
-      for (const group of childGroups(node)) visit(group.nodes, [...path, index, ...group.path]);
-      if (node.type !== "instance") return;
-      const definition = definitionOf(node.componentRef);
-      if (definition) checkEntries(definition, node.overrides, [...path, index, "overrides"], false);
-    });
-  }
-  visit(document.children, ["children"]);
-  document.components.forEach((component, index) => {
-    visit([component.node], ["components", index, "node"]);
-    (component.variants ?? []).forEach((variant, position) => checkEntries(component.node, variant.overrides, ["components", index, "variants", position, "overrides"], true));
+  walkOverrides<DocumentNode, ComponentDefinition>(document, ({ override, path, target, root }) => {
+    // 指す先の間違いは checkOverrideKeys が報告する。
+    if (!target || root) return;
+    for (const issue of overrideValueIssues(document, target, override)) issues.push({ path: [...path, ...issue.path], message: issue.message });
   });
   return issues;
 }
