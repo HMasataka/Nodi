@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { agentInputs } from "../src/agent/contracts.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { FillEditor } from "../src/pages/editor/components/molecules/FillEditor/FillEditor.tsx";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, ellipse, frame, rectangle, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -60,7 +60,7 @@ test("SVGとPNGは同じローカル方向と半透明のストップを用い�
       return { addColorStop(position: number, color: string) { record.stops.push([position, color]); } };
     } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(node, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+  success(await renderSingleFramePng(node, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
   assert.deepEqual(gradients[0], { points: [50, 0, 150, 100], stops: [[0, "#11223380"], [0.4, "#ff0000"], [1, "#445566ff"]] });
   assert.deepEqual(gradients[1].points, [25, 0, 75, 50]);
   assert.doesNotMatch(renderToStaticMarkup(<FillEditor fill={gradient} onChange={() => {}} />), /property-help/, "UI の中で操作を文字で説明しない");

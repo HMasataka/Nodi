@@ -8,7 +8,7 @@ import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { fontChoices } from "../src/pages/editor/components/molecules/FontPicker/FontPicker.tsx";
 import { readFontFile } from "../src/document/fontFile.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolvedTextFont } from "../src/document/textFonts.ts";
 import { TextStyleEditor } from "../src/pages/editor/components/molecules/TextStyleEditor/TextStyleEditor.tsx";
 import { addFont, removeFont, setInstanceOverride, setTextStyle } from "../src/document/commands/index.ts";
@@ -126,11 +126,11 @@ test("編集画面と PNG は埋め込んだフォントを登録した名前で
     createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement,
     loadFonts: async (loading: readonly EmbeddedFont[]) => { events.push(`load ${loading.map((font) => font.family).join(",")}`); return { type: "Success" as const, value: undefined }; },
   };
-  success(await renderFramePng(frame({ id: "screen", children: [{ ...label, widthConstraint: { mode: "hug" } }] }), environment, { fonts }));
+  success(await renderSingleFramePng(frame({ id: "screen", children: [{ ...label, widthConstraint: { mode: "hug" } }] }), environment, { fonts }));
   assert.equal(events[0], "load Inter");
   assert.ok(events.some((event) => event.startsWith("fill ") && event.includes('"Nodi Embedded Inter"')));
   const failing = { ...environment, loadFonts: async () => ({ type: "Failure" as const, error: new Error("フォントを読み込めません: Inter") }) };
-  assert.match((await renderFramePng(frame({ id: "screen" }), failing, { fonts }) as { error: Error }).error.message, /Inter/);
+  assert.match((await renderSingleFramePng(frame({ id: "screen" }), failing, { fonts }) as { error: Error }).error.message, /Inter/);
 });
 
 test("プロパティの書体の候補に、組み込みの書体と埋め込んだファミリ名を分けて並べ、検索で絞る", () => {

@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { setShadows } from "../src/document/commands/index.ts";
 import type { Shadow } from "../src/document/types.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
@@ -128,7 +128,7 @@ test("PNG は影を要素とは別に作り、外側の影・要素・内側の�
   }
   const card = rectangle({ id: "card", x: 10, y: 10, width: 10, height: 10, opacity: 0.5,
     shadows: [{ ...drop, color: "#0000ff" }, { ...glow, color: "#ff0000" }, { ...inset, color: "#00ff00" }] });
-  success(await renderFramePng(frame({ width: 40, height: 40, style: { fill: null }, children: [card] }), { createCanvas, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement }));
+  success(await renderSingleFramePng(frame({ width: 40, height: 40, style: { fill: null }, children: [card] }), { createCanvas, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement }));
   // 2: 要素だけを描いたキャンバス、3: 影と要素を重ねるキャンバス、4〜: 影の形。
   const group = calls.filter((call) => call.canvas === 3 && call.kind === "draw").map((call) => call.color);
   assert.deepEqual(group, ["255,0,0", "0,0,255", "", "0,255,0"], "後ろの外側の影から順に、要素、内側の影");

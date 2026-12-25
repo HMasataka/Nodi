@@ -4,7 +4,7 @@ import { test } from "vitest";
 
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorResolverContext } from "../src/pages/editor/colorContext.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { createColorResolver, resolveColor, resolveDocumentColors } from "../src/document/colorRef.ts";
 import { detachPaletteColor, removePaletteColor } from "../src/document/commands/index.ts";
 import { document, frame, paletteColor, rectangle, success, text } from "./support/factories.ts";
@@ -97,6 +97,6 @@ test("編集画面と PNG は同じ解決色を使う", async () => {
   const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, rect() {}, clip() {}, moveTo() {}, lineTo() {}, ellipse() {}, closePath() {},
     fillStyle: "", strokeStyle: "", fill() {}, stroke() {}, setTransform() {}, drawImage() {}, measureText: () => ({ width: 0 }) };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }, {}, palette));
+  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }, { palette }));
   assert.equal(ctx.fillStyle, "#123456");
 });

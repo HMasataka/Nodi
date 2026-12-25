@@ -7,7 +7,7 @@ import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode
 import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { addNode, setIcon, setInstanceOverride } from "../src/document/commands/index.ts";
 import { component, document, frame, icon, instance, success, text } from "./support/factories.ts";
@@ -96,7 +96,7 @@ test("編集画面と PNG で、同じ形を線の端と角を丸めて描き、
   const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
   const inked = { ...node, style: { ...node.style, color: { type: "palette" as const, id: "pc_ink" } } };
   const palette = [{ id: "pc_ink", name: "文字", color: "#111111", themes: { dark: "#eeeeee" } }];
-  success(await renderFramePng(frame({ id: "screen", theme: "dark", style: { fill: null }, children: [inked] }), environment, {}, palette));
+  success(await renderSingleFramePng(frame({ id: "screen", theme: "dark", style: { fill: null }, children: [inked] }), environment, { palette }));
   assert.deepEqual(strokes, [{ strokeStyle: "#eeeeee", lineWidth: 4, lineCap: "round", lineJoin: "round", points: shape.stroke.filter((command) => command.kind !== "close").length }]);
 });
 

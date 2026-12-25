@@ -6,7 +6,7 @@ import { blurPixels } from "../src/document/blur.ts";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { frameNodeStyle } from "../src/pages/editor/canvasStyles.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { setBlur } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, ellipse, frame, image, rectangle, resolveHex, success, text } from "./support/factories.ts";
@@ -88,7 +88,7 @@ test("PNGはフレームと子を先にぼかし、続いて影・親クリッ�
       image({ id: "picture", width: 6, height: 6 }),
     ] });
   const root = frame({ width: 20, height: 20, style: { fill: null }, children: [nested] });
-  success(await renderFramePng(root, { createCanvas, loadImage: async () => ({ naturalWidth: 6, naturalHeight: 6 }) as HTMLImageElement }));
+  success(await renderSingleFramePng(root, { createCanvas, loadImage: async () => ({ naturalWidth: 6, naturalHeight: 6 }) as HTMLImageElement }));
   assert.ok(calls.some((call) => call.canvas === 2 && call.kind === "text"));
   assert.ok(calls.some((call) => call.canvas === 2 && call.kind === "blurred"));
   assert.ok(calls.findIndex((call) => call.kind === "blurred") < calls.findIndex((call) => call.canvas === 1 && call.kind === "composite"));

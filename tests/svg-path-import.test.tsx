@@ -10,7 +10,7 @@ import { FileChip } from "../src/pages/editor/components/molecules/FileChip/File
 import { FloatingTools } from "../src/pages/editor/components/molecules/FloatingTools/FloatingTools.tsx";
 import { importSvgIcon } from "../src/document/commands/svgImport.ts";
 import { importSvgPaths } from "../src/document/svgPath.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, frame, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -113,7 +113,7 @@ test("取り込みUIが画像取り込みと並存し、PNGは複数パスを背
     moveTo() {}, lineTo() {}, closePath() {}, fillStyle: "", strokeStyle: "",
     fill() { calls.push(["fill", this.fillStyle]); }, stroke() { calls.push(["stroke", this.strokeStyle]); } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(imported.node, { createCanvas: () => canvas as unknown as HTMLCanvasElement,
+  success(await renderSingleFramePng(imported.node, { createCanvas: () => canvas as unknown as HTMLCanvasElement,
     loadImage: async () => ({}) as HTMLImageElement }));
   assert.deepEqual(calls, [["fill", "#e8b487"], ["stroke", "#24383a"]]);
 });

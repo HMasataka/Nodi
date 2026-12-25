@@ -6,7 +6,7 @@ import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode
 import { detachPaletteReferences } from "../src/document/colorRef.ts";
 import { duplicateComponent } from "../src/document/commands/index.ts";
 import { fontFamilyUsage } from "../src/document/fonts.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { component, document, failure, frame, instance, paletteColor, success, text } from "./support/factories.ts";
 import type { ComponentDefinition, Document, FrameNode, TextNode } from "../src/document/types.ts";
@@ -54,7 +54,7 @@ test("選んだ組み合わせの差分で描き、編集画面と PNG で同じ
   });
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
   const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
-  success(await renderFramePng(frame({ id: "screen", width: 200, height: 100, children: active.children }), environment, { components: active.components }));
+  success(await renderSingleFramePng(frame({ id: "screen", width: 200, height: 100, children: active.children }), environment, { components: active.components }));
   assert.ok(fills.some((fill) => fill.includes("2563eb") || fill.includes("37, 99, 235")));
   assert.ok(!fills.some((fill) => fill.includes("eeeeee") || fill.includes("238, 238, 238")));
 });

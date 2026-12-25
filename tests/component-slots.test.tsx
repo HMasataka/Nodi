@@ -6,7 +6,7 @@ import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode
 import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { collectNodes, findNode } from "../src/document/commands/tree.ts";
 import { component, document, frame, instance, rectangle, success, text } from "./support/factories.ts";
@@ -51,7 +51,7 @@ test("slot を差し替えなければ既定の中身、差し替えたら中身
   });
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
   const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
-  success(await renderFramePng(frame({ id: "screen", children: filled.children }), environment, { components: filled.components }));
+  success(await renderSingleFramePng(frame({ id: "screen", children: filled.children }), environment, { components: filled.components }));
   assert.ok(texts.includes("差し替えた文字"));
   assert.ok(!texts.includes("既定"));
 });

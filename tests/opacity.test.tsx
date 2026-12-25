@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { agentInputs } from "../src/agent/contracts.ts";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { setOpacity } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, ellipse, frame, image, rectangle, success, text } from "./support/factories.ts";
@@ -70,7 +70,7 @@ test("PNGは重なった子とフレーム背景を先に描き、グループ�
     rectangle({ id: "back", style: { fill: "#00ff00" } }),
   ] });
   const root = frame({ style: { fill: "#ffffff" }, children: [content] });
-  success(await renderFramePng(root, { createCanvas, loadImage: async () => ({}) as HTMLImageElement }));
+  success(await renderSingleFramePng(root, { createCanvas, loadImage: async () => ({}) as HTMLImageElement }));
   const composite = calls.filter((call) => call.operation === "composite");
   assert.deepEqual(composite, [
     { canvas: 2, operation: "composite", source: 3, alpha: 0.25 },

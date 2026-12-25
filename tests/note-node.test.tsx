@@ -90,7 +90,7 @@ test("キャンバスでは淡い紫の札に本文を描き、レイヤーと�
 });
 
 test("PNG には、含める設定でフレームに重なるメモだけを、フレームの左上を原点にして最前面に描く", async () => {
-  const screen = frame({ id: "screen", x: 100, y: 100, width: 400, height: 300 });
+  const screen = frame({ id: "screen", x: 100, y: 100, width: 400, height: 300, style: { fill: "#ffffff" } });
   const design = document(screen,
     note({ id: "inside", x: 450, y: 120, content: "描く", exportable: true }),
     note({ id: "hidden", x: 450, y: 120, content: "含めない" }),
@@ -108,7 +108,7 @@ test("PNG には、含める設定でフレームに重なるメモだけを、�
   });
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
   const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
-  success(await renderFramePng({ ...screen, style: { ...screen.style, fill: "#ffffff" } }, environment, { notes }));
+  success(await renderFramePng(design, "screen", environment));
   assert.deepEqual(fills, [{ fillStyle: "#ffffff" }, { fillStyle: "#eae2f8" }, { fillStyle: "#3b3b3b", text: "描く" }]);
 });
 

@@ -7,7 +7,7 @@ import { createAgentApi } from "../src/agent/api.ts";
 import { DEFAULT_IMAGE_FILTERS } from "../src/document/types.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPanel/LayersPanel.tsx";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { corners, document, ellipse, frame, image, rectangle, success } from "./support/factories.ts";
 import { deleteNode, duplicateNode, reorderNode, setMask } from "../src/document/commands/index.ts";
@@ -66,7 +66,7 @@ test("PNGはマスクを塗らず、兄弟ごとにクリップを解除して�
     beginPath() {}, rect() {}, clip: () => calls.push(["clip"]), moveTo() {}, lineTo() {}, ellipse() {}, closePath() {},
     fillStyle: "", fill() { calls.push(["fill", this.fillStyle]); }, stroke() {} };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(frame({ children: [first, mask, second, secondMask, rectangle({ id: "last", style: { fill: "#778899" } })] }),
+  success(await renderSingleFramePng(frame({ children: [first, mask, second, secondMask, rectangle({ id: "last", style: { fill: "#778899" } })] }),
     { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
   assert.deepEqual(calls.filter(([kind]) => kind === "fill").map(([, color]) => color), ["#ffffff", "#112233", "#445566", "#778899"]);
   assert.equal(calls.filter(([kind]) => kind === "clip").length, 4);
@@ -84,7 +84,7 @@ test("回転マスク内の画像フィルターはオフスクリーン処理�
   const root = frame({ width: 2, height: 1, children: [rectangle({ id: "clip", width: 2, height: 1, isMask: true, rotation: 90,
     style: { cornerRadii: corners(0) } }), child] });
   let canvasCount = 0;
-  success(await renderFramePng(root, { createCanvas: () => ++canvasCount === 1
+  success(await renderSingleFramePng(root, { createCanvas: () => ++canvasCount === 1
     ? { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) } as unknown as HTMLCanvasElement
     : offscreen as unknown as HTMLCanvasElement,
   loadImage: async () => ({ naturalWidth: 2, naturalHeight: 1 }) as HTMLImageElement }));

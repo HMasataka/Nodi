@@ -6,7 +6,7 @@ import { addNode } from "../src/document/commands/create.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { vectorPathIssue } from "../src/document/vectorPath.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, frame, path, success } from "./support/factories.ts";
@@ -79,7 +79,7 @@ test("SVGとPNGは同じローカル座標・ベジェ・evenoddを描く", asyn
     bezierCurveTo(...args: number[]) { calls.push(["C", ...args]); }, closePath() { calls.push(["Z"]); },
     fillStyle: "", strokeStyle: "", fill(rule: string) { calls.push(["fill", rule, this.fillStyle]); }, stroke() { calls.push(["stroke", this.strokeStyle]); } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderFramePng(frame({ children: [node] }), { createCanvas: () => canvas as unknown as HTMLCanvasElement,
+  success(await renderSingleFramePng(frame({ children: [node] }), { createCanvas: () => canvas as unknown as HTMLCanvasElement,
     loadImage: async () => ({}) as HTMLImageElement }));
   assert.ok(calls.some((call) => call[0] === "C" && call[2] === -10 && call[4] === 10));
   assert.ok(calls.some((call) => call[0] === "fill" && call[1] === "evenodd" && call[2] === "#12345680"));

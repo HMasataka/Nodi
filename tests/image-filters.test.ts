@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { createAgentApi } from "../src/agent/api.ts";
 import { DEFAULT_IMAGE_FILTERS } from "../src/document/types.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { setImageFilters } from "../src/document/commands/index.ts";
 import { cssImageFilter, filterPixels, hasImageFilters } from "../src/document/imageFilters.ts";
 import { document, frame, image, success } from "./support/factories.ts";
@@ -78,7 +78,7 @@ test("PNGはオフスクリーンで画素を処理し、角丸クリップ後�
       calls.push("main.drawImage");
     } };
   let canvases = 0;
-  success(await renderFramePng(frame({ width: 2, height: 1, children: [node] }), {
+  success(await renderSingleFramePng(frame({ width: 2, height: 1, children: [node] }), {
     createCanvas: () => ++canvases === 1 ? { width: 0, height: 0, getContext: () => ctx,
       toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) } as unknown as HTMLCanvasElement : offscreen as unknown as HTMLCanvasElement,
     loadImage: async () => ({ naturalWidth: 2, naturalHeight: 1 }) as HTMLImageElement,
