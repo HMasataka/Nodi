@@ -6,7 +6,7 @@ import { serializeDocument } from "../src/persistence/format.ts";
 import { spacingTokenUsage } from "../src/document/spacing.ts";
 import { testFontSource } from "./support/fontFile.ts";
 import { variantUsage } from "../src/document/instances.ts";
-import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeSpacingToken, removeTheme, removeVariable, renameTheme, setComponentSlot, setFontVariable, setNumberVariable, setNumberVariableTheme, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
+import { addComponentProperty, detachInstance, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeSpacingToken, removeTheme, removeVariable, renameTheme, setComponentSlot, setFontVariable, setNumberVariable, setNumberVariableTheme, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
 import { component, document, failure, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import type { Document, InstanceNode, InstanceOverride } from "../src/document/types.ts";
 
@@ -111,6 +111,17 @@ test("定義の中の slot に入れたフレームには slot の印を付け�
   const original = saved({ ...document(), components: [host, page] });
   assert.match(failure(setComponentSlot(original, "cp_page", "slotted", true)).message, /定義の中に要素が見つかりません: slotted/);
   saved(success(setComponentSlot(original, "cp_page", "own", true)));
+});
+
+test("slot のあるコンポーネントのインスタンスを切り離すと、slot の印を外した普通のフレームになり、保存できる", () => {
+  const inner = component({ id: "cp_inner", node: frame({ id: "inner-root", children: [frame({ id: "inner-slot", slot: true })] }) });
+  const host = component({ id: "cp_host", node: frame({ id: "host-root", slot: true, children: [
+    frame({ id: "empty", slot: true }), frame({ id: "filled", slot: true }), instance({ id: "nested", componentRef: "cp_inner" }),
+  ] }) });
+  const original = saved({ ...document(instance({ id: "host", componentRef: "cp_host", slots: { filled: [rectangle({ id: "content" })] } })), components: [inner, host] });
+  const detached = success(detachInstance(original, "host"));
+  assert.doesNotMatch(JSON.stringify(saved(detached.document).children), /"slot"/);
+  assert.equal(detached.document.components, original.components);
 });
 
 test("フォントの変数だけが参照するフォントは、理由を付けて削除を拒否する", () => {

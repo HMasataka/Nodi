@@ -183,8 +183,10 @@ function copyTree(node: DocumentNode, used: Set<string>): DocumentNode {
     id = `nd_${crypto.randomUUID()}`;
   } while (used.has(id));
   used.add(id);
-  if (node.type === "frame") return { ...node, id, children: node.children.map((child) => copyTree(child, used)) };
-  return { ...node, id };
+  if (node.type !== "frame") return { ...node, id };
+  // slot は定義の中だけの印なので、文書に置く要素には残さない。
+  const { slot: _removed, ...frame } = node;
+  return { ...frame, id, children: node.children.map((child) => copyTree(child, used)) };
 }
 
 export function detachInstance(document: Document, instanceId: string): Result.Result<{ document: Document; node: DocumentNode }, Error> {
