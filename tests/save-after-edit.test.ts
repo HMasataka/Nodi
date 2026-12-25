@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { serializeDocument } from "../src/persistence/format.ts";
 import { spacingTokenUsage } from "../src/document/spacing.ts";
 import { variantUsage } from "../src/document/instances.ts";
-import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeSpacingToken, removeTheme, removeVariable, renameTheme, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
+import { addComponentProperty, removeComponent, removeComponentProperty, removeComponentVariant, removeSpacingToken, removeTheme, removeVariable, renameTheme, setComponentSlot, setThemes, updateComponentProperty } from "../src/document/commands/index.ts";
 import { component, document, failure, frame, instance, success } from "./support/factories.ts";
 import type { Document, InstanceNode, InstanceOverride } from "../src/document/types.ts";
 
@@ -99,4 +99,14 @@ test("slot の中だけで使っているコンポーネントは、理由を付
   const inDocument = saved({ ...document(slotted), components: [inner, host] });
   const inDefinition = saved({ ...document(), components: [inner, host, component({ id: "cp_page", node: frame({ id: "page-root", children: [slotted] }) })] });
   for (const original of [inDocument, inDefinition]) assert.match(failure(removeComponent(original, "cp_inner")).message, /使用中のコンポーネントは削除できません/);
+});
+
+test("定義の中の slot に入れたフレームには slot の印を付けられず、文書は変わらない", () => {
+  const host = component({ id: "cp_host", node: frame({ id: "host-root", children: [frame({ id: "extra", slot: true })] }) });
+  const page = component({ id: "cp_page", node: frame({ id: "page-root", children: [
+    frame({ id: "own" }), instance({ id: "host", componentRef: "cp_host", slots: { extra: [frame({ id: "slotted" })] } }),
+  ] }) });
+  const original = saved({ ...document(), components: [host, page] });
+  assert.match(failure(setComponentSlot(original, "cp_page", "slotted", true)).message, /定義の中に要素が見つかりません: slotted/);
+  saved(success(setComponentSlot(original, "cp_page", "own", true)));
 });
