@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Result } from "@praha/byethrow";
 import { beforeEach, test, vi } from "vitest";
 
 import { parseDocumentContents } from "../src/persistence/documentFile.ts";
@@ -92,9 +93,10 @@ test("ドラッグ中と、別のファイル操作の途中は保存しない",
 test("MCP の保存要求は、文書が切り替わっていたり引数が不正なら保存しない", async () => {
   const session = createDocumentSession();
   const paths: (string | undefined)[] = [];
-  const files = { save: async (path?: string) => { paths.push(path); return openEditor().saveFromAgent(path); } };
+  const files = { create: () => Result.succeed(), open: async () => Result.succeed(),
+    save: async (path?: string) => { paths.push(path); return openEditor().saveFromAgent(path); } };
   const send = (args: unknown, documentSessionId = session.info().documentSessionId) =>
-    dispatchFileRequest(session.info(), { method: "save_document", args, documentSessionId }, files);
+    dispatchFileRequest(session.info, { method: "save_document", args, documentSessionId }, files);
   assert.equal((await send({ path: "/designs/a.nodi" }, "old")).ok, false);
   assert.equal((await send({ path: "" })).ok, false);
   assert.equal((await send({ overwrite: true })).ok, false);

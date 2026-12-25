@@ -42,12 +42,17 @@ const overrideDiff = z.record(z.string(), z.unknown()).refine((value) => Object.
 const overridePaths = z.array(z.string().min(1)).min(1).optional();
 const variantValues = z.record(z.string(), z.string());
 
+/** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 */
+export const FILE_METHODS = ["save_document", "new_document", "open_document"] as const;
+
 export const agentInputs = {
   get_state: z.strictObject({}),
   get_element: idInput,
   select_element: idInput,
   capture_canvas: z.strictObject({ frameId: id.optional(), includeOverlays: z.boolean().optional() }),
   save_document: z.strictObject({ path: z.string().min(1).optional() }),
+  new_document: z.strictObject({}),
+  open_document: z.strictObject({ path: z.string().min(1) }),
   list_revisions: z.strictObject({}),
   get_revision_element: z.strictObject({ revisionId: id, elementId: id }),
   compare_revisions: z.strictObject({ fromRevisionId: id, toRevisionId: id, elementId: id }),

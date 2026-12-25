@@ -54,15 +54,32 @@ export async function dispatchCaptureRequest(getSession: () => DocumentSessionIn
 
 export interface DocumentFileActions {
   save(path?: string): Promise<Result.Result<{ filePath: string; revisionId: string }, Error>>;
+  create(): Result.Result<void, Error>;
+  open(path: string): Promise<Result.Result<void, Error>>;
 }
 
-/** 文書のファイル操作。読み書きを待つため非同期に応答する。 */
-export async function dispatchFileRequest(session: DocumentSessionInfo, request: SessionRequest, files: DocumentFileActions) {
-  const failure = sessionFailure(session, request);
+/** 文書のファイル操作。文書を切り替える操作は、切り替え後の文書セッションを返す。 */
+export async function dispatchFileRequest(getSession: () => DocumentSessionInfo, request: SessionRequest, files: DocumentFileActions) {
+  const failure = sessionFailure(getSession(), request);
   if (failure) return failure;
-  const parsed = agentInputs.save_document.safeParse(request.args);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message } as const;
-  const result = await files.save(parsed.data.path);
+  const result = await runFileRequest(getSession, request, files);
   if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
   return { ok: true, data: result.value } as const;
+}
+
+async function runFileRequest(getSession: () => DocumentSessionInfo, request: SessionRequest, files: DocumentFileActions): Promise<Result.Result<unknown, Error>> {
+  if (request.method === "save_document") {
+    const parsed = agentInputs.save_document.safeParse(request.args);
+    return parsed.success ? files.save(parsed.data.path) : Result.fail(new Error(parsed.error.issues[0].message));
+  }
+  if (request.method === "new_document") {
+    const parsed = agentInputs.new_document.safeParse(request.args);
+    if (!parsed.success) return Result.fail(new Error(parsed.error.issues[0].message));
+    const created = files.create();
+    return Result.isFailure(created) ? created : Result.succeed(getSession());
+  }
+  const parsed = agentInputs.open_document.safeParse(request.args);
+  if (!parsed.success) return Result.fail(new Error(parsed.error.issues[0].message));
+  const opened = await files.open(parsed.data.path);
+  return Result.isFailure(opened) ? opened : Result.succeed(getSession());
 }

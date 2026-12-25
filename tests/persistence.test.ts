@@ -21,6 +21,7 @@ function memoryFiles() {
       if (!files.has(path)) return Promise.reject(new Error("ファイルがありません"));
       return files.get(path);
     },
+    readAt: async (path) => files.get(path),
     write: async (path, contents) => { files.set(path, contents); },
     create: async (path, contents) => { files.set(path, contents); },
   };
