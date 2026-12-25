@@ -118,7 +118,7 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
       isError: !response.ok,
     };
   });
-  tool("remove_font", "埋め込んだフォントを ID で外す。そのファミリの最後のファイルで、使っているテキストがあればエラー（先に書体を変える）", agentInputs.remove_font, true);
+  tool("remove_font", "埋め込んだフォントを ID で外す。そのファミリの最後のファイルで、使っているテキストかフォントの変数があればエラー（先に書体を変える）", agentInputs.remove_font, true);
   tool("list_variables", "数値とフォントの変数の一覧を取得。数値は value（既定のテーマ）と themes（ほかのテーマごとの値）、フォントは family と weight を持つ", agentInputs.list_variables);
   tool("add_variable", "変数を追加。type: number は value（0 以上、既定 0）、type: font は family（組み込みか埋め込んだフォントのファミリ名、既定 default）と weight（既定 400）。名前を省くと「数値 1」「フォント 1」のように付ける", agentInputs.add_variable, true);
   tool("update_variable", "変数の name・value（数値の既定のテーマの値）・themes（数値のほかのテーマの値、null で外す）・family・weight を変更。参照している要素の描画も変わる", agentInputs.update_variable, true);

@@ -63,7 +63,7 @@ export type AssetsPanelProps = {
   fonts?: readonly EmbeddedFont[];
   /** 読み込めなかったフォントファイルの ID。 */
   failedFontIds?: readonly string[];
-  /** そのファミリを使っているテキストの数。ファミリの最後のファイルを外せるかに使う。 */
+  /** そのファミリを使っているテキストとフォントの変数の数。ファミリの最後のファイルを外せるかに使う。 */
   fontUsage?(family: string): number;
   onImportFonts?(files: File[]): void;
   onRemoveFont?(id: string): void;
@@ -566,7 +566,7 @@ export function fontFamiliesOf(fonts: readonly EmbeddedFont[]): { family: string
   return groups;
 }
 
-// フォントファイルの行の「⋯」メニュー。ファミリの最後のファイルを使っているテキストがあるときは外せなくし、使っている数を添える。
+// フォントファイルの行の「⋯」メニュー。ファミリの最後のファイルを使っているテキストかフォントの変数があるときは外せなくし、使っている数を添える。
 export function fontFileMenuEntries(usage: number, actions: { remove(): void }): MenuEntry[] {
   return [{ type: "item", label: "外す", disabled: usage > 0, detail: usage > 0 ? `${usage} 箇所で使用` : undefined, onSelect: actions.remove }];
 }

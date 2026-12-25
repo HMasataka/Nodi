@@ -127,7 +127,7 @@ get_state {}
 - `duplicate_palette_color`: ID で複製し、新しい ID を割り当てる（名前は「◯ のコピー」）。テーマごとの値も写す。
 - `list_fonts`: 組み込みの書体 `builtin` と、埋め込んだフォント `fonts`（`id`・`family`・`style`・`weight`・`bytes`）を返す。フォントのデータは返さない。
 - `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。
-- `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキストがあればエラーになる。
+- `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキストかフォントの変数があればエラーになる。
 - テキストの `fontFamily`（`set_text_style`、`set_instance_override` の `style.fontFamily`）には、組み込みの書体名か埋め込んだフォントのファミリ名を指定する。`get_state` の `document` からはフォントのデータを外し、代わりに `fonts`（`list_fonts` と同じ形）を返す。
 - `list_variables`: 数値とフォントの変数の一覧 `{ variables }` を取得する。
 - `add_variable`: `type: "number"` と省略可能な `name`・`value`（既定 0）、または `type: "font"` と省略可能な `name`・`family`（既定 `default`）・`weight`（既定 400）で変数を追加する。名前を省くと「数値 1」「フォント 1」のように付ける。

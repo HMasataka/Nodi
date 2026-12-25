@@ -46,9 +46,14 @@ function visitTexts(nodes: readonly DocumentNode[], visit: (family: string) => v
   }
 }
 
-/** その書体を使っているテキスト（コンポーネントの定義・組み合わせの差分とインスタンスの上書きを含む）の数。 */
+/** その書体を指すフォントの変数の数。 */
+export function fontVariableUsage(document: Document, family: string): number {
+  return (document.variables ?? []).filter((variable) => variable.type === "font" && variable.family === family).length;
+}
+
+/** その書体を使っている箇所の数。テキスト（コンポーネントの定義・組み合わせの差分とインスタンスの上書きを含む）と、フォントの変数を数える。 */
 export function fontFamilyUsage(document: Document, family: string): number {
-  let count = 0;
+  let count = fontVariableUsage(document, family);
   const visit = (used: string) => { if (used === family) count += 1; };
   visitTexts(document.children, visit);
   visitTexts(document.components.map((component) => component.node), visit);
