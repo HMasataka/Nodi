@@ -175,7 +175,8 @@ button {
 .file-button:focus-visible,
 .layer-row:focus-visible,
 .canvas-node:focus-visible,
-.properties input:focus-visible {
+.name-input:focus-visible,
+.text-input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -252,6 +253,7 @@ button {
 .icon-picker-search { display: flex; flex: none; align-items: center; gap: var(--space-8); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--text-label); background: var(--surface-muted); }
 .icon-picker-search input { flex: 1; min-width: 0; border: 0; padding: 0; color: var(--ink); background: transparent; font: inherit; font-size: var(--font-size-12); }
 .icon-picker-search input:focus { outline: none; }
+.icon-picker-search:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .icon-picker-heading { flex: none; margin: 0; color: var(--text-secondary); font-size: var(--font-size-11); font-weight: 600; line-height: var(--line-height-11); }
 .icon-picker-grid { display: grid; flex: none; grid-template-columns: repeat(8, 32px); gap: var(--space-4); }
 .icon-picker-grid.is-results { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); padding-top: var(--space-8); }
@@ -269,8 +271,6 @@ button {
 .font-picker { --popover-width: 260px; z-index: 20; display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box; width: var(--popover-width); max-height: 420px; overflow-y: auto;
   border: 1px solid var(--line); border-radius: var(--radius-12); padding: var(--space-8); background: var(--surface); box-shadow: 0 8px 24px var(--menu-shadow); }
 .font-picker .icon-picker-heading { margin-top: var(--space-4); }
-.properties .font-picker .icon-picker-search input,
-.properties .icon-picker .icon-picker-search input { height: auto; border: 0; border-radius: 0; padding: 0; background: transparent; box-shadow: none; }
 .font-choice { display: flex; flex: none; align-items: center; gap: var(--space-8); height: 28px; border: 0; border-radius: var(--radius-6); padding: 0 var(--space-8); color: var(--ink); background: transparent; font-size: 13px; text-align: left; cursor: pointer; }
 .font-choice:hover, .font-choice:focus-visible { outline: none; background: var(--surface-muted); }
 .font-choice-check { display: flex; flex: none; width: 16px; color: var(--accent-strong); }
@@ -1289,8 +1289,8 @@ button {
 .inspector-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-8); }
 .inspector-title { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .inspector-kind { display: flex; align-items: center; gap: var(--space-4); color: var(--text-tertiary); font-size: var(--font-size-11); line-height: var(--line-height-11); }
-.inspector-heading input { border-color: transparent; padding: var(--space-4) 0; font-size: 14px; font-weight: 600; }
-.inspector-heading input:focus { border-color: var(--input-border); padding: var(--space-4) var(--space-8); }
+.name-input { width: 100%; border: 1px solid transparent; border-radius: var(--radius-4); padding: var(--space-4) 0; color: var(--ink); background: var(--surface); font-size: 14px; font-weight: 600; }
+.name-input:focus { border-color: var(--input-border); padding: var(--space-4) var(--space-8); }
 .inspector-note-title { overflow: hidden; padding: var(--space-4) 0; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 /* 節は見出しと中身を 8px 間隔で並べ、節の間に区切り線を引く。 */
 .inspector-section { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-12); border-top: 1px solid var(--line); }
@@ -1302,16 +1302,15 @@ button {
   font-size: 11px;
   font-weight: 600;
 }
-/* 共通の入力欄（.field）は自前の見た目を持つので除く。 */
-.properties :not(.field) > input {
+/* 見出しを外に置く入力欄。見出しを中に持つ共通の入力欄は .field を使う。 */
+.text-input {
   width: 100%;
   border: 1px solid var(--input-border);
-  border-radius: 5px;
-  padding: 9px 10px;
-  outline: none;
+  border-radius: var(--radius-4);
+  padding: var(--space-8);
   background: var(--surface);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-12);
 }
 .measure-row {
   display: grid;
@@ -1336,7 +1335,8 @@ button {
 .style-fields input[type="color"] { width: 36px; height: 28px; padding: 2px; cursor: pointer; }
 .color-field { display: grid; grid-column: 1 / -1; gap: 5px; min-width: 0; }
 .color-field label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--text-tertiary); font-size: 11px; }
-.color-field input[type="number"] { width: 72px; min-width: 0; }
+.color-field .text-input[type="color"] { height: 28px; padding: var(--space-4); }
+.color-field .text-input[type="number"] { width: 72px; min-width: 0; }
 /* 効果は種類ごとに小さな見出しと外す操作を付けて並べる。 */
 .effects-editor, .effect { display: flex; flex-direction: column; gap: var(--space-8); }
 .effects-editor { gap: var(--space-12); }
@@ -1381,7 +1381,7 @@ button {
 .spacing-axis { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 5px; font-size: 11px; }
 .spacing-axis .spacing-values { overflow-wrap: anywhere; color: var(--text-tertiary); }
 .spacing-axis label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.spacing-axis input { width: 90px; }
+.spacing-axis .text-input { width: 90px; }
 .text-icon-actions { display: grid; gap: 5px; padding: 10px; margin: 12px 0; border: 1px solid var(--field-border); border-radius: 5px; }
 .text-icon-actions .property-help { margin: 0; }
 .text-icon-actions .file-button { margin-top: 5px; }
