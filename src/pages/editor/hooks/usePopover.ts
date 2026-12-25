@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react";
 
 /** 画面上の置き場所。スクロールする領域の外に出せるよう、position: fixed で置く。 */
 export type PopoverPlacement = Pick<CSSProperties, "top" | "left" | "right">;
@@ -16,7 +16,7 @@ export type Popover = {
   /** 閉じる。`restoreFocus` が true なら、フォーカスを開くボタンに戻す。 */
   close(restoreFocus: boolean): void;
   /** 開くボタン（aria-haspopup を持つ）と、開いた面を包む要素に付ける。 */
-  anchorProps: { ref: RefObject<HTMLDivElement | null>; onKeyDown(event: KeyboardEvent<HTMLElement>): void };
+  anchorProps: { ref: RefObject<HTMLDivElement | null> };
   /** 開いた面に付ける。 */
   style: CSSProperties | undefined;
 };
@@ -39,8 +39,20 @@ export function usePopover({ place, defaultOpen = false }: PopoverOptions = {}):
     if (!open) return;
     // キャンバスの要素のように、押したことを上へ伝えない場所でも閉じるよう、伝わる前に受ける。
     const onPointerDown = (event: PointerEvent) => { if (!anchor.current?.contains(event.target as Node)) setState(null); };
+    // Esc はプレビューや選択の解除より先に受け、フォーカスがどこにあってもこの面だけを閉じる。上に開いたダイアログで押したときは、ダイアログに任せる。
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (event.target instanceof Element && event.target.closest("[aria-modal='true']")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    };
     document.addEventListener("pointerdown", onPointerDown, { capture: true });
-    return () => document.removeEventListener("pointerdown", onPointerDown, { capture: true });
+    document.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      document.removeEventListener("keydown", onKeyDown, { capture: true });
+    };
   }, [open]);
 
   function close(restoreFocus: boolean) {
@@ -54,11 +66,5 @@ export function usePopover({ place, defaultOpen = false }: PopoverOptions = {}):
     setState(place && button ? { placement: place(button) } : {});
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (!open || event.key !== "Escape") return;
-    event.preventDefault();
-    close(true);
-  }
-
-  return { open, toggle, close, anchorProps: { ref: anchor, onKeyDown }, style: state?.placement && { position: "fixed", ...state.placement } };
+  return { open, toggle, close, anchorProps: { ref: anchor }, style: state?.placement && { position: "fixed", ...state.placement } };
 }
