@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import { z } from "zod";
 
 import { canonicalStroke } from "@/document/stroke.ts";
+import { errorMessage } from "@/document/errors.ts";
 import { findVariant } from "@/document/instances.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
@@ -985,7 +986,7 @@ function checkOverrideValues(document: z.infer<typeof internalDocumentBase>, con
 
 const parseJson = Result.fn({
   try: (json: string): unknown => JSON.parse(json),
-  catch: (error): readonly ValidationIssue[] => [{ message: `JSON を読み取れません: ${error instanceof Error ? error.message : String(error)}` }],
+  catch: (error): readonly ValidationIssue[] => [{ message: `JSON を読み取れません: ${errorMessage(error)}` }],
 });
 
 export function parseDocument(json: string): Result.Result<Document, readonly ValidationIssue[]> {

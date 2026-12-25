@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { fileSizeIssue } from "../src/document/fileSize.ts";
 import { MAX_IMAGE_FILE_BYTES } from "../src/document/types.ts";
 
 const SVG_START = /^﻿?\s*(?:<\?xml[^]*?\?>\s*)?(?:<!--[^]*?-->\s*|<!DOCTYPE[^>[]*(?:\[[^\]]*\]\s*)?>\s*)*<svg[\s>]/i;
@@ -13,7 +14,8 @@ function imageMimeType(bytes: Buffer): string | null {
 }
 
 export function imageDataUri(bytes: Buffer): Result.Result<string, Error> {
-  if (bytes.length === 0 || bytes.length > MAX_IMAGE_FILE_BYTES) return Result.fail(new Error("画像は 5 MB 以下にしてください"));
+  const issue = fileSizeIssue("画像", bytes.length, MAX_IMAGE_FILE_BYTES);
+  if (issue) return Result.fail(new Error(issue));
   const mimeType = imageMimeType(bytes);
   if (!mimeType) return Result.fail(new Error("PNG、JPEG、WEBP、SVG の画像を指定してください"));
   return Result.succeed(`data:${mimeType};base64,${bytes.toString("base64")}`);

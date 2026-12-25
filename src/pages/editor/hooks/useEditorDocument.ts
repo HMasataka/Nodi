@@ -7,6 +7,7 @@ import { createDocumentSession } from "@/agent/sessionBridge.ts";
 import type { Document } from "@/document/types";
 import { documentFiles } from "@/ipc/documentFiles";
 import { documentWatch } from "@/ipc/documentWatch";
+import { errorMessage } from "@/document/errors.ts";
 import { measureNode } from "@/rendering/measure.ts";
 import { recoveryFiles } from "@/ipc/recoveryFiles";
 import type { RecoveryStatus } from "@/pages/editor/types";
@@ -20,7 +21,7 @@ import { createDocument, findNode } from "@/document/commands/index.ts";
 import { createDocumentFile, openDocumentFile, overwriteDocumentFile, parseDocumentContents, readDocumentContents, readPathDocument, type SavedDocument, saveDocumentFile } from "@/persistence/documentFile";
 
 function watchFailure(error: unknown): string {
-  return `ファイルの変更を監視できないため、ほかのアプリでの変更は反映されません: ${String(error)}`;
+  return `ファイルの変更を監視できないため、ほかのアプリでの変更は反映されません: ${errorMessage(error)}`;
 }
 
 export function useEditorDocument() {
@@ -67,7 +68,7 @@ export function useEditorDocument() {
     recoveryQueue.current = recoveryQueue.current.then(async () => {
       const result = await action();
       if (Result.isFailure(result)) setError(result.error.message);
-    }).catch((error: unknown) => { setError(`復元データの処理に失敗しました: ${String(error)}`); });
+    }).catch((error: unknown) => { setError(`復元データの処理に失敗しました: ${errorMessage(error)}`); });
   }
 
   useEffect(() => {

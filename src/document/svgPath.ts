@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { fileSizeIssue } from "@/document/fileSize.ts";
 import { parseSvgPathData } from "@/document/svgPathData.ts";
 import { HEX_COLOR_PATTERN, type PathFillRule, type ShapeStyle, type VectorPathCommand } from "@/document/types.ts";
 
@@ -7,8 +8,10 @@ export interface SvgIconPath { commands: VectorPathCommand[]; fillRule: PathFill
 export interface SvgIcon { width: number; height: number; paths: SvgIconPath[] }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const MAX_SVG_TEXT = 1_000_000;
+const MAX_SVG_FILE_BYTES = 1_000_000;
 const fail = (message: string) => Result.fail(new Error(message));
+
+export const svgSizeIssue = (bytes: number) => fileSizeIssue("SVG", bytes, MAX_SVG_FILE_BYTES);
 
 function checkAttributes(element: Element, allowed: Set<string>): Result.Result<void, Error> {
   for (const attribute of Array.from(element.attributes)) if (!allowed.has(attribute.name)) return fail(`未対応のSVG属性です: ${attribute.name}`);
@@ -25,7 +28,8 @@ function parseColor(value: string | null, fallback: string | null, currentColor:
 }
 
 function parseSvgIcon(svg: string, parseXml: (source: string) => XMLDocument): Result.Result<SvgIcon, Error> {
-  if (svg.length === 0 || svg.length > MAX_SVG_TEXT) return fail("SVGは1MB以下にしてください");
+  const sizeIssue = svgSizeIssue(new TextEncoder().encode(svg).length);
+  if (sizeIssue) return fail(sizeIssue);
   if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(svg)) return fail("外部定義を含むSVGは取り込めません");
   const parsed = Result.fn({ try: () => parseXml(svg), catch: () => new Error("SVGのXML構文が不正です") })();
   if (Result.isFailure(parsed)) return parsed;
