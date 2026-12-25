@@ -12,7 +12,7 @@ import { renderFramePng } from "../src/export/framePng.ts";
 import { resolvedTextFont } from "../src/document/textFonts.ts";
 import { TextStyleEditor } from "../src/pages/editor/components/molecules/TextStyleEditor/TextStyleEditor.tsx";
 import { addFont, removeFont, setInstanceOverride, setTextStyle } from "../src/document/commands/index.ts";
-import { component, document, frame, instance, success, text } from "./support/factories.ts";
+import { component, document, failure, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, EmbeddedFont } from "../src/document/types.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { testFontBytes, testFontSource } from "./support/fontFile.ts";
@@ -31,6 +31,29 @@ test("ttf・otf からファミリ名・太さ・斜体を読み、可変フォ�
   assert.equal(success(readFontFile(testFontBytes({ family: "Noto", signature: "otf" }))).format, "otf");
   assert.match((readFontFile(testFontBytes({ family: "Inter", signature: "woff2" })) as { error: Error }).error.message, /woff2/);
   assert.equal(readFontFile(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])).type, "Failure");
+});
+
+/** 指定したテーブルを、ファイルの末尾にある長さ `length` のテーブルに書き換える。 */
+function withTableLength(bytes: Uint8Array, name: string, length: number): Uint8Array {
+  const view = new DataView(bytes.buffer);
+  for (let record = 12; record < 12 + view.getUint16(4) * 16; record += 16) {
+    if (String.fromCharCode(...bytes.subarray(record, record + 4)) !== name) continue;
+    view.setUint32(record + 8, bytes.length - length);
+    view.setUint32(record + 12, length);
+  }
+  return bytes;
+}
+
+test("テーブルが空や短すぎるフォントと、途中で切れたフォントは、例外にせず壊れているとして断る", () => {
+  const font = () => testFontBytes({ family: "Inter", weightAxis: [100, 900] });
+  for (const name of ["cmap", "head", "name", "OS/2", "fvar"]) {
+    for (const length of [0, 3]) {
+      assert.match(failure(addFont(document(), withTableLength(font(), name, length))).message, /壊れています/, `${name} ${length}`);
+    }
+  }
+  for (let length = 0; length < font().length; length += 1) {
+    assert.equal(addFont(document(), font().slice(0, length)).type, "Failure", String(length));
+  }
 });
 
 test("フォントを埋め込み、同じファミリ・斜体・太さの重複と組み込みの書体と紛れる名前は断る", () => {
