@@ -5,6 +5,7 @@ import type { FrameNode, SpacingToken } from "@/document/types.ts";
 
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { isComposingKey } from "@/pages/editor/composingKey.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 
 import { CanvasNode, type NodeInteraction } from "@/pages/editor/components/molecules/CanvasNode";
@@ -42,7 +43,7 @@ export function PreviewStage({ frame, spacing, onClose, closeOnEscape = true }: 
     if (!closeOnEscape) return;
     // Esc は、メニューや入力欄が使わなかったときに、選択の解除（window で受けるショートカット）より先に受け、プレビューを閉じるだけにする。
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      if (event.key !== "Escape" || event.defaultPrevented || isComposingKey(event)) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();

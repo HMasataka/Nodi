@@ -20,10 +20,14 @@ test("入力欄はラベルを入力にひも付け、値を下書きとして�
 
 test("Enter で blur して確定に流し、ほかのキーでは blur しない", () => {
   let blurred = 0;
-  const event = (key: string) => ({ key, currentTarget: { blur: () => { blurred += 1; } } }) as never;
+  const event = (key: string, nativeEvent = {}) => ({ key, nativeEvent, currentTarget: { blur: () => { blurred += 1; } } }) as never;
   blurOnEnter(event("a"));
   assert.equal(blurred, 0);
-  blurOnEnter(event("Enter"));
+  // 変換を確定する Enter。変換中のキーとして届くほか、macOS の WebView では変換が終わった後に keyCode 229 で届く。
+  blurOnEnter(event("Enter", { isComposing: true, keyCode: 229 }));
+  blurOnEnter(event("Enter", { isComposing: false, keyCode: 229 }));
+  assert.equal(blurred, 0);
+  blurOnEnter(event("Enter", { isComposing: false, keyCode: 13 }));
   assert.equal(blurred, 1);
 });
 

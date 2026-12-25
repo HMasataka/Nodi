@@ -1,5 +1,7 @@
 import { type Ref, useRef, useState } from "react";
 
+import { isComposingKey } from "@/pages/editor/composingKey.ts";
+
 type RenameInputProps = {
   value: string;
   label: string;
@@ -24,6 +26,7 @@ export function RenameInput({ value, label, className, ref, onDone }: RenameInpu
     onChange={(event) => setDraft(event.currentTarget.value)}
     onBlur={() => finish(true)}
     onKeyDown={(event) => {
+      if (isComposingKey(event.nativeEvent)) return;
       if (event.key === "Enter") finish(true);
       if (event.key === "Escape") { event.preventDefault(); finish(false); }
     }} />;
