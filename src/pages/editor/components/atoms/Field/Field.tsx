@@ -1,10 +1,11 @@
 import { type InputHTMLAttributes, type KeyboardEvent, useId } from "react";
 
+import { isComposingKey } from "@/pages/editor/composingKey.ts";
 import { useDraft } from "@/pages/editor/hooks/useDraft.ts";
 
 // Enter で確定する入力に共通の振る舞い。blur させて onBlur 側の確定処理に流す。
 export function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
-  if (event.key === "Enter") event.currentTarget.blur();
+  if (event.key === "Enter" && !isComposingKey(event.nativeEvent)) event.currentTarget.blur();
 }
 
 type FieldProps = {

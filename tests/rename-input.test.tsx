@@ -33,6 +33,17 @@ test("前後の空白は除き、空や元と同じ名前では変えずに終�
   assert.deepEqual(await rename("  ", "Enter"), [null]);
 });
 
+test("変換を確定する Enter と変換を取り消す Esc では、名前の変更を終えない", async () => {
+  const done: (string | null)[] = [];
+  const page = await mount(() => <RenameInput value="Fade" label="名前" onDone={(name) => done.push(name)} />);
+  const input = page.get("名前");
+  await page.act(() => input.props.onChange(fakeEvent(input, { currentTarget: { value: "日本" } })));
+  for (const key of ["Enter", "Escape"]) await page.act(() => input.props.onKeyDown(fakeEvent(input, { key, nativeEvent: { isComposing: true, keyCode: 229 } })));
+  assert.deepEqual(done, []);
+  await page.act(() => input.props.onKeyDown(fakeEvent(input, { key: "Enter" })));
+  assert.deepEqual(done, ["日本"]);
+});
+
 const animation: Animation = { id: "a", name: "Fade", trigger: "load", duration: 800, delay: 0, repeat: 1, tracks: [] };
 const noOp = () => {};
 

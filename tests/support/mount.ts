@@ -65,6 +65,6 @@ export async function mount(render: () => ReactNode) {
 
 /** 部品のイベントの処理に渡す、既定の動作と伝わりを記録するイベント。 */
 export function fakeEvent(target: FakeElement, values: Record<string, unknown> = {}) {
-  const event = { currentTarget: target, target, defaultPrevented: false, preventDefault() { event.defaultPrevented = true; }, stopPropagation() {}, ...values };
+  const event = { currentTarget: target, target, nativeEvent: {}, defaultPrevented: false, preventDefault() { event.defaultPrevented = true; }, stopPropagation() {}, ...values };
   return event;
 }

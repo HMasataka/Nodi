@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { isComposingKey } from "@/pages/editor/composingKey.ts";
 import { isTextEditingTarget, matchShortcut, runsWhileEditing, type Shortcut, type ShortcutId } from "@/pages/editor/shortcuts.ts";
 
 // 実行できたときは true を返す。false や undefined のときは既定の動作（スクロールなど）を止めない。
@@ -12,7 +13,7 @@ export function useEditorShortcuts(handlers: ShortcutHandlers, disabled = false)
   latest.current = { handlers, disabled };
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing) return;
+      if (event.defaultPrevented || isComposingKey(event)) return;
       if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "r") {
         event.preventDefault();
         return;

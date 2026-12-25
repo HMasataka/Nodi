@@ -1,5 +1,7 @@
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react";
 
+import { isComposingKey } from "@/pages/editor/composingKey.ts";
+
 /** 画面上の置き場所。スクロールする領域の外に出せるよう、position: fixed で置く。 */
 export type PopoverPlacement = Pick<CSSProperties, "top" | "left" | "right">;
 
@@ -41,7 +43,7 @@ export function usePopover({ place, defaultOpen = false }: PopoverOptions = {}):
     const onPointerDown = (event: PointerEvent) => { if (!anchor.current?.contains(event.target as Node)) setState(null); };
     // Esc はプレビューや選択の解除より先に受け、フォーカスがどこにあってもこの面だけを閉じる。上に開いたダイアログで押したときは、ダイアログに任せる。
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing) return;
+      if (event.key !== "Escape" || isComposingKey(event)) return;
       if (event.target instanceof Element && event.target.closest("[aria-modal='true']")) return;
       event.preventDefault();
       event.stopPropagation();
