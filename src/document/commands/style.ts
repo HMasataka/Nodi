@@ -1,14 +1,14 @@
 import { Result } from "@praha/byethrow";
 
-import { knownFontFamily } from "@/document/fonts.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validFill } from "@/document/fill.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, STROKE_CAPS, STROKE_JOINS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 import { patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 
@@ -85,7 +85,7 @@ function boxStyleIssue(patch: Partial<RectangleStyle>): string | undefined {
   }
   if (patch.cornerRadii !== undefined && cornerRadiiIssue(patch.cornerRadii)) return "角丸は 0 以上の有限の数値で指定してください";
   if (patch.border !== undefined && (patch.border === null || typeof patch.border !== "object" || Array.isArray(patch.border) ||
-    Object.entries(patch.border).some(([side, edge]) => !["top", "right", "bottom", "left"].includes(side) || !edge || typeof edge !== "object" ||
+    Object.entries(patch.border).some(([side, edge]) => !(SIDES as readonly string[]).includes(side) || !edge || typeof edge !== "object" ||
       Object.keys(edge).some((key) => !["color", "width"].includes(key)) || !validColor(edge.color) || !Number.isFinite(edge.width) || edge.width < 0))) return "辺線の色と幅が不正です";
 }
 
@@ -133,7 +133,7 @@ export function setImageStyle(document: Document, id: string, patch: ImageStyleP
   const node = findNode(document, id);
   if (!node || node.type !== "image") return Result.fail(new Error(`画像が見つかりません: ${id}`));
   if (Object.keys(patch).some((key) => !["fit", "focalPoint", "cornerRadii", "filters"].includes(key))) return Result.fail(new Error("未知の画像スタイル項目です"));
-  if (patch.fit !== undefined && !["cover", "contain", "fill"].includes(patch.fit)) return Result.fail(new Error("画像のフィットが不正です"));
+  if (patch.fit !== undefined && !IMAGE_FITS.includes(patch.fit)) return Result.fail(new Error("画像のフィットが不正です"));
   if (patch.cornerRadii !== undefined && cornerRadiiIssue(patch.cornerRadii)) return Result.fail(new Error("角丸は 0 以上の有限の数値で指定してください"));
   const point = patch.focalPoint;
   if (point !== undefined && (!point || typeof point !== "object" || Object.keys(point).some((key) => !["x", "y"].includes(key)) ||
@@ -198,11 +198,9 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
   if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
   const colorIssue = paletteReferenceIssue(document, style.color);
   if (colorIssue) return Result.fail(new Error(colorIssue));
-  if (!["left", "center", "right"].includes(style.textAlign)) return Result.fail(new Error("文字揃えが不正です"));
+  if (!TEXT_ALIGNS.includes(style.textAlign)) return Result.fail(new Error("文字揃えが不正です"));
   if (typeof style.fontFamily !== "string" || !knownFontFamily(document.fonts, style.fontFamily)) return Result.fail(new Error(`書体が見つかりません: ${String(style.fontFamily)}（組み込みの ${TEXT_FONT_FAMILIES.join("・")} か、埋め込んだフォントのファミリ名）`));
-  if (!Number.isInteger(style.fontWeight) || style.fontWeight < 100 || style.fontWeight > 900 || style.fontWeight % 100 !== 0) {
-    return Result.fail(new Error("文字の太さは 100 から 900 までの 100 刻みで指定してください"));
-  }
+  if (!isFontWeight(style.fontWeight)) return Result.fail(new Error(FONT_WEIGHT_ISSUE));
   if (!Number.isFinite(style.lineHeight) || style.lineHeight <= 0) return Result.fail(new Error("行高は正の有限値で指定してください"));
   if (!Number.isFinite(style.letterSpacing)) return Result.fail(new Error("字間は有限値で指定してください"));
   return updateNode(document, id, (current) => detachEdited(current, ((current: DocumentNode): DocumentNode => current.type === "text" && !sameValue(current.style, style) ? { ...current, style } : current)(current)));

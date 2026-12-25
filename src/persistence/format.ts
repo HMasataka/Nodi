@@ -10,10 +10,10 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, type Shadow, SHADOW_KINDS, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, PATH_FILL_RULES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, type OverrideIssue } from "@/document/overrides.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
-import { fontFamilyNameIssue, isBuiltinFontFamily } from "@/document/fonts.ts";
+import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
 import { TARGET_VARIABLE_TYPE, variableTargetsOf } from "@/document/variables.ts";
@@ -45,7 +45,7 @@ const layoutAlignment = z.enum(LAYOUT_ALIGNMENTS);
 const layoutJustify = z.enum(LAYOUT_JUSTIFIES);
 const paddingValue = z.number().finite().nonnegative();
 // 内部では常に4辺を持つ。保存形式では、4辺が同じなら1つの数値（全辺共通）に畳む。
-const layoutPadding = z.strictObject({ top: paddingValue, right: paddingValue, bottom: paddingValue, left: paddingValue });
+const layoutPadding = z.strictObject(bySide(paddingValue));
 const wireLayoutPadding = z.union([paddingValue, layoutPadding]);
 const layoutGap = z.number().finite().nonnegative();
 const animatableProperty = z.enum(ANIMATABLE_PROPERTIES);
@@ -77,8 +77,9 @@ const linearFill = z.strictObject({ type: z.literal("linear"), start: point, end
   .refine((value) => value.start.x !== value.end.x || value.start.y !== value.end.y, "方向の始点と終点は異なる位置にしてください");
 const radialFill = z.strictObject({ type: z.literal("radial"), center: point, radius: unit.positive(), stops });
 const fill = z.union([color, linearFill, radialFill]).nullable();
+const fontWeight = z.number().refine(isFontWeight, FONT_WEIGHT_ISSUE);
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
-  fontWeight: z.number().int().min(100).max(900).refine((value) => value % 100 === 0).optional(),
+  fontWeight: fontWeight.optional(),
   underline: z.literal(true).optional(), code: z.literal(true).optional() });
 const radius = z.number().finite().nonnegative();
 const cornerRadii = z.strictObject({ topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius });
@@ -101,9 +102,9 @@ const vectorCommand = z.discriminatedUnion("kind", [
 ]);
 const vectorCommands = z.array(vectorCommand).min(2).max(MAX_PATH_COMMANDS)
   .refine((value) => vectorPathIssue(value, "nonzero") === null, "パス命令の順序が不正です");
-const fillRule = z.enum(["nonzero", "evenodd"]);
+const fillRule = z.enum(PATH_FILL_RULES);
 const borderEdge = z.strictObject({ color, width: radius });
-const border = z.strictObject({ top: borderEdge.optional(), right: borderEdge.optional(), bottom: borderEdge.optional(), left: borderEdge.optional() });
+const border = z.strictObject(bySide(borderEdge.optional()));
 const compatibleBorder = (style: { border?: z.infer<typeof border>; cornerRadii?: z.infer<typeof cornerRadii> }) =>
   !style.border || Object.keys(style.border).length === 0 || !style.cornerRadii || Object.values(style.cornerRadii).every((value) => value === 0);
 const boxStyle = z.strictObject({ ...shapeStyle.shape, cornerRadii: cornerRadii.optional(), border: border.optional() }).refine(
@@ -113,7 +114,6 @@ const boxStyle = z.strictObject({ ...shapeStyle.shape, cornerRadii: cornerRadii.
 const normalizedBoxStyle = z.strictObject({ ...normalizedShapeStyle.shape, cornerRadii, border }).refine(
   compatibleBorder, { message: "辺線と角丸は併用できません", path: ["border"] },
 );
-const fontWeight = z.number().int().min(100).max(900).refine((value) => value % 100 === 0);
 // 組み込みの書体か、文書に埋め込んだフォントのファミリ名。どちらかは checkFonts で確かめる。
 const fontFamily = z.string().min(1);
 const fontWeightRange = z.number().finite().min(1).max(1000);
@@ -128,14 +128,14 @@ const variable = z.discriminatedUnion("type", [
   z.strictObject({ id, name, type: z.literal("font"), family: fontFamily, weight: fontWeight }),
 ]);
 const lineHeight = z.number().finite().positive();
-const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(["left", "center", "right"]) };
+const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(TEXT_ALIGNS) };
 const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional() });
 const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate });
 const intensity = z.number().finite().min(0).max(1);
 const filterFields = { brightness: radius, contrast: radius, saturate: radius, grayscale: intensity, sepia: intensity, hueRotate: coordinate };
 const imageFilters = z.strictObject({ brightness: radius.optional(), contrast: radius.optional(), saturate: radius.optional(), grayscale: intensity.optional(), sepia: intensity.optional(), hueRotate: coordinate.optional() });
 const normalizedImageFilters = z.strictObject(filterFields);
-const fit = z.enum(["cover", "contain", "fill"]);
+const fit = z.enum(IMAGE_FITS);
 const focalPoint = z.strictObject({ x: intensity, y: intensity });
 const imageStyle = z.strictObject({ fit: fit.optional(), focalPoint: focalPoint.optional(), cornerRadii: cornerRadii.optional(), filters: imageFilters.optional() });
 const normalizedImageStyle = z.strictObject({ fit, focalPoint, cornerRadii, filters: normalizedImageFilters });
@@ -568,7 +568,7 @@ function checkPaletteReferences(document: CheckedDocument, context: Issues) {
     if ("fill" in style) visitFill(style.fill, [...path, "fill"]);
     if ("stroke" in style && style.stroke && typeof style.stroke === "object") visitColor((style.stroke as { color?: unknown }).color, [...path, "stroke", "color"]);
     if ("border" in style && style.border && typeof style.border === "object") {
-      for (const side of ["top", "right", "bottom", "left"] as const) {
+      for (const side of SIDES) {
         const edge = (style.border as Record<string, unknown>)[side];
         if (edge && typeof edge === "object") visitColor((edge as { color?: unknown }).color, [...path, "border", side, "color"]);
       }
@@ -775,7 +775,7 @@ function compactPathStyle(style: z.infer<typeof normalizedPathStyle>): z.infer<t
 }
 
 const isPadding = (value: unknown): value is Padding =>
-  typeof value === "object" && value !== null && ["top", "right", "bottom", "left"].every((side) => typeof (value as Record<string, unknown>)[side] === "number");
+  typeof value === "object" && value !== null && SIDES.every((side) => typeof (value as Record<string, unknown>)[side] === "number");
 
 // 上書きでは既定値も明示するので省かない。余白の書き方だけ、要素と同じく4辺が同じなら数値にする。
 function normalizeOverrides(overrides: Record<string, z.infer<typeof wireInstanceOverride>> | undefined): Record<string, InstanceOverride> {

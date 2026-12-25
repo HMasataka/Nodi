@@ -1,3 +1,5 @@
+// MCP サーバーは Node でこのファイルを直接読む（src/agent/contracts.ts 経由も含む）。`@/` は Node で解決できないので、値を import しない。
+
 export interface Geometry {
   x: number;
   y: number;
@@ -19,31 +21,35 @@ export type ShadowKind = (typeof SHADOW_KINDS)[number];
 export interface Shadow { kind: ShadowKind; color: Color; offsetX: number; offsetY: number; blur: number; spread: number }
 export const DEFAULT_SHADOW_KIND: ShadowKind = "outer";
 export const DEFAULT_SHADOW_SPREAD = 0;
-export type LayoutMode = "none" | "horizontal" | "vertical";
 export const LAYOUT_MODES = ["none", "horizontal", "vertical"] as const;
-export type LayoutAlignment = "start" | "center" | "end";
+export type LayoutMode = (typeof LAYOUT_MODES)[number];
 export const LAYOUT_ALIGNMENTS = ["start", "center", "end"] as const;
-export type LayoutJustify = "start" | "center" | "end" | "space-between";
+export type LayoutAlignment = (typeof LAYOUT_ALIGNMENTS)[number];
 export const LAYOUT_JUSTIFIES = ["start", "center", "end", "space-between"] as const;
-export type SizeMode = "fixed" | "fill" | "hug";
+export type LayoutJustify = (typeof LAYOUT_JUSTIFIES)[number];
 export const SIZE_MODES = ["fixed", "fill", "hug"] as const;
+export type SizeMode = (typeof SIZE_MODES)[number];
 export interface SizeConstraint { mode: SizeMode; min?: number; max?: number }
 export const DEFAULT_SIZE_CONSTRAINT: SizeConstraint = { mode: "fixed" };
 export const DEFAULT_LAYOUT_MODE: LayoutMode = "none";
+/** 要素の辺。余白と辺線で使う。 */
+export const SIDES = ["top", "right", "bottom", "left"] as const;
+export type Side = (typeof SIDES)[number];
+/** 4辺に同じ値を持つオブジェクト。 */
+export const bySide = <T>(value: T) => Object.fromEntries(SIDES.map((side) => [side, value])) as Record<Side, T>;
 /** 自動レイアウトのフレームの内側の余白（px）。辺ごとに 0 以上の有限値を持つ。 */
-export interface Padding { top: number; right: number; bottom: number; left: number }
-export const PADDING_SIDES = ["top", "right", "bottom", "left"] as const;
+export type Padding = Record<Side, number>;
 export const DEFAULT_LAYOUT_PADDING: Padding = { top: 0, right: 0, bottom: 0, left: 0 };
 export const DEFAULT_LAYOUT_GAP = 0;
 export const DEFAULT_LAYOUT_ALIGNMENT: LayoutAlignment = "start";
 export const DEFAULT_LAYOUT_JUSTIFY: LayoutJustify = "start";
 
-export type AnimatableProperty = "x" | "y" | "scale" | "rotation" | "opacity";
 export const ANIMATABLE_PROPERTIES = ["x", "y", "scale", "rotation", "opacity"] as const;
-export type AnimationTrigger = "load" | "hover" | "click" | "scroll";
+export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];
 export const ANIMATION_TRIGGERS = ["load", "hover", "click", "scroll"] as const;
-export type Easing = "linear" | "ease-in" | "ease-out" | "ease-in-out";
+export type AnimationTrigger = (typeof ANIMATION_TRIGGERS)[number];
 export const EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out"] as const;
+export type Easing = (typeof EASINGS)[number];
 export const DEFAULT_EASING: Easing = "linear";
 export interface Keyframe { time: number; value: number; easing: Easing }
 export interface AnimationTrack { property: AnimatableProperty; keyframes: Keyframe[] }
@@ -105,7 +111,7 @@ export const STROKE_JOINS = ["miter", "round", "bevel"] as const;
 export type StrokeJoin = (typeof STROKE_JOINS)[number];
 /** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。端 `cap` と角 `join` はパスの線だけが持ち、省略は既定（平らな端と尖った角）。 */
 export interface Stroke extends BorderEdge { dash?: number[]; cap?: StrokeCap; join?: StrokeJoin }
-export type Border = Partial<Record<"top" | "right" | "bottom" | "left", BorderEdge>>;
+export type Border = Partial<Record<Side, BorderEdge>>;
 export const MAX_STROKE_DASH_LENGTH = 8;
 export interface FillStop { position: number; color: Color }
 export interface LinearFill { type: "linear"; start: { x: number; y: number }; end: { x: number; y: number }; stops: FillStop[] }
@@ -114,7 +120,8 @@ export type Fill = Color | LinearFill | RadialFill | null;
 export interface ShapeStyle { fill: Fill; stroke: Stroke | null }
 export interface BoxStyle extends ShapeStyle { cornerRadii: CornerRadii; border: Border }
 export type RectangleStyle = BoxStyle;
-export type ImageFit = "cover" | "contain" | "fill";
+export const IMAGE_FITS = ["cover", "contain", "fill"] as const;
+export type ImageFit = (typeof IMAGE_FITS)[number];
 export interface ImageFilters { brightness: number; contrast: number; saturate: number; grayscale: number; sepia: number; hueRotate: number }
 export const DEFAULT_IMAGE_FILTERS: ImageFilters = { brightness: 1, contrast: 1, saturate: 1, grayscale: 0, sepia: 0, hueRotate: 0 };
 export interface ImageStyle { fit: ImageFit; focalPoint: { x: number; y: number }; cornerRadii: CornerRadii; filters: ImageFilters }
@@ -171,7 +178,8 @@ export type VectorPathCommand =
   | { kind: "move" | "line"; x: number; y: number }
   | { kind: "cubic"; x1: number; y1: number; x2: number; y2: number; x: number; y: number }
   | { kind: "close" };
-export type PathFillRule = "nonzero" | "evenodd";
+export const PATH_FILL_RULES = ["nonzero", "evenodd"] as const;
+export type PathFillRule = (typeof PATH_FILL_RULES)[number];
 export interface PathNode extends NodeGeometry {
   id: string;
   name: string;
@@ -253,6 +261,8 @@ export interface EmbeddedFont {
 export const FONT_SOURCE_PATTERN = /^data:font\/(?:ttf|otf);base64,[A-Za-z0-9+/]+={0,2}$/;
 /** 埋め込むフォントデータの上限（文字数）。和文の可変フォント（10MB 程度）まで入る。 */
 export const MAX_FONT_SOURCE_LENGTH = 16_000_000;
+/** 文字の太さとして指定できる値。 */
+export const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 export const DEFAULT_TEXT_FONT_WEIGHT = 400;
 export const DEFAULT_TEXT_LINE_HEIGHT = 1.4;
 export const DEFAULT_TEXT_LETTER_SPACING = 0;
@@ -277,10 +287,13 @@ export interface FrameNode extends NodeGeometry {
   children: DocumentNode[];
 }
 
+export const TEXT_ALIGNS = ["left", "center", "right"] as const;
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+
 export interface TextStyle {
   fontSize: number;
   color: Color;
-  textAlign: "left" | "center" | "right";
+  textAlign: TextAlign;
   fontFamily: TextFontFamily;
   fontWeight: number;
   lineHeight: number;

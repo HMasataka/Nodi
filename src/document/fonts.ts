@@ -1,6 +1,14 @@
 import { documentNodes } from "@/document/documentNodes.ts";
-import { type BuiltinFontFamily, type Document, type EmbeddedFont, TEXT_FONT_FAMILIES } from "@/document/types.ts";
+import { type BuiltinFontFamily, type Document, type EmbeddedFont, FONT_WEIGHTS, TEXT_FONT_FAMILIES } from "@/document/types.ts";
 import { documentOverrides, overrideValueAt } from "@/document/overrides.ts";
+
+/** 文字の太さが指定できる値でないときの説明。 */
+export const FONT_WEIGHT_ISSUE = "文字の太さは 100 から 900 までの 100 刻みで指定してください";
+
+/** 文字の太さとして指定できる値か。 */
+export function isFontWeight(value: unknown): value is number {
+  return (FONT_WEIGHTS as readonly unknown[]).includes(value);
+}
 
 /** 組み込みの書体の名前か。 */
 export function isBuiltinFontFamily(family: string): family is BuiltinFontFamily {

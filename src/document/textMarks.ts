@@ -1,3 +1,4 @@
+import { isFontWeight } from "@/document/fonts.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { validColor } from "@/document/colorRef.ts";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout.ts";
@@ -18,7 +19,7 @@ export function textMarkIssue(content: string, marks: TextMark[]): string | null
     }
     if (!boundaries.has(mark.start) || !boundaries.has(mark.end)) return "装飾範囲は文字の境界で指定してください";
     if (mark.color !== undefined && !validColor(mark.color)) return "装飾の文字色が不正です";
-    if (mark.fontWeight !== undefined && (!Number.isInteger(mark.fontWeight) || mark.fontWeight < 100 || mark.fontWeight > 900 || mark.fontWeight % 100 !== 0)) {
+    if (mark.fontWeight !== undefined && !isFontWeight(mark.fontWeight)) {
       return "装飾の文字の太さが不正です";
     }
     if (mark.underline !== undefined && mark.underline !== true) return "下線の指定が不正です";
@@ -67,7 +68,7 @@ export function textMarkPatchIssue(content: string, start: number, end: number, 
     Object.values(patch).every((value) => value === undefined)) return "装飾の変更内容が不正です";
   if (patch.color !== undefined && patch.color !== null && !validColor(patch.color)) return "装飾の文字色が不正です";
   if (patch.fontWeight !== undefined && patch.fontWeight !== null &&
-    (!Number.isInteger(patch.fontWeight) || patch.fontWeight < 100 || patch.fontWeight > 900 || patch.fontWeight % 100 !== 0)) return "装飾の文字の太さが不正です";
+    !isFontWeight(patch.fontWeight)) return "装飾の文字の太さが不正です";
   if (patch.underline !== undefined && typeof patch.underline !== "boolean") return "下線の指定が不正です";
   if (patch.code !== undefined && typeof patch.code !== "boolean") return "コードの指定が不正です";
   return null;
