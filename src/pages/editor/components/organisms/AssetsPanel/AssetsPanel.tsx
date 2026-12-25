@@ -4,6 +4,7 @@ import { embeddedFontCssName } from "@/document/fonts.ts";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { RenameInput } from "@/pages/editor/components/atoms/RenameInput";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { variableValueLabel } from "@/pages/editor/components/molecules/VariableBinding";
@@ -148,7 +149,7 @@ function ComponentsSection(props: AssetsPanelProps) {
         <Icon name="component" />
         {renamingId === component.id
           ? <RenameInput value={component.name} label="コンポーネント名"
-            onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name !== component.name) onRenameComponent(component.id, name); }} />
+            onDone={(name) => { setRenamingId(null); if (name !== null) onRenameComponent(component.id, name); }} />
           : <button type="button" className="asset-row-name" aria-pressed={active} onClick={() => setSelectedId(component.id)}
             onDoubleClick={() => setRenamingId(component.id)}>{component.name}</button>}
         {active ? <div className="asset-row-actions">
@@ -213,7 +214,7 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
           {renaming?.property === property.name && renaming.value === undefined
             ? <RenameInput value={property.name} label="属性名" onDone={(name) => {
               setRenaming(null);
-              if (name !== null && name.trim() && name.trim() !== property.name) { onUpdateComponentProperty?.(component.id, property.name, { name: name.trim() }); if (open) setOpenProperty(name.trim()); }
+              if (name !== null) { onUpdateComponentProperty?.(component.id, property.name, { name }); if (open) setOpenProperty(name); }
             }} />
             : <button type="button" className="asset-row-name" aria-pressed={open} onClick={() => setOpenProperty(open ? null : property.name)}
               onDoubleClick={() => setRenaming({ property: property.name })}>{property.name}</button>}
@@ -228,7 +229,7 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
           {property.values.map((value) => renaming?.property === property.name && renaming.value === value
             ? <RenameInput key={value} value={value} label="値の名前" onDone={(name) => {
               setRenaming(null);
-              if (name !== null && name.trim() && name.trim() !== value) onUpdateComponentProperty?.(component.id, property.name, { renames: { [value]: name.trim() } });
+              if (name !== null) onUpdateComponentProperty?.(component.id, property.name, { renames: { [value]: name } });
             }} />
             : <button key={value} type="button" className="value-chip" onClick={() => setRenaming({ property: property.name, value })}>{value}</button>)}
           <IconButton icon="plus" label={`${property.name}に値を追加`}
@@ -254,21 +255,6 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
       })}
     </>}
   </>;
-}
-
-// 行の中で名前を変える入力。Enter か blur で確定し、Esc で取り消す（onDone に null を渡す）。
-export function RenameInput({ value, label, onDone }: { value: string; label: string; onDone(name: string | null): void }) {
-  const [draft, setDraft] = useState(value);
-  const done = useRef(false);
-  const finish = (name: string | null) => { if (done.current) return; done.current = true; onDone(name); };
-  return <input className="asset-rename" value={draft} aria-label={label} spellCheck={false} autoFocus
-    onFocus={(event) => event.currentTarget.select()}
-    onChange={(event) => setDraft(event.currentTarget.value)}
-    onBlur={() => finish(draft)}
-    onKeyDown={(event) => {
-      if (event.key === "Enter") finish(draft);
-      if (event.key === "Escape") { event.preventDefault(); finish(null); }
-    }} />;
 }
 
 // 色の行の「⋯」メニュー。
@@ -298,7 +284,7 @@ function ThemesSection({ themes = [], onCreateTheme, onRenameTheme, onRemoveThem
     {themes.map((theme, index) => <div key={theme} className="asset-row theme-row">
       {renaming === theme
         ? <RenameInput value={theme} label="テーマの名前"
-          onDone={(name) => { setRenaming(null); if (name !== null && name.trim() && name.trim() !== theme) onRenameTheme?.(theme, name.trim()); }} />
+          onDone={(name) => { setRenaming(null); if (name !== null) onRenameTheme?.(theme, name); }} />
         : <span className="asset-row-name" onDoubleClick={() => setRenaming(theme)}>{theme}</span>}
       {index === 0 && <span className="asset-tag">既定</span>}
       <Menu label={`${theme}の操作`} fixedTo={besidePanel} entries={themeMenuEntries({ rename: () => setRenaming(theme), remove: () => onRemoveTheme?.(theme) })}
@@ -355,7 +341,7 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
             : <span className="asset-swatch" style={{ background: color.color }} aria-hidden="true" />}
           {renamingId === color.id
             ? <RenameInput value={color.name} label="色の名前"
-              onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name !== color.name) onRenamePalette(color.id, name.trim()); }} />
+              onDone={(name) => { setRenamingId(null); if (name !== null) onRenamePalette(color.id, name); }} />
             : <button type="button" className="asset-row-name" aria-pressed={active}
               onClick={() => setSelectedId(active ? null : color.id)} onDoubleClick={() => setRenamingId(color.id)}>{color.name}</button>}
           <span className="asset-row-value">{rgbColor(color.color).toUpperCase()}</span>
@@ -424,7 +410,7 @@ function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpaci
         <div className={`asset-row spacing-row${active ? " is-active" : ""}`}>
           {renamingId === token.id
             ? <RenameInput value={token.name} label="余白の名前"
-              onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name.trim() !== token.name) onRenameSpacing(token.id, name.trim()); }} />
+              onDone={(name) => { setRenamingId(null); if (name !== null) onRenameSpacing(token.id, name); }} />
             : <button type="button" className="asset-row-name" aria-pressed={active}
               onClick={() => setSelectedId(active ? null : token.id)} onDoubleClick={() => setRenamingId(token.id)}>{token.name}</button>}
           <span className="asset-row-value">{token.value}</span>
@@ -489,7 +475,7 @@ function VariablesSection({ type, variables = [], themes = [], fontFamilies = []
         <div className={`asset-row ${section.className}${active ? " is-active" : ""}`}>
           {renamingId === variable.id
             ? <RenameInput value={variable.name} label="変数の名前"
-              onDone={(name) => { setRenamingId(null); if (name !== null && name.trim() && name.trim() !== variable.name) onRenameVariable?.(variable.id, name.trim()); }} />
+              onDone={(name) => { setRenamingId(null); if (name !== null) onRenameVariable?.(variable.id, name); }} />
             : <button type="button" className="asset-row-name" aria-pressed={active}
               onClick={() => setSelectedId(active ? null : variable.id)} onDoubleClick={() => setRenamingId(variable.id)}>{variable.name}</button>}
           <span className="asset-row-value">{variableValueLabel(variable)}</span>
