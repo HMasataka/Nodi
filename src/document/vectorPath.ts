@@ -1,10 +1,11 @@
 import { PATH_FILL_RULES, type VectorPathCommand } from "@/document/types.ts";
 
+export const MIN_PATH_COMMANDS = 2;
 export const MAX_PATH_COMMANDS = 2048;
 
 export function vectorPathIssue(commands: unknown, fillRule: unknown): string | null {
   if (!(PATH_FILL_RULES as readonly unknown[]).includes(fillRule)) return "塗り規則が不正です";
-  if (!Array.isArray(commands) || commands.length < 2 || commands.length > MAX_PATH_COMMANDS) return "パス命令は2〜2048個で指定してください";
+  if (!Array.isArray(commands) || commands.length < MIN_PATH_COMMANDS || commands.length > MAX_PATH_COMMANDS) return `パス命令は${MIN_PATH_COMMANDS}〜${MAX_PATH_COMMANDS}個で指定してください`;
   let segments = 0;
   let closed = false;
   for (const [index, command] of (commands as VectorPathCommand[]).entries()) {

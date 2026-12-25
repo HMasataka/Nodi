@@ -4,6 +4,9 @@ import type { PenState } from "@/pages/editor/types.ts";
 import type { Point } from "@/pages/editor/geometry.ts";
 import { invertTransform, type Transform, transformPoint } from "@/document/transform.ts";
 
+/** ペンで打てる点の数。閉じる命令の1つを残す。 */
+export const MAX_PEN_POINTS = MAX_PATH_COMMANDS - 1;
+
 export function penLocalPoint(world: Point, parent: Transform): Point {
   return transformPoint(invertTransform(parent), world);
 }
@@ -15,7 +18,7 @@ export function nearPoint(first: Point, second: Point, distance: number): boolea
 export function extendPen(draft: PenState, point: Point, zoom: number): { kind: "close" | "ignore" | "limit" } | { kind: "append"; draft: PenState } {
   if (nearPoint(draft.points[0], point, 9 / zoom)) return { kind: draft.points.length >= 3 ? "close" : "ignore" };
   if (nearPoint(draft.points[draft.points.length - 1], point, 2 / zoom)) return { kind: "ignore" };
-  if (draft.points.length >= MAX_PATH_COMMANDS - 1) return { kind: "limit" };
+  if (draft.points.length >= MAX_PEN_POINTS) return { kind: "limit" };
   return { kind: "append", draft: { ...draft, points: [...draft.points, point], cursor: point } };
 }
 

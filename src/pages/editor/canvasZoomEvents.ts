@@ -1,4 +1,4 @@
-import { zoomFromWheel } from "@/pages/editor/viewport.ts";
+import { wheelPixels, zoomFromWheel } from "@/pages/editor/viewport.ts";
 
 interface WebKitGestureEvent extends Event { scale: number; clientX?: number; clientY?: number }
 
@@ -19,8 +19,8 @@ export function listenForCanvasZoom(
     if (event.ctrlKey || event.metaKey) {
       zoomAt(zoomFromWheel(getZoom(), event.deltaY, event.deltaMode, viewport.clientHeight), event.clientX, event.clientY);
     } else {
-      const dx = event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientWidth : 1);
-      const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
+      const dx = wheelPixels(event.deltaX, event.deltaMode, viewport.clientWidth);
+      const dy = wheelPixels(event.deltaY, event.deltaMode, viewport.clientHeight);
       if (Number.isFinite(dx) && Number.isFinite(dy)) panBy(event.shiftKey && dx === 0 ? dy : dx, event.shiftKey && dx === 0 ? 0 : dy);
     }
   }

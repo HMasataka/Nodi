@@ -4,7 +4,9 @@ import type { Document, Geometry } from "@/document/types.ts";
 
 // スクロール位置は仮想的な画面px。DOMのscrollLeft/Topには代入しない。
 export interface CanvasCamera { zoom: number; scrollLeft: number; scrollTop: number }
-export const INITIAL_CAMERA: CanvasCamera = { zoom: 1, scrollLeft: -64, scrollTop: -64 };
+// 要素や原点を画面に出すときに空ける余白（画面px）。
+const VIEW_MARGIN = 64;
+export const INITIAL_CAMERA: CanvasCamera = { zoom: 1, scrollLeft: -VIEW_MARGIN, scrollTop: -VIEW_MARGIN };
 
 export function cameraWorldPoint(camera: CanvasCamera, point: { x: number; y: number }) {
   return { x: (point.x + camera.scrollLeft) / camera.zoom, y: (point.y + camera.scrollTop) / camera.zoom };
@@ -24,7 +26,7 @@ export function zoomCamera(camera: CanvasCamera, requestedZoom: number, point: {
 }
 
 export function focusCamera(bounds: Geometry, size: { width: number; height: number }, currentZoom: number): CanvasCamera {
-  const zoom = Math.min(currentZoom, Math.max(1, size.width - 64) / bounds.width, Math.max(1, size.height - 64) / bounds.height);
+  const zoom = Math.min(currentZoom, Math.max(1, size.width - VIEW_MARGIN) / bounds.width, Math.max(1, size.height - VIEW_MARGIN) / bounds.height);
   return { zoom, scrollLeft: (bounds.x + bounds.width / 2) * zoom - size.width / 2,
     scrollTop: (bounds.y + bounds.height / 2) * zoom - size.height / 2 };
 }
@@ -41,8 +43,6 @@ export function cameraScreenGeometry(bounds: Geometry, camera: CanvasCamera): Ge
   return { x: bounds.x * camera.zoom - camera.scrollLeft, y: bounds.y * camera.zoom - camera.scrollTop,
     width: bounds.width * camera.zoom, height: bounds.height * camera.zoom };
 }
-
-const FIT_MARGIN = 64;
 
 // 指定した要素をすべて囲む外接枠（文書の座標）。囲む要素がないときは null。
 export function selectionBounds(document: Document, ids: readonly string[]): Geometry | null {
@@ -62,7 +62,7 @@ export function documentBounds(document: Document): Geometry | null {
 
 // 外接枠が余白付きで画面に収まる倍率で、枠の中心を画面の中心に置く。
 export function fitCamera(bounds: Geometry, size: { width: number; height: number }): CanvasCamera {
-  const zoom = clampZoom(Math.min(Math.max(1, size.width - FIT_MARGIN) / Math.max(1, bounds.width), Math.max(1, size.height - FIT_MARGIN) / Math.max(1, bounds.height)));
+  const zoom = clampZoom(Math.min(Math.max(1, size.width - VIEW_MARGIN) / Math.max(1, bounds.width), Math.max(1, size.height - VIEW_MARGIN) / Math.max(1, bounds.height)));
   return { zoom, scrollLeft: (bounds.x + bounds.width / 2) * zoom - size.width / 2,
     scrollTop: (bounds.y + bounds.height / 2) * zoom - size.height / 2 };
 }
