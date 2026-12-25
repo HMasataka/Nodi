@@ -61,3 +61,30 @@ test("保存済み時点とプレビューの確定を追跡し、別ファイ�
   assert.equal(getRevision(opened, finished.presentRevisionId), undefined);
   assert.deepEqual(listRevisions(opened).map((revision) => revision.isSaved), [true]);
 });
+
+test("履歴にない文書を保存したら、その文書を確定するまで、どの時点も保存済みにしない", () => {
+  const start = createHistory(createDocument(), true);
+  const added = success(addNode(start.present, { type: "rectangle", x: 0, y: 0, width: 40, height: 30 }));
+  const base = commit(start, added.document);
+  const preview = success(moveNode(base.present, added.node.id, 10, 20));
+  const savedIds = (history) => listRevisions(history).filter((revision) => revision.isSaved).map((revision) => revision.id);
+
+  const pending = markSaved(base, preview);
+  assert.deepEqual(savedIds(pending), []);
+  assert.equal(isDirty(pending), true);
+  assert.equal(isDirty(pending, preview), false);
+  assert.equal(listRevisions(pending).length, 2);
+
+  const other = commit(pending, success(renameNode(base.present, added.node.id, "別の編集")));
+  assert.deepEqual(savedIds(other), []);
+  assert.equal(isDirty(other), true);
+  assert.equal(isDirty(undo(other)), true);
+
+  const finished = commit(other, preview);
+  assert.deepEqual(savedIds(finished), [finished.presentRevisionId]);
+  assert.equal(isDirty(finished), false);
+  const back = undo(finished);
+  assert.deepEqual(savedIds(back), [finished.presentRevisionId]);
+  assert.equal(isDirty(back), true);
+  assert.equal(isDirty(redo(back)), false);
+});

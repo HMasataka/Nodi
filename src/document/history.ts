@@ -14,25 +14,30 @@ export interface RevisionSummary {
 }
 
 export interface DocumentHistory {
-  past: Document[];
-  present: Document;
-  future: Document[];
-  saved: Document | null;
-  pastRevisionIds: string[];
+  /** 元に戻す先の時点の ID。最後のものが1つ前。 */
+  past: string[];
   presentRevisionId: string;
-  futureRevisionIds: string[];
-  savedRevisionId: string | null;
+  /** やり直す先の時点の ID。最初のものが1つ後。 */
+  future: string[];
   revisions: ReadonlyMap<string, DocumentRevision>;
+  /** 最後に保存した文書。保存中の操作の途中の文書など、どの時点のものでもないことがある。 */
+  saved: Document | null;
+  /** 今の時点の文書。 */
+  present: Document;
+  /** 保存した文書の時点の ID。保存した文書がどの時点のものでもなければ null。 */
+  savedRevisionId: string | null;
+}
+
+/** 文書を ID から、保存した時点を保存した文書から求めて、履歴を組み立てる。履歴を変えるときは必ずこれを通し、文書と ID を食い違わせない。 */
+function historyAt({ past, presentRevisionId, future, revisions, saved }: Omit<DocumentHistory, "present" | "savedRevisionId">): DocumentHistory {
+  const present = revisions.get(presentRevisionId)!;
+  const savedRevision = present.document === saved ? present : [...revisions.values()].reverse().find((revision) => revision.document === saved);
+  return { past, presentRevisionId, future, revisions, saved, present: present.document, savedRevisionId: savedRevision?.id ?? null };
 }
 
 export function createHistory(document: Document, saved = false): DocumentHistory {
   const id = `rev_${crypto.randomUUID()}`;
-  return {
-    past: [], present: document, future: [], saved: saved ? document : null,
-    pastRevisionIds: [], presentRevisionId: id, futureRevisionIds: [],
-    savedRevisionId: saved ? id : null,
-    revisions: new Map([[id, { id, parentId: null, document }]]),
-  };
+  return historyAt({ past: [], presentRevisionId: id, future: [], revisions: new Map([[id, { id, parentId: null, document }]]), saved: saved ? document : null });
 }
 
 export function commit(history: DocumentHistory, document: Document): DocumentHistory {
@@ -40,52 +45,23 @@ export function commit(history: DocumentHistory, document: Document): DocumentHi
   const id = `rev_${crypto.randomUUID()}`;
   const revisions = new Map(history.revisions);
   revisions.set(id, { id, parentId: history.presentRevisionId, document });
-  return {
-    ...history,
-    past: [...history.past, history.present],
-    present: document,
-    future: [],
-    pastRevisionIds: [...history.pastRevisionIds, history.presentRevisionId],
-    presentRevisionId: id,
-    futureRevisionIds: [],
-    savedRevisionId: history.savedRevisionId ?? (history.saved === document ? id : null),
-    revisions,
-  };
+  return historyAt({ ...history, past: [...history.past, history.presentRevisionId], presentRevisionId: id, future: [], revisions });
 }
 
 export function undo(history: DocumentHistory): DocumentHistory {
   if (history.past.length === 0) return history;
-  return {
-    ...history,
-    past: history.past.slice(0, -1),
-    present: history.past[history.past.length - 1],
-    future: [history.present, ...history.future],
-    pastRevisionIds: history.pastRevisionIds.slice(0, -1),
-    presentRevisionId: history.pastRevisionIds[history.pastRevisionIds.length - 1],
-    futureRevisionIds: [history.presentRevisionId, ...history.futureRevisionIds],
-  };
+  return historyAt({ ...history, past: history.past.slice(0, -1), presentRevisionId: history.past[history.past.length - 1], future: [history.presentRevisionId, ...history.future] });
 }
 
 export function redo(history: DocumentHistory): DocumentHistory {
   if (history.future.length === 0) return history;
-  return {
-    ...history,
-    past: [...history.past, history.present],
-    present: history.future[0],
-    future: history.future.slice(1),
-    pastRevisionIds: [...history.pastRevisionIds, history.presentRevisionId],
-    presentRevisionId: history.futureRevisionIds[0],
-    futureRevisionIds: history.futureRevisionIds.slice(1),
-  };
+  const [next, ...future] = history.future;
+  return historyAt({ ...history, past: [...history.past, history.presentRevisionId], presentRevisionId: next, future });
 }
 
+/** `document` を保存した文書として記録する。どの時点のものでもない文書なら、同じ文書を確定したときにその時点を保存済みにする。 */
 export function markSaved(history: DocumentHistory, document = history.present): DocumentHistory {
-  let savedRevisionId: string | null = null;
-  for (const revision of history.revisions.values()) {
-    if (revision.document === document) savedRevisionId = revision.id;
-  }
-  if (document === history.present) savedRevisionId = history.presentRevisionId;
-  return { ...history, saved: document, savedRevisionId };
+  return historyAt({ ...history, saved: document });
 }
 
 export function isDirty(history: DocumentHistory, preview = history.present): boolean {
