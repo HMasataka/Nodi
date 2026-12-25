@@ -2,11 +2,9 @@ import { Result } from "@praha/byethrow";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
-import { measureNode } from "@/rendering/measure.ts";
 import { movePathPoint } from "@/document/pathEdit.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
-import { resolveDocumentInstances } from "@/document/instances.ts";
-import { resolveDocumentLayout } from "@/document/layout.ts";
+import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import { screenDeltaToDocument } from "@/pages/editor/viewport";
 import { toggleSelection } from "@/pages/editor/selection";
 import { useCanvasViewport } from "@/pages/editor/hooks/useCanvasViewport";
@@ -160,7 +158,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       return;
     }
     // 要素を slot の範囲へドラッグして入れられるよう、ドラッグを始めたときの slot の範囲を求めておく。
-    slotDrag.current = { areas: slotAreas(designRef.current, resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode })), target: null, dx: 0, dy: 0 };
+    slotDrag.current = { areas: slotAreas(designRef.current, resolveForScreen(designRef.current)), target: null, dx: 0, dy: 0 };
     drag.current = {
       mode: "move", id: node.id, pointerId: event.pointerId,
       original: designRef.current,

@@ -14,13 +14,11 @@ import { fontFilesOf } from "@/pages/editor/components/organisms/AssetsPanel";
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { instanceChildGeometry } from "@/document/geometry.ts";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
-import { measureNode } from "@/rendering/measure.ts";
 import { overrideTargetOf } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
 import { pushRecentIcon } from "@/pages/editor/components/molecules/IconPicker";
 import { RecoveryDialog } from "@/pages/editor/components/organisms/RecoveryDialog";
-import { resolveDocumentInstances } from "@/document/instances.ts";
-import { resolveDocumentLayout } from "@/document/layout.ts";
+import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import { slotAreas } from "@/pages/editor/slots.ts";
 import { spacingTokenUsage } from "@/document/spacing.ts";
 import { Timeline } from "@/pages/editor/components/organisms/Timeline";
@@ -120,7 +118,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
     return () => { active = false; };
   }, [design.fonts, setError]);
   // fontsLoaded は読み込み後に測り直すための依存。
-  const resolvedDesign = useMemo(() => resolveDocumentLayout(resolveDocumentInstances(design), { measure: measureNode }), [design, fontsLoaded]);
+  const resolvedDesign = useMemo(() => resolveForScreen(design), [design, fontsLoaded]);
   const overrideKey = overrideTarget && selected?.type === "instance" && overrideTarget.instanceId === selected.id ? overrideTarget.key : null;
   const slotOutlines = useMemo(() => selected?.type === "instance" ? slotAreas(design, resolvedDesign, new Set([selected.id])).map(({ bounds }) => bounds) : [], [design, resolvedDesign, selected]);
   const overrideBounds = useMemo(() => overrideKey && selectedId ? instanceChildGeometry(resolvedDesign, selectedId, overrideKey) : null, [overrideKey, selectedId, resolvedDesign]);
