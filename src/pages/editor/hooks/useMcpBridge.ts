@@ -6,7 +6,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { AgentApi } from "@/agent/api";
 import { decodeImage } from "@/ipc/imageFiles.ts";
 import { errorMessage } from "@/document/errors.ts";
-import { FILE_METHODS } from "@/agent/contracts.ts";
+import { ASYNC_METHODS, type AsyncMethod, type FileMethod } from "@/agent/contracts.ts";
 import { dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest, dispatchSessionRequest, type DocumentFileActions, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
 
 const publishSession = (session: DocumentSessionInfo) => invoke<void>("set_document_session", { session });
@@ -35,10 +35,16 @@ export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateActi
     let active = true;
     async function respond(request: SessionRequest) {
       const session = () => sessionRef.current();
-      if (request.method === "capture_canvas") return dispatchCaptureRequest(session, request, captureRef.current);
-      if (request.method === "add_image") return dispatchImageRequest(() => apiRef.current, session, request, decodeImage);
-      if (FILE_METHODS.some((method) => method === request.method)) return dispatchFileRequest(session, request, filesRef.current);
-      return dispatchSessionRequest(apiRef.current, session(), request);
+      const file = (method: FileMethod) => () => dispatchFileRequest(session, { ...request, method }, filesRef.current);
+      const handlers: Record<AsyncMethod, () => Promise<unknown>> = {
+        capture_canvas: () => dispatchCaptureRequest(session, request, captureRef.current),
+        add_image: () => dispatchImageRequest(() => apiRef.current, session, request, decodeImage),
+        save_document: file("save_document"),
+        new_document: file("new_document"),
+        open_document: file("open_document"),
+      };
+      const method = ASYNC_METHODS.find((item) => item === request.method);
+      return method ? handlers[method]() : dispatchSessionRequest(apiRef.current, session(), request);
     }
     void listen<SessionRequest & { id: string }>("nodi:mcp-request", (event) => {
       const { id } = event.payload;

@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import type { AgentApi } from "@/agent/api.ts";
-import { agentInputs } from "@/agent/contracts.ts";
+import { agentInputs, type FileMethod } from "@/agent/contracts.ts";
 import { dispatchAgentRequest, parseInput } from "@/agent/bridge.ts";
 
 export interface DocumentSessionInfo {
@@ -58,30 +58,34 @@ export interface DocumentFileActions {
 }
 
 /** 文書のファイル操作。文書を切り替える操作は、切り替え後の文書セッションを返す。 */
-export async function dispatchFileRequest(getSession: () => DocumentSessionInfo, request: SessionRequest, files: DocumentFileActions) {
+export async function dispatchFileRequest(getSession: () => DocumentSessionInfo, request: SessionRequest & { method: FileMethod }, files: DocumentFileActions) {
   const failure = sessionFailure(getSession(), request);
   if (failure) return failure;
-  const result = await runFileRequest(getSession, request, files);
+  const result = await fileHandlers[request.method](getSession, request.args, files);
   if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
   return { ok: true, data: result.value } as const;
 }
 
-async function runFileRequest(getSession: () => DocumentSessionInfo, request: SessionRequest, files: DocumentFileActions): Promise<Result.Result<unknown, Error>> {
-  if (request.method === "save_document") {
-    const input = parseInput(agentInputs.save_document, request.args);
+type FileHandler = (getSession: () => DocumentSessionInfo, args: unknown, files: DocumentFileActions) => Promise<Result.Result<unknown, Error>>;
+
+const fileHandlers: Record<FileMethod, FileHandler> = {
+  async save_document(_getSession, args, files) {
+    const input = parseInput(agentInputs.save_document, args);
     return Result.isSuccess(input) ? files.save(input.value.path) : input;
-  }
-  if (request.method === "new_document") {
-    const input = parseInput(agentInputs.new_document, request.args);
+  },
+  async new_document(getSession, args, files) {
+    const input = parseInput(agentInputs.new_document, args);
     if (Result.isFailure(input)) return input;
     const created = files.create();
     return Result.isFailure(created) ? created : Result.succeed(getSession());
-  }
-  const input = parseInput(agentInputs.open_document, request.args);
-  if (Result.isFailure(input)) return input;
-  const opened = await files.open(input.value.path);
-  return Result.isFailure(opened) ? opened : Result.succeed(getSession());
-}
+  },
+  async open_document(getSession, args, files) {
+    const input = parseInput(agentInputs.open_document, args);
+    if (Result.isFailure(input)) return input;
+    const opened = await files.open(input.value.path);
+    return Result.isFailure(opened) ? opened : Result.succeed(getSession());
+  },
+};
 
 type ImageSize = { width: number; height: number };
 

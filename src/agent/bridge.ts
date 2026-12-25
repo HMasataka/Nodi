@@ -2,8 +2,8 @@ import { Result } from "@praha/byethrow";
 import type { z } from "zod";
 
 import type { AgentApi } from "@/agent/api.ts";
-import { agentInputs } from "@/agent/contracts.ts";
 import { describeIssues } from "@/document/issues.ts";
+import { agentInputs, type SyncMethod } from "@/agent/contracts.ts";
 import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD } from "@/document/types.ts";
 
 /** MCP の要求の引数を確かめる。不正なら、どの項目がなぜ不正かを文にして返す。 */
@@ -12,108 +12,109 @@ export function parseInput<Input>(schema: z.ZodType<Input>, args: unknown): Resu
   return Result.isSuccess(parsed) ? parsed : Result.fail(new Error(describeIssues(parsed.error)));
 }
 
-function withInput<Input, Output>(
-  schema: z.ZodType<Input>,
-  args: unknown,
-  action: (input: Input) => Result.Result<Output, Error>,
-): Result.Result<Output, Error> {
-  const input = parseInput(schema, args);
-  return Result.isSuccess(input) ? action(input.value) : input;
-}
-
 export type AgentResponse = { ok: true; data: unknown } | { ok: false; error: string };
 
+type Inputs = { [Method in SyncMethod]: z.output<(typeof agentInputs)[Method]> };
+
+/** 操作ごとの処理。操作を contracts.ts に足して、ここに書き忘れると型エラーになる。非同期の操作は useMcpBridge.ts で振り分ける。 */
+const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method]) => Result.Result<unknown, Error> } = {
+  get_state: (api) => api.getState(),
+  get_element: (api, { id }) => api.getElement(id),
+  select_element: (api, { id }) => api.select(id),
+  list_revisions: (api) => api.listRevisions(),
+  get_revision_element: (api, { revisionId, elementId }) => api.getRevisionElement(revisionId, elementId),
+  compare_revisions: (api, { fromRevisionId, toRevisionId, elementId }) => api.compareRevisions(fromRevisionId, toRevisionId, elementId),
+  measure_elements: (api, { revisionId, firstId, secondId }) => api.measureElements(revisionId, firstId, secondId),
+  add_element: (api, input) => api.add(input.type === "note"
+      ? { ...input, width: input.width ?? DEFAULT_NOTE_WIDTH, height: input.height ?? DEFAULT_NOTE_HEIGHT }
+      : input),
+  rename_element: (api, { id, name }) => api.rename(id, name),
+  reparent_element: (api, { id, ...options }) => api.reparent(id, options),
+  reorder_element: (api, { id, direction }) => api.reorder(id, direction),
+  move_element: (api, { id, x, y }) => api.move(id, x, y),
+  set_text_content: (api, { id, content }) => api.setTextContent(id, content),
+  set_element_geometry: (api, { id, ...geometry }) => api.setGeometry(id, geometry),
+  set_rotation: (api, { id, rotation }) => api.setRotation(id, rotation),
+  set_flip: (api, { id, ...patch }) => api.setFlip(id, patch),
+  set_opacity: (api, { id, opacity }) => api.setOpacity(id, opacity),
+  set_shadows: (api, { id, shadows }) => api.setShadows(id, shadows.map((shadow) => ({ kind: shadow.kind ?? DEFAULT_SHADOW_KIND, spread: shadow.spread ?? DEFAULT_SHADOW_SPREAD, ...shadow }))),
+  set_blur: (api, { id, blur }) => api.setBlur(id, blur),
+  set_mask: (api, { id, isMask }) => api.setMask(id, isMask),
+  set_layout_positioning: (api, { id, positioning }) => api.setLayoutPositioning(id, positioning),
+  set_visible: (api, { id, visible }) => api.setVisible(id, visible),
+  set_annotation: (api, { id, annotation }) => api.setAnnotation(id, annotation),
+  set_shape_style: (api, { id, ...style }) => api.setShapeStyle(id, style),
+  set_path: (api, { id, ...path }) => api.setPath(id, path),
+  set_frame_style: (api, { id, ...style }) => api.setFrameStyle(id, style),
+  set_size_constraint: (api, { id, axis, ...patch }) => api.setSizeConstraint(id, axis, patch),
+  set_frame_layout: (api, { id, ...patch }) => api.setFrameLayout(id, patch),
+  add_spacing_token: (api, { name, value }) => api.addSpacingToken(name, value),
+  rename_spacing_token: (api, { id, name }) => api.changeSpacingToken(id, { name }),
+  set_spacing_token: (api, { id, value }) => api.changeSpacingToken(id, { value }),
+  remove_spacing_token: (api, { id }) => api.changeSpacingToken(id, { remove: true }),
+  list_palette: (api) => api.listPalette(),
+  add_palette_color: (api, { name, color }) => api.addPaletteColor({ name, color }),
+  rename_palette_color: (api, { id, name }) => api.changePaletteColor(id, { name }),
+  set_palette_color: (api, { id, color }) => api.changePaletteColor(id, { color }),
+  remove_palette_color: (api, { id }) => api.changePaletteColor(id, { remove: true }),
+  duplicate_palette_color: (api, { id }) => api.changePaletteColor(id, { duplicate: true }),
+  list_fonts: (api) => api.listFonts(),
+  add_font: (api, { source }) => api.addFont(source),
+  remove_font: (api, { id }) => api.removeFont(id),
+  list_variables: (api) => api.listVariables(),
+  add_variable: (api, input) => api.addVariable(input),
+  update_variable: (api, { id, ...patch }) => api.updateVariable(id, patch),
+  remove_variable: (api, { id }) => api.removeVariable(id),
+  bind_variable: (api, { id, target, variableId }) => api.bindVariable(id, target, variableId),
+  list_themes: (api) => api.listThemes(),
+  set_themes: (api, { themes }) => api.setThemes(themes),
+  rename_theme: (api, { from, to }) => api.renameTheme(from, to),
+  set_palette_theme_color: (api, { id, theme, color }) => api.setPaletteThemeColor(id, theme, color),
+  set_frame_theme: (api, { id, theme }) => api.setFrameTheme(id, theme),
+  search_icons: (api, { query, library, limit }) => api.searchIcons(query, library, limit),
+  set_note: (api, { id, ...patch }) => api.setNote(id, patch),
+  set_icon: (api, { id, ...patch }) => api.setIcon(id, patch),
+  set_border: (api, { id, border }) => api.setBorder(id, border),
+  set_image_style: (api, { id, ...style }) => api.setImageStyle(id, style),
+  set_image_filters: (api, { id, filters }) => api.setImageFilters(id, filters),
+  set_text_style: (api, { id, ...style }) => api.setTextStyle(id, style),
+  set_text_marks: (api, { id, marks }) => api.setTextMarks(id, marks),
+  batch: (api, { operations }) => api.batch(operations, dispatchAgentRequest),
+  delete_element: (api, { id }) => api.delete(id),
+  duplicate_element: (api, { id }) => api.duplicate(id),
+  list_components: (api) => api.listComponents(),
+  create_component: (api, { sourceId, name }) => api.createComponent(sourceId, name),
+  rename_component: (api, { id, name }) => api.renameComponent(id, name),
+  remove_component: (api, { id }) => api.removeComponent(id),
+  duplicate_component: (api, { id }) => api.duplicateComponent(id),
+  add_instance: (api, input) => api.addInstance(input),
+  set_instance_override: (api, { id, childId, override }) => api.setInstanceOverride(id, childId, override),
+  reset_instance_override: (api, { id, childId, paths }) => api.resetInstanceOverride(id, childId, paths),
+  detach_instance: (api, { id }) => api.detachInstance(id),
+  add_component_property: (api, { componentId, name, values }) => api.addComponentProperty(componentId, name, values),
+  update_component_property: (api, { componentId, name, newName, values, renames }) =>
+      api.updateComponentProperty(componentId, name, { ...(newName === undefined ? {} : { name: newName }), ...(values === undefined ? {} : { values }), ...(renames === undefined ? {} : { renames }) }),
+  remove_component_property: (api, { componentId, name }) => api.removeComponentProperty(componentId, name),
+  add_component_variant: (api, { componentId, values }) => api.addComponentVariant(componentId, values),
+  remove_component_variant: (api, { componentId, values }) => api.removeComponentVariant(componentId, values),
+  set_component_variant_override: (api, { componentId, values, childId, override }) => api.setComponentVariantOverride(componentId, values, childId, override),
+  reset_component_variant_override: (api, { componentId, values, childId, paths }) => api.resetComponentVariantOverride(componentId, values, childId, paths),
+  set_instance_variant: (api, { id, values }) => api.setInstanceVariant(id, values),
+  set_component_slot: (api, { componentId, nodeId, slot }) => api.setComponentSlot(componentId, nodeId, slot),
+  fill_slot: (api, { id, slotId, nodeIds }) => api.fillSlot(id, slotId, nodeIds),
+  reset_slot: (api, { id, slotId }) => api.resetSlot(id, slotId),
+};
+const schemas: { [Method in SyncMethod]: z.ZodType<Inputs[Method]> } = agentInputs;
+
+function handle<Method extends SyncMethod>(api: AgentApi, method: Method, args: unknown): Result.Result<unknown, Error> {
+  const input = parseInput(schemas[method], args);
+  return Result.isSuccess(input) ? handlers[method](api, input.value) : input;
+}
+
+const isSyncMethod = (method: string): method is SyncMethod => Object.prototype.hasOwnProperty.call(handlers, method);
+
 export function dispatchAgentRequest(api: AgentApi, method: string, args: unknown): AgentResponse {
-  const result = (() => {
-    switch (method) {
-      case "get_state": return withInput(agentInputs.get_state, args, () => api.getState());
-      case "get_element": return withInput(agentInputs.get_element, args, ({ id }) => api.getElement(id));
-      case "select_element": return withInput(agentInputs.select_element, args, ({ id }) => api.select(id));
-      case "list_revisions": return withInput(agentInputs.list_revisions, args, () => api.listRevisions());
-      case "get_revision_element": return withInput(agentInputs.get_revision_element, args, ({ revisionId, elementId }) => api.getRevisionElement(revisionId, elementId));
-      case "compare_revisions": return withInput(agentInputs.compare_revisions, args, ({ fromRevisionId, toRevisionId, elementId }) => api.compareRevisions(fromRevisionId, toRevisionId, elementId));
-      case "measure_elements": return withInput(agentInputs.measure_elements, args, ({ revisionId, firstId, secondId }) => api.measureElements(revisionId, firstId, secondId));
-      case "add_element": return withInput(agentInputs.add_element, args, (input) => api.add(input.type === "note"
-        ? { ...input, width: input.width ?? DEFAULT_NOTE_WIDTH, height: input.height ?? DEFAULT_NOTE_HEIGHT }
-        : input));
-      case "rename_element": return withInput(agentInputs.rename_element, args, ({ id, name }) => api.rename(id, name));
-      case "reparent_element": return withInput(agentInputs.reparent_element, args, ({ id, ...options }) => api.reparent(id, options));
-      case "reorder_element": return withInput(agentInputs.reorder_element, args, ({ id, direction }) => api.reorder(id, direction));
-      case "move_element": return withInput(agentInputs.move_element, args, ({ id, x, y }) => api.move(id, x, y));
-      case "set_text_content": return withInput(agentInputs.set_text_content, args, ({ id, content }) => api.setTextContent(id, content));
-      case "set_element_geometry": return withInput(agentInputs.set_element_geometry, args, ({ id, ...geometry }) => api.setGeometry(id, geometry));
-      case "set_rotation": return withInput(agentInputs.set_rotation, args, ({ id, rotation }) => api.setRotation(id, rotation));
-      case "set_flip": return withInput(agentInputs.set_flip, args, ({ id, ...patch }) => api.setFlip(id, patch));
-      case "set_opacity": return withInput(agentInputs.set_opacity, args, ({ id, opacity }) => api.setOpacity(id, opacity));
-      case "set_shadows": return withInput(agentInputs.set_shadows, args, ({ id, shadows }) => api.setShadows(id, shadows.map((shadow) => ({ kind: shadow.kind ?? DEFAULT_SHADOW_KIND, spread: shadow.spread ?? DEFAULT_SHADOW_SPREAD, ...shadow }))));
-      case "set_blur": return withInput(agentInputs.set_blur, args, ({ id, blur }) => api.setBlur(id, blur));
-      case "set_mask": return withInput(agentInputs.set_mask, args, ({ id, isMask }) => api.setMask(id, isMask));
-      case "set_layout_positioning": return withInput(agentInputs.set_layout_positioning, args, ({ id, positioning }) => api.setLayoutPositioning(id, positioning));
-      case "set_visible": return withInput(agentInputs.set_visible, args, ({ id, visible }) => api.setVisible(id, visible));
-      case "set_annotation": return withInput(agentInputs.set_annotation, args, ({ id, annotation }) => api.setAnnotation(id, annotation));
-      case "set_shape_style": return withInput(agentInputs.set_shape_style, args, ({ id, ...style }) => api.setShapeStyle(id, style));
-      case "set_path": return withInput(agentInputs.set_path, args, ({ id, ...path }) => api.setPath(id, path));
-      case "set_frame_style": return withInput(agentInputs.set_frame_style, args, ({ id, ...style }) => api.setFrameStyle(id, style));
-      case "set_size_constraint": return withInput(agentInputs.set_size_constraint, args, ({ id, axis, ...patch }) => api.setSizeConstraint(id, axis, patch));
-      case "set_frame_layout": return withInput(agentInputs.set_frame_layout, args, ({ id, ...patch }) => api.setFrameLayout(id, patch));
-      case "add_spacing_token": return withInput(agentInputs.add_spacing_token, args, ({ name, value }) => api.addSpacingToken(name, value));
-      case "rename_spacing_token": return withInput(agentInputs.rename_spacing_token, args, ({ id, name }) => api.changeSpacingToken(id, { name }));
-      case "set_spacing_token": return withInput(agentInputs.set_spacing_token, args, ({ id, value }) => api.changeSpacingToken(id, { value }));
-      case "remove_spacing_token": return withInput(agentInputs.remove_spacing_token, args, ({ id }) => api.changeSpacingToken(id, { remove: true }));
-      case "list_palette": return withInput(agentInputs.list_palette, args, () => api.listPalette());
-      case "add_palette_color": return withInput(agentInputs.add_palette_color, args, ({ name, color }) => api.addPaletteColor({ name, color }));
-      case "rename_palette_color": return withInput(agentInputs.rename_palette_color, args, ({ id, name }) => api.changePaletteColor(id, { name }));
-      case "set_palette_color": return withInput(agentInputs.set_palette_color, args, ({ id, color }) => api.changePaletteColor(id, { color }));
-      case "remove_palette_color": return withInput(agentInputs.remove_palette_color, args, ({ id }) => api.changePaletteColor(id, { remove: true }));
-      case "duplicate_palette_color": return withInput(agentInputs.duplicate_palette_color, args, ({ id }) => api.changePaletteColor(id, { duplicate: true }));
-      case "list_fonts": return withInput(agentInputs.list_fonts, args, () => api.listFonts());
-      case "add_font": return withInput(agentInputs.add_font, args, ({ source }) => api.addFont(source));
-      case "remove_font": return withInput(agentInputs.remove_font, args, ({ id }) => api.removeFont(id));
-      case "list_variables": return withInput(agentInputs.list_variables, args, () => api.listVariables());
-      case "add_variable": return withInput(agentInputs.add_variable, args, (input) => api.addVariable(input));
-      case "update_variable": return withInput(agentInputs.update_variable, args, ({ id, ...patch }) => api.updateVariable(id, patch));
-      case "remove_variable": return withInput(agentInputs.remove_variable, args, ({ id }) => api.removeVariable(id));
-      case "bind_variable": return withInput(agentInputs.bind_variable, args, ({ id, target, variableId }) => api.bindVariable(id, target, variableId));
-      case "list_themes": return withInput(agentInputs.list_themes, args, () => api.listThemes());
-      case "set_themes": return withInput(agentInputs.set_themes, args, ({ themes }) => api.setThemes(themes));
-      case "rename_theme": return withInput(agentInputs.rename_theme, args, ({ from, to }) => api.renameTheme(from, to));
-      case "set_palette_theme_color": return withInput(agentInputs.set_palette_theme_color, args, ({ id, theme, color }) => api.setPaletteThemeColor(id, theme, color));
-      case "set_frame_theme": return withInput(agentInputs.set_frame_theme, args, ({ id, theme }) => api.setFrameTheme(id, theme));
-      case "search_icons": return withInput(agentInputs.search_icons, args, ({ query, library, limit }) => api.searchIcons(query, library, limit));
-      case "set_note": return withInput(agentInputs.set_note, args, ({ id, ...patch }) => api.setNote(id, patch));
-      case "set_icon": return withInput(agentInputs.set_icon, args, ({ id, ...patch }) => api.setIcon(id, patch));
-      case "set_border": return withInput(agentInputs.set_border, args, ({ id, border }) => api.setBorder(id, border));
-      case "set_image_style": return withInput(agentInputs.set_image_style, args, ({ id, ...style }) => api.setImageStyle(id, style));
-      case "set_image_filters": return withInput(agentInputs.set_image_filters, args, ({ id, filters }) => api.setImageFilters(id, filters));
-      case "set_text_style": return withInput(agentInputs.set_text_style, args, ({ id, ...style }) => api.setTextStyle(id, style));
-      case "set_text_marks": return withInput(agentInputs.set_text_marks, args, ({ id, marks }) => api.setTextMarks(id, marks));
-      case "batch": return withInput(agentInputs.batch, args, ({ operations }) => api.batch(operations, dispatchAgentRequest));
-      case "delete_element": return withInput(agentInputs.delete_element, args, ({ id }) => api.delete(id));
-      case "duplicate_element": return withInput(agentInputs.duplicate_element, args, ({ id }) => api.duplicate(id));
-      case "list_components": return withInput(agentInputs.list_components, args, () => api.listComponents());
-      case "create_component": return withInput(agentInputs.create_component, args, ({ sourceId, name }) => api.createComponent(sourceId, name));
-      case "rename_component": return withInput(agentInputs.rename_component, args, ({ id, name }) => api.renameComponent(id, name));
-      case "remove_component": return withInput(agentInputs.remove_component, args, ({ id }) => api.removeComponent(id));
-      case "duplicate_component": return withInput(agentInputs.duplicate_component, args, ({ id }) => api.duplicateComponent(id));
-      case "add_instance": return withInput(agentInputs.add_instance, args, (input) => api.addInstance(input));
-      case "set_instance_override": return withInput(agentInputs.set_instance_override, args, ({ id, childId, override }) => api.setInstanceOverride(id, childId, override));
-      case "reset_instance_override": return withInput(agentInputs.reset_instance_override, args, ({ id, childId, paths }) => api.resetInstanceOverride(id, childId, paths));
-      case "detach_instance": return withInput(agentInputs.detach_instance, args, ({ id }) => api.detachInstance(id));
-      case "add_component_property": return withInput(agentInputs.add_component_property, args, ({ componentId, name, values }) => api.addComponentProperty(componentId, name, values));
-      case "update_component_property": return withInput(agentInputs.update_component_property, args, ({ componentId, name, newName, values, renames }) =>
-        api.updateComponentProperty(componentId, name, { ...(newName === undefined ? {} : { name: newName }), ...(values === undefined ? {} : { values }), ...(renames === undefined ? {} : { renames }) }));
-      case "remove_component_property": return withInput(agentInputs.remove_component_property, args, ({ componentId, name }) => api.removeComponentProperty(componentId, name));
-      case "add_component_variant": return withInput(agentInputs.add_component_variant, args, ({ componentId, values }) => api.addComponentVariant(componentId, values));
-      case "remove_component_variant": return withInput(agentInputs.remove_component_variant, args, ({ componentId, values }) => api.removeComponentVariant(componentId, values));
-      case "set_component_variant_override": return withInput(agentInputs.set_component_variant_override, args, ({ componentId, values, childId, override }) => api.setComponentVariantOverride(componentId, values, childId, override));
-      case "reset_component_variant_override": return withInput(agentInputs.reset_component_variant_override, args, ({ componentId, values, childId, paths }) => api.resetComponentVariantOverride(componentId, values, childId, paths));
-      case "set_instance_variant": return withInput(agentInputs.set_instance_variant, args, ({ id, values }) => api.setInstanceVariant(id, values));
-      case "set_component_slot": return withInput(agentInputs.set_component_slot, args, ({ componentId, nodeId, slot }) => api.setComponentSlot(componentId, nodeId, slot));
-      case "fill_slot": return withInput(agentInputs.fill_slot, args, ({ id, slotId, nodeIds }) => api.fillSlot(id, slotId, nodeIds));
-      case "reset_slot": return withInput(agentInputs.reset_slot, args, ({ id, slotId }) => api.resetSlot(id, slotId));
-      default: return Result.fail(new Error(`未知の操作です: ${method}`));
-    }
-  })();
+  const result = isSyncMethod(method) ? handle(api, method, args) : Result.fail(new Error(`未知の操作です: ${method}`));
   return Result.isFailure(result)
     ? { ok: false, error: result.error.message }
     : { ok: true, data: result.value };
