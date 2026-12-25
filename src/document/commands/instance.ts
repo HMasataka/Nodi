@@ -199,17 +199,6 @@ export function detachInstance(document: Document, instanceId: string): Result.R
   return Result.succeed({ document: updated.value, node: detached });
 }
 
-// 定義のツリーの中の要素を更新する。見つからなければ undefined。
-function updateDefinitionNode(node: DocumentNode, id: string, update: (node: DocumentNode) => DocumentNode): DocumentNode | undefined {
-  if (node.id === id) return update(node);
-  if (node.type !== "frame") return undefined;
-  for (const [index, child] of node.children.entries()) {
-    const updated = updateDefinitionNode(child, id, update);
-    if (updated) return { ...node, children: node.children.map((item, position) => position === index ? updated : item) };
-  }
-  return undefined;
-}
-
 // slot でなくなったフレームを指す差し替えを、文書と定義のすべてのインスタンスから外す（取り残さない）。
 function pruneSlots(document: Document): Document {
   const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
@@ -236,15 +225,18 @@ export function setComponentSlot(document: Document, componentId: string, nodeId
   const definition = document.components.find((component) => component.id === componentId);
   if (!definition) return Result.fail(new Error(`コンポーネント定義が見つかりません: ${componentId}`));
   if (typeof slot !== "boolean") return Result.fail(new Error("slot は true か false で指定してください"));
-  const target = collectNodes([definition.node]).find((node) => node.id === nodeId);
+  // slot に入れた中身は定義の外のものなので、slot の印を付けられない。定義の木（フレームの子）だけから探す。
+  const target = overrideTarget(definition.node, nodeId, () => undefined);
   if (!target) return Result.fail(new Error(`定義の中に要素が見つかりません: ${nodeId}`));
   if (target.type !== "frame") return Result.fail(new Error("slot はフレームにだけ付けられます"));
   if ((target.slot === true) === slot) return Result.succeed(document);
-  const node = updateDefinitionNode(definition.node, nodeId, (current) => {
+  const mark = (current: DocumentNode): DocumentNode => {
     if (current.type !== "frame") return current;
+    if (current.id !== nodeId) return { ...current, children: current.children.map(mark) };
     const { slot: _removed, ...rest } = current;
     return slot ? { ...rest, slot: true } : rest;
-  })!;
+  };
+  const node = mark(definition.node);
   const updated = { ...document, components: document.components.map((component) => component.id === componentId ? { ...component, node } : component) };
   return Result.succeed(slot ? updated : pruneSlots(updated));
 }
