@@ -28,11 +28,11 @@ export function ColorField({ label, value, fallback, disabled = false, onChange 
   };
   return <div className="color-field">
     <label>{label}
-      <input type="color" value={rgb} disabled={disabled} onChange={(event) => setRgb(event.currentTarget.value)}
+      <input className="text-input" type="color" value={rgb} disabled={disabled} onChange={(event) => setRgb(event.currentTarget.value)}
         onBlur={() => { if (rgb !== rgbColor(current)) onChange(withRgbColor(current, rgb)); }} />
     </label>
     <label>α（0–255）
-      <input type="number" min="0" max="255" step="1" value={alpha} disabled={disabled}
+      <input className="text-input" type="number" min="0" max="255" step="1" value={alpha} disabled={disabled}
         onChange={(event) => setAlpha(event.currentTarget.value)}
         onBlur={commitAlpha} />
     </label>

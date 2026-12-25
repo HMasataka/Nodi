@@ -288,7 +288,7 @@ function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spa
           <span className="spacing-values">{intervals.map(({ distance }) => Number(distance.toFixed(2))).join(" / ")} px</span>
           <button className="file-button" type="button" onClick={() => onDistribute?.(axis, "equal")}>均等</button>
           <label>{axis === "x" ? "横間隔を指定" : "縦間隔を指定"}
-            <input key={`${axis}:${intervals.map(({ distance }) => distance).join(":")}`} type="number" min="0" step="any"
+            <input className="text-input" key={`${axis}:${intervals.map(({ distance }) => distance).join(":")}`} type="number" min="0" step="any"
               defaultValue={uniform && intervals[0].distance >= 0 ? Number(intervals[0].distance.toFixed(2)) : ""}
               placeholder="px" onKeyDown={blurOnEnter}
               onBlur={(event) => {
