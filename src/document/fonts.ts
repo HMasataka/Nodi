@@ -1,6 +1,6 @@
-import { childNodes } from "@/document/childGroups.ts";
-import { overrideValueAt } from "@/document/overrides.ts";
-import { type BuiltinFontFamily, type Document, type DocumentNode, type EmbeddedFont, TEXT_FONT_FAMILIES } from "@/document/types.ts";
+import { documentNodes } from "@/document/documentNodes.ts";
+import { type BuiltinFontFamily, type Document, type EmbeddedFont, TEXT_FONT_FAMILIES } from "@/document/types.ts";
+import { documentOverrides, overrideValueAt } from "@/document/overrides.ts";
 
 /** 組み込みの書体の名前か。 */
 export function isBuiltinFontFamily(family: string): family is BuiltinFontFamily {
@@ -33,19 +33,6 @@ export function embeddedFontCssName(family: string): string {
   return `Nodi Embedded ${family}`;
 }
 
-function visitTexts(nodes: readonly DocumentNode[], visit: (family: string) => void) {
-  for (const node of nodes) {
-    if (node.type === "text") visit(node.style.fontFamily);
-    if (node.type === "instance") {
-      for (const override of Object.values(node.overrides)) {
-        const family = overrideValueAt(override, "style.fontFamily");
-        if (typeof family === "string") visit(family);
-      }
-    }
-    visitTexts(childNodes(node), visit);
-  }
-}
-
 /** その書体を指すフォントの変数の数。 */
 export function fontVariableUsage(document: Document, family: string): number {
   return (document.variables ?? []).filter((variable) => variable.type === "font" && variable.family === family).length;
@@ -53,17 +40,7 @@ export function fontVariableUsage(document: Document, family: string): number {
 
 /** その書体を使っている箇所の数。テキスト（コンポーネントの定義・組み合わせの差分とインスタンスの上書きを含む）と、フォントの変数を数える。 */
 export function fontFamilyUsage(document: Document, family: string): number {
-  let count = fontVariableUsage(document, family);
-  const visit = (used: string) => { if (used === family) count += 1; };
-  visitTexts(document.children, visit);
-  visitTexts(document.components.map((component) => component.node), visit);
-  for (const component of document.components) {
-    for (const variant of component.variants ?? []) {
-      for (const override of Object.values(variant.overrides)) {
-        const used = overrideValueAt(override, "style.fontFamily");
-        if (typeof used === "string") visit(used);
-      }
-    }
-  }
-  return count;
+  const texts = documentNodes(document).filter((node) => node.type === "text" && node.style.fontFamily === family);
+  const overrides = documentOverrides(document).filter(({ override }) => overrideValueAt(override, "style.fontFamily") === family);
+  return texts.length + overrides.length + fontVariableUsage(document, family);
 }

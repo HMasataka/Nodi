@@ -1,4 +1,5 @@
 import { mapChildGroups } from "@/document/childGroups.ts";
+import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import type { Document, DocumentNode, NumberVariable, Variable, VariableRefs, VariableTarget, VariableType } from "@/document/types.ts";
 
 /** 属性が参照できる変数の種類。 */
@@ -47,26 +48,22 @@ export function applyVariables(node: DocumentNode, variables: readonly Variable[
   return next;
 }
 
-/**
- * 文書の中の参照を、フレームのテーマ（最上位では既定のテーマ）での変数の値で置き換えた文書を返す。描画の前に通す。
- * `includeComponents` を渡すと、コンポーネントの定義の中も既定のテーマで置き換える（格納する値をそろえるとき）。
- */
-export function resolveDocumentVariables(document: Document, { includeComponents = false, theme }: { includeComponents?: boolean; theme?: string | null } = {}): Document {
+/** 文書の中の参照を、フレームのテーマ（最上位では `theme`、省略時は既定のテーマ）での変数の値で置き換えた文書を返す。描画の前に通す。 */
+export function resolveDocumentVariables(document: Document, { theme }: { theme?: string } = {}): Document {
   const variables = document.variables ?? [];
   if (variables.length === 0) return document;
   const themes = document.themes ?? [];
   const resolve = (node: DocumentNode, inherited: string | undefined): DocumentNode => {
-    const current = theme === null ? undefined : node.type === "frame" && node.theme !== undefined ? node.theme : inherited;
+    const current = node.type === "frame" && node.theme !== undefined ? node.theme : inherited;
     return mapChildGroups(applyVariables(node, variables, current, themes), (nodes) => nodes.map((child) => resolve(child, current)));
   };
-  const top = theme === null ? undefined : theme ?? themes[0];
-  return { ...document, children: document.children.map((node) => resolve(node, top)),
-    ...(includeComponents ? { components: document.components.map((component) => ({ ...component, node: resolve(component.node, top) })) } : {}) };
+  return { ...document, children: document.children.map((node) => resolve(node, theme ?? themes[0])) };
 }
 
-/** 格納している値を、既定のテーマでの変数の値にそろえる。変数や参照を変えたあとに通す。 */
+/** 格納している値を、コンポーネントの定義の中も含めて、既定のテーマでの変数の値にそろえる。変数や参照を変えたあとに通す。 */
 export function syncVariableValues(document: Document): Document {
-  return resolveDocumentVariables(document, { includeComponents: true, theme: null });
+  const variables = document.variables ?? [];
+  return mapDocumentNodes(document, (node) => applyVariables(node, variables, undefined, document.themes ?? []));
 }
 
 /** 参照を外した要素を返す。外す属性がなければ同じ要素を返す。 */

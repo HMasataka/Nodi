@@ -37,10 +37,11 @@
 | `src/pages/editor/geometry.ts`・`viewport.ts`・`camera.ts` | 仮想カメラ、画面座標・ズームからドキュメント座標への変換 |
 | `src/document/types.ts` | ドキュメントの型・既定値 |
 | `src/document/geometry.ts` | 親フレームのアフィン変換を含む絶対座標・AABB走査と、マスク／クリップを加味した表示領域AABBの問い合わせ |
-| `src/document/commands/` | ツリー走査と作成・更新・スタイル・構造変更。`index.ts` が公開操作の入口 |
+| `src/document/documentNodes.ts` | 文書のすべての要素（slot の中身とコンポーネントの定義の中を含む）をたどる・変える関数 |
+| `src/document/commands/` | 作成・更新・スタイル・構造変更。`index.ts` が公開操作の入口 |
 | `src/document/history.ts`・`measure.ts` | 編集履歴と履歴時点の数値計測 |
 | `src/document/layout.ts` | 自動レイアウトの座標解決（編集画面と PNG 書き出しが共用する純粋関数） |
-| `src/document/instances.ts`・`overrides.ts` | インスタンスを定義・組み合わせ・上書き・slot から通常の要素に解決する処理と、上書きの重ね合わせ・差分 |
+| `src/document/instances.ts`・`overrides.ts` | インスタンスを定義・組み合わせ・上書き・slot から通常の要素に解決する処理と、上書きの重ね合わせ・差分、すべての上書きと組み合わせの差分をたどる・変える関数 |
 | `src/document/colorRef.ts`・`variables.ts` | パレットの色と変数の参照をテーマに合わせて値に解決する純粋関数 |
 | `src/document/iconLibrary.ts`・`icons/` | アイコン集のデータと検索・描く形の取得。データは `scripts/build-lucide-icons.ts` で作る |
 | `src/document/animation.ts` | キーフレーム・遅延・緩急・繰り返しから時刻 `t` の属性値を計算する純粋関数 |
@@ -58,7 +59,7 @@
 
 画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばない。キャンバスで押した位置と要素を突き合わせるとき（範囲選択、描き始め）は、さらに再生中のアニメーションを当てた、見えているとおりの文書を使う。どちらの座標も保存する値とは別のものなので、保存するときは元の文書の値を変える。
 
-依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts` と `validation.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。
+依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。文書全体の要素を数える・変えるときは `documentNodes.ts` の `documentNodes`・`mapDocumentNodes` と、`overrides.ts` の `documentOverrides`・`mapDocumentOverrides` を組で使う。自分で `document.children` と `document.components` をたどると、slot の中身や組み合わせの差分を見落としやすい。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts` と `validation.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。
 
 MCP の公開ツールとアプリ側の要求検証は `src/agent/contracts.ts` の入力スキーマを共有する。`scripts/mcp-server.ts` はツール説明と接続、`src/agent/sessionBridge.ts` は対象の文書の確認と非同期の操作、`src/agent/bridge.ts` は残りの操作の入力の検証と振り分けを担う。ドキュメント編集の制約はコマンド側で維持する。
 

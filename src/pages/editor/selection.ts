@@ -1,4 +1,4 @@
-import { collectNodes } from "@/document/commands/tree.ts";
+import { collectNodes } from "@/document/documentNodes.ts";
 import type { Document, DocumentNode } from "@/document/types";
 
 export function toggleSelection(ids: string[], id: string): string[] {

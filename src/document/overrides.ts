@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { sameValue } from "@/document/sameValue.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
-import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
+import { collectNodes, mapDocumentNodes, mapPreserving } from "@/document/documentNodes.ts";
 import type { Document, DocumentNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
@@ -169,43 +169,47 @@ export function overrideDiff(before: DocumentNode, after: DocumentNode): Result.
 /** 上書きの場所。`definition` は上書きを掛ける定義のツリー、`key` はその中の要素を指すパス（overridePath.ts の overrideTarget で要素を探せる）。 */
 export interface OverridePlace { definition: DocumentNode | undefined; key: string }
 
-/** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分に `map` を適用する。`undefined` を返した上書きは外す。 */
+const definitionIn = (document: Document) => (ref: string) => document.components.find((component) => component.id === ref)?.node;
+
+/**
+ * 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分に `map` を適用する。`undefined` を返した上書きは外す。
+ * 要素そのものは `mapDocumentNodes` で変える。変更がなければ入力と同じ参照を返す。
+ */
 export function mapDocumentOverrides(document: Document, map: (override: InstanceOverride, place: OverridePlace) => InstanceOverride | undefined): Document {
-  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
-  const mapOverrides = (definition: DocumentNode | undefined, overrides: Record<string, InstanceOverride>): Record<string, InstanceOverride> => {
+  const definitionOf = definitionIn(document);
+  const mapOverrides = <T extends { overrides: Record<string, InstanceOverride> }>(owner: T, definition: DocumentNode | undefined): T => {
     let changed = false;
-    const result: Record<string, InstanceOverride> = {};
-    for (const [key, override] of Object.entries(overrides)) {
+    const overrides: Record<string, InstanceOverride> = {};
+    for (const [key, override] of Object.entries(owner.overrides)) {
       const next = map(override, { definition, key });
       if (next !== override) changed = true;
-      if (next && Object.keys(next).length > 0) result[key] = next;
+      if (next && Object.keys(next).length > 0) overrides[key] = next;
     }
-    return changed ? result : overrides;
+    return changed ? { ...owner, overrides } : owner;
   };
-  const visit = (node: DocumentNode): DocumentNode => {
-    const mapped = mapChildGroups(node, (nodes) => nodes.map(visit));
-    if (mapped.type !== "instance") return mapped;
-    const overrides = mapOverrides(definitionOf(mapped.componentRef), mapped.overrides);
-    return overrides === mapped.overrides ? mapped : { ...mapped, overrides };
-  };
-  return { ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node),
-    ...(component.variants ? { variants: component.variants.map((variant) => ({ ...variant, overrides: mapOverrides(component.node, variant.overrides) })) } : {}) })) };
+  const mapped = mapDocumentNodes(document, (node) => node.type === "instance" ? mapOverrides(node, definitionOf(node.componentRef)) : node);
+  const components = mapPreserving(mapped.components, (component) => {
+    if (!component.variants) return component;
+    const variants = mapPreserving(component.variants, (variant) => mapOverrides(variant, definitionOf(component.id)));
+    return variants === component.variants ? component : { ...component, variants };
+  });
+  return components === mapped.components ? mapped : { ...mapped, components };
 }
 
 /** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分。 */
 export function documentOverrides(document: Document): (OverridePlace & { override: InstanceOverride })[] {
-  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
+  const definitionOf = definitionIn(document);
   const entries = (definition: DocumentNode | undefined, overrides: Record<string, InstanceOverride>) =>
     Object.entries(overrides).map(([key, override]) => ({ definition, key, override }));
-  const collect = (node: DocumentNode): (OverridePlace & { override: InstanceOverride })[] =>
-    [...(node.type === "instance" ? entries(definitionOf(node.componentRef), node.overrides) : []), ...childNodes(node).flatMap(collect)];
-  return [...document.children.flatMap(collect), ...document.components.flatMap((component) =>
-    [...collect(component.node), ...(component.variants ?? []).flatMap((variant) => entries(component.node, variant.overrides))])];
+  const instanceOverrides = (nodes: DocumentNode[]) =>
+    collectNodes(nodes).flatMap((node) => node.type === "instance" ? entries(definitionOf(node.componentRef), node.overrides) : []);
+  return [...instanceOverrides(document.children), ...document.components.flatMap((component) =>
+    [...instanceOverrides([component.node]), ...(component.variants ?? []).flatMap((variant) => entries(component.node, variant.overrides))])];
 }
 
 /** すべての上書きと組み合わせの差分について、指した定義の要素に重ねた結果。差分どうしを重ねた結果は含まない。 */
 export function overriddenNodes(document: Document): DocumentNode[] {
-  const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
+  const definitionOf = definitionIn(document);
   return documentOverrides(document).flatMap(({ definition, key, override }) => {
     const target = definition && overrideTarget(definition, key, definitionOf);
     return target ? [applyOverride(target, override)] : [];

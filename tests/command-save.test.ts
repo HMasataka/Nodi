@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Result } from "@praha/byethrow";
 import { expect, test } from "vitest";
 
-import { collectNodes } from "../src/document/commands/tree.ts";
+import { collectNodes } from "../src/document/documentNodes.ts";
 import type { Color, Document, EmbeddedFont, Shadow } from "../src/document/types.ts";
 import { component, corners, document, ellipse, frame, icon, image, instance, note, paletteColor, path, rectangle, success, text } from "./support/factories.ts";
 import { overrideValueIssues, serializeDocument } from "../src/persistence/format.ts";

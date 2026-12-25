@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { mapTree } from "@/document/documentNodes.ts";
 import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import type { Document, DocumentNode } from "@/document/types.ts";
 
@@ -27,8 +28,23 @@ export function findParent(document: Document, id: string): DocumentNode | undef
   return search(document.children, undefined) ?? undefined;
 }
 
-export function collectNodes(nodes: DocumentNode[]): DocumentNode[] {
-  return nodes.flatMap((node) => [node, ...collectNodes(childNodes(node))]);
+/** `used` にない新しい ID を作り、`used` に足す。 */
+export function uniqueId(prefix: string, used: Set<string>): string {
+  let id: string;
+  do {
+    id = `${prefix}${crypto.randomUUID()}`;
+  } while (used.has(id));
+  used.add(id);
+  return id;
+}
+
+/** 要素とその子孫（slot の中身を含む）を、新しい ID で写す。`copied` には、元の ID から新しい ID への対応を足す。 */
+export function copyTree(node: DocumentNode, used: Set<string>, copied = new Map<string, string>()): DocumentNode {
+  return mapTree(node, (source) => {
+    const id = uniqueId("nd_", used);
+    copied.set(source.id, id);
+    return { ...source, id };
+  });
 }
 
 export function updateNode(

@@ -1,8 +1,9 @@
 import { Result } from "@praha/byethrow";
 
+import { collectNodes } from "@/document/documentNodes.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
 import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_PADDING, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
+import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { iconIssue, iconStyleIssue, validateGeometry, validateName } from "@/document/commands/validation.ts";
 
 export type AddNodeInput = Geometry & { parentId?: string; name?: string } & (
