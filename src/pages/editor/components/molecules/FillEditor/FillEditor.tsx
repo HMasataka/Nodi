@@ -5,6 +5,7 @@ import { DEFAULT_LINEAR_FILL, DEFAULT_RADIAL_FILL } from "@/document/fill.ts";
 import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
+import { commitEditingField } from "@/pages/editor/editingField.ts";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
@@ -85,7 +86,7 @@ function GradientStops({ gradient, selected, onSelect, onChange }: { gradient: G
       onChange(gradient.stops.filter((_, offset) => offset !== index), Math.max(0, index - 1));
     }
   }
-  return <div className="gradient-stops">
+  return <div className="gradient-stops" onPointerDownCapture={commitEditingField}>
     <div ref={bar} className="gradient-bar" style={{ background: cssGradient({ ...gradient, stops: shown.stops }, resolve) }}
       onPointerDown={(event) => { const added = addStop(gradient.stops, ratioAt(event.clientX)); onChange(added.stops, added.index); }} />
     <div className="gradient-markers">

@@ -3,6 +3,7 @@ import type { PointerEvent, Ref } from "react";
 import type { Document, Geometry } from "@/document/types";
 import type { SelectionSpacing, TextIconAlignment } from "@/document/commands/index.ts";
 
+import { commitEditingField } from "@/pages/editor/editingField.ts";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import type { SnapGuide } from "@/pages/editor/snapping";
 import { transformPoint } from "@/document/transform.ts";
@@ -76,7 +77,7 @@ export function Canvas(props: CanvasProps) {
   return (
     <div className="canvas-container">
       <section ref={viewportRef} className="canvas-viewport" aria-label="キャンバス"
-        onPointerDownCapture={onPanPointerDown} onPointerMove={onPanPointerMove}
+        onPointerDownCapture={(event) => { commitEditingField(); onPanPointerDown(event); }} onPointerMove={onPanPointerMove}
         onPointerUp={(event) => onPanPointerUp(event.pointerId)}
         onPointerCancel={(event) => onPanPointerUp(event.pointerId)}
         onLostPointerCapture={(event) => onPanPointerUp(event.pointerId)}>
