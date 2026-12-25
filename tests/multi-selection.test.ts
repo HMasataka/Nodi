@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { absoluteGeometry } from "../src/pages/editor/geometry.ts";
+import { nodesInMarquee } from "./support/marquee.ts";
 import { toggleSelection } from "../src/pages/editor/selection.ts";
-import { absoluteGeometry, nodesInBounds } from "../src/pages/editor/geometry.ts";
 import { addNode, createDocument, deleteNodes, findNode, moveNodes } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty, redo, undo } from "../src/document/history.ts";
 import { component, document, frame, instance, rectangle, success } from "./support/factories.ts";
@@ -16,8 +17,8 @@ test("Shift 選択と範囲選択は履歴を変えず、別フレームの要�
   const history = createHistory(second.document, true);
   assert.deepEqual(toggleSelection(toggleSelection([], first.node.id), second.node.id), [first.node.id, second.node.id]);
   assert.deepEqual(toggleSelection([first.node.id, second.node.id], first.node.id), [second.node.id]);
-  assert.deepEqual(nodesInBounds(second.document, { x: 105, y: 65, width: 255, height: 150 }), [firstFrame.node.id, first.node.id, secondFrame.node.id, second.node.id]);
-  assert.deepEqual(nodesInBounds(second.document, { x: 250, y: 60, width: 50, height: 300 }), []);
+  assert.deepEqual(nodesInMarquee(second.document, { x: 105, y: 65, width: 255, height: 150 }), [firstFrame.node.id, first.node.id, secondFrame.node.id, second.node.id]);
+  assert.deepEqual(nodesInMarquee(second.document, { x: 250, y: 60, width: 50, height: 300 }), []);
   assert.equal(isDirty(history), false);
   assert.equal(history.past.length, 0);
 

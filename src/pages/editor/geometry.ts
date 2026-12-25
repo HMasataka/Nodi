@@ -1,3 +1,4 @@
+import { findNode } from "@/document/commands/tree.ts";
 import { composeTransform, IDENTITY_TRANSFORM, invertTransform, nodeTransform, orientPoint, type Transform, transformPoint, transformVector } from "@/document/transform.ts";
 import type { Document, Geometry, RotatedGeometry } from "@/document/types.ts";
 import { listLocatedNodes, walkVisibleNodes } from "@/document/geometry.ts";
@@ -19,27 +20,35 @@ export function frameTransform(document: Document, id: string): Transform | null
   return listLocatedNodes(document).find(({ node }) => node.id === id && node.type === "frame")?.world ?? null;
 }
 
+/**
+ * 描いた要素を入れるフレームの座標から、文書の座標への変換。フレームの上でなければ文書の座標のまま。
+ * 位置は画面に出している文書 `shown` から求める。文書のフレームでないもの（インスタンスの中）には描けないので null。
+ */
+export function drawingParentTransform(document: Document, shown: Document, frameId: string | null): Transform | null {
+  if (frameId === null) return IDENTITY_TRANSFORM;
+  return findNode(document, frameId)?.type === "frame" ? frameTransform(shown, frameId) : null;
+}
+
 function overlaps(first: Geometry, second: Geometry): boolean {
   const horizontal = first.x < second.x + second.width && second.x < first.x + first.width;
   const vertical = first.y < second.y + second.height && second.y < first.y + first.height;
   return horizontal && vertical;
 }
 
-export function nodesInBounds(document: Document, bounds: Geometry): string[] {
-  const ids: string[] = [];
-  walkVisibleNodes(document, ({ node, visible }) => { if (overlaps(visible, bounds)) ids.push(node.id); });
-  return ids;
-}
-
 // 範囲選択で選ばれる最小の大きさ。これより小さいドラッグはクリックとみなす。
-export const MIN_MARQUEE_SIZE = 3;
+const MIN_MARQUEE_SIZE = 3;
 
-// 範囲選択の途中で、離したときに選ばれる要素と、その表示上の外接枠。
-export function marqueeTargets(document: Document, selection: { start: Point; end: Point }): { id: string; bounds: Geometry }[] {
+/**
+ * 範囲選択で選ぶ要素と、その表示上の外接枠。`shown` は画面に出している文書。
+ * インスタンスの中の定義の要素は直接選べないので、`selectable` に文書の要素の ID を渡して除く。
+ */
+export function marqueeTargets(shown: Document, selection: { start: Point; end: Point }, selectable?: ReadonlySet<string>): { id: string; bounds: Geometry }[] {
   const bounds = drawingGeometry(selection.start, selection.end);
   if (bounds.width < MIN_MARQUEE_SIZE || bounds.height < MIN_MARQUEE_SIZE) return [];
   const hits: { id: string; bounds: Geometry }[] = [];
-  walkVisibleNodes(document, ({ node, visible }) => { if (overlaps(visible, bounds)) hits.push({ id: node.id, bounds: visible }); });
+  walkVisibleNodes(shown, ({ node, visible }) => {
+    if (overlaps(visible, bounds) && (!selectable || selectable.has(node.id))) hits.push({ id: node.id, bounds: visible });
+  });
   return hits;
 }
 

@@ -4,13 +4,14 @@ import { test } from "vitest";
 
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
 import { movePathPoint } from "../src/document/pathEdit.ts";
+import { nodesInMarquee } from "./support/marquee.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { snapMove } from "../src/pages/editor/snapping.ts";
 import { cameraScreenGeometry, cameraWorldPoint, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "../src/pages/editor/camera.ts";
 import { composeTransform, invertTransform, nodeTransform, transformPoint } from "../src/document/transform.ts";
 import { createHistory, isDirty } from "../src/document/history.ts";
 import { document, frame, path, rectangle } from "./support/factories.ts";
-import { drawingGeometry, nodesInBounds, resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
+import { drawingGeometry, resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
 import { panScroll, screenDeltaToDocument } from "../src/pages/editor/viewport.ts";
 
 test("原点を越えて全方向へパンでき、任意の表示位置でズームの支点が変わらない", () => {
@@ -67,7 +68,7 @@ test("パン・ズーム後の選択、描画、パス編集、移動量、リ�
     { x: 10, y: 15, width: 50, height: 40 });
   const rect = rectangle({ x: -900, y: -500 });
   const region = drawingGeometry(cameraWorldPoint(camera, { x: 198, y: 198 }), cameraWorldPoint(camera, { x: 402, y: 302 }));
-  assert.deepEqual(nodesInBounds(document(rect), region), [rect.id]);
+  assert.deepEqual(nodesInMarquee(document(rect), region), [rect.id]);
   assert.equal(screenDeltaToDocument(40, camera.zoom), 20);
   const delta = { x: 0, y: screenDeltaToDocument(40, camera.zoom) };
   const resized = resizeFromWorldDelta({ ...node, rotation: 0 }, nodeTransform(parent), delta);

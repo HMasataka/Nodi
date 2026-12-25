@@ -10,6 +10,8 @@ export interface SingleDragState {
   // リサイズで掴んだつまみ。1 は右端・下端。
   corner?: { x: 0 | 1; y: 0 | 1 };
   original: Document;
+  // original を解決した文書。見た目の位置とスナップの相手はこちらから求める。
+  resolved: Document;
   id: string;
   pointerId: number;
   clientX: number;
@@ -27,6 +29,7 @@ export interface GroupDragState {
   mode: "group";
   ids: string[];
   original: Document;
+  resolved: Document;
   pointerId: number;
   clientX: number;
   clientY: number;
@@ -34,6 +37,9 @@ export interface GroupDragState {
 }
 
 export type DragState = SingleDragState | GroupDragState;
+
+/** 画面に出す文書。`resolved` は解決した文書、`shown` はそれに再生中のアニメーションを当てた、見えているとおりの文書。 */
+export interface ScreenDocuments { resolved: Document; shown: Document }
 
 export interface PanState { pointerId: number; clientX: number; clientY: number; scrollLeft: number; scrollTop: number }
 export interface SelectionRegion { pointerId: number; start: Point; end: Point; additive: boolean }

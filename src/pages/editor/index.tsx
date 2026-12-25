@@ -19,6 +19,7 @@ import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
 import { pushRecentIcon } from "@/pages/editor/components/molecules/IconPicker";
 import { RecoveryDialog } from "@/pages/editor/components/organisms/RecoveryDialog";
 import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
+import { selectableIds } from "@/pages/editor/selection";
 import { slotAreas } from "@/pages/editor/slots.ts";
 import { spacingTokenUsage } from "@/document/spacing.ts";
 import { Timeline } from "@/pages/editor/components/organisms/Timeline";
@@ -82,7 +83,6 @@ type DocumentEditorProps = { session: ReturnType<typeof useEditorDocument>; work
 
 function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const { panels, leftTab, setLeftTab, drawToolState, recentIcons, rememberIcon } = workspace;
-  const interaction = useCanvasInteraction(session, drawToolState);
   const playback = usePlayback();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [clickedIds, setClickedIds] = useState<ReadonlySet<string>>(new Set());
@@ -119,6 +119,9 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   }, [design.fonts, setError]);
   // fontsLoaded は読み込み後に測り直すための依存。
   const resolvedDesign = useMemo(() => resolveForScreen(design), [design, fontsLoaded]);
+  const shownDesign = applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress);
+  const interaction = useCanvasInteraction(session, drawToolState, { resolved: resolvedDesign, shown: shownDesign });
+  const selectable = useMemo(() => selectableIds(design), [design]);
   const overrideKey = overrideTarget && selected?.type === "instance" && overrideTarget.instanceId === selected.id ? overrideTarget.key : null;
   const slotOutlines = useMemo(() => selected?.type === "instance" ? slotAreas(design, resolvedDesign, new Set([selected.id])).map(({ bounds }) => bounds) : [], [design, resolvedDesign, selected]);
   const overrideBounds = useMemo(() => overrideKey && selectedId ? instanceChildGeometry(resolvedDesign, selectedId, overrideKey) : null, [overrideKey, selectedId, resolvedDesign]);
@@ -253,8 +256,8 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       </div>}
       <div className="editor-center">
         <div className="canvas-stage">
-          <Canvas design={applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress)} slotOutlines={slotOutlines} slotDropBounds={interaction.slotDrop?.bounds ?? null} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
-            drawTool={drawTool} drawing={drawing} pen={pen} selectedPathPoint={selectedPathPoint} selection={selection} guides={guides} camera={camera}
+          <Canvas design={shownDesign} slotOutlines={slotOutlines} slotDropBounds={interaction.slotDrop?.bounds ?? null} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
+            drawTool={drawTool} drawing={drawing} pen={pen} selectedPathPoint={selectedPathPoint} selection={selection} selectable={selectable} guides={guides} camera={camera}
             onNodePointerDown={startDrag} onResizePointerDown={startResize} onNodePointerMove={continueDrag} onNodePointerUp={finishDrag}
             onNodeEnter={(id) => setHoveredId(id)}
             onNodeLeave={(id) => setHoveredId((current) => current === id ? null : current)}
