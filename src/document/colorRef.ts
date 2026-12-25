@@ -228,12 +228,6 @@ export function mapDocumentColors(document: Document, map: (color: Color) => Col
   return { ...document, children, ...(componentsChanged ? { components } : {}) };
 }
 
-/** 文書内のすべての色参照を解決し、直接 HEX に変換した文書を返す（編集画面と PNG で共通）。 */
-export function resolveDocumentColors(document: Document): Document {
-  const palette = document.palette;
-  return mapDocumentColors(document, (color) => resolveColor(color, palette));
-}
-
 /** 指定したパレット色への参照をすべて解決済み HEX へ置き換える。参照がなければ入力と同じ参照を返す。 */
 export function detachPaletteReferences(document: Document, id: string): Document {
   const entry = document.palette.find((item) => item.id === id);

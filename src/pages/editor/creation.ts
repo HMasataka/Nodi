@@ -2,39 +2,19 @@ import type { AddNodeInput } from "@/document/commands/index.ts";
 import type { ShapeDrawTool } from "@/pages/editor/types";
 import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, type Document, type DocumentNode, type Geometry } from "@/document/types";
 
-export type CreateKind = "rectangle" | "ellipse" | "frame" | "text";
-type NewElementKind = CreateKind | "image";
-
 const ROOT_START = { x: 80, y: 80 };
 const CASCADE_STEP = 28;
-const OTHER_ELEMENTS_RESET_AFTER = 8;
-// 大きいフレームは通常の要素より早く起点へ戻す。
-const FRAMES_RESET_AFTER = 6;
+const RESET_AFTER = 8;
 const FRAME_CHILD_START = { x: 24, y: 50 };
-const INITIAL_SIZE: Record<NewElementKind, Pick<Geometry, "width" | "height">> = {
-  rectangle: { width: 184, height: 112 },
-  ellipse: { width: 112, height: 112 },
-  frame: { width: 360, height: 260 },
-  text: { width: 220, height: 48 },
-  image: { width: 240, height: 160 },
-};
+const TEXT_SIZE = { width: 220, height: 48 };
+const IMAGE_SIZE = { width: 240, height: 160 };
 
-function rootPlacement(document: Document, resetAfter: number) {
-  // 6件なら 0→1→…→5→0 の順に配置し、7件目で起点に戻る。
-  const positionInCycle = document.children.length % resetAfter;
-  const offset = positionInCycle * CASCADE_STEP;
-  return { x: ROOT_START.x + offset, y: ROOT_START.y + offset };
-}
-
-function placement(kind: NewElementKind, document: Document, selected: DocumentNode | undefined): { x: number; y: number; parentId?: string } {
-  if (kind === "frame") return rootPlacement(document, FRAMES_RESET_AFTER);
+/** 取り込んだ画像と SVG を置く位置。フレームを選んでいればその中、そうでなければ最上位の要素の数だけずらした位置。 */
+export function creationPlacement(document: Document, selected: DocumentNode | undefined): { x: number; y: number; parentId?: string } {
   if (selected?.type === "frame") return { parentId: selected.id, ...FRAME_CHILD_START };
-  return rootPlacement(document, OTHER_ELEMENTS_RESET_AFTER);
-}
-
-export function creationInput(kind: CreateKind, document: Document, selected?: DocumentNode): AddNodeInput {
-  const geometry = { ...placement(kind, document, selected), ...INITIAL_SIZE[kind] };
-  return kind === "text" ? { type: kind, content: "テキスト", ...geometry } : { type: kind, ...geometry };
+  // 8件なら 0→1→…→7→0 の順に配置し、9件目で起点に戻る。
+  const offset = document.children.length % RESET_AFTER * CASCADE_STEP;
+  return { x: ROOT_START.x + offset, y: ROOT_START.y + offset };
 }
 
 const ICON_SIZE = 24;
@@ -48,7 +28,7 @@ export function iconCreationInput(selected: DocumentNode | undefined, icon: stri
 export function imageCreationInput(document: Document, selected: DocumentNode | undefined, filename: string, source: string): AddNodeInput {
   return {
     type: "image", source, name: filename.replace(/\.[^.]+$/, "") || "画像",
-    ...placement("image", document, selected), ...INITIAL_SIZE.image,
+    ...creationPlacement(document, selected), ...IMAGE_SIZE,
   };
 }
 
@@ -63,7 +43,7 @@ export function drawnElementInput(tool: ShapeDrawTool, geometry: Geometry, paren
     return { type: "note", content: "", x: geometry.x, y: geometry.y, width, height: DEFAULT_NOTE_HEIGHT };
   }
   if (tool === "text") {
-    const box = tooSmall ? { x: geometry.x, y: geometry.y, ...INITIAL_SIZE.text } : geometry;
+    const box = tooSmall ? { x: geometry.x, y: geometry.y, ...TEXT_SIZE } : geometry;
     return { type: "text", content: "テキスト", parentId, ...box };
   }
   if (tooSmall) return null;

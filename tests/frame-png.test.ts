@@ -7,7 +7,6 @@ import { RENDER_COLORS } from "../src/rendering/colors.ts";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { savePng } from "../src/export/savePng.ts";
-import { wrapText } from "../src/document/textLayout.ts";
 import { corners, ellipse as makeEllipse, frame as makeFrame, image as makeImage, rectangle as makeRectangle, text as makeText, success } from "./support/factories.ts";
 
 function fakeCanvas(calls = []) {
@@ -237,8 +236,7 @@ test("入れ子フレームの背景を先に描き、クリップ設定ごと�
   assert.equal(visible.calls.filter(([method]) => method === "fill")[1].at(-1), "#aabbcc");
 });
 
-test("本文は枠幅で折り返し、画像が読めなければ失敗を返す", async () => {
-  assert.deepEqual(wrapText("ABC\nDEF", 16, (value) => value.length * 8), ["AB", "C", "DE", "F"]);
+test("画像が読めなければ失敗を返す", async () => {
   const text = await readFile(new URL("../samples/studio.nodi", import.meta.url), "utf8");
   const sample = success(parseDocument(text));
   const rendered = await renderFramePng(sample, sample.children[0].id, {

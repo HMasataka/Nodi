@@ -4,10 +4,10 @@ import { test } from "vitest";
 
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorResolverContext } from "../src/pages/editor/colorContext.ts";
+import { removePaletteColor } from "../src/document/commands/index.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
-import { createColorResolver, resolveColor, resolveDocumentColors } from "../src/document/colorRef.ts";
-import { detachPaletteColor, removePaletteColor } from "../src/document/commands/index.ts";
-import { document, frame, paletteColor, rectangle, success, text } from "./support/factories.ts";
+import { createColorResolver, resolveColor } from "../src/document/colorRef.ts";
+import { document, failure, frame, paletteColor, rectangle, success, text } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const ref = { type: "palette" as const, id: "pc1" };
@@ -19,7 +19,7 @@ test("resolveColor は HEX をそのまま、参照をパレットの色へ解�
   assert.equal(resolveColor({ type: "palette", id: "missing" }, palette), "#000000");
 });
 
-test("resolveDocumentColors は塗り・線・辺線・文字・装飾・影・ストップの参照を HEX に解決する", () => {
+test("パレット色を削除すると、塗り・線・辺線・文字・装飾・影・ストップの参照が HEX になる", () => {
   const palette = [paletteColor({ id: "pc1", color: "#123456" })];
   const box = rectangle({
     style: { fill: ref, stroke: { color: ref, width: 1 }, border: { top: { color: ref, width: 1 } },
@@ -29,7 +29,7 @@ test("resolveDocumentColors は塗り・線・辺線・文字・装飾・影・�
   const label = text({ id: "label", style: { color: ref }, marks: [{ start: 0, end: 2, color: ref }] });
   const gradient = { type: "linear" as const, start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, stops: [{ position: 0, color: ref }, { position: 1, color: "#000000" }] };
   const framed = frame({ style: { fill: gradient } });
-  const resolved = resolveDocumentColors({ ...document(box, label, framed), palette });
+  const resolved = success(removePaletteColor({ ...document(box, label, framed), palette }, "pc1"));
 
   const [rbox, rlabel, rframe] = resolved.children;
   assert.equal(rbox.type === "rectangle" && rbox.style.fill, "#123456");
@@ -41,10 +41,10 @@ test("resolveDocumentColors は塗り・線・辺線・文字・装飾・影・�
   assert.equal(rframe.type === "frame" && rframe.style.fill && typeof rframe.style.fill !== "string" && rframe.style.fill.stops[0].color, "#123456");
 });
 
-test("8桁HEXのアルファを保ち、要素全体の opacity とは独立に解決する", () => {
+test("パレット色を削除しても、8桁HEXのアルファと要素全体の opacity を別々に保つ", () => {
   const palette = [paletteColor({ id: "pc1", color: "#12345680" })];
   const box = rectangle({ style: { fill: ref }, opacity: 0.5 });
-  const resolved = resolveDocumentColors({ ...document(box), palette }).children[0];
+  const resolved = success(removePaletteColor({ ...document(box), palette }, "pc1")).children[0];
   assert.equal(resolved.style.fill, "#12345680");
   assert.equal(resolved.opacity, 0.5);
 });
@@ -64,21 +64,13 @@ test("存在しないパレット参照は保存・読み込みで拒否する",
   assert.equal(parseDocument(JSON.stringify(wire)).type, "Failure");
 });
 
-test("参照を解除すると現在の解決色へ変換し、パレットは残す", () => {
-  const doc = { ...document(rectangle({ style: { fill: ref } })), palette: [paletteColor({ id: "pc1", color: "#123456" })] };
-  const detached = success(detachPaletteColor(doc, "pc1"));
-  const node = detached.children[0];
-  assert.equal(node.type === "rectangle" && node.style.fill, "#123456");
-  assert.equal(detached.palette.length, 1);
-  assert.equal(detachPaletteColor(doc, "missing").type, "Failure");
-});
-
 test("使用中のパレット色を削除すると参照を HEX に変換してから消す", () => {
   const doc = { ...document(rectangle({ style: { fill: ref } })), palette: [paletteColor({ id: "pc1", color: "#123456" })] };
   const removed = success(removePaletteColor(doc, "pc1"));
   const node = removed.children[0];
   assert.equal(node.type === "rectangle" && node.style.fill, "#123456");
   assert.deepEqual(removed.palette, []);
+  assert.match(failure(removePaletteColor(doc, "missing")).message, /パレットの色が見つかりません: missing/);
 });
 
 test("編集画面と PNG は同じ解決色を使う", async () => {

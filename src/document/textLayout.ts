@@ -46,8 +46,3 @@ export function wrapTextUnits(content: string, width: number, measure: (units: T
   layoutParagraph(content.slice(offset), offset);
   return lines;
 }
-
-export function wrapText(content: string, width: number, measure: (text: string) => number): string[] {
-  return wrapTextUnits(content, width, (units) => measure(units.map(({ text }) => text).join("")))
-    .map((units) => units.map(({ text }) => text).join(""));
-}
