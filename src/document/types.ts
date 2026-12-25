@@ -17,6 +17,8 @@ export type ShadowKind = (typeof SHADOW_KINDS)[number];
  * `spread` は影の形を広げる量（負なら縮める）。いずれも px。
  */
 export interface Shadow { kind: ShadowKind; color: Color; offsetX: number; offsetY: number; blur: number; spread: number }
+export const DEFAULT_SHADOW_KIND: ShadowKind = "outer";
+export const DEFAULT_SHADOW_SPREAD = 0;
 export type LayoutMode = "none" | "horizontal" | "vertical";
 export const LAYOUT_MODES = ["none", "horizontal", "vertical"] as const;
 export type LayoutAlignment = "start" | "center" | "end";
@@ -63,6 +65,7 @@ export const DEFAULT_ANIMATION_REPEAT = 1;
  */
 export const VARIABLE_TARGETS = ["cornerRadius", "strokeWidth", "fontSize", "font"] as const;
 export type VariableTarget = (typeof VARIABLE_TARGETS)[number];
+export const DEFAULT_NUMBER_VARIABLE_VALUE = 0;
 export type VariableRefs = Partial<Record<VariableTarget, string>>;
 
 export interface NodeGeometry extends RotatedGeometry {
@@ -189,6 +192,9 @@ export interface ImageNode extends NodeGeometry {
 /** アイコン集。今は lucide のみ。 */
 export const ICON_LIBRARIES = ["lucide"] as const;
 export type IconLibrary = (typeof ICON_LIBRARIES)[number];
+export const DEFAULT_ICON_LIBRARY: IconLibrary = "lucide";
+/** アイコン集の形の座標の大きさ（lucide は 24×24）。 */
+export const ICON_VIEWBOX = 24;
 
 export interface IconStyle {
   /** 線（と塗りの部分）の色。 */

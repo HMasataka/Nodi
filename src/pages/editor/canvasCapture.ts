@@ -2,13 +2,8 @@ import { Result } from "@praha/byethrow";
 
 import { errorMessage } from "@/document/errors.ts";
 import type { Geometry } from "@/document/types.ts";
+import { MAX_CAPTURE_EDGE } from "@/agent/contracts.ts";
 import { cameraWorldPoint, type CanvasCamera } from "@/pages/editor/camera.ts";
-
-/**
- * MCP へ返す画像の長辺の上限（px）。Claude が通常の解像度で読む長辺の上限に合わせる。
- * tool_result の画像は自動で縮小されず、大きすぎるとエラーになる（https://platform.claude.com/docs/en/build-with-claude/vision）。
- */
-export const MAX_CAPTURE_EDGE = 1568;
 
 /** 撮影するキャンバスの表示。`viewport` は WebView の左上を原点にした CSS px の範囲。 */
 export interface CanvasView {

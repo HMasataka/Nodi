@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { internalNodeAttributes } from "../src/persistence/format.ts";
-import { OVERRIDE_EXCLUDED_KEYS } from "../src/document/overrides.ts";
+import { OVERRIDE_EXCLUDED_KEYS } from "../src/document/overridePath.ts";
 
 const GEOMETRY = ["name", "variableRefs", "x", "y", "width", "height", "rotation", "flipX", "flipY", "annotation", "visible", "layoutPositioning", "opacity", "shadows", "blur",
   "widthConstraint", "heightConstraint", "animations"];

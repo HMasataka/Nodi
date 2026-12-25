@@ -1,9 +1,7 @@
 import lucide from "@/document/icons/lucide.json";
 import type { PathCommand } from "@/document/shapePath.ts";
-import type { IconLibrary, IconNode } from "@/document/types.ts";
+import { ICON_VIEWBOX, type IconLibrary, type IconNode } from "@/document/types.ts";
 
-/** アイコン集の形の座標の大きさ（lucide は 24×24）。 */
-export const ICON_VIEWBOX = 24;
 
 // scripts/build-lucide-icons.ts が作るデータ。名前ごとに [線のパス, 塗るパス?]。パスは 24×24 の座標の M / L / C / Z だけ。
 const LIBRARIES: Record<IconLibrary, { version: string; icons: Record<string, string[]> }> = { lucide };

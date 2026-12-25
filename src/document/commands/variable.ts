@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { knownFontFamily } from "@/document/fonts.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
-import type { Document, DocumentNode, FontVariable, InstanceOverride, NumberVariable, Variable, VariableTarget, VariableType } from "@/document/types.ts";
+import { DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, type Document, type DocumentNode, type FontVariable, type InstanceOverride, type NumberVariable, type Variable, type VariableTarget, type VariableType } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 import { numberVariableIssue, validateName } from "@/document/commands/validation.ts";
@@ -49,13 +49,13 @@ export function addVariable(document: Document, input: AddVariableInput): Result
   if (Result.isFailure(named)) return named;
   let variable: Variable;
   if (input.type === "number") {
-    const value = input.value ?? 0;
+    const value = input.value ?? DEFAULT_NUMBER_VARIABLE_VALUE;
     const issue = numberIssue(value);
     if (issue) return Result.fail(new Error(issue));
     variable = { id: newId(document), name, type: "number", value };
   } else if (input.type === "font") {
-    const family = input.family ?? "default";
-    const weight = input.weight ?? 400;
+    const family = input.family ?? DEFAULT_TEXT_FONT_FAMILY;
+    const weight = input.weight ?? DEFAULT_TEXT_FONT_WEIGHT;
     const issue = fontIssue(document, family, weight);
     if (issue) return Result.fail(new Error(issue));
     variable = { id: newId(document), name, type: "font", family, weight };
