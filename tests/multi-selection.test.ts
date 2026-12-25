@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { success } from "./support/factories.ts";
 import { toggleSelection } from "../src/pages/editor/selection.ts";
 import { absoluteGeometry, nodesInBounds } from "../src/pages/editor/geometry.ts";
 import { addNode, createDocument, deleteNodes, findNode, moveNodes } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty, redo, undo } from "../src/document/history.ts";
+import { component, document, frame, instance, rectangle, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("Shift 選択と範囲選択は履歴を変えず、別フレームの要素を見つける", () => {
@@ -45,4 +45,35 @@ test("Shift 選択と範囲選択は履歴を変えず、別フレームの要�
   assert.equal(commit(history, deleted).past.length, 1);
   assert.equal(deleteNodes(second.document, [first.node.id, "missing"]).type, "Failure");
   assert.equal(findNode(success(deleteNodes(second.document, [firstFrame.node.id, first.node.id])), first.node.id), undefined);
+});
+
+test("slot の中の要素も、文書の座標で同じ量だけ動く", () => {
+  const card = component({ id: "cp_card", node: frame({ id: "card-root", width: 200, height: 200, children: [
+    frame({ id: "body", x: 20, y: 30, width: 100, height: 100, slot: true }), frame({ id: "turned", width: 100, height: 100, rotation: 90, slot: true }),
+  ] }) });
+  const content = frame({ id: "content", x: 5, y: 6, children: [rectangle({ id: "inner", x: 1, y: 2 })] });
+  const original = { ...document(
+    instance({ id: "card", componentRef: "cp_card", width: 200, height: 200, slots: { body: [content], turned: [rectangle({ id: "in-turned", x: 5, y: 6 })] } }),
+    rectangle({ id: "outside", x: 10, y: 10 }),
+  ), components: [card] };
+  const position = (doc: typeof original, id: string) => { const node = findNode(doc, id)!; return [Math.round(node.x), Math.round(node.y)]; };
+  const move = (...ids: string[]) => success(moveNodes(original, ids, 10, 0)) as typeof original;
+
+  const moved = move("content", "in-turned", "outside");
+  assert.deepEqual(position(moved, "content"), [15, 6]);
+  // 90° 回転した slot の中では、右への移動は中の座標の上への移動になる。
+  assert.deepEqual(position(moved, "in-turned"), [5, -4]);
+  assert.deepEqual(position(moved, "outside"), [20, 10]);
+  assert.deepEqual(position(moved, "inner"), [1, 2]);
+  success(serializeDocument(moved));
+  // 親やインスタンスと同時に選んでも、中身は二重に動かない。
+  assert.deepEqual(position(move("content", "inner"), "inner"), [1, 2]);
+  assert.deepEqual(position(move("card", "content"), "content"), [5, 6]);
+  assert.deepEqual(position(move("card", "content"), "card"), [10, 0]);
+});
+
+test("座標が変わらない移動では文書も履歴も変えない", () => {
+  const original = document(frame({ children: [rectangle({ x: 1e20 })] }), rectangle({ id: "other" }));
+  const history = createHistory(original, true);
+  assert.equal(commit(history, success(moveNodes(original, ["rectangle"], 1, 0))), history);
 });
