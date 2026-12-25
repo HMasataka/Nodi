@@ -60,14 +60,8 @@ export function removeComponent(document: Document, id: string): Result.Result<D
 }
 
 function componentInUse(document: Document, componentId: string): boolean {
-  function visit(nodes: DocumentNode[]): boolean {
-    return nodes.some((node) => {
-      if (node.type === "instance" && node.componentRef === componentId) return true;
-      return node.type === "frame" && visit(node.children);
-    });
-  }
-  if (visit(document.children)) return true;
-  return document.components.some((component) => visit([component.node]));
+  return collectNodes([...document.children, ...document.components.map((component) => component.node)])
+    .some((node) => node.type === "instance" && node.componentRef === componentId);
 }
 
 export function duplicateComponent(document: Document, id: string): Result.Result<{ document: Document; component: ComponentDefinition }, Error> {
