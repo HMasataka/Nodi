@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { measureNode } from "@/rendering/measure.ts";
-import { resolveDocumentLayout } from "@/document/layout.ts";
+import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import type { FrameNode, SpacingToken } from "@/document/types.ts";
 
 import { Field } from "@/pages/editor/components/atoms/Field";
@@ -15,8 +14,7 @@ const previewInteraction: NodeInteraction = { onNodePointerDown: noOp, onResizeP
 
 // フレームを指定の幅にして自動レイアウトを解き直す。左上を原点に置き、プレビューの中で位置がずれないようにする。
 export function resolvePreviewFrame(frame: FrameNode, width: number, spacing: SpacingToken[]): FrameNode {
-  return resolveDocumentLayout({ version: 1, children: [{ ...frame, x: 0, y: 0, rotation: 0, width }], palette: [], spacing, components: [] },
-    { measure: measureNode }).children[0] as FrameNode;
+  return resolveForScreen({ version: 1, children: [{ ...frame, x: 0, y: 0, rotation: 0, width }], palette: [], spacing, components: [] }).children[0] as FrameNode;
 }
 
 export const PREVIEW_WIDTHS = [320, 390, 768, 1024, 1440] as const;

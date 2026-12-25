@@ -5,10 +5,8 @@ import { type PointerEvent, type RefObject, useCallback, useEffect, useRef, useS
 import { absoluteGeometry } from "@/pages/editor/geometry";
 import { findNode } from "@/document/commands/index.ts";
 import { listenForCanvasZoom } from "@/pages/editor/canvasZoomEvents";
-import { measureNode } from "@/rendering/measure.ts";
 import { panScroll } from "@/pages/editor/viewport";
-import { resolveDocumentInstances } from "@/document/instances.ts";
-import { resolveDocumentLayout } from "@/document/layout.ts";
+import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { cameraScreenGeometry, captureCamera, documentBounds, fitCamera, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "@/pages/editor/camera.ts";
 import type { DragState, PanState } from "@/pages/editor/types";
@@ -83,14 +81,14 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
   function fitAll() {
     const viewport = viewportRef.current;
     if (!viewport || isInteracting() || !viewport.clientWidth || !viewport.clientHeight) return;
-    const bounds = documentBounds(resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode }));
+    const bounds = documentBounds(resolveForScreen(designRef.current));
     if (bounds) updateCamera(fitCamera(bounds, { width: viewport.clientWidth, height: viewport.clientHeight }));
   }
 
   function focusElement(id: string) {
     const viewport = viewportRef.current;
     if (isInteracting()) return Result.fail(new Error("操作中は表示位置を変更できません"));
-    const absolute = absoluteGeometry(resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode }), id);
+    const absolute = absoluteGeometry(resolveForScreen(designRef.current), id);
     if (!absolute) return Result.fail(new Error(`要素が見つかりません: ${id}`));
     if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableFocus();
 
@@ -106,7 +104,7 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
     const initialize = () => {
       if (initialized || !viewport.clientWidth || !viewport.clientHeight) return;
       initialized = true;
-      const document = resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode });
+      const document = resolveForScreen(designRef.current);
       updateCamera(initialCamera(document, { width: viewport.clientWidth, height: viewport.clientHeight }));
     };
     initialize();
@@ -119,7 +117,7 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
   function showFrameForCapture(id: string) {
     const viewport = viewportRef.current;
     if (isInteracting()) return Result.fail(new Error("操作中は表示位置を変更できません"));
-    const resolved = resolveDocumentLayout(resolveDocumentInstances(designRef.current), { measure: measureNode });
+    const resolved = resolveForScreen(designRef.current);
     const node = findNode(resolved, id);
     if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
     if (node.type !== "frame") return Result.fail(new Error(`フレームではありません: ${id}`));
