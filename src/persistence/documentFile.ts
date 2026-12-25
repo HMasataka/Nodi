@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { describeIssues } from "@/document/issues.ts";
 import type { Document } from "@/document/types.ts";
 import { parseDocument, serializeDocument } from "@/persistence/format.ts";
 
@@ -24,18 +25,6 @@ export interface OpenedDocument {
 
 function fileError(action: string, error: unknown): Error {
   return new Error(`${action}: ${error instanceof Error ? error.message : String(error)}`);
-}
-
-function documentError(error: Error | readonly { message: string; path?: readonly unknown[] }[]): Error {
-  if (error instanceof Error) return error;
-  return new Error(error.map((issue) => {
-    const path = issue.path?.map((segment) =>
-      typeof segment === "object" && segment !== null && "key" in segment
-        ? String(segment.key)
-        : String(segment),
-    ).join(".");
-    return path ? `${path}: ${issue.message}` : issue.message;
-  }).join("\n"));
 }
 
 export async function openDocumentFile(
@@ -64,7 +53,7 @@ export async function readDocumentContents(
 
 export function parseDocumentContents(contents: string): Result.Result<Document, Error> {
   const parsed = parseDocument(contents);
-  if (Result.isFailure(parsed)) return Result.fail(documentError(parsed.error));
+  if (Result.isFailure(parsed)) return Result.fail(new Error(describeIssues(parsed.error)));
   return parsed;
 }
 
@@ -86,7 +75,7 @@ export async function saveDocumentFile(
   currentPath: string | null,
 ): Promise<Result.Result<string | null, Error>> {
   const serialized = serializeDocument(document);
-  if (Result.isFailure(serialized)) return Result.fail(documentError(serialized.error));
+  if (Result.isFailure(serialized)) return Result.fail(new Error(describeIssues(serialized.error)));
 
   let path = currentPath;
   if (path === null) {
@@ -114,7 +103,7 @@ export async function createDocumentFile(
   path: string,
 ): Promise<Result.Result<SavedDocument, Error>> {
   const serialized = serializeDocument(document);
-  if (Result.isFailure(serialized)) return Result.fail(documentError(serialized.error));
+  if (Result.isFailure(serialized)) return Result.fail(new Error(describeIssues(serialized.error)));
   const created = await Result.fn({
     try: () => access.create(path, serialized.value),
     catch: (error) => fileError("ファイルを保存できません", error),
@@ -131,7 +120,7 @@ export async function overwriteDocumentFile(
   baseContents: string | null,
 ): Promise<Result.Result<SavedDocument, Error>> {
   const serialized = serializeDocument(document);
-  if (Result.isFailure(serialized)) return Result.fail(documentError(serialized.error));
+  if (Result.isFailure(serialized)) return Result.fail(new Error(describeIssues(serialized.error)));
   const current = await readDocumentContents(access, path);
   if (Result.isFailure(current)) return current;
   if (current.value !== baseContents) {
