@@ -73,7 +73,7 @@ fn clear_recovery(
 
 #[tauri::command]
 fn write_png(path: String, bytes: Vec<u8>) -> Result<(), String> {
-    std::fs::write(path, bytes).map_err(|error| error.to_string())
+    document_storage::write_atomic(std::path::Path::new(&path), &bytes)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -118,4 +118,26 @@ pub fn run() {
                 let _ = state.run(|| document_storage::clear_recovery(&directory));
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    // 書き込みの途中で失敗しても元の PNG を残すため、既存のファイルの中身を直接書き換えないことを確かめる。
+    #[test]
+    fn write_png_replaces_the_file_without_touching_the_original_contents() {
+        let dir = std::env::temp_dir().join(format!("nodi-png-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("frame.png");
+        let original = dir.join("original.png");
+        fs::write(&path, b"original").unwrap();
+        fs::hard_link(&path, &original).unwrap();
+        write_png(path.to_string_lossy().into_owned(), b"updated".to_vec()).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"updated");
+        assert_eq!(fs::read(&original).unwrap(), b"original");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

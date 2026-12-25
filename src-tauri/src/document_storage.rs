@@ -27,8 +27,8 @@ where
         .map_err(|error| error.to_string())
 }
 
-pub fn write_atomic(path: &Path, contents: &str) -> Result<(), String> {
-    write_atomic_with(path, |file| file.write_all(contents.as_bytes()))
+pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> Result<(), String> {
+    write_atomic_with(path, |file| file.write_all(contents.as_ref()))
 }
 
 /// 新しい `.nodi` ファイルを作る。同じ名前のファイルがあれば、上書きせずに失敗する。
