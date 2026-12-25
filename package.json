@@ -10,7 +10,9 @@
   "scripts": {
     "dev": "vite",
     "build": "pnpm lint && tsc && vite build",
-    "lint": "oxlint src tests vite.config.ts vitest.config.ts scripts",
+    "build:mcp": "vite build -c vite.mcp.config.ts",
+    "build:app": "tauri build --config src-tauri/tauri.release.conf.json",
+    "lint": "oxlint src tests vite.config.ts vite.mcp.config.ts vitest.config.ts scripts",
     "test": "vitest run",
     "preview": "vite preview",
     "tauri": "tauri"

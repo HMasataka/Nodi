@@ -46,6 +46,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Nodi ${{ github.ref_name }}
           releaseDraft: true
+          args: --config src-tauri/tauri.release.conf.json
 
   publish:
     needs: build
