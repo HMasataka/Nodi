@@ -8,12 +8,14 @@ on:
       - 'tests/**'
       - 'scripts/**'
       - 'samples/**'
+      - 'designs/**'
       - 'docs/shortcuts.md'
       - 'index.html'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'tsconfig*.json'
       - 'vite.config.ts'
+      - 'vite.mcp.config.ts'
       - 'vitest.config.ts'
       - '.oxlintrc.json'
       - '.github/workflows/frontend.yml'
@@ -34,3 +36,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm build:mcp
