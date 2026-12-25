@@ -10,40 +10,46 @@
 | `src/pages/<page>/components/molecules/` | 入力を組み合わせた編集欄や描画ノード |
 | `src/pages/<page>/components/organisms/` | キャンバス、レイヤー一覧、プロパティなど画面領域 |
 | `src/pages/editor/hooks/useEditorDocument.ts` | ドキュメント・選択・履歴・保存状態、ファイル操作 |
-| `src/pages/editor/creation.ts`・`hooks/useElementCreation.ts` | 要素の作成初期値と作成・画像読み込み操作 |
-| `src/pages/editor/hooks/useEditorActions.ts` | 選択要素の編集・削除・複製・書き出し |
+| `src/pages/editor/creation.ts`・`hooks/useElementCreation.ts` | 要素の作成初期値と、要素の作成・画像の読み込み・SVG の取り込み |
+| `src/pages/editor/hooks/useEditorActions.ts` | 画面からの編集操作の入口。選択要素の編集・削除・複製・整列・書き出しのほか、パレット・変数・フォント・テーマ・余白・コンポーネントとインスタンス・タイムラインの操作を、`src/document/` の操作につなぐ |
 | `src/pages/editor/components/organisms/Timeline/` | 再生操作とキーフレーム・タイムラインの編集 |
 | `src/pages/editor/components/molecules/FileChip/` | キャンバス左上のファイルのチップとファイルメニュー（開く・保存・SVG 取り込み・元に戻す・やり直す） |
 | `src/pages/editor/components/molecules/ActionChip/` | キャンバス右上の倍率、プレビューの切り換え、右パネルの開閉 |
 | `src/pages/editor/components/organisms/PreviewStage/` | 選択中のフレームを指定した幅で描くプレビュー（幅の切り換え・入力、× と Esc で編集に戻る） |
-| `src/pages/editor/components/molecules/FloatingTools/` | キャンバス下中央の作成ツール（描くツール・画像の取り込み・タイムラインの開閉） |
+| `src/pages/editor/components/molecules/FloatingTools/` | キャンバス下中央の作成ツール（描くツール・画像の取り込み・アイコン・メモ・タイムラインの開閉） |
 | `src/pages/editor/panelLayout.ts`・`hooks/usePanelLayout.ts` | 左右のパネルとタイムラインの開閉状態と列の幅 |
 | `src/pages/editor/components/molecules/TextAppearance/` | テキストの本文・選択範囲の装飾・文字の見た目の編集欄 |
 | `src/pages/editor/hooks/useCanvasInteraction.ts` | 要素のドラッグ・範囲選択・描画ツールと Undo / Redo |
 | `src/pages/editor/hooks/useCanvasViewport.ts` | パン・ズーム、Space キー操作、MCP からの表示位置調整 |
-| `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す。編集画面の撮影だけは OS の撮影を待って非同期に応答する |
+| `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す。編集画面の撮影・画像の追加・ファイル操作（保存・新規作成・開く）は、撮影や読み込みを待って非同期に応答する |
 | `src/pages/editor/canvasCapture.ts` | MCP の編集画面の撮影。選択枠などを隠して WebView を撮り、キャンバスの範囲を切り出して照合用の数値を付ける |
 | `src/pages/editor/shortcuts.ts`・`hooks/useEditorShortcuts.ts` | キーボードショートカットの判定と実行。割り当ては `docs/shortcuts.md` |
 | `src/pages/editor/hooks/usePlayback.ts` | アニメーション再生ヘッドの再生・停止・シーク |
+| `src/pages/editor/canvasStyles.ts`・`colorContext.ts` | キャンバスに描く要素の CSS と、文書の色参照を画面の部品で解決するための React コンテキスト |
+| `src/pages/editor/snapping.ts` | 移動・リサイズ中の吸着とガイドの計算 |
 | `src/pages/editor/geometry.ts`・`viewport.ts`・`camera.ts` | 仮想カメラ、画面座標・ズームからドキュメント座標への変換 |
 | `src/document/types.ts` | ドキュメントの型・既定値 |
 | `src/document/geometry.ts` | 親フレームのアフィン変換を含む絶対座標・AABB走査と、マスク／クリップを加味した表示領域AABBの問い合わせ |
 | `src/document/commands/` | ツリー走査と作成・更新・スタイル・構造変更。`index.ts` が公開操作の入口 |
 | `src/document/history.ts`・`measure.ts` | 編集履歴と履歴時点の数値計測 |
 | `src/document/layout.ts` | 自動レイアウトの座標解決（編集画面と PNG 書き出しが共用する純粋関数） |
+| `src/document/instances.ts`・`overrides.ts` | インスタンスを定義・組み合わせ・上書き・slot から通常の要素に解決する処理と、上書きの重ね合わせ・差分 |
+| `src/document/colorRef.ts`・`variables.ts` | パレットの色と変数の参照をテーマに合わせて値に解決する純粋関数 |
+| `src/document/iconLibrary.ts`・`icons/` | アイコン集のデータと検索・描く形の取得。データは `scripts/build-lucide-icons.ts` で作る |
 | `src/document/animation.ts` | キーフレーム・遅延・緩急・繰り返しから時刻 `t` の属性値を計算する純粋関数 |
 | `src/persistence/` | 保存形式の検証・JSON 変換、ファイル選択・読み書き、復元データの検証 |
+| `src/rendering/` | 編集画面と PNG 書き出しが使う描画処理（文字の折り返しと計測・埋め込みフォントの読み込み・影の画素計算・描画色） |
 | `src/agent/` | ドキュメント操作を MCP 用の参照・要求・応答へ変換 |
-| `src/export/` | フレームの画像描画とファイル保存処理 |
-| `src/ipc/` | Tauri のダイアログ・コマンドとブラウザの画像読み込みを扱う境界 |
+| `src/export/` | フレームの PNG 描画と保存処理、アニメーションの CSS への変換 |
+| `src/ipc/` | Tauri のダイアログ・コマンド・イベントとブラウザの画像読み込みを扱う境界。MCP の要求の受け取りと応答だけは `useMcpBridge.ts` が直接 Tauri につなぐ |
 
 依存方向は `atoms ← molecules ← organisms ← page`。下位のコンポーネントから上位のコンポーネントを import しない。各コンポーネントは専用フォルダに実装と re-export 専用の `index.ts` を置き、層全体のバレルは作らない。ページ固有の部品はまずそのページの `components/` に置く。
 
 画面からドキュメントを変更するときは `src/document/` の操作結果を `useEditorDocument` に渡す。MCP からの変更も同じ履歴を通る。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。
 
-依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts` と `validation.ts` を共有し、各操作は他の操作ファイルを経由しない。
+依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts` と `validation.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。
 
-MCP の公開ツールとアプリ側の要求検証は `src/agent/contracts.ts` の入力スキーマを共有する。`scripts/mcp-server.ts` はツール説明と接続、`src/agent/bridge.ts` は検証済み要求の振り分けを担う。ドキュメント編集の制約はコマンド側で維持する。
+MCP の公開ツールとアプリ側の要求検証は `src/agent/contracts.ts` の入力スキーマを共有する。`scripts/mcp-server.ts` はツール説明と接続、`src/agent/sessionBridge.ts` は対象の文書の確認と非同期の操作、`src/agent/bridge.ts` は残りの操作の入力の検証と振り分けを担う。ドキュメント編集の制約はコマンド側で維持する。
 
 ## 色
 
