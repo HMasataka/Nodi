@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { OVERRIDE_LABELS, type OverridePath } from "@/pages/editor/overrideLabels.ts";
 
 /**
  * 上書きの状態のプロパティで、欄が指す属性を上書きしているかを調べ、上書きを外す。
@@ -20,8 +21,8 @@ export function useOverriddenPaths(paths: readonly string[]): { overridden: stri
 }
 
 // 上書きの状態の欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く。
-// ふだんのプロパティ（上書きの状態でないとき）では、中身をそのまま出す。
-export function Overridable({ paths, label, children }: { paths: readonly string[]; label: string; children?: ReactNode }) {
+// ふだんのプロパティ（上書きの状態でないとき）では、中身をそのまま出す。戻すの名前は、省くと最初の属性の表示名にする。
+export function Overridable({ paths, label = OVERRIDE_LABELS[paths[0]], children }: { paths: readonly [OverridePath, ...OverridePath[]]; label?: string; children?: ReactNode }) {
   const state = useOverriddenPaths(paths);
   if (!state) return <>{children}</>;
   const overridden = state.overridden.length > 0;

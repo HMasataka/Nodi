@@ -7,6 +7,7 @@ import { uniformPadding, uniformPaddingValue } from "@/document/padding.ts";
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 
@@ -31,7 +32,7 @@ export function PaddingFields({ padding, token, onChange }: { padding: Padding; 
   const sides = token ? uniformPadding(token.value) : padding;
   return <div className="padding-fields">
     <div className="padding-row">
-      <Field className="is-wide-label" label="余白" type="number" min="0" step="any" disabled={separate || !!token}
+      <Field className="is-wide-label" label={OVERRIDE_LABELS.padding} type="number" min="0" step="any" disabled={separate || !!token}
         value={uniform === null ? "" : String(uniform)} placeholder={uniform === null ? "混在" : undefined}
         onCommit={(raw) => { const value = parseSpacing(raw, uniform); if (value !== null) onChange(value); }} />
       <IconButton icon="padding" label="4辺を別々に入力" pressed={separate} onClick={() => setSeparate(!separate)} />
@@ -46,12 +47,12 @@ export function PaddingFields({ padding, token, onChange }: { padding: Padding; 
 
 // 間隔と余白は、直接の値か、アセットの余白（共通値）の参照を持つ。参照中は共通値を出して直接の入力を止める。
 function SpacingFields({ node, tokens, onChange }: { node: FrameNode; tokens: SpacingToken[]; onChange(patch: FrameLayoutPatch): void }) {
-  const fields: readonly [SpacingKey, string][] = [["gap", "間隔"], ["padding", "余白"]];
+  const fields: readonly [SpacingKey, string][] = [["gap", OVERRIDE_LABELS.gap], ["padding", OVERRIDE_LABELS.padding]];
   const refOf = (key: SpacingKey) => key === "gap" ? node.gapRef : node.paddingRef;
   const tokenOf = (key: SpacingKey) => tokens.find((token) => token.id === refOf(key));
   const options = [{ value: "", label: "直接指定" }, ...tokens.map((token) => ({ value: token.id, label: `${token.name} · ${token.value}px` }))];
   return <>
-    <Field className="is-wide-label" label="間隔" type="number" min="0" step="any"
+    <Field className="is-wide-label" label={OVERRIDE_LABELS.gap} type="number" min="0" step="any"
       value={String(tokenOf("gap")?.value ?? node.gap)} disabled={!!node.gapRef}
       onCommit={(raw) => { const value = parseSpacing(raw, node.gap); if (value !== null) onChange({ gap: value }); }} />
     <PaddingFields padding={node.padding} token={tokenOf("padding")} onChange={(padding) => onChange({ padding })} />
@@ -68,12 +69,12 @@ export function FrameLayoutEditor({ node, tokens = [], onChange, onClipContent }
   node: FrameNode; tokens?: SpacingToken[]; onChange(patch: FrameLayoutPatch): void; onClipContent?(clip: boolean): void;
 }) {
   return <div className="frame-layout-fields">
-    <Segmented<LayoutMode> label="自動レイアウトの向き" value={node.layoutMode} options={MODES} onChange={(layoutMode) => onChange({ layoutMode })} />
+    <Segmented<LayoutMode> label={OVERRIDE_LABELS.layoutMode} value={node.layoutMode} options={MODES} onChange={(layoutMode) => onChange({ layoutMode })} />
     {node.layoutMode !== "none" && <>
       <SpacingFields node={node} tokens={tokens} onChange={onChange} />
-      <Segmented<LayoutAlignment> label="揃え" value={node.alignItems} options={ALIGNMENTS} onChange={(alignItems) => onChange({ alignItems })} />
-      <Segmented<LayoutJustify> label="配分" value={node.justifyContent} options={JUSTIFY} onChange={(justifyContent) => onChange({ justifyContent })} />
+      <Segmented<LayoutAlignment> label={OVERRIDE_LABELS.alignItems} value={node.alignItems} options={ALIGNMENTS} onChange={(alignItems) => onChange({ alignItems })} />
+      <Segmented<LayoutJustify> label={OVERRIDE_LABELS.justifyContent} value={node.justifyContent} options={JUSTIFY} onChange={(justifyContent) => onChange({ justifyContent })} />
     </>}
-    {onClipContent && <Checkbox label="はみ出しを隠す" checked={node.clipContent} onChange={onClipContent} />}
+    {onClipContent && <Checkbox label={OVERRIDE_LABELS.clipContent} checked={node.clipContent} onChange={onClipContent} />}
   </div>;
 }

@@ -3,6 +3,7 @@ import type { Shadow, ShadowKind } from "@/document/types.ts";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 
 export const DEFAULT_SHADOW: Shadow = { kind: "outer", color: "#00000029", offsetX: 0, offsetY: 8, blur: 24, spread: 0 };
@@ -49,11 +50,11 @@ export function EffectsEditor({ shadows, blur, onShadows, onBlur }: Effects & { 
   if (shadows.length === 0 && blur === 0) return null;
   return <div className="effects-editor">
     {shadows.map((shadow, index) => <div key={index} className="effect">
-      <EffectHeading title={shadows.length > 1 ? `影 ${index + 1}` : "影"} onRemove={() => onShadows(shadows.filter((_, other) => other !== index))} />
+      <EffectHeading title={shadows.length > 1 ? `${OVERRIDE_LABELS.shadows} ${index + 1}` : OVERRIDE_LABELS.shadows} onRemove={() => onShadows(shadows.filter((_, other) => other !== index))} />
       <ShadowFields shadow={shadow} onChange={(next) => onShadows(shadows.map((item, other) => other === index ? next : item))} />
     </div>)}
     {blur > 0 && <div className="effect">
-      <EffectHeading title="全体ぼかし" onRemove={() => onBlur(0)} />
+      <EffectHeading title={OVERRIDE_LABELS.blur} onRemove={() => onBlur(0)} />
       <Field className="is-wider-label" label="ぼかし" type="number" min="0" step="any" value={String(blur)}
         onCommit={(raw) => { const value = parseNumber(raw, 0); if (value !== null) onBlur(value); }} />
     </div>}

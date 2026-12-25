@@ -4,7 +4,7 @@ import { OVERRIDE_PATH_SEPARATOR, scopedOverrides } from "@/document/overridePat
 
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
-
+import { overrideLabel, type OverridePath } from "@/pages/editor/overrideLabels.ts";
 
 /** 上書きできる要素。`inner` は入れ子のインスタンスから受けた上書き、`inAutoLayout` は定義の中で親が自動レイアウトのフレームか。 */
 export interface OverrideTarget { key: string; label: string; node: DocumentNode; inner?: InstanceOverride; inAutoLayout: boolean }
@@ -33,27 +33,25 @@ export function overrideTexts(node: DocumentNode, components: readonly Component
     target.type === "text" ? [{ key, label, text: target, base: typeof inner?.content === "string" ? inner.content : target.content }] : []);
 }
 
-/** 上書きしている属性パスの一覧（`style` の中は1段下まで）。 */
-export function overriddenPaths(override: InstanceOverride | undefined): string[] {
+/** 上書きしている属性パスの一覧（`style` と `variableRefs` の中は1段下まで）。 */
+export function overriddenPaths(override: InstanceOverride | undefined): OverridePath[] {
   return Object.entries(override ?? {}).flatMap(([key, value]) =>
-    key === "style" && typeof value === "object" && value !== null ? Object.keys(value).map((name) => `style.${name}`) : [key]);
+    ((key === "style" || key === "variableRefs") && typeof value === "object" && value !== null ? Object.keys(value).map((name) => `${key}.${name}`) : [key]) as OverridePath[]);
 }
 
-// 上書きしている属性パスの表示名。ここにない属性はパスのまま出す。
-const OVERRIDE_LABELS: Record<string, string> = {
-  "style.fill": "塗り", "style.stroke": "線", "style.color": "色", source: "画像", width: "幅", height: "高さ", visible: "表示", opacity: "不透明度",
-  "style.cornerRadii": "角丸", layoutMode: "並べ方", padding: "余白", gap: "間隔", alignItems: "揃え", justifyContent: "配置",
-  "style.fontSize": "文字サイズ", "style.fontWeight": "太さ", "style.fontFamily": "書体", "style.lineHeight": "行高", "style.letterSpacing": "字間", "style.textAlign": "文字揃え", icon: "アイコン",
-  x: "X", y: "Y", rotation: "回転", layoutPositioning: "自由配置", shadows: "影", blur: "ぼかし", "style.border": "辺の線", name: "名前", annotation: "注記",
-};
+/** 属性の表示名の一覧。値と参照のように、同じ欄を指す属性は1つにまとめる。 */
+function labelsOf(paths: OverridePath[], type: DocumentNode["type"]): string[] {
+  return [...new Set(paths.map((path) => overrideLabel(path, type)))];
+}
 
 /** 文言以外に上書きしている属性の一覧。キーごとに、名前と属性名を返す。 */
 export function overriddenAttributes(node: DocumentNode, components: readonly ComponentDefinition[], overrides: Record<string, InstanceOverride>) {
-  const labels = new Map(overrideTargets(node, components).map(({ key, label }) => [key, label]));
+  const targets = new Map(overrideTargets(node, components).map((target) => [target.key, target]));
   return Object.entries(overrides).flatMap(([key, override]) => {
+    const target = targets.get(key);
     // 文言と表示は専用の行で扱うので、ここには並べない。
-    const names = overriddenPaths(override).flatMap((path) => path === "content" || path === "visible" ? [] : [OVERRIDE_LABELS[path] ?? path]);
-    return names.length === 0 ? [] : [{ key, label: labels.get(key) ?? key, names }];
+    const names = labelsOf(overriddenPaths(override).filter((path) => path !== "content" && path !== "visible"), target?.node.type ?? node.type);
+    return names.length === 0 ? [] : [{ key, label: target?.label ?? key, names }];
   });
 }
 
@@ -69,8 +67,7 @@ interface InstanceOverridesProps {
 
 /** 要素ごとに、上書きしている属性の名前（文言・文字色など）。表示は「要素の表示」で扱うので含めない。 */
 export function overrideSummary(override: InstanceOverride | undefined, type: DocumentNode["type"]): string[] {
-  return overriddenPaths(override).flatMap((path) =>
-    path === "visible" ? [] : path === "content" ? ["文言"] : path === "style.color" ? [type === "text" ? "文字色" : "色"] : [OVERRIDE_LABELS[path] ?? path]);
+  return labelsOf(overriddenPaths(override).filter((path) => path !== "visible"), type);
 }
 
 // インスタンスの「上書き」の行。定義の要素を順に並べ、上書きしている属性の名前を添え、押すとその要素を上書きの状態で開く。

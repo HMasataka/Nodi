@@ -4,6 +4,7 @@ import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { Slider } from "@/pages/editor/components/atoms/Slider";
 
@@ -29,14 +30,14 @@ export function filtersChanged(filters: ImageFilters): boolean {
 // 画像の節。フィットと焦点を並べ、「色調整」で下位の画面を開く。
 export function ImageStyleEditor({ node: { style }, onChange, onOpenAdjustments }: { node: ImageNode; onChange(style: Partial<ImageStyle>): void; onOpenAdjustments(): void }) {
   return <div className="image-style-fields">
-    <Segmented<ImageFit> label="フィット" value={style.fit} options={FITS} onChange={(fit) => onChange({ fit })} />
+    <Segmented<ImageFit> label={OVERRIDE_LABELS["style.fit"]} value={style.fit} options={FITS} onChange={(fit) => onChange({ fit })} />
     <div className="field-pair">
-      {(["x", "y"] as const).map((axis) => <Field key={axis} className="is-wider-label" label={`焦点 ${axis.toUpperCase()}`} type="number" min="0" max="100" step="any"
+      {(["x", "y"] as const).map((axis) => <Field key={axis} className="is-wider-label" label={`${OVERRIDE_LABELS["style.focalPoint"]} ${axis.toUpperCase()}`} type="number" min="0" max="100" step="any"
         value={formatPercent(style.focalPoint[axis])}
         onCommit={(raw) => onChange({ focalPoint: { ...style.focalPoint, [axis]: parsePercent(raw) } })} />)}
     </div>
     <button type="button" className="link-row" onClick={onOpenAdjustments}>
-      <span>色調整</span>
+      <span>{OVERRIDE_LABELS["style.filters"]}</span>
       {filtersChanged(style.filters) && <span className="link-row-note">変更あり</span>}
       <Icon name="chevronRight" />
     </button>
@@ -50,7 +51,7 @@ export function ImageAdjustments({ filters, onChange, onPreview, onPreviewEnd, o
 }) {
   return <div className="image-adjustments">
     <div className="image-adjustments-heading">
-      <button type="button" className="image-adjustments-back" onClick={onBack}><Icon name="chevronLeft" /><span>色調整</span></button>
+      <button type="button" className="image-adjustments-back" onClick={onBack}><Icon name="chevronLeft" /><span>{OVERRIDE_LABELS["style.filters"]}</span></button>
       <IconButton icon="reset" label="既定値に戻す" disabled={!filtersChanged(filters)} onClick={() => onChange({ ...DEFAULT_IMAGE_FILTERS })} />
     </div>
     {FILTER_SLIDERS.map(({ key, label, min, max, unit }) => <Slider key={key} label={label} min={min} max={max}
