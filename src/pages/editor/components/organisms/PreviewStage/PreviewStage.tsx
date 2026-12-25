@@ -32,13 +32,16 @@ type PreviewStageProps = {
   frame: FrameNode;
   spacing: SpacingToken[];
   onClose(): void;
+  // Esc で閉じるか。上にダイアログを出している間は、Esc をダイアログに任せる。
+  closeOnEscape?: boolean;
 };
 
 // プレビュー。選択中のフレームをキャンバスの中央に描き、編集の表示は出さない。上中央の × と Esc で編集に戻る。
-export function PreviewStage({ frame, spacing, onClose }: PreviewStageProps) {
+export function PreviewStage({ frame, spacing, onClose, closeOnEscape = true }: PreviewStageProps) {
   const [width, setWidth] = useState(frame.width);
   const resolved = useMemo(() => resolvePreviewFrame(frame, width, spacing), [frame, width, spacing]);
   useEffect(() => {
+    if (!closeOnEscape) return;
     // Esc は選択の解除（ショートカット）より先に受け、プレビューを閉じるだけにする。
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -48,7 +51,7 @@ export function PreviewStage({ frame, spacing, onClose }: PreviewStageProps) {
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
-  }, [onClose]);
+  }, [onClose, closeOnEscape]);
   return <section className="preview-mode" aria-label="プレビュー">
     {/* 幅の切り換えは上中央に浮かべ、プリセットか入力欄で描く幅を変える。プリセット以外の幅のときは、どれも選ばない。 */}
     <div className="canvas-chip preview-bar">

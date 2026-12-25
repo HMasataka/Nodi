@@ -51,6 +51,7 @@ export function useEditorDocument() {
     browserCaptureEnvironment(captureWebview)));
   const selected = selectedId ? findNode(design, selectedId) : undefined;
   const isDirty = isDocumentDirty(history, design);
+  const isDialogOpen = confirmation !== null || recoveryStatus.kind !== "none";
 
   function ensureEditable(): Result.Result<void, Error> {
     return previewActive.current ? Result.fail(new Error("ドラッグ中は他の編集やファイル操作を実行できません")) : Result.succeed();
@@ -132,9 +133,13 @@ export function useEditorDocument() {
   }
 
   async function reloadFromDisk() {
-    if (fileOperation.current || previewActive.current) return;
+    if (previewActive.current) return;
     const path = filePathRef.current;
     if (!path) return;
+    await withFileOperation(() => reloadChangedFile(path), () => {});
+  }
+
+  async function reloadChangedFile(path: string) {
     const startedAt = revision.current;
     const contents = await readDocumentContents(documentFiles, path);
     if (Result.isFailure(contents)) {
@@ -152,15 +157,23 @@ export function useEditorDocument() {
       setError(`外部で更新されたファイルを読み込めませんでした: ${parsed.error.message}`);
       return;
     }
+    let changed = { document: parsed.value, contents: contents.value };
     if (isDocumentDirty(historyRef.current, designRef.current)) {
       if (!await confirm(externalChangeConfirmation(path))) return;
+      // 確認している間にファイルがさらに変わることがあるので、確認前に読んだ内容ではなく今の内容を読み込む。
+      const latest = await readPathDocument(documentFiles, path);
       // 確認している間に編集されたときは、その編集を残す。
       if (revision.current !== startedAt) {
         setError("外部の変更を確認する間に編集されたため、現在のドキュメントを維持しました");
         return;
       }
+      if (Result.isFailure(latest)) {
+        setError(`外部で更新されたファイルを読み込めませんでした: ${latest.error.message}`);
+        return;
+      }
+      changed = latest.value;
     }
-    replaceDocument(parsed.value, path, contents.value);
+    replaceDocument(changed.document, path, changed.contents);
   }
 
   onExternalChangeRef.current = () => { void reloadFromDisk(); };
@@ -361,7 +374,7 @@ export function useEditorDocument() {
 
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
-    error, setError, filePath, isBusy, isDirty, agentApi, confirmation, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
+    error, setError, filePath, isBusy, isDirty, agentApi, confirmation, isDialogOpen, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
     recordDocument, applyDocument, beginPreview, previewDocument, finishPreview, stepHistory, withFileOperation, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
   };
 }
