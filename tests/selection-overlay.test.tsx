@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
 import { noOperation } from "./support/handlers.ts";
 import { selectionBounds } from "../src/pages/editor/camera.ts";
-import { sizeLabel } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
+import { sizeLabel } from "../src/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
 import { document, rectangle } from "./support/factories.ts";
 import { geometryWithAnchor, type ResizeCorner, resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
 import { IDENTITY_TRANSFORM, rotatePoint } from "../src/document/transform.ts";

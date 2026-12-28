@@ -1,17 +1,16 @@
 import type { PointerEvent, Ref } from "react";
 
-import type { Document, Geometry } from "@/document/types";
-import type { SelectionSpacing, TextIconAlignment } from "@/document/commands/index.ts";
-
 import { commitEditingField } from "@/pages/editor/editingField.ts";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import type { SnapGuide } from "@/pages/editor/snapping";
-import { transformPoint } from "@/document/transform.ts";
 import { type CanvasCamera, selectionBounds } from "@/pages/editor/camera.ts";
 import { CanvasNodes, type NodeInteraction, sizeLabel } from "@/pages/editor/components/molecules/CanvasNode";
-import { canvasSurfaceStyle, canvasWorldStyle, distanceStyle, drawPreviewStyle, guideStyle, selectionPreviewStyle } from "@/pages/editor/canvasStyles";
+import { canvasSurfaceStyle, canvasWorldStyle, drawPreviewStyle, selectionPreviewStyle } from "@/pages/editor/canvasStyles";
+import type { Document, Geometry } from "@/document/types";
 import { drawingGeometry, marqueeTargets, RESIZE_CORNERS } from "@/pages/editor/geometry";
 import type { DrawingState, DrawTool, PenState } from "@/pages/editor/types";
+import { PenPreview, SnapGuides, SpacingGuides, TextIconGuides } from "@/pages/editor/components/organisms/Canvas/CanvasGuides.tsx";
+import type { SelectionSpacing, TextIconAlignment } from "@/document/commands/index.ts";
 
 // 範囲の四隅のつまみと寸法の札。表示だけで、つまみは動かせない。
 function BoundsMarks({ size }: { size: { width: number; height: number } }) {
@@ -84,8 +83,6 @@ export function Canvas(props: CanvasProps) {
   // 複数を選んでいるときは、まとめた範囲を枠・つまみ・寸法で示す。
   const groupBounds = selectedIds && selectedIds.length > 1 ? selectionBounds(design, selectedIds) : null;
   const preview = drawing ? drawingGeometry(drawing.start, drawing.end, drawing.parentTransform) : null;
-  const penPoints = pen?.points.map((point) => transformPoint(pen.parentTransform, point)) ?? [];
-  const penCursor = pen ? transformPoint(pen.parentTransform, pen.cursor) : null;
 
   return (
     <div className="canvas-container">
@@ -116,45 +113,14 @@ export function Canvas(props: CanvasProps) {
             {marqueeHits.map((hit) => <div key={hit.id} className="marquee-hit"
               style={{ left: hit.bounds.x, top: hit.bounds.y, width: hit.bounds.width, height: hit.bounds.height }} />)}
             {selection && <div className="selection-preview" style={selectionPreviewStyle(selection)} />}
-            {guides.map((guide, index) => <div key={`${guide.orientation}:${index}`} className={`alignment-guide ${guide.orientation}`}
-              style={guideStyle(guide)} />)}
-            {guides.flatMap((guide, index) => guide.distance ? [<div key={`distance:${index}`}
-              className={`snap-distance ${guide.orientation === "vertical" ? "is-vertical" : "is-horizontal"}`} style={distanceStyle(guide)}>
-              <span className="snap-distance-label">{guide.distance.value}</span>
-            </div>] : [])}
-            {spacing && !spacing.error && <svg className="spacing-guides" aria-hidden="true">
-              {([spacing.x, spacing.y] as const).flatMap((measurement) => measurement?.intervals.map(({ from, to, distance }, index) => {
-                const horizontal = measurement.axis === "x";
-                const x1 = horizontal ? from.x + from.width : from.x + from.width / 2;
-                const x2 = horizontal ? to.x : to.x + to.width / 2;
-                const y1 = horizontal ? from.y + from.height / 2 : from.y + from.height;
-                const y2 = horizontal ? to.y + to.height / 2 : to.y;
-                return <g key={`${measurement.axis}:${index}`}>
-                  <line x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth={1 / zoom} />
-                  <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 5 / zoom} fontSize={11 / zoom} textAnchor="middle">{Number(distance.toFixed(1))} px</text>
-                </g>;
-              }) ?? [])}
-            </svg>}
-            {textIcon?.measurement && <svg className="text-icon-guides" aria-hidden="true">
-              <line x1={textIcon.measurement.fromX} x2={textIcon.measurement.toX} y1={textIcon.measurement.textY} y2={textIcon.measurement.textY}
-                strokeWidth={1 / zoom} />
-              <circle cx={textIcon.measurement.toX} cy={textIcon.measurement.iconY} r={3 / zoom} strokeWidth={1 / zoom} />
-              <text x={textIcon.measurement.toX + 6 / zoom} y={textIcon.measurement.textY - 5 / zoom} fontSize={11 / zoom}>
-                {Number(textIcon.measurement.offset.toFixed(1))} px
-              </text>
-            </svg>}
+            <SnapGuides guides={guides} />
+            {spacing && !spacing.error && <SpacingGuides spacing={spacing} zoom={zoom} />}
+            {textIcon?.measurement && <TextIconGuides measurement={textIcon.measurement} zoom={zoom} />}
             {drawing && preview && <div className="draw-preview" style={drawPreviewStyle(preview, drawing.parentTransform)}>
               <span className={`draw-preview-shape${drawing.tool === "ellipse" ? " is-ellipse" : ""}`} />
               <BoundsMarks size={preview} />
             </div>}
-            {/* ペンで描いている途中は、置いた点と線を出し、最後の点からポインタまでの次の線分を薄く出す。 */}
-            {pen && <svg className="pen-preview" aria-hidden="true">
-              <polyline className="pen-path" points={penPoints.map((point) => `${point.x},${point.y}`).join(" ")} strokeWidth={1.5 / zoom} />
-              {penCursor && penPoints.length > 0 && <line className="pen-next-segment" x1={penPoints[penPoints.length - 1].x} y1={penPoints[penPoints.length - 1].y}
-                x2={penCursor.x} y2={penCursor.y} strokeWidth={1 / zoom} />}
-              {penPoints.map((point, index) => <rect key={index} className={`path-anchor${index === penPoints.length - 1 ? " is-selected" : ""}`}
-                x={point.x - 4 / zoom} y={point.y - 4 / zoom} width={8 / zoom} height={8 / zoom} strokeWidth={1 / zoom} />)}
-            </svg>}
+            {pen && <PenPreview pen={pen} zoom={zoom} />}
           </div>
         </div>
       </section>

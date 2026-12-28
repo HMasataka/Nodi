@@ -1,4 +1,4 @@
-import type { PngRenderEnvironment } from "../../src/export/framePng.ts";
+import type { PngRenderEnvironment } from "../../src/export/renderEnvironment.ts";
 
 /**
  * PNG の描画先の代わり。確かめたい描画命令だけを `commands` で渡し、ほかの命令は何もしない。

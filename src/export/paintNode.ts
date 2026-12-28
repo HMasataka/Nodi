@@ -1,0 +1,139 @@
+import { blurPixels } from "@/document/blur.ts";
+import { composeShadows } from "@/export/composeShadows.ts";
+import { noteText } from "@/document/notes.ts";
+import { paintImage } from "@/export/paintImage.ts";
+import { paintText } from "@/export/paintText.ts";
+import type { PngRenderEnvironment } from "@/export/renderEnvironment.ts";
+import { Result } from "@praha/byethrow";
+import type { ThemedColorResolver } from "@/document/colorRef.ts";
+import { boxShape, ellipseShape, tracePath, vectorShape } from "@/document/shapePath.ts";
+import { type DocumentNode, type FrameNode, NOTE_STYLE, type NoteNode } from "@/document/types.ts";
+import { maskGroups, maskPath } from "@/document/masks.ts";
+import { paintBorder, paintIcon, paintShape } from "@/export/paintShapes.ts";
+
+/** 要素とその子孫を、不透明度・ぼかし・影・回転・反転を含めて描く。 */
+export async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, inherited: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  // テーマを指定したフレームは、自身と子孫の色参照をそのテーマで解決する（編集画面と同じ規則）。
+  const resolve = node.type === "frame" ? inherited.withTheme(node.theme) : inherited;
+  if (node.opacity === 0) return Result.succeed();
+  if (node.opacity < 1 || node.shadows.length > 0 || node.blur > 0) return paintWithEffects(ctx, node, environment, resolve);
+  ctx.save();
+  ctx.translate(node.x, node.y);
+  // 編集画面と同じく、中心を軸に裏返してから回す（nodeTransform と同じ順）。
+  if (node.rotation !== 0 || node.flipX || node.flipY) {
+    ctx.translate(node.width / 2, node.height / 2);
+    if (node.rotation !== 0) ctx.rotate(node.rotation * Math.PI / 180);
+    if (node.flipX || node.flipY) ctx.scale(node.flipX ? -1 : 1, node.flipY ? -1 : 1);
+    ctx.translate(-node.width / 2, -node.height / 2);
+  }
+  try {
+    return await paintContents(ctx, node, environment, resolve);
+  } finally {
+    ctx.restore();
+  }
+}
+
+// 不透明度・ぼかし・影のある要素を、別のキャンバスに描いてから重ねる。
+async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  // 描画済みのグループをぼかしてから影を付け、最後に透明度を一度だけ掛ける。
+  // 画面外の投影元やぼかしの縁が失われないように余白を設ける。
+  const shadowReach = Math.max(0, ...node.shadows.map((shadow) => Math.abs(shadow.offsetX) + Math.abs(shadow.offsetY) + shadow.blur * 1.5 + Math.max(0, shadow.spread)));
+  const padding = Math.ceil(node.blur * 3 + shadowReach + (node.blur > 0 || node.shadows.length > 0 ? 2 : 0));
+  const layer = environment.createCanvas();
+  layer.width = ctx.canvas.width + padding * 2;
+  layer.height = ctx.canvas.height + padding * 2;
+  const layerContext = layer.getContext("2d");
+  if (!layerContext) return Result.fail(new Error("不透明度の描画領域を作成できません"));
+  const transform = ctx.getTransform();
+  layerContext.setTransform(transform.a, transform.b, transform.c, transform.d, transform.e + padding, transform.f + padding);
+  const painted = await paintNode(layerContext, { ...node, opacity: 1, shadows: [], blur: 0 }, environment, resolve);
+  if (Result.isFailure(painted)) return painted;
+  if (node.blur > 0) {
+    const pixels = layerContext.getImageData(0, 0, layer.width, layer.height);
+    pixels.data.set(blurPixels(pixels.data, layer.width, layer.height, node.blur));
+    layerContext.putImageData(pixels, 0, 0);
+  }
+  const composed = node.shadows.length > 0 ? composeShadows(layer, layerContext, node, transform, resolve, environment) : Result.succeed(layer);
+  if (Result.isFailure(composed)) return composed;
+  ctx.save();
+  try {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha *= node.opacity;
+    ctx.drawImage(composed.value, -padding, -padding);
+  } finally {
+    ctx.restore();
+  }
+  return Result.succeed();
+}
+
+// 種類ごとの描画。要素の左上を原点にして呼ぶ。
+async function paintContents(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  switch (node.type) {
+    case "frame": return paintFrame(ctx, node, environment, resolve);
+    case "image": return paintImage(ctx, node, environment);
+    case "note": return paintNote(ctx, node, environment, resolve);
+    case "text":
+      paintText(ctx, node, resolve);
+      break;
+    case "rectangle":
+      paintShape(ctx, boxShape(node.width, node.height, node.style, resolve), node.width, node.height);
+      paintBorder(ctx, node.width, node.height, node.style.border, resolve);
+      break;
+    case "ellipse":
+      paintShape(ctx, ellipseShape(node.width, node.height, node.style, resolve), node.width, node.height);
+      break;
+    case "path":
+      paintShape(ctx, vectorShape(node, resolve), node.width, node.height);
+      break;
+    case "icon":
+      paintIcon(ctx, node, resolve);
+      break;
+    // インスタンスは、描く前に定義の要素に置き換えられている。
+    case "instance":
+      break;
+    default: node satisfies never;
+  }
+  return Result.succeed();
+}
+
+async function paintFrame(ctx: CanvasRenderingContext2D, node: FrameNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  const shape = boxShape(node.width, node.height, node.style, resolve);
+  paintShape(ctx, shape, node.width, node.height);
+  if (node.clipContent) {
+    tracePath(ctx, shape.fill);
+    ctx.clip();
+  }
+  const painted = await paintChildren(ctx, node.children, environment, resolve);
+  if (Result.isFailure(painted)) return painted;
+  paintBorder(ctx, node.width, node.height, node.style.border, resolve);
+  return Result.succeed();
+}
+
+// 編集画面の札と同じ地と角丸に、本文をテキストと同じ描き方で重ねる。
+async function paintNote(ctx: CanvasRenderingContext2D, node: NoteNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  ctx.beginPath();
+  ctx.roundRect(0, 0, node.width, node.height, NOTE_STYLE.cornerRadius);
+  ctx.fillStyle = NOTE_STYLE.background;
+  ctx.fill();
+  ctx.clip();
+  return paintNode(ctx, noteText(node), environment, resolve);
+}
+
+async function paintChildren(ctx: CanvasRenderingContext2D, nodes: DocumentNode[], environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  for (const group of maskGroups(nodes)) {
+    if (group.mask) {
+      ctx.save();
+      tracePath(ctx, maskPath(group.mask));
+      ctx.clip();
+    }
+    try {
+      for (const child of group.children) {
+        const painted = await paintNode(ctx, child, environment, resolve);
+        if (Result.isFailure(painted)) return painted;
+      }
+    } finally {
+      if (group.mask) ctx.restore();
+    }
+  }
+  return Result.succeed();
+}

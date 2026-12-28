@@ -25,6 +25,7 @@
 | `src/pages/editor/panelLayout.ts`・`hooks/usePanelLayout.ts` | 左右のパネルとタイムラインの開閉状態と列の幅 |
 | `src/pages/editor/components/organisms/AssetsPanel/` | 左パネルのアセット。コンポーネント・テーマ・色・余白・変数・フォントファイルの節を 1 ファイルずつに分け、`AssetsPanel` に節ごとの項目と操作を渡す |
 | `src/pages/editor/components/organisms/Inspector/` | 右パネルのプロパティ。`Inspector` が見出しと、下位の画面か節の並びのどちらを出すかを決め、要素の種類ごとの節・共通の節・組み合わせの差分の編集を 1 ファイルずつに分ける |
+| `src/pages/editor/components/molecules/CanvasNode/` | キャンバスに描く要素。`CanvasNode.tsx` が種類ごとの描き方、`NodeButton.tsx` がどの種類にも付く外枠・影・つまみ・ポインタの処理を持つ |
 | `src/pages/editor/components/molecules/TextAppearance/` | テキストの本文・選択範囲の装飾・文字の見た目の編集欄 |
 | `src/pages/editor/overrideLabels.ts` | 上書きできる属性の表示名。プロパティの欄と上書きの一覧で使う |
 | `src/pages/editor/fontFamilyLabel.ts` | 書体の表示名 |
@@ -63,14 +64,14 @@
 | `src/persistence/` | 保存形式の検証・JSON 変換、ファイル選択・読み書き、復元データの検証 |
 | `src/rendering/` | 編集画面と PNG 書き出しが使う描画処理（文字の折り返しと計測・埋め込みフォントの読み込み・影の画素計算・描画色） |
 | `src/agent/` | ドキュメント操作を MCP 用の参照・要求・応答へ変換 |
-| `src/export/` | フレームの PNG 描画と保存処理 |
+| `src/export/` | フレームの PNG 描画と保存処理。`framePng.ts` が入口で、`paintNode.ts` が要素ごとの重ね方と種類ごとの描き方を決める |
 | `src/ipc/` | Tauri のダイアログ・コマンド・イベントとブラウザの画像読み込みを扱う境界。MCP の要求の受け取りと応答だけは `useMcpBridge.ts` が直接 Tauri につなぐ |
 
 依存方向は `atoms ← molecules ← organisms ← page`。下位のコンポーネントから上位のコンポーネントを import しない。各コンポーネントは専用フォルダに実装と re-export 専用の `index.ts` を置き、層全体のバレルは作らない。ページ固有の部品はまずそのページの `components/` に置く。
 
 `src/pages/editor/index.tsx` では、文書に属さない画面の状態（パネルの開閉、選んだツールなど）を `EditorPage` に、文書に属する画面の状態（プレビュー中か、開いている上書き、選んだパスの点など）を `DocumentEditor` より下に置く。`DocumentEditor` は文書を切り替えるたびに作り直すので、前の文書の状態は残らない。
 
-画面からドキュメントを変更するときは `src/document/` の操作結果を `documentStore.ts` の `applyDocument`・`applyEdit` に渡す。MCP からの変更も同じ履歴を通る。描画には `useEditorDocument` の `state` を使い、イベントの処理や待ち時間のあとで今の値が要るときは `editor`（`editor.design()` など）から読む。`state` は次に描き直すまで変わらない。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。キャンバスの操作を増やすときは、`CanvasOperation` に種類を足し、始めてよい条件を `canvasOperation.ts` に書く。
+画面からドキュメントを変更するときは `src/document/` の操作結果を `documentStore.ts` の `applyDocument`・`applyEdit` に渡す。MCP からの変更も同じ履歴を通る。描画には `useEditorDocument` の `state` を使い、イベントの処理や待ち時間のあとで今の値が要るときは `editor`（`editor.design()` など）から読む。`state` は次に描き直すまで変わらない。要素の種類を足すと、編集画面の `CanvasNode` と PNG の `src/export/paintNode.ts` の種類ごとの分岐が型エラーになるので、両方に描き方を書く。レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。キャンバスの操作を増やすときは、`CanvasOperation` に種類を足し、始めてよい条件を `canvasOperation.ts` に書く。
 
 画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばない。キャンバスで押した位置と要素を突き合わせるとき（範囲選択、描き始め）は、さらに再生中のアニメーションを当てた、見えているとおりの文書を使う。どちらの座標も保存する値とは別のものなので、保存するときは元の文書の値を変える。
 
