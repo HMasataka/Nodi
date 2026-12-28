@@ -73,7 +73,7 @@
 
 画面からドキュメントを変更するときは `src/document/` の操作結果を `documentStore.ts` の `applyDocument`・`applyEdit` に渡す。MCP からの変更も同じ履歴を通る。描画には `useEditorDocument` の `state` を使い、イベントの処理や待ち時間のあとで今の値が要るときは `editor`（`editor.design()` など）から読む。`state` は次に描き直すまで変わらない。要素の種類を足すと、編集画面の `CanvasNode` と PNG の `src/export/paintNode.ts` の種類ごとの分岐が型エラーになるので、両方に描き方を書く。レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。キャンバスの操作を増やすときは、`CanvasOperation` に種類を足し、始めてよい条件を `canvasOperation.ts` に書く。
 
-画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばない。キャンバスで押した位置と要素を突き合わせるとき（範囲選択、描き始め）は、さらに再生中のアニメーションを当てた、見えているとおりの文書を使う。どちらの座標も保存する値とは別のものなので、保存するときは元の文書の値を変える。
+画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばず、`pnpm lint` でも `src/pages/` からの import を止める。キャンバスで押した位置と要素を突き合わせるとき（範囲選択、描き始め）は、さらに再生中のアニメーションを当てた、見えているとおりの文書を使う。どちらの座標も保存する値とは別のものなので、保存するときは元の文書の値を変える。
 
 依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。文書全体の要素を数える・変えるときは `documentNodes.ts` の `documentNodes`・`mapDocumentNodes` と、`overrides.ts` の `documentOverrides`・`mapDocumentOverrides` を組で使う。自分で `document.children` と `document.components` をたどると、slot の中身や組み合わせの差分を見落としやすい。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts`・`validation.ts` と、ID・連番・複製の名前を作る `naming.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。
 

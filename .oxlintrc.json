@@ -30,6 +30,30 @@
         }]
       }
     },
+    // 後の overrides は同じ規則の設定を丸ごと置き換えるので、相対パスの禁止もここに書く。
+    {
+      "files": ["src/pages/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [
+            {
+              "regex": "^\\.\\.?/",
+              "message": "src 内の import は相対パスではなく @/ から指定してください"
+            },
+            {
+              "regex": "^@/document/layout(\\.ts)?$",
+              "importNames": ["resolveDocumentLayout"],
+              "message": "画面に出す文書は @/rendering/resolveForScreen.ts の resolveForScreen で解決してください"
+            },
+            {
+              "regex": "^@/document/instances(\\.ts)?$",
+              "importNames": ["resolveDocumentInstances"],
+              "message": "画面に出す文書は @/rendering/resolveForScreen.ts の resolveForScreen で解決してください"
+            }
+          ]
+        }]
+      }
+    },
     {
       "files": ["src/agent/contracts.ts"],
       "rules": {
