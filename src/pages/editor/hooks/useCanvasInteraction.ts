@@ -1,4 +1,3 @@
-import { Result } from "@praha/byethrow";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
@@ -23,7 +22,7 @@ import { isTextEditingTarget } from "@/pages/editor/shortcuts.ts";
 
 export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>, [drawTool, setDrawToolState]: [DrawTool, (tool: DrawTool) => void], { resolved, shown }: ScreenDocuments) {
   const {
-    designRef, history, selectedIds, setSelectedId, setSelectedIds, setError, agentApi, isDialogOpen,
+    designRef, history, selectedIds, setSelectedId, setSelectedIds, setError, reportFailure, agentApi, isDialogOpen,
     beginPreview, previewDocument, finishPreview, stepHistory: stepDocumentHistory,
   } = session;
   const drag = useRef<DragState | null>(null);
@@ -80,7 +79,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const commands = dragPathPoint(active.node, active.world, active.index, active.part, world);
     if (!commands) return;
     const result = setPath(active.original, active.node.id, { commands });
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    if (reportFailure(result)) return;
     previewDocument(result.value);
   }
 
@@ -104,7 +103,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const input = finishPenInput(active, closed);
     if (!input) return;
     const result = agentApi.add(input);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    if (reportFailure(result)) return;
     cancelPen();
     setSelectedId(result.value.id);
     setDrawTool("select");
@@ -191,7 +190,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       const snapped = snapMove(active.resolved, active.ids, dx, dy, active.zoom);
       setGuides(snapped.guides);
       const moved = moveNodes(active.original, active.ids, snapped.dx, snapped.dy);
-      if (Result.isFailure(moved)) { setError(moved.error.message); return; }
+      if (reportFailure(moved)) return;
       if (moved.value !== designRef.current) previewDocument(moved.value);
       return;
     }
@@ -202,7 +201,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     }
     const moved = dragNode(active, { x: dx, y: dy });
     setGuides(moved.guides);
-    if (Result.isFailure(moved.document)) { setError(moved.document.error.message); return; }
+    if (reportFailure(moved.document)) return;
     if (moved.document.value !== designRef.current) previewDocument(moved.document.value);
   }
 
@@ -218,7 +217,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     setSlotDrop(null);
     if (dropped && moved) {
       const placed = dropIntoSlot(active, dropped, { x: moved.dx, y: moved.dy });
-      if (Result.isFailure(placed)) { setError(placed.error.message); finishPreview(designRef.current !== active.original); return; }
+      if (reportFailure(placed)) { finishPreview(designRef.current !== active.original); return; }
       previewDocument(placed.value);
       finishPreview(true);
       return;
@@ -299,7 +298,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const input = drawnElementInput(active.tool, geometry, active.parentId ?? undefined);
     if (!input) return;
     const result = agentApi.add(input);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    if (reportFailure(result)) return;
     setSelectedId(result.value.id);
     setDrawTool("select");
     // メモは置いたらそのまま本文を入力できるよう、プロパティの本文の欄へ移る。
