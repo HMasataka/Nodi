@@ -14,8 +14,9 @@
 | `src/pages/editor/hooks/useEditorDocument.ts` | 文書の状態を画面で読み、ファイル操作・復元・確認ダイアログ・外部の変更の監視・MCP をつなぐ |
 | `src/pages/editor/hooks/useRecovery.ts`・`useConfirmation.ts`・`useExternalChanges.ts` | 復元データの読み書き、確認のダイアログ、開いているファイルの外部の変更の監視 |
 | `src/pages/editor/store.ts` | 画面の状態の置き場所。変えた直後の値を、描き直しを待たずに読める |
-| `src/pages/editor/creation.ts`・`hooks/useElementCreation.ts` | 要素の作成初期値と、要素の作成・画像の読み込み・SVG の取り込み |
-| `src/pages/editor/hooks/useEditorActions.ts` | 画面からの編集操作の入口。選択要素の編集・削除・複製・整列・書き出しのほか、パレット・変数・フォント・テーマ・余白・コンポーネントとインスタンス・タイムラインの操作を、`src/document/` の操作につなぐ |
+| `src/pages/editor/creation.ts` | 要素の作成初期値 |
+| `src/pages/editor/actions/` | 画面からの編集操作。要素・プロパティ・作成と取り込み・コンポーネント・パレット・変数・フォント・テーマ・余白・タイムラインごとに 1 ファイルで、`src/document/` の操作につなぐ |
+| `src/pages/editor/hooks/useEditorActions.ts`・`useFrameExport.ts` | 編集操作を画面に渡す組にまとめる。選択中のフレームの PNG への書き出し |
 | `src/pages/editor/components/organisms/Timeline/` | 再生操作とキーフレーム・タイムラインの編集 |
 | `src/pages/editor/components/molecules/FileChip/` | キャンバス左上のファイルのチップとファイルメニュー（開く・保存・SVG 取り込み・元に戻す・やり直す） |
 | `src/pages/editor/components/molecules/ActionChip/` | キャンバス右上の倍率、プレビューの切り換え、右パネルの開閉 |

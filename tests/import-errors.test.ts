@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
+import { creationActions } from "../src/pages/editor/actions/creation.ts";
 import { importSvgPaths } from "../src/document/svgPath.ts";
 import { renderHook } from "./support/renderHook.tsx";
 import { savePng } from "../src/export/savePng.ts";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
-import { useElementCreation } from "../src/pages/editor/hooks/useElementCreation.ts";
 import { afterEach, test, vi } from "vitest";
 import { decodeImage, validateImageFile } from "../src/ipc/imageFiles.ts";
 
@@ -17,7 +17,7 @@ test("空の画像は空であることを、大きすぎる画像は上限を�
 });
 
 test("SVG の取り込みは、拡張子の違い・空・大きすぎるファイルを分けて伝える", async () => {
-  const editor = await renderHook(() => { const session = useEditorDocument(); return { session, creation: useElementCreation(session) }; });
+  const editor = await renderHook(() => { const session = useEditorDocument(); return { session, creation: creationActions(session.editor, session.agentApi, session.state) }; });
   const errorFor = async (name: string, size: number) => {
     await editor.act(() => editor.current.creation.importSvg({ name, size, text: async () => "" } as File));
     return editor.current.session.state.error;

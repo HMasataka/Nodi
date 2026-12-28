@@ -1,13 +1,13 @@
-import type { EditorSession } from "@/pages/editor/hooks/useEditorDocument";
+import type { AgentApi } from "@/agent/api";
+import type { DocumentStore } from "@/pages/editor/documentStore.ts";
+import type { EditorSelection } from "@/pages/editor/hooks/useEditorDocument";
 import { readImageFile } from "@/ipc/imageFiles";
 import { creationPlacement, iconCreationInput, imageCreationInput } from "@/pages/editor/creation";
 import { importSvgPaths, svgSizeIssue } from "@/document/svgPath.ts";
 
-export function useElementCreation(session: EditorSession) {
-  const { state: { selected }, editor, agentApi } = session;
-  const { setError, reportFailure, setSelectedId } = editor;
-
-  function add(input: Parameters<typeof agentApi.add>[0]) {
+/** 要素の作成・画像の読み込み・SVG の取り込み。作った要素は、選択中の要素に合わせた場所に置いて選ぶ。 */
+export function creationActions({ design, setError, reportFailure, setSelectedId }: DocumentStore, agentApi: AgentApi, { selected }: Pick<EditorSelection, "selected">) {
+  function add(input: Parameters<AgentApi["add"]>[0]) {
     const result = agentApi.add(input);
     if (reportFailure(result)) return;
     setSelectedId(result.value.id);
@@ -20,7 +20,7 @@ export function useElementCreation(session: EditorSession) {
   async function importImage(file: File) {
     const imported = await readImageFile(file);
     if (reportFailure(imported)) return;
-    add(imageCreationInput(editor.design(), selected, file.name, imported.value));
+    add(imageCreationInput(design(), selected, file.name, imported.value));
   }
 
   async function importSvg(file: File) {
@@ -33,7 +33,7 @@ export function useElementCreation(session: EditorSession) {
     const parsed = importSvgPaths(source);
     if (reportFailure(parsed)) return;
     const result = agentApi.importSvg({ icon: parsed.value, name: file.name.replace(/\.svg$/i, "") || "アイコン",
-      ...creationPlacement(editor.design(), selected) });
+      ...creationPlacement(design(), selected) });
     if (reportFailure(result)) return;
     setSelectedId(result.value.id);
   }
