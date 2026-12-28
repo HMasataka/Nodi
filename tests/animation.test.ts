@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 import type { Animation } from "../src/document/types.ts";
 import { activeAnimationTriggers, applyAnimations, applyScrollAnimations, evaluateAnimation, evaluateScrollAnimation } from "../src/document/animation.ts";
-import { document, frame, rectangle } from "./support/factories.ts";
+import { document, frame, nodeOf, rectangle } from "./support/factories.ts";
 
 function animation(overrides: Partial<Animation> = {}): Animation {
   return {
@@ -77,12 +77,12 @@ test("applyAnimations は位置・回転・不透明度を適用し、scale は�
   ] });
   const doc = document(frame({ id: "f", children: [rectangle({ id: "r", width: 50, height: 50, animations: [a] })] }));
   const applied = applyAnimations(doc, 500);
-  const node = applied.children[0].children[0];
+  const node = nodeOf(applied.children[0], "frame").children[0];
   assert.equal(node.x, 50);
   assert.equal(node.opacity, 0.5);
   assert.equal(node.rotation, 45);
   assert.equal(node.width, 50);
-  assert.deepEqual(applyAnimations(doc, 0).children[0].children[0].x, 0);
+  assert.deepEqual(nodeOf(applyAnimations(doc, 0).children[0], "frame").children[0].x, 0);
 });
 
 test("操作状態に応じて再生するトリガーを絞り込む", () => {

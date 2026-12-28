@@ -11,8 +11,8 @@ import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPane
 import { RecoveryDialog } from "../src/pages/editor/components/organisms/RecoveryDialog/RecoveryDialog.tsx";
 import { reorderNode } from "../src/document/commands/index.ts";
 import { TextStyleEditor } from "../src/pages/editor/components/molecules/TextStyleEditor/TextStyleEditor.tsx";
-import { canvasInteraction, noOperation } from "./support/handlers.ts";
-import { document, frame as makeFrame, image as makeImage, instance as makeInstance, rectangle as makeRectangle, text as makeText } from "./support/factories.ts";
+import { canvasInteraction, canvasProps, inspectorHandlers, noOperation } from "./support/handlers.ts";
+import { document, frame as makeFrame, image as makeImage, instance as makeInstance, rectangle as makeRectangle, text as makeText, success } from "./support/factories.ts";
 import { pathToString, roundedRectPath } from "../src/document/shapePath.ts";
 
 test("分割後のキャンバス・レイヤー・プロパティが同じ要素を表示する", async () => {
@@ -33,12 +33,9 @@ test("分割後のキャンバス・レイヤー・プロパティが同じ要�
   assert.match(textStyleMarkup, /value="1.75"/);
   assert.match(textStyleMarkup, /value="-0.5"/);
   const canvas = renderToStaticMarkup(createElement(Canvas, {
+    ...canvasProps,
     design: document(frame), selectedId: image.id,
-    zoom: 1.2345, onZoom: noOperation, drawTool: "select", drawing: null,
-    onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation,
-    onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation,
-    onWorldPointerDown: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation,
-    onImageError: noOperation,
+    zoom: 1.2345,
   }));
   assert.match(canvas, /data-frame-id="frame-1"/);
   assert.match(canvas, /class="canvas-shape"/);
@@ -47,67 +44,48 @@ test("分割後のキャンバス・レイヤー・プロパティが同じ要�
   assert.match(canvas, /aria-label="風景"/);
   assert.match(canvas, /class="resize-handle is-bottom-right"/);
   const multiCanvas = renderToStaticMarkup(createElement(Canvas, {
+    ...canvasProps,
     design: document(frame), selectedId: image.id, selectedIds: [frame.id, image.id],
-    zoom: 1, onZoom: noOperation, drawTool: "select", drawing: null,
     selection: { start: { x: 10, y: 20 }, end: { x: 120, y: 90 } },
-    onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation,
-    onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation,
-    onWorldPointerDown: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation, onImageError: noOperation,
   }));
   assert.match(multiCanvas, /class="selection-preview"/);
   assert.match(multiCanvas, /class="canvas-frame is-selected"/);
   assert.match(multiCanvas, /class="canvas-image is-selected"/);
   const guidedCanvas = renderToStaticMarkup(createElement(Canvas, {
-    design: document(frame), selectedId: image.id, zoom: 1, onZoom: noOperation, drawTool: "select", drawing: null,
+    ...canvasProps,
+    design: document(frame), selectedId: image.id,
     guides: [{ orientation: "vertical", position: 110, from: 20, to: 150 }],
-    onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation,
-    onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation,
-    onWorldPointerDown: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation, onImageError: noOperation,
   }));
   assert.match(guidedCanvas, /class="alignment-guide vertical" style="left:110px;top:20px;height:130px"/);
-  const overflowing = renderToStaticMarkup(createElement(Canvas, {
-    design: document({ ...frame, clipContent: false }), selectedId: frame.id,
-    zoom: 1, onZoom: noOperation, drawTool: "select", drawing: null,
-    onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation,
-    onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation,
-    onWorldPointerDown: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation,
-    onImageError: noOperation,
-  }));
+  const overflowing = renderToStaticMarkup(createElement(Canvas, { ...canvasProps, design: document({ ...frame, clipContent: false }), selectedId: frame.id }));
   assert.match(overflowing, /class="frame-contents" style="overflow:visible;border-radius:inherit"/);
   assert.match(overflowing, /class="frame-contents"[^]*<span class="resize-handle is-/);
 
-  const layers = renderToStaticMarkup(createElement(LayersPanel, { nodes: [frame], selectedId: image.id, onSelect: noOperation }));
+  const layers = renderToStaticMarkup(createElement(LayersPanel, { nodes: [frame], selectedId: image.id, onSelect: noOperation, onReorder: noOperation }));
   assert.match(layers, /画面/);
   assert.match(layers, /風景/);
   assert.doesNotMatch(layers, /コンポーネント/);
   const instanceLayers = renderToStaticMarkup(createElement(LayersPanel, {
     nodes: [makeInstance({ id: "inst-1", name: "ボタンインスタンス", componentRef: "cp1" })],
-    selectedId: null, onSelect: noOperation,
+    selectedId: null, onSelect: noOperation, onReorder: noOperation,
   }));
   assert.match(instanceLayers, /インスタンス/);
   const instanceInspector = renderToStaticMarkup(createElement(Inspector, {
+    ...inspectorHandlers,
     selected: makeInstance({ id: "inst-1", name: "ボタンインスタンス", componentRef: "cp1" }),
     componentName: "ボタン",
     componentNode: makeFrame({ id: "cp-root", children: [makeText({ id: "label", name: "ラベル", content: "元" })] }),
-    onRename: noOperation, onGeometry: noOperation, onTextContent: noOperation, onTextStyle: noOperation, onShapeStyle: noOperation,
-    onDuplicate: noOperation, onDelete: noOperation, onSetOverride: noOperation, onDetach: noOperation,
   }));
   assert.match(instanceInspector, /インスタンス/);
   assert.match(instanceInspector, /上書き/);
   assert.match(instanceInspector, /切り離す/);
   assert.match(instanceInspector, /ラベル/);
-  const inspector = renderToStaticMarkup(createElement(Inspector, {
-    selected: image, onRename: noOperation, onGeometry: noOperation, onTextContent: noOperation, onTextStyle: noOperation,
-    onShapeStyle: noOperation, onImageStyle: noOperation, onDuplicate: noOperation, onDelete: noOperation,
-  }));
+  const inspector = renderToStaticMarkup(createElement(Inspector, { ...inspectorHandlers, selected: image }));
   assert.match(inspector, /フィット/);
   assert.match(inspector, /焦点 X/);
   assert.match(inspector, /焦点 Y/);
   assert.match(inspector, /色調整/);
-  const textInspector = renderToStaticMarkup(createElement(Inspector, {
-    selected: text, onRename: noOperation, onGeometry: noOperation, onTextContent: noOperation, onTextStyle: noOperation,
-    onTextMarkRange: noOperation, onShapeStyle: noOperation, onDuplicate: noOperation, onDelete: noOperation,
-  }));
+  const textInspector = renderToStaticMarkup(createElement(Inspector, { ...inspectorHandlers, selected: text }));
   assert.match(textInspector, /選択範囲の装飾/);
   assert.match(textInspector, /本文から文字を選択してください/);
   assert.match(textInspector, /<button disabled=""[^>]*aria-label="太字"[^>]*aria-pressed="false"/);
@@ -119,19 +97,10 @@ test("分割後のキャンバス・レイヤー・プロパティが同じ要�
   assert.ok(layerMarkup.indexOf("前面") < layerMarkup.indexOf("背面"));
   const multiLayers = renderToStaticMarkup(createElement(LayersPanel, { nodes: layered.children, selectedId: front.id, selectedIds: [back.id, front.id], onSelect: noOperation, onReorder: noOperation }));
   assert.equal((multiLayers.match(/aria-pressed="true"/g) ?? []).length, 2);
-  const reordered = reorderNode(layered, back.id, "front").value;
-  const reorderedMarkup = renderToStaticMarkup(createElement(Canvas, {
-    design: reordered, selectedId: null, zoom: 1, onZoom: noOperation, drawTool: "select", drawing: null,
-    onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation,
-    onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation,
-    onWorldPointerDown: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation, onImageError: noOperation,
-  }));
+  const reordered = success(reorderNode(layered, back.id, "front"));
+  const reorderedMarkup = renderToStaticMarkup(createElement(Canvas, { ...canvasProps, design: reordered }));
   assert.ok(reorderedMarkup.indexOf('aria-label="前面"') < reorderedMarkup.indexOf('aria-label="背面"'));
-  const frameInspector = renderToStaticMarkup(createElement(Inspector, {
-    selected: frame, onRename: noOperation, onGeometry: noOperation, onTextContent: noOperation, onTextStyle: noOperation,
-    onShapeStyle: noOperation, onFrameStyle: noOperation, onDuplicate: noOperation, onDelete: noOperation,
-    onExportFrame: noOperation, isExporting: false,
-  }));
+  const frameInspector = renderToStaticMarkup(createElement(Inspector, { ...inspectorHandlers, selected: frame }));
   assert.match(frameInspector, /type="color" value="#aabbcc"/);
   assert.match(frameInspector, /はみ出しを隠す/);
 
@@ -146,8 +115,7 @@ test("分割後のキャンバス・レイヤー・プロパティが同じ要�
   assert.match(clipped, /<clipPath id="[^"]+"><path d="/);
   assert.match(clipped, /<foreignObject[^>]+clip-path="url\(#[^)]+\)"/);
   assert.match(clipped, /<img[^>]+style="object-fit:contain;object-position:20% 80%"/);
-  assert.match(renderToStaticMarkup(createElement(Inspector, { selected: clippedImage, onImageStyle: noOperation,
-    onRename: noOperation, onGeometry: noOperation, onTextContent: noOperation, onTextStyle: noOperation, onShapeStyle: noOperation, onDuplicate: noOperation, onDelete: noOperation })), /左上[^]*右上[^]*左下[^]*右下/);
+  assert.match(renderToStaticMarkup(createElement(Inspector, { ...inspectorHandlers, selected: clippedImage })), /左上[^]*右上[^]*左下[^]*右下/);
   assert.match(frameInspector, /aria-label="4隅を別々に入力"[^>]*aria-pressed="false"/);
 
 

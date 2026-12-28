@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { type Color, type ComponentDefinition, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type EllipseNode, type FrameNode, type IconNode, type ImageNode, type InstanceNode, newNodeAttributes, type NoteNode, type Padding, type PaletteColor, type PathNode, type RectangleNode, type TextNode } from "../../src/document/types.ts";
 
-type NodeOverrides<T extends DocumentNode> = Omit<Partial<T>, "style"> & { style?: Partial<T["style"]> };
+type NodeOverrides<T extends DocumentNode> = Omit<Partial<T>, "style"> & { style?: T extends { style: infer Style } ? Partial<Style> : never };
 export const corners = (radius: number) => ({ topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius });
 
 /** テスト用の色解決。HEX はそのまま、参照は不透明な黒へ解決する。 */
@@ -12,15 +12,30 @@ type SuccessResult<T> = { readonly type: "Success"; readonly value: T };
 type FailureResult<E> = { readonly type: "Failure"; readonly error: E };
 
 export function success<T>(result: SuccessResult<T> | FailureResult<unknown>): T {
-  assert.equal(result.type, "Success");
-  if (result.type === "Failure") assert.fail("成功を期待しましたが失敗しました");
+  if (result.type === "Failure") assert.fail(`成功を期待しましたが失敗しました: ${String(result.error)}`);
   return result.value;
 }
 
 export function failure<E>(result: SuccessResult<unknown> | FailureResult<E>): E {
-  assert.equal(result.type, "Failure");
   if (result.type === "Success") assert.fail("失敗を期待しましたが成功しました");
   return result.error;
+}
+
+/** 値があることを確かめて読む。 */
+export function defined<T>(value: T): NonNullable<T> {
+  if (value === undefined || value === null) assert.fail("値を期待しましたがありませんでした");
+  return value;
+}
+
+/** 型に合わない入力。断られることを確かめるテストで、わざと渡すときだけ使う。 */
+export function mistyped<T>(value: unknown): T {
+  return value as T;
+}
+
+/** 種類を確かめて、その種類の要素として読む。 */
+export function nodeOf<Type extends DocumentNode["type"]>(node: DocumentNode | null | undefined, type: Type): Extract<DocumentNode, { type: Type }> {
+  if (node?.type !== type) assert.fail(`${type} を期待しましたが ${node?.type ?? "要素なし"} でした`);
+  return node as Extract<DocumentNode, { type: Type }>;
 }
 
 export function document(...children: DocumentNode[]): Document {

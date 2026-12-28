@@ -9,7 +9,7 @@ import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { removePaletteColor } from "../src/document/commands/index.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { createColorResolver, resolveColor } from "../src/document/colorRef.ts";
-import { document, failure, frame, paletteColor, rectangle, success, text } from "./support/factories.ts";
+import { document, failure, frame, nodeOf, paletteColor, rectangle, success, text } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const ref = { type: "palette" as const, id: "pc1" };
@@ -40,13 +40,13 @@ test("パレット色を削除すると、塗り・線・辺線・文字・装�
   assert.equal(rbox.shadows[0]?.color, "#123456");
   assert.equal(rlabel.type === "text" && rlabel.style.color, "#123456");
   assert.equal(rlabel.type === "text" && rlabel.marks?.[0].color, "#123456");
-  assert.equal(rframe.type === "frame" && rframe.style.fill && typeof rframe.style.fill !== "string" && rframe.style.fill.stops[0].color, "#123456");
+  assert.equal(rframe.type === "frame" && rframe.style.fill && typeof rframe.style.fill !== "string" && rframe.style.fill.type !== "palette" && rframe.style.fill.stops[0].color, "#123456");
 });
 
 test("パレット色を削除しても、8桁HEXのアルファと要素全体の opacity を別々に保つ", () => {
   const palette = [paletteColor({ id: "pc1", color: "#12345680" })];
   const box = rectangle({ style: { fill: ref }, opacity: 0.5 });
-  const resolved = success(removePaletteColor({ ...document(box), palette }, "pc1")).children[0];
+  const resolved = nodeOf(success(removePaletteColor({ ...document(box), palette }, "pc1")).children[0], "rectangle");
   assert.equal(resolved.style.fill, "#12345680");
   assert.equal(resolved.opacity, 0.5);
 });

@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 
-import type { DocumentSessionInfo } from "../../src/agent/sessionBridge.ts";
+import type { DocumentSessionInfo, SessionRequest } from "../../src/agent/sessionBridge.ts";
 
-export interface InstanceRequest { instanceId: string; method: string; params?: unknown }
+export interface InstanceRequest extends SessionRequest { instanceId: string }
 
 /** アプリの存在の確認（get_instance_info）への応答。実際のアプリでは Rust 側が、画面から知らされた情報に ID と PID を付けて答える。 */
 export function instanceInfo(session: DocumentSessionInfo, instanceId: string) {

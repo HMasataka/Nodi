@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { applyOverride } from "../src/document/overrides.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { createComponent, createInstance, detachInstance, duplicateNode, removeComponent, renameComponent, resetInstanceOverride, setInstanceOverride } from "../src/document/commands/index.ts";
-import { document, frame, image, instance, rectangle, success, text } from "./support/factories.ts";
+import { document, frame, image, instance, nodeOf, rectangle, success, text } from "./support/factories.ts";
 import type { DocumentNode, FrameNode, RectangleNode, TextNode } from "../src/document/types.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
@@ -30,7 +30,7 @@ test("インスタンスを定義ツリーへ解決し、位置とサイズを�
   const source = frame({ id: "frame1", width: 200, height: 100, children: [text({ id: "t1", content: "ラベル" })] });
   const base = success(createComponent(document(source), { sourceId: "frame1", name: "ボタン" })).document;
   const definition = base.components[0];
-  const labelId = definition.node.children[0].id;
+  const labelId = nodeOf(definition.node, "frame").children[0].id;
   const withInstance = success(createInstance(base, { componentRef: definition.id, x: 50, y: 60 })).document;
 
   const resolved = resolveDocumentInstances(withInstance);
@@ -52,8 +52,8 @@ test("オーバーライドで文言・文字色・塗り・線を変更する",
   const source = frame({ id: "frame1", width: 200, height: 100, children: [text({ id: "t1", content: "元のラベル" }), rectangle({ id: "r1" })] });
   const base = success(createComponent(document(source), { sourceId: "frame1", name: "カード" })).document;
   const definition = base.components[0];
-  const textId = definition.node.children[0].id;
-  const rectId = definition.node.children[1].id;
+  const textId = nodeOf(definition.node, "frame").children[0].id;
+  const rectId = nodeOf(definition.node, "frame").children[1].id;
   const doc = { ...document(), components: [definition], children: [instance({
     componentRef: definition.id, width: 200, height: 100,
     overrides: { [textId]: { content: "変更後", style: { color: "#ff0000" } }, [rectId]: { style: { fill: "#00ff00", stroke: null } } },
@@ -72,8 +72,8 @@ test("オーバーライドで画像とサイズを変更する", () => {
   const source = frame({ id: "frame1", width: 200, height: 100, children: [image({ id: "img1" }), rectangle({ id: "r1" })] });
   const base = success(createComponent(document(source), { sourceId: "frame1", name: "メディア" })).document;
   const definition = base.components[0];
-  const imageId = definition.node.children[0].id;
-  const rectId = definition.node.children[1].id;
+  const imageId = nodeOf(definition.node, "frame").children[0].id;
+  const rectId = nodeOf(definition.node, "frame").children[1].id;
   const nextSource = "data:image/png;base64,aGVsbG8=";
   const doc = { ...document(), components: [definition], children: [instance({
     componentRef: definition.id, width: 200, height: 100,
@@ -135,7 +135,7 @@ test("インスタンスとオーバーライドを保存・再読込して roun
   const source = frame({ id: "frame1", width: 200, height: 100, children: [text({ id: "t1", content: "ラベル" })] });
   const base = success(createComponent(document(source), { sourceId: "frame1", name: "ボタン" })).document;
   const definition = base.components[0];
-  const textId = definition.node.children[0].id;
+  const textId = nodeOf(definition.node, "frame").children[0].id;
   const original = { ...base, children: [...base.children, instance({
     componentRef: definition.id, x: 10, y: 20, width: 200, height: 100,
     overrides: { [textId]: { content: "変更" } },
@@ -178,7 +178,7 @@ test("オーバーライドを設定・解除できる", () => {
   const source = frame({ id: "frame1", width: 200, height: 100, children: [text({ id: "t1", content: "元" })] });
   const base = success(createComponent(document(source), { sourceId: "frame1", name: "ボタン" })).document;
   const definition = base.components[0];
-  const textId = definition.node.children[0].id;
+  const textId = nodeOf(definition.node, "frame").children[0].id;
   const withInstance = success(createInstance(base, { componentRef: definition.id, x: 0, y: 0 })).document;
   const instanceId = withInstance.children[1].id;
 
@@ -208,7 +208,7 @@ test("インスタンスを切り離して通常の要素にする", () => {
   const source = frame({ id: "frame1", width: 200, height: 100, children: [text({ id: "t1", content: "ラベル" })] });
   const base = success(createComponent(document(source), { sourceId: "frame1", name: "ボタン" })).document;
   const definition = base.components[0];
-  const textId = definition.node.children[0].id;
+  const textId = nodeOf(definition.node, "frame").children[0].id;
   const withInstance = success(createInstance(base, { componentRef: definition.id, x: 10, y: 20 })).document;
   const instanceId = withInstance.children[1].id;
   const overridden = success(setInstanceOverride(withInstance, instanceId, textId, { content: "変更後" }, overrideValueIssues));

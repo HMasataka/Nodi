@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { agentEditor } from "./support/agentEditor.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
@@ -11,6 +10,7 @@ import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPane
 import { renderFramePng } from "../src/export/framePng.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { addNode, fillSlot, reparentNode, setNote } from "../src/document/commands/index.ts";
+import { agentEditor, responseData } from "./support/agentEditor.ts";
 import { canvasInteraction, inspectorHandlers } from "./support/handlers.ts";
 import { component, document, failure, frame, instance, note, rectangle, success } from "./support/factories.ts";
 import type { Document, DocumentNode } from "../src/document/types.ts";
@@ -105,13 +105,12 @@ test("PNG には、含める設定でフレームに重なるメモだけを、�
 test("MCP でメモを置き、本文と書き出しの扱いを変え、要素の情報で読める", () => {
   const editor = agentEditor(document(frame({ id: "screen" })));
   const { api } = editor;
-  const added = dispatchAgentRequest(api, "add_element", { type: "note", content: "見出しは 32px", x: 500, y: 0 });
-  assert.equal(added.ok, true);
-  assert.deepEqual([added.data.type, added.data.content, added.data.exportable, added.data.width, added.data.parentId], ["note", "見出しは 32px", false, 240, null]);
+  const added = responseData(dispatchAgentRequest(api, "add_element", { type: "note", content: "見出しは 32px", x: 500, y: 0 }));
+  assert.deepEqual([added.type, added.content, added.exportable, added.width, added.parentId], ["note", "見出しは 32px", false, 240, null]);
   assert.equal(dispatchAgentRequest(api, "add_element", { type: "note", content: "x", x: 0, y: 0, parentId: "screen" }).ok, false, "parentId は受け取らない");
-  const changed = dispatchAgentRequest(api, "set_note", { id: added.data.id, exportable: true });
-  assert.deepEqual([changed.data.content, changed.data.exportable], ["見出しは 32px", true]);
-  assert.equal(dispatchAgentRequest(api, "set_note", { id: added.data.id }).ok, false);
+  const changed = responseData(dispatchAgentRequest(api, "set_note", { id: added.id, exportable: true }));
+  assert.deepEqual([changed.content, changed.exportable], ["見出しは 32px", true]);
+  assert.equal(dispatchAgentRequest(api, "set_note", { id: added.id }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_note", { id: "screen", content: "x" }).ok, false);
-  assert.equal(dispatchAgentRequest(api, "reparent_element", { id: added.data.id, parentId: "screen" }).ok, false);
+  assert.equal(dispatchAgentRequest(api, "reparent_element", { id: added.id, parentId: "screen" }).ok, false);
 });

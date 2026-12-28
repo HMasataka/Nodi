@@ -74,7 +74,7 @@ function pngRecorder() {
     beginPath: () => { shape = []; },
     moveTo: (x: number, y: number) => { shape.push({ kind: "move", x, y }); },
     lineTo: (x: number, y: number) => { shape.push({ kind: "line", x, y }); },
-    ellipse: (cx: number, cy: number, rx: number, ry: number, rotation: number, startAngle: number, endAngle: number, counterclockwise?: boolean) => {
+    ellipse: (cx: number, cy: number, rx: number, ry: number, rotation: number, startAngle: number, endAngle: number, counterclockwise = false) => {
       shape.push({ kind: "arc", cx, cy, rx, ry, rotation, startAngle, endAngle, counterclockwise });
     },
     closePath: () => { shape.push({ kind: "close" }); },

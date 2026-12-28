@@ -20,13 +20,13 @@ test("フィットを切り換え部品で、焦点を % の入力欄で並べ�
 
 test("色調整は6項目をスライダーで並べ、既定値から変えたときだけ戻す操作と濃い値を出す", () => {
   assert.deepEqual(FILTER_SLIDERS.map(({ label }) => label), ["明るさ", "コントラスト", "彩度", "グレースケール", "セピア", "色相"]);
-  const initial = renderToStaticMarkup(<ImageAdjustments filters={DEFAULT_IMAGE_FILTERS} onChange={noOperation} onBack={noOperation} />);
+  const initial = renderToStaticMarkup(<ImageAdjustments filters={DEFAULT_IMAGE_FILTERS} onChange={noOperation} onPreview={noOperation} onPreviewEnd={noOperation} onBack={noOperation} />);
   assert.equal(initial.match(/role="slider"/g)?.length, 6);
   assert.match(initial, /<button disabled=""[^>]*aria-label="既定値に戻す"/);
   assert.doesNotMatch(initial, /is-changed/);
   const changed = { ...DEFAULT_IMAGE_FILTERS, contrast: 1.2, hueRotate: -30 };
   assert.ok(filtersChanged(changed));
-  const markup = renderToStaticMarkup(<ImageAdjustments filters={changed} onChange={noOperation} onBack={noOperation} />);
+  const markup = renderToStaticMarkup(<ImageAdjustments filters={changed} onChange={noOperation} onPreview={noOperation} onPreviewEnd={noOperation} onBack={noOperation} />);
   assert.deepEqual([...markup.matchAll(/class="slider-value is-changed"[^>]*>([^<]+)</g)].map(([, value]) => value), ["120%", "-30°"]);
   assert.doesNotMatch(markup, /<button disabled=""[^>]*aria-label="既定値に戻す"/);
 });

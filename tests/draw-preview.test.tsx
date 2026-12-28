@@ -5,18 +5,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
+import { canvasProps } from "./support/handlers.ts";
 import { document } from "./support/factories.ts";
 import { IDENTITY_TRANSFORM } from "../src/document/transform.ts";
-import { noOperation } from "./support/handlers.ts";
 import type { DrawingState, ShapeDrawTool } from "../src/pages/editor/types.ts";
-
-const props = { design: document(), selectedId: null, selectedIds: [], zoom: 1, onNodePointerDown: noOperation, onResizePointerDown: noOperation,
-  onNodePointerMove: noOperation, onNodePointerUp: noOperation, onImageError: noOperation, onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation,
-  onWorldPointerDown: noOperation, onWorldDoubleClick: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation };
 
 function render(tool: ShapeDrawTool, end: { x: number; y: number }): string {
   const drawing: DrawingState = { pointerId: 1, tool, start: { x: 10, y: 20 }, end, parentId: null, parentTransform: IDENTITY_TRANSFORM };
-  return renderToStaticMarkup(createElement(Canvas, { ...props, drawTool: tool, drawing }));
+  return renderToStaticMarkup(createElement(Canvas, { ...canvasProps, design: document(), drawTool: tool, drawing }));
 }
 
 test("描いている途中は外接する枠に四隅のつまみと寸法の札を出す", () => {

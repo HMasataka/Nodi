@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { success } from "./support/factories.ts";
 import { addNode, createDocument, deleteNode, duplicateNode, findNode } from "../src/document/commands/index.ts";
 import { commit, createHistory, undo } from "../src/document/history.ts";
+import { nodeOf, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("階層ごと複製してすべての ID を再生成し、名前・配置を区別する", () => {
@@ -11,11 +11,11 @@ test("階層ごと複製してすべての ID を再生成し、名前・配置�
   const child = success(addNode(frame.document, { type: "rectangle", parentId: frame.node.id, name: "ボタン", x: 10, y: 20, width: 100, height: 40 }));
   const duplicate = success(duplicateNode(child.document, frame.node.id));
   assert.notEqual(duplicate.node.id, frame.node.id);
-  assert.notEqual(duplicate.node.children[0].id, child.node.id);
-  assert.equal(duplicate.node.children[0].name, "ボタン");
+  assert.notEqual(nodeOf(duplicate.node, "frame").children[0].id, child.node.id);
+  assert.equal(nodeOf(duplicate.node, "frame").children[0].name, "ボタン");
   assert.equal(duplicate.node.name, "画面 のコピー");
   assert.equal(duplicate.node.x, 24);
-  assert.equal(duplicate.node.children[0].x, 10);
+  assert.equal(nodeOf(duplicate.node, "frame").children[0].x, 10);
   assert.equal(success(duplicateNode(duplicate.document, frame.node.id)).node.name, "画面 のコピー 2");
   assert.deepEqual(success(parseDocument(success(serializeDocument(duplicate.document)))), duplicate.document);
 });

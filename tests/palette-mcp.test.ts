@@ -1,38 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { agentEditor } from "./support/agentEditor.ts";
 import { createDocument } from "../src/document/commands/index.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import type { PaletteColor } from "../src/document/types.ts";
 import { undo } from "../src/document/history.ts";
+import { agentEditor, responseData, styleOf } from "./support/agentEditor.ts";
 import { document, paletteColor, rectangle, success } from "./support/factories.ts";
 
 test("MCP からパレットを作成・一覧・改名・色変更・削除でき、Undo で戻せる", () => {
   const editor = agentEditor(createDocument());
   const { api } = editor;
 
-  const added = dispatchAgentRequest(api, "add_palette_color", { name: "主色", color: "#123456" });
-  assert.equal(added.ok, true);
-  assert.match(added.data.id, /^pc_/);
-  assert.equal(added.data.name, "主色");
-  const colorId = added.data.id;
+  const added = responseData<PaletteColor>(dispatchAgentRequest(api, "add_palette_color", { name: "主色", color: "#123456" }));
+  assert.match(added.id, /^pc_/);
+  assert.equal(added.name, "主色");
+  const colorId = added.id;
 
-  assert.deepEqual(dispatchAgentRequest(api, "list_palette", {}).data, [added.data]);
+  assert.deepEqual(responseData<PaletteColor[]>(dispatchAgentRequest(api, "list_palette", {})), [added]);
 
-  const renamed = dispatchAgentRequest(api, "rename_palette_color", { id: colorId, name: "文字色" });
-  assert.equal(renamed.data.name, "文字色");
+  const renamed = responseData<PaletteColor>(dispatchAgentRequest(api, "rename_palette_color", { id: colorId, name: "文字色" }));
+  assert.equal(renamed.name, "文字色");
 
-  const recolored = dispatchAgentRequest(api, "set_palette_color", { id: colorId, color: "#ffffff" });
-  assert.equal(recolored.data.color, "#ffffff");
+  const recolored = responseData<PaletteColor>(dispatchAgentRequest(api, "set_palette_color", { id: colorId, color: "#ffffff" }));
+  assert.equal(recolored.color, "#ffffff");
 
-  const duplicated = dispatchAgentRequest(api, "duplicate_palette_color", { id: colorId });
-  assert.equal(duplicated.ok, true);
-  assert.notEqual(duplicated.data.id, colorId);
+  const duplicated = responseData<PaletteColor>(dispatchAgentRequest(api, "duplicate_palette_color", { id: colorId }));
+  assert.notEqual(duplicated.id, colorId);
 
-  const removed = dispatchAgentRequest(api, "remove_palette_color", { id: colorId });
-  assert.equal(removed.ok, true);
-  assert.equal(removed.data.deleted, true);
-  assert.equal(dispatchAgentRequest(api, "list_palette", {}).data.length, 1);
+  const removed = responseData<{ deleted: boolean }>(dispatchAgentRequest(api, "remove_palette_color", { id: colorId }));
+  assert.equal(removed.deleted, true);
+  assert.equal(responseData<PaletteColor[]>(dispatchAgentRequest(api, "list_palette", {})).length, 1);
 
   assert.equal(dispatchAgentRequest(api, "rename_palette_color", { id: colorId, name: "なし" }).ok, false);
   const before = editor.document;
@@ -46,11 +44,11 @@ test("MCP のスタイル変更は直接 HEX とパレット参照の両方を�
   const { api } = editor;
 
   assert.equal(dispatchAgentRequest(api, "set_shape_style", { id: "rectangle", fill: "#abcdef" }).ok, true);
-  assert.equal(success(api.getElement("rectangle")).style.fill, "#abcdef");
+  assert.equal(styleOf(success(api.getElement("rectangle")), "rectangle").fill, "#abcdef");
 
   const ref = { type: "palette" as const, id: "pc1" };
   assert.equal(dispatchAgentRequest(api, "set_shape_style", { id: "rectangle", fill: ref }).ok, true);
-  assert.deepEqual(success(api.getElement("rectangle")).style.fill, ref);
+  assert.deepEqual(styleOf(success(api.getElement("rectangle")), "rectangle").fill, ref);
   assert.deepEqual(success(api.getElement("rectangle")).palette, palette);
 
   assert.equal(dispatchAgentRequest(api, "set_text_style", { id: "rectangle", color: ref }).ok, false);

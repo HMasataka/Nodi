@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { inspectorHandlers } from "./support/handlers.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
-import { document, frame, icon, success, text } from "./support/factories.ts";
+import { agentEditor, responseData } from "./support/agentEditor.ts";
+import { defined, document, frame, icon, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode, FrameNode, SizeConstraint, TextNode } from "../src/document/types.ts";
 import { type LayoutMeasure, resolveDocumentLayout } from "../src/document/layout.ts";
 import { setNodeGeometry, setNodeSizeConstraint } from "../src/document/commands/index.ts";
@@ -88,7 +88,7 @@ test("PNG は編集画面と同じ計測で内容に合わせた大きさに描�
   const filled: [number, number][][] = [];
   let lineTos: [number, number][] = [];
   const { environment } = fakeCanvas({ beginPath() { lineTos = []; }, lineTo(x: number, y: number) { lineTos.push([x, y]); }, fill() { filled.push(lineTos); } });
-  const screen = frame({ id: "screen", width: 300, height: 100, style: { fill: null }, children: [button("Continue", { style: { fill: "#ff0000" } })] });
+  const screen = frame({ id: "screen", width: 300, height: 100, style: { fill: null }, children: [button("Continue", { style: frame({ style: { fill: "#ff0000" } }).style })] });
   success(await renderSingleFramePng(screen, environment));
   // 背景の矩形の右端（最初に塗った図形の最大 x）が、文字幅 8×8+4 に余白・アイコン・間隔を足した幅になる。
   assert.equal(Math.max(...filled[0].map(([x]) => x)), 12 + 16 + 8 + (8 * 8 + 4) + 12);
@@ -119,14 +119,14 @@ test("MCP でサイズモードを変え、要素の情報にサイズモード�
   const editor = agentEditor(document(text({ id: "label", width: 30, height: 99, content: "Continue" })), { measure });
   const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "width", mode: "hug", max: 200 }).ok, true);
-  const element = dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "height", mode: "hug" });
-  assert.deepEqual([element.data.widthConstraint, element.data.heightConstraint, element.data.resolved],
+  const element = responseData(dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "height", mode: "hug" }));
+  assert.deepEqual([element.widthConstraint, element.heightConstraint, element.resolved],
     [{ mode: "hug", max: 200 }, { mode: "hug" }, { x: 0, y: 0, width: 80, height: 20 }]);
-  assert.equal(dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "width", max: null }).data.widthConstraint.max, undefined);
+  assert.equal(defined(responseData(dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "width", max: null })).widthConstraint).max, undefined);
   assert.equal(dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "width" }).ok, false);
   // 位置だけ変えれば内容に合わせたまま、幅を変えれば幅は固定になる。
-  assert.equal(dispatchAgentRequest(api, "set_element_geometry", { id: "label", x: 4, y: 0, width: 80, height: 20 }).data.widthConstraint.mode, "hug");
-  const resized = dispatchAgentRequest(api, "set_element_geometry", { id: "label", x: 4, y: 0, width: 50, height: 20 }).data;
+  assert.equal(defined(responseData(dispatchAgentRequest(api, "set_element_geometry", { id: "label", x: 4, y: 0, width: 80, height: 20 })).widthConstraint).mode, "hug");
+  const resized = responseData(dispatchAgentRequest(api, "set_element_geometry", { id: "label", x: 4, y: 0, width: 50, height: 20 }));
   assert.deepEqual([resized.width, resized.widthConstraint, resized.heightConstraint], [50, undefined, { mode: "hug" }]);
   assert.deepEqual(resized.resolved, { x: 4, y: 0, width: 50, height: 40 });
 });

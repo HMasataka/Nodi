@@ -8,12 +8,12 @@ import { clearRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from "../sr
 import { commit, createHistory, isDirty, markSaved, undo } from "../src/document/history.ts";
 
 function memoryRecovery() {
-  let contents = null;
+  let contents: string | null = null;
   return {
     get contents() { return contents; },
     set contents(value) { contents = value; },
     read: async () => contents,
-    write: async (value) => { contents = value; },
+    write: async (value: string) => { contents = value; },
     clear: async () => { contents = null; },
   };
 }
@@ -30,12 +30,14 @@ test("未保存の編集を元ファイルとは別に復元し、保存・Undo 
   let history = createHistory(draft.document);
   assert.equal(isDirty(history), true);
   history = commit(history, success(moveNode(history.present, original.node.id, 30, 10)));
-  const writes = [];
+  const writes: string[] = [];
   const saved = success(await saveDocumentFile({
     pickOpen: async () => null,
     pickSave: async () => "/documents/recovered.nodi",
     read: async () => "",
+    readAt: async () => "",
     write: async (path) => { writes.push(path); },
+    create: async (path) => { writes.push(path); },
   }, history.present, null));
   assert.equal(saved?.path, "/documents/recovered.nodi");
   assert.deepEqual(writes, ["/documents/recovered.nodi"]);

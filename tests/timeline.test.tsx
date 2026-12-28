@@ -20,7 +20,7 @@ test("タイムラインが再生・シークとキーフレーム編集欄を�
   const markup = renderToStaticMarkup(createElement(Timeline, {
     node, playback: { playhead: 500, playing: false, play: noOperation, pause: noOperation, stop: noOperation, seek: noOperation },
     scrollProgress: 0, onScrollProgress: noOperation, activeAnimationId: null, onSelectAnimation: noOperation, onClose: noOperation,
-    onAddAnimation: noOperation, onRemoveAnimation: noOperation, onSetTiming: noOperation,
+    onAddAnimation: () => null, onRemoveAnimation: noOperation, onSetTiming: noOperation,
     onAddKeyframe: noOperation, onSetKeyframe: noOperation, onRemoveKeyframe: noOperation,
   }));
   assert.match(markup, /500 \/ 1000 ms/);

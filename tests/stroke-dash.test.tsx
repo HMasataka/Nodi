@@ -12,7 +12,7 @@ import { StrokeEditor } from "../src/pages/editor/components/molecules/StrokeEdi
 import { bindVariable, setFrameStyle, setInstanceOverride, setNodeStyle } from "../src/document/commands/index.ts";
 import { canvasInteraction, noOperation } from "./support/handlers.ts";
 import { component, corners, document, ellipse, failure, frame, instance, path, rectangle, success } from "./support/factories.ts";
-import type { DocumentNode, Stroke } from "../src/document/types.ts";
+import type { Document, DocumentNode, Stroke } from "../src/document/types.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const dashed: Stroke = { color: "#112233", width: 2, dash: [4, 2] };
@@ -50,7 +50,7 @@ test("長さが空・9個以上・負・有限でない・すべて 0 の破線�
 });
 
 test("矩形・楕円・パス・フレームの線をコマンドで破線にし、太さの変数の参照を残す", () => {
-  let doc = { ...document(rectangle({ id: "r" }), ellipse({ id: "e" }), path({ id: "p" }), frame({ id: "f" })),
+  let doc: Document = { ...document(rectangle({ id: "r" }), ellipse({ id: "e" }), path({ id: "p" }), frame({ id: "f" })),
     variables: [{ id: "vr_line", name: "Line", type: "number" as const, value: 3 }] };
   doc = success(bindVariable(doc, "r", "strokeWidth", "vr_line"));
   for (const id of ["r", "e", "p"]) doc = success(setNodeStyle(doc, id, { stroke: { color: "#112233", width: 3, dash: [4, 2] } }));

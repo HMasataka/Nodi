@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // テストは Node で動くので、画面が対応するブラウザより新しい機能も使える。
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["tests", "src/vite-env.d.ts"],
+  "references": []
+}

@@ -102,11 +102,11 @@ test("回転コマンドと MCP は同じ履歴を更新し Undo / Redo に反�
 });
 
 test("DOM スタイルは全ノード種別で中心回転し、未回転なら transform を持たない", () => {
-  for (const [node, style] of [
-    [frame({ rotation: 30 }), frameNodeStyle], [rectangle({ rotation: 30 }), shapeNodeStyle],
-    [ellipse({ rotation: 30 }), shapeNodeStyle], [text({ rotation: 30 }), textNodeStyle], [image({ rotation: 30 }), imageNodeStyle],
+  const nodes = { frame: frame({ rotation: 30 }), rectangle: rectangle({ rotation: 30 }), ellipse: ellipse({ rotation: 30 }), text: text({ rotation: 30 }), image: image({ rotation: 30 }) };
+  for (const [node, computed] of [
+    [nodes.frame, frameNodeStyle(nodes.frame)], [nodes.rectangle, shapeNodeStyle(nodes.rectangle)],
+    [nodes.ellipse, shapeNodeStyle(nodes.ellipse)], [nodes.text, textNodeStyle(nodes.text, resolveHex)], [nodes.image, imageNodeStyle(nodes.image)],
   ] as const) {
-    const computed = style(node, resolveHex);
     assert.equal(computed.transform, "rotate(30deg)");
     assert.equal(computed.transformOrigin, "center center");
     assert.equal(computed.width, node.width);

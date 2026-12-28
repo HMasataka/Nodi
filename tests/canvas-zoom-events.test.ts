@@ -5,12 +5,9 @@ import { listenForCanvasZoom } from "../src/pages/editor/canvasZoomEvents.ts";
 
 test("ピンチ終了を取り逃してもホイールがズームし、遅れたジェスチャーで戻らない", () => {
   const previousWindow = globalThis.window;
-  globalThis.window = new EventTarget();
+  globalThis.window = new EventTarget() as Window & typeof globalThis;
   try {
-    const viewport = new EventTarget();
-    viewport.clientWidth = 800;
-    viewport.clientHeight = 600;
-    viewport.getBoundingClientRect = () => ({ left: 100, top: 50 });
+    const viewport = Object.assign(new EventTarget(), { clientWidth: 800, clientHeight: 600, getBoundingClientRect: () => ({ left: 100, top: 50 }) }) as unknown as HTMLElement;
     let zoom = 1;
     const stop = listenForCanvasZoom(viewport, () => zoom, (next) => { zoom = next; }, () => {});
 
@@ -41,17 +38,16 @@ test("ピンチ終了を取り逃してもホイールがズームし、遅れ�
 
 test("通常ホイールは双方向へパンし、修飾キーだけズームする", () => {
   const previousWindow = globalThis.window;
-  globalThis.window = new EventTarget();
+  globalThis.window = new EventTarget() as Window & typeof globalThis;
   try {
-    const viewport = new EventTarget();
-    Object.assign(viewport, { clientWidth: 800, clientHeight: 600 });
+    const viewport = Object.assign(new EventTarget(), { clientWidth: 800, clientHeight: 600 }) as unknown as HTMLElement;
     let zoom = 1;
     let x = 0;
     let y = 0;
     let interacting = false;
     const stop = listenForCanvasZoom(viewport, () => zoom, (next) => { zoom = next; },
       (dx, dy) => { x += dx; y += dy; }, () => interacting);
-    function wheel(values) {
+    function wheel(values: Partial<WheelEvent>) {
       const event = Object.assign(new Event("wheel", { cancelable: true }), { deltaX: 0, deltaY: 0, deltaMode: 0, clientX: 100, clientY: 100, ...values });
       viewport.dispatchEvent(event);
       assert.equal(event.defaultPrevented, true);

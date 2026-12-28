@@ -1,5 +1,11 @@
 import type { PngRenderEnvironment } from "../../src/export/renderEnvironment.ts";
 
+/** 文字の計測だけができる描画先の代わり。`characterWidth` は、今の書体と字間での 1 文字の幅を返す。 */
+export function textContext(characterWidth: (context: { font: string; letterSpacing: string }) => number = () => 8): CanvasRenderingContext2D {
+  const context = { font: "", letterSpacing: "0px", measureText: (value: string) => ({ width: [...value].length * characterWidth(context) }) };
+  return context as unknown as CanvasRenderingContext2D;
+}
+
 /**
  * PNG の描画先の代わり。確かめたい描画命令だけを `commands` で渡し、ほかの命令は何もしない。
  * 命令の中の `this` から、塗りの色などの今の値を読める。文字は 1 文字 8px の幅で測る。

@@ -4,26 +4,24 @@ import { test } from "vitest";
 
 import { addNode, createDocument, moveNode, renameNode } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty } from "../src/document/history.ts";
-import { failure, success } from "./support/factories.ts";
+import { defined, failure, success } from "./support/factories.ts";
 import { openDocumentFile, parseDocumentContents, readDocumentContents, readPathDocument, saveDocumentFile } from "../src/persistence/documentFile.ts";
 
 function memoryFiles() {
-  const files = new Map();
-  let selectedOpen = null;
+  const files = new Map<string, string>();
+  let selectedOpen: string | null = null;
   let saveDialogCount = 0;
+  const read = async (path: string) => files.get(path) ?? Promise.reject(new Error("ファイルがありません"));
   return {
     files,
-    select(path) { selectedOpen = path; },
+    select(path: string) { selectedOpen = path; },
     get saveDialogCount() { return saveDialogCount; },
     pickOpen: async () => selectedOpen,
-    pickSave: async (defaultPath) => { assert.equal(defaultPath, "untitled.nodi"); saveDialogCount++; return "design.nodi"; },
-    read: async (path) => {
-      if (!files.has(path)) return Promise.reject(new Error("ファイルがありません"));
-      return files.get(path);
-    },
-    readAt: async (path) => files.get(path),
-    write: async (path, contents) => { files.set(path, contents); },
-    create: async (path, contents) => { files.set(path, contents); },
+    pickSave: async (defaultPath: string): Promise<string | null> => { assert.equal(defaultPath, "untitled.nodi"); saveDialogCount++; return "design.nodi"; },
+    read,
+    readAt: read,
+    write: async (path: string, contents: string) => { files.set(path, contents); },
+    create: async (path: string, contents: string) => { files.set(path, contents); },
   };
 }
 
@@ -37,7 +35,7 @@ test("編集した文書を保存して読み直すと名前・ID・位置が一
 
   assert.deepEqual(success(await saveDocumentFile(access, document, null)), { path: "design.nodi", contents: access.files.get("design.nodi") });
   access.select("design.nodi");
-  assert.deepEqual(success(await openDocumentFile(access)).document, document);
+  assert.deepEqual(defined(success(await openDocumentFile(access))).document, document);
   assert.equal(success(await saveDocumentFile(access, document, "design.nodi"))?.path, "design.nodi");
   assert.equal(access.saveDialogCount, 1);
 });
@@ -86,7 +84,7 @@ test("開いたファイルの生内容を返し、外部変更の検知に使�
   const serialized = success(serializeDocument(document));
   access.files.set("design.nodi", serialized);
   access.select("design.nodi");
-  const opened = success(await openDocumentFile(access));
+  const opened = defined(success(await openDocumentFile(access)));
   assert.deepEqual(opened.document, document);
   assert.equal(opened.contents, serialized);
 });
@@ -115,7 +113,7 @@ test("parseDocumentContents は不正な内容を失敗として返す", () => {
 test("保存した内容は読み直しと一致し、自前の保存を外部変更と誤認しない", async () => {
   const access = memoryFiles();
   const document = success(addNode(createDocument(), { type: "rectangle", x: 0, y: 0, width: 10, height: 10 })).document;
-  const saved = success(await saveDocumentFile(access, document, null));
+  const saved = defined(success(await saveDocumentFile(access, document, null)));
   const contents = success(await readDocumentContents(access, saved.path));
   assert.equal(contents, success(serializeDocument(document)));
   assert.equal(saved.contents, contents);

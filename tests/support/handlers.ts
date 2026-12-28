@@ -1,4 +1,7 @@
+import type { ComponentProps } from "react";
+
 import type { AssetsPanelProps } from "../../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import type { Canvas } from "../../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
 
 export const noOperation = () => {};
 
@@ -17,6 +20,13 @@ export const assetsPanelProps = {
 export const canvasInteraction = {
   onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation, onImageError: noOperation,
 };
+
+/** Canvas に渡す、何も選んでいない等倍の表示と何もしない操作。 */
+export const canvasProps = {
+  ...canvasInteraction, selectedId: null, zoom: 1, drawTool: "select", drawing: null, pen: null,
+  onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation, onWorldPointerDown: noOperation, onWorldDoubleClick: noOperation,
+  onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation,
+} satisfies Omit<ComponentProps<typeof Canvas>, "design">;
 
 /** Inspector に必ず渡す、何もしない操作。省略できる操作は、渡すと欄が増えるので各テストで渡す。 */
 export const inspectorHandlers = {

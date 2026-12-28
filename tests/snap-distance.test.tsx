@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
-import { noOperation } from "./support/handlers.ts";
+import { canvasProps } from "./support/handlers.ts";
 import { document, rectangle } from "./support/factories.ts";
 import { gapBetween, snapMove } from "../src/pages/editor/snapping.ts";
 
@@ -28,11 +28,8 @@ test("ドラッグでそろえたとき、ガイドに隣との間隔を添え�
 });
 
 test("ガイドを 1px の線で、間隔を線と札で描く", async () => {
-  const markup = renderToStaticMarkup(createElement(Canvas, { design: document(), selectedId: null, zoom: 1, drawTool: "select", drawing: null,
-    guides: [{ orientation: "horizontal", position: 72, from: 56, to: 336, distance: { from: 176, to: 232, at: 120, value: 56 } }],
-    onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation, onImageError: noOperation,
-    onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation, onWorldPointerDown: noOperation, onWorldDoubleClick: noOperation,
-    onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation }));
+  const markup = renderToStaticMarkup(createElement(Canvas, { ...canvasProps, design: document(),
+    guides: [{ orientation: "horizontal", position: 72, from: 56, to: 336, distance: { from: 176, to: 232, at: 120, value: 56 } }] }));
   assert.match(markup, /<div class="alignment-guide horizontal" style="top:72px;left:56px;width:280px"><\/div>/);
   assert.match(markup, /<div class="snap-distance is-horizontal" style="top:120px;left:176px;width:56px"><span class="snap-distance-label">56<\/span><\/div>/);
   const css = await readFile(new URL("../src/App.css", import.meta.url), "utf8");

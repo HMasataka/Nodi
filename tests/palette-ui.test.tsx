@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { ColorField } from "../src/pages/editor/components/molecules/ColorField";
+import { createColorResolver } from "../src/document/colorRef.ts";
 import { paletteColor } from "./support/factories.ts";
-import { resolveColor } from "../src/document/colorRef.ts";
 import { ColorResolverContext, PaletteContext } from "../src/pages/editor/colorContext.ts";
 
 const palette = [
@@ -14,7 +14,7 @@ const palette = [
 
 function wrap(node: React.ReactNode): string {
   return renderToStaticMarkup(
-    <ColorResolverContext.Provider value={(color) => resolveColor(color, palette)}>
+    <ColorResolverContext.Provider value={createColorResolver(palette)}>
       <PaletteContext.Provider value={palette}>{node}</PaletteContext.Provider>
     </ColorResolverContext.Provider>,
   );
