@@ -39,14 +39,14 @@ test("上書きの値が不正な文書を開くと位置と理由を示し、�
   disk.files.set("/designs/valid.nodi", VALID);
   const editor = await renderHook(useEditorDocument);
   disk.openPath = "/designs/broken.nodi";
-  await editor.act(() => editor.current.openFile());
-  assert.match(editor.current.error ?? "", /^children\.0\.overrides\.r\.opacity: .+/);
+  await editor.act(() => editor.current.files.open());
+  assert.match(editor.current.state.error ?? "", /^children\.0\.overrides\.r\.opacity: .+/);
   disk.openPath = "/designs/valid.nodi";
-  await editor.act(() => editor.current.openFile());
-  assert.equal(editor.current.error, null);
-  assert.equal(editor.current.filePath, "/designs/valid.nodi");
+  await editor.act(() => editor.current.files.open());
+  assert.equal(editor.current.state.error, null);
+  assert.equal(editor.current.state.filePath, "/designs/valid.nodi");
   disk.files.delete("/designs/valid.nodi");
-  await editor.act(() => editor.current.saveFile());
+  await editor.act(() => editor.current.files.save());
   assert.equal(disk.files.get("/designs/valid.nodi"), VALID);
 });
 
@@ -61,10 +61,10 @@ test("ファイル操作の途中で例外が出ても、次のファイル操�
   disk.openPath = "/designs/valid.nodi";
   const editor = await renderHook(useEditorDocument);
   disk.crashOnSave = true;
-  await editor.act(() => assert.rejects(editor.current.saveFile()));
-  assert.equal(editor.current.isBusy, false);
-  await editor.act(() => editor.current.openFile());
-  assert.equal(editor.current.filePath, "/designs/valid.nodi");
+  await editor.act(() => assert.rejects(editor.current.files.save()));
+  assert.equal(editor.current.state.isBusy, false);
+  await editor.act(() => editor.current.files.open());
+  assert.equal(editor.current.state.filePath, "/designs/valid.nodi");
 });
 
 test("パレットの取り込み中は、ほかのファイル操作を始めない", async () => {
@@ -74,11 +74,11 @@ test("パレットの取り込み中は、ほかのファイル操作を始め�
   disk.beforeOpen = () => new Promise((resolve) => { choose = resolve; });
   const editor = await renderHook(useEditor);
   await editor.act(() => editor.current.actions.palette.onImport());
-  assert.equal(editor.current.session.isBusy, true);
-  await editor.act(() => editor.current.session.saveFile());
+  assert.equal(editor.current.session.state.isBusy, true);
+  await editor.act(() => editor.current.session.files.save());
   assert.equal(disk.files.has("/designs/saved.nodi"), false);
   await editor.act(() => choose());
-  assert.equal(editor.current.session.isBusy, false);
-  await editor.act(() => editor.current.session.saveFile());
+  assert.equal(editor.current.session.state.isBusy, false);
+  await editor.act(() => editor.current.session.files.save());
   assert.equal(disk.files.has("/designs/saved.nodi"), true);
 });

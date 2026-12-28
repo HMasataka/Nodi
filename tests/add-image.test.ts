@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
+import { documentSession } from "./support/documentSession.ts";
 import { Result } from "@praha/byethrow";
 import { test } from "vitest";
 
 import { agentEditor } from "./support/agentEditor.ts";
+import { dispatchImageRequest } from "../src/agent/sessionBridge.ts";
 import { imageDataUri } from "../scripts/image-file.ts";
-import { createDocumentSession, dispatchImageRequest } from "../src/agent/sessionBridge.ts";
 import { document, failure, frame, success } from "./support/factories.ts";
 
 const source = "data:image/png;base64,iVBORw0KGgo=";
 
 function connect(decode = async () => Result.succeed({ width: 400, height: 200 }) as Result.Result<{ width: number; height: number }, Error>) {
-  const session = createDocumentSession();
+  const session = documentSession();
   const editor = agentEditor(document(frame({ id: "card" })));
   const { api } = editor;
   return {

@@ -19,7 +19,7 @@ async function canvas() {
   const hook = await renderHook(() => {
     const session = useEditorDocument();
     const drawToolState = useState<DrawTool>("select");
-    const resolved = resolveForScreen(session.design);
+    const resolved = resolveForScreen(session.state.design);
     return { session, interaction: useCanvasInteraction(session, drawToolState, { resolved, shown: resolved }) };
   });
   hook.current.interaction.viewportRef.current = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as HTMLElement;
@@ -45,7 +45,7 @@ test("図形を描いている途中でほかのツールに切り替えると�
     await editor.pick(to);
     assert.equal(editor.interaction.drawing, null, `${from} から ${to}`);
     await editor.release(80, 80);
-    assert.equal(editor.session.design.children.length, 1, `${from} から ${to} へ切り替えたあとは、離しても要素を足さない`);
+    assert.equal(editor.session.state.design.children.length, 1, `${from} から ${to} へ切り替えたあとは、離しても要素を足さない`);
   }
 });
 
@@ -66,13 +66,13 @@ test("元に戻せる表示のときだけ元に戻り、ペンで描いてい�
   await editor.press(20, 20);
   assert.equal(editor.interaction.canUndo, false);
   await editor.act(() => editor.interaction.stepHistory("undo"));
-  assert.equal(editor.session.design.children.length, 1);
+  assert.equal(editor.session.state.design.children.length, 1);
 
   await editor.pick("select");
   assert.deepEqual([editor.interaction.canUndo, editor.interaction.canRedo], [true, false]);
   await editor.act(() => editor.interaction.stepHistory("undo"));
-  assert.equal(editor.session.design.children.length, 0);
+  assert.equal(editor.session.state.design.children.length, 0);
   assert.deepEqual([editor.interaction.canUndo, editor.interaction.canRedo], [false, true]);
   await editor.act(() => editor.interaction.stepHistory("redo"));
-  assert.equal(editor.session.design.children.length, 1);
+  assert.equal(editor.session.state.design.children.length, 1);
 });

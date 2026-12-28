@@ -1,10 +1,11 @@
+import type { EditorSession } from "@/pages/editor/hooks/useEditorDocument";
 import { readImageFile } from "@/ipc/imageFiles";
-import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { creationPlacement, iconCreationInput, imageCreationInput } from "@/pages/editor/creation";
 import { importSvgPaths, svgSizeIssue } from "@/document/svgPath.ts";
 
-export function useElementCreation(session: ReturnType<typeof useEditorDocument>) {
-  const { agentApi, designRef, selected, setError, reportFailure, setSelectedId } = session;
+export function useElementCreation(session: EditorSession) {
+  const { state: { selected }, editor, agentApi } = session;
+  const { setError, reportFailure, setSelectedId } = editor;
 
   function add(input: Parameters<typeof agentApi.add>[0]) {
     const result = agentApi.add(input);
@@ -19,7 +20,7 @@ export function useElementCreation(session: ReturnType<typeof useEditorDocument>
   async function importImage(file: File) {
     const imported = await readImageFile(file);
     if (reportFailure(imported)) return;
-    add(imageCreationInput(designRef.current, selected, file.name, imported.value));
+    add(imageCreationInput(editor.design(), selected, file.name, imported.value));
   }
 
   async function importSvg(file: File) {
@@ -32,7 +33,7 @@ export function useElementCreation(session: ReturnType<typeof useEditorDocument>
     const parsed = importSvgPaths(source);
     if (reportFailure(parsed)) return;
     const result = agentApi.importSvg({ icon: parsed.value, name: file.name.replace(/\.svg$/i, "") || "アイコン",
-      ...creationPlacement(designRef.current, selected) });
+      ...creationPlacement(editor.design(), selected) });
     if (reportFailure(result)) return;
     setSelectedId(result.value.id);
   }

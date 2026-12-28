@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { documentSession } from "./support/documentSession.ts";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { test } from "vitest";
@@ -7,13 +8,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 
 import { agentEditor } from "./support/agentEditor.ts";
 import { createNodiRequest } from "../scripts/nodi-instances.ts";
+import { dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { isDirty } from "../src/document/history.ts";
-import { createDocumentSession, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { document, rectangle } from "./support/factories.ts";
 import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 
 async function startInstance(directory: string, name: string, port = 0) {
-  const session = createDocumentSession();
+  const session = documentSession();
   session.replace(`/designs/${name}.nodi`);
   const editor = agentEditor(document(rectangle({ name })));
   let ready = true;

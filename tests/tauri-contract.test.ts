@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { documentSession } from "./support/documentSession.ts";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { test } from "vitest";
 import { tmpdir } from "node:os";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
-import { createDocumentSession } from "../src/agent/sessionBridge.ts";
 import { APP_IDENTIFIER, createNodiRequest, MAX_REQUEST_BYTES, REQUEST_TIMEOUT_MS } from "../scripts/nodi-instances.ts";
 import { MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH } from "../src/document/types.ts";
 
@@ -58,7 +58,7 @@ test("MCP サーバーは、アプリが書く形の登録ファイルを読め�
   const tokens: unknown[] = [];
   const http = createServer((request, response) => {
     tokens.push(request.headers["x-nodi-token"]);
-    response.end(JSON.stringify({ ok: true, data: { ...createDocumentSession().info(), instanceId: sample.instanceId, pid: sample.pid } }));
+    response.end(JSON.stringify({ ok: true, data: { ...documentSession().info(), instanceId: sample.instanceId, pid: sample.pid } }));
   });
   await new Promise<void>((done) => http.listen(0, "127.0.0.1", done));
   const directory = await mkdtemp(join(tmpdir(), "nodi-registration-"));

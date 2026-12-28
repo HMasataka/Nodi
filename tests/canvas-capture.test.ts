@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { documentSession } from "./support/documentSession.ts";
 import { test } from "vitest";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,7 +14,7 @@ import { isDirty } from "../src/document/history.ts";
 import { MAX_CAPTURE_EDGE } from "../src/agent/contracts.ts";
 import { type CanvasCamera, captureCamera } from "../src/pages/editor/camera.ts";
 import { type CanvasCaptureSource, type CanvasView, type CaptureEnvironment, captureLayout, createCanvasCapture } from "../src/pages/editor/canvasCapture.ts";
-import { createDocumentSession, dispatchCaptureRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
+import { dispatchCaptureRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { document, rectangle } from "./support/factories.ts";
 import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 
@@ -175,7 +176,7 @@ test("キャンバスが無いときと、撮影中に重ねて呼んだとき�
 });
 
 test("MCP の capture_canvas は画像と照合用の数値を返し、文書・履歴・未保存状態を変えない", { timeout: 20000 }, async () => {
-  const session = createDocumentSession();
+  const session = documentSession();
   const editor = agentEditor(document(rectangle({ name: "カード" })));
   const { api } = editor;
   const { environment } = fakeEnvironment();

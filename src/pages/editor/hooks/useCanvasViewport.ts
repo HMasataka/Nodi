@@ -3,11 +3,11 @@ import { Result } from "@praha/byethrow";
 import { type PointerEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import { absoluteGeometry } from "@/pages/editor/geometry";
+import type { EditorSession } from "@/pages/editor/hooks/useEditorDocument";
 import { findNode } from "@/document/commands/index.ts";
 import { listenForCanvasZoom } from "@/pages/editor/canvasZoomEvents";
 import { panScroll } from "@/pages/editor/viewport";
 import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
-import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { cameraScreenGeometry, captureCamera, documentBounds, fitCamera, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "@/pages/editor/camera.ts";
 import type { DragState, PanState } from "@/pages/editor/types";
 
@@ -43,8 +43,8 @@ function useSpacePressed() {
   return pressed;
 }
 
-export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>, drag: RefObject<DragState | null>, pointDrag?: RefObject<unknown>) {
-  const { designRef, focusElementRef, canvasCaptureRef, setSelectedId, documentSession } = session;
+export function useCanvasViewport(session: EditorSession, drag: RefObject<DragState | null>, pointDrag?: RefObject<unknown>) {
+  const { state: { documentSessionId }, editor, canvas: { focusElementRef, canvasCaptureRef } } = session;
   const [camera, setCamera] = useState(INITIAL_CAMERA);
   const cameraRef = useRef(camera);
   const zoom = camera.zoom;
@@ -81,19 +81,19 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
   function fitAll() {
     const viewport = viewportRef.current;
     if (!viewport || isInteracting() || !viewport.clientWidth || !viewport.clientHeight) return;
-    const bounds = documentBounds(resolveForScreen(designRef.current));
+    const bounds = documentBounds(resolveForScreen(editor.design()));
     if (bounds) updateCamera(fitCamera(bounds, { width: viewport.clientWidth, height: viewport.clientHeight }));
   }
 
   function focusElement(id: string) {
     const viewport = viewportRef.current;
     if (isInteracting()) return Result.fail(new Error("操作中は表示位置を変更できません"));
-    const absolute = absoluteGeometry(resolveForScreen(designRef.current), id);
+    const absolute = absoluteGeometry(resolveForScreen(editor.design()), id);
     if (!absolute) return Result.fail(new Error(`要素が見つかりません: ${id}`));
     if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableFocus();
 
     const target = focusCamera(absolute, { width: viewport.clientWidth, height: viewport.clientHeight }, cameraRef.current.zoom);
-    flushSync(() => { updateCamera(target); setSelectedId(id); });
+    flushSync(() => { updateCamera(target); editor.setSelectedId(id); });
     return Result.succeed({ absolute, ...target, screen: cameraScreenGeometry(absolute, target) });
   }
 
@@ -104,20 +104,20 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
     const initialize = () => {
       if (initialized || !viewport.clientWidth || !viewport.clientHeight) return;
       initialized = true;
-      const document = resolveForScreen(designRef.current);
+      const document = resolveForScreen(editor.design());
       updateCamera(initialCamera(document, { width: viewport.clientWidth, height: viewport.clientHeight }));
     };
     initialize();
     const observer = new ResizeObserver(initialize);
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [documentSession, designRef, updateCamera]);
+  }, [documentSessionId, editor, updateCamera]);
 
   // MCP の撮影のための表示。フレームを撮るときは一時的にパン・ズームし、撮り終えたら元の表示に戻す。選択は変えない。
   function showFrameForCapture(id: string) {
     const viewport = viewportRef.current;
     if (isInteracting()) return Result.fail(new Error("操作中は表示位置を変更できません"));
-    const resolved = resolveForScreen(designRef.current);
+    const resolved = resolveForScreen(editor.design());
     const node = findNode(resolved, id);
     if (!node) return Result.fail(new Error(`要素が見つかりません: ${id}`));
     if (node.type !== "frame") return Result.fail(new Error(`フレームではありません: ${id}`));
@@ -146,7 +146,7 @@ export function useCanvasViewport(session: ReturnType<typeof useEditorDocument>,
   useEffect(() => {
     focusElementRef.current = focusElement;
     return () => { focusElementRef.current = unavailableFocus; };
-  }, [designRef, focusElementRef, setSelectedId, zoom]);
+  }, [editor, focusElementRef, zoom]);
 
   useEffect(() => {
     const viewport = viewportRef.current;

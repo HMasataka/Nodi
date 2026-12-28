@@ -20,7 +20,7 @@ test("SVG の取り込みは、拡張子の違い・空・大きすぎるファ�
   const editor = await renderHook(() => { const session = useEditorDocument(); return { session, creation: useElementCreation(session) }; });
   const errorFor = async (name: string, size: number) => {
     await editor.act(() => editor.current.creation.importSvg({ name, size, text: async () => "" } as File));
-    return editor.current.session.error;
+    return editor.current.session.state.error;
   };
   assert.equal(await errorFor("a.txt", 10), "SVGファイルを選んでください");
   assert.equal(await errorFor("a.svg", 0), "SVGのファイルが空です");
