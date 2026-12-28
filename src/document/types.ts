@@ -62,6 +62,8 @@ export interface Animation {
   repeat: number;
   tracks: AnimationTrack[];
 }
+/** 新しく足すアニメーションの長さ（ミリ秒）。 */
+export const DEFAULT_ANIMATION_DURATION = 1000;
 export const DEFAULT_ANIMATION_DELAY = 0;
 export const DEFAULT_ANIMATION_REPEAT = 1;
 
@@ -94,6 +96,11 @@ export interface NodeGeometry extends RotatedGeometry {
   /** 注記。デザインの意図や実装の注意を書く空でない文字列。見た目には影響しない。注記がなければ持たない。 */
   annotation?: string;
 }
+
+/** 新しく作る要素の、種類によらない属性。 */
+export const newNodeAttributes = () => ({
+  rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0, widthConstraint: { ...DEFAULT_SIZE_CONSTRAINT }, heightConstraint: { ...DEFAULT_SIZE_CONSTRAINT }, animations: [],
+}) satisfies Omit<NodeGeometry, keyof Geometry>;
 
 export interface CornerRadii {
   topLeft: number;
@@ -180,6 +187,8 @@ export type VectorPathCommand =
   | { kind: "close" };
 export const PATH_FILL_RULES = ["nonzero", "evenodd"] as const;
 export type PathFillRule = (typeof PATH_FILL_RULES)[number];
+export const DEFAULT_PATH_FILL_RULE: PathFillRule = "nonzero";
+export const DEFAULT_PATH_STYLE: ShapeStyle = { fill: null, stroke: { color: "#24383a", width: 2 } };
 export interface PathNode extends NodeGeometry {
   id: string;
   name: string;
@@ -211,7 +220,7 @@ export interface IconStyle {
   strokeWidth: number;
 }
 
-export const DEFAULT_ICON_STYLE: IconStyle = { color: "#272b29", strokeWidth: 2 };
+export const DEFAULT_ICON_STYLE = { color: "#272b29", strokeWidth: 2 } satisfies IconStyle;
 
 /** アイコン集の名前で置くアイコン。形は名前から引き、幅と高さに収まるよう縦横比を保って中央に描く。 */
 export interface IconNode extends NodeGeometry {

@@ -1,4 +1,4 @@
-import type { Shadow, ShadowKind } from "@/document/types.ts";
+import { DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, type Shadow, type ShadowKind } from "@/document/types.ts";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { Field } from "@/pages/editor/components/atoms/Field";
@@ -6,7 +6,7 @@ import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 
-export const DEFAULT_SHADOW: Shadow = { kind: "outer", color: "#00000029", offsetX: 0, offsetY: 8, blur: 24, spread: 0 };
+export const DEFAULT_SHADOW: Shadow = { kind: DEFAULT_SHADOW_KIND, color: "#00000029", offsetX: 0, offsetY: 8, blur: 24, spread: DEFAULT_SHADOW_SPREAD };
 export const DEFAULT_BLUR = 4;
 
 export type Effects = { shadows: Shadow[]; blur: number };

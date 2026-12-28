@@ -3,7 +3,7 @@ import { Result } from "@praha/byethrow";
 import { newItemId } from "@/document/commands/naming.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { validateName } from "@/document/commands/validation.ts";
-import { ANIMATABLE_PROPERTIES, type AnimatableProperty, type Animation, ANIMATION_TRIGGERS, type AnimationTrigger, type Document, type Easing, EASINGS, type Keyframe } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type AnimatableProperty, type Animation, ANIMATION_TRIGGERS, type AnimationTrigger, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_DURATION, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, type Document, type Easing, EASINGS, type Keyframe } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 
 function animationIn(node: { animations: Animation[] }, animationId: string): Animation | undefined {
@@ -30,9 +30,9 @@ export function addAnimation(document: Document, nodeId: string, input: { name: 
   const nameResult = validateName(input.name);
   if (Result.isFailure(nameResult)) return nameResult;
   const animation: Animation = {
-    id: newItemId("an_", node.animations), name: input.name, trigger: input.trigger, duration: 1000, delay: 0, repeat: 1,
+    id: newItemId("an_", node.animations), name: input.name, trigger: input.trigger, duration: DEFAULT_ANIMATION_DURATION, delay: DEFAULT_ANIMATION_DELAY, repeat: DEFAULT_ANIMATION_REPEAT,
     tracks: [{ property: "opacity", keyframes: [
-      { time: 0, value: node.opacity, easing: "linear" }, { time: 1000, value: node.opacity, easing: "linear" },
+      { time: 0, value: node.opacity, easing: DEFAULT_EASING }, { time: DEFAULT_ANIMATION_DURATION, value: node.opacity, easing: DEFAULT_EASING },
     ] }],
   };
   const updated = updateNode(document, nodeId, (current) => ({ ...current, animations: [...current.animations, animation] }));

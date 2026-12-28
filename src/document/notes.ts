@@ -1,12 +1,11 @@
-import { DEFAULT_TEXT_STYLE, type Document, type Geometry, NOTE_STYLE, type NoteNode, type TextNode } from "@/document/types.ts";
+import { DEFAULT_TEXT_STYLE, type Document, type Geometry, newNodeAttributes, NOTE_STYLE, type NoteNode, type TextNode } from "@/document/types.ts";
 
 /** メモの本文を、決まった書体で描くテキストとして表す。測る・描く処理をテキストと共用するために使う。 */
 export function noteText(note: NoteNode, width = note.width, height = note.height): TextNode {
   const inset = NOTE_STYLE.padding;
   return {
-    ...note, type: "text", x: inset, y: inset, rotation: 0, opacity: 1, shadows: [], blur: 0, animations: [],
+    ...note, ...newNodeAttributes(), type: "text", visible: note.visible, x: inset, y: inset,
     width: Math.max(1, width - inset * 2), height: Math.max(1, height - inset * 2),
-    widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" },
     content: note.content,
     style: { ...DEFAULT_TEXT_STYLE, fontSize: NOTE_STYLE.fontSize, lineHeight: NOTE_STYLE.lineHeight, color: NOTE_STYLE.color },
   };

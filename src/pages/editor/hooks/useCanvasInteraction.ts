@@ -12,7 +12,7 @@ import type { Document, DocumentNode, PathNode } from "@/document/types";
 import { dragNode, dragPathPoint, dropIntoSlot, grabNode } from "@/pages/editor/dragging.ts";
 import type { DragState, DrawingState, DrawTool, PenState, ScreenDocuments, SelectionRegion } from "@/pages/editor/types";
 import { drawingGeometry, drawingParentTransform, marqueeTargets, type ResizeCorner } from "@/pages/editor/geometry";
-import { extendPen, finishPenInput, penLocalPoint } from "@/pages/editor/pen.ts";
+import { extendPen, finishPenInput, MAX_PEN_POINTS, penLocalPoint } from "@/pages/editor/pen.ts";
 import { findNode, moveNodes, setPath } from "@/document/commands/index.ts";
 import { selectableIds, toggleSelection } from "@/pages/editor/selection";
 import { type SlotArea, slotAreas, slotDropTarget } from "@/pages/editor/slots.ts";
@@ -120,7 +120,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       const point = penLocalPoint(world, active.parentTransform);
       const result = extendPen(active, point, zoom);
       if (result.kind === "close") finishPen(true);
-      else if (result.kind === "limit") setError("ペンで追加できる点は2047個までです");
+      else if (result.kind === "limit") setError(`ペンで追加できる点は${MAX_PEN_POINTS}個までです`);
       else if (result.kind === "append") { penRef.current = result.draft; setPen(result.draft); }
       return;
     }

@@ -10,11 +10,11 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, PATH_FILL_RULES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, PATH_FILL_RULES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, type OverrideIssue } from "@/document/overrides.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
-import { MAX_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
+import { MAX_PATH_COMMANDS, MIN_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
 import { TARGET_VARIABLE_TYPE, variableTargetsOf } from "@/document/variables.ts";
 
@@ -100,7 +100,7 @@ const vectorCommand = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("cubic"), x1: coordinate, y1: coordinate, x2: coordinate, y2: coordinate, x: coordinate, y: coordinate }),
   z.strictObject({ kind: z.literal("close") }),
 ]);
-const vectorCommands = z.array(vectorCommand).min(2).max(MAX_PATH_COMMANDS)
+const vectorCommands = z.array(vectorCommand).min(MIN_PATH_COMMANDS).max(MAX_PATH_COMMANDS)
   .refine((value) => vectorPathIssue(value, "nonzero") === null, "パス命令の順序が不正です");
 const fillRule = z.enum(PATH_FILL_RULES);
 const borderEdge = z.strictObject({ color, width: radius });
@@ -696,7 +696,7 @@ function normalizeNode(node: WireNode): DocumentNode {
       style: { ...node.style, stroke: node.style.stroke ?? null },
     };
     case "path": return {
-      ...node, ...common, fillRule: node.fillRule ?? "nonzero",
+      ...node, ...common, fillRule: node.fillRule ?? DEFAULT_PATH_FILL_RULE,
       style: { ...node.style, stroke: canonicalStroke(node.style.stroke ?? null) },
     };
     case "rectangle": return {
@@ -857,7 +857,7 @@ function compactNode(node: DocumentNode): WireNode {
     }
     case "path": return {
       ...common, type: "path", commands: node.commands, style: compactPathStyle(node.style),
-      ...(node.fillRule === "nonzero" ? {} : { fillRule: node.fillRule }),
+      ...(node.fillRule === DEFAULT_PATH_FILL_RULE ? {} : { fillRule: node.fillRule }),
     };
     case "ellipse": return {
       ...common, type: "ellipse", style: compactShapeStyle(node.style), ...(node.isMask ? { isMask: true } : {}),

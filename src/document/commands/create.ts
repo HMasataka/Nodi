@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { collectNodes } from "@/document/documentNodes.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_PADDING, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
+import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_PATH_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, newNodeAttributes, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { iconIssue, iconStyleIssue, validateGeometry, validateName } from "@/document/commands/validation.ts";
 import { numberedName, uniqueId, usedNodeIds } from "@/document/commands/naming.ts";
@@ -43,7 +43,7 @@ export function addNode(
     return Result.fail(new Error("画像データが不正です"));
   }
   if (input.type === "path") {
-    const issue = vectorPathIssue(input.commands, input.fillRule ?? "nonzero");
+    const issue = vectorPathIssue(input.commands, input.fillRule ?? DEFAULT_PATH_FILL_RULE);
     if (issue) return Result.fail(new Error(issue));
   }
   if (input.type === "icon") {
@@ -53,18 +53,17 @@ export function addNode(
 
   const id = uniqueId("nd_", usedNodeIds(document));
 
-  const geometry = { x: input.x, y: input.y, width: input.width, height: input.height, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
-    widthConstraint: { mode: "fixed" as const }, heightConstraint: { mode: "fixed" as const }, animations: [] };
+  const geometry = { x: input.x, y: input.y, width: input.width, height: input.height, ...newNodeAttributes() };
   const node: DocumentNode = input.type === "frame"
     ? { id, name, type: "frame", ...geometry, style: structuredClone(DEFAULT_FRAME_STYLE), clipContent: true,
-      layoutMode: "none" as const, padding: { ...DEFAULT_LAYOUT_PADDING }, gap: 0, alignItems: "start" as const, justifyContent: "start" as const, children: [] }
+      layoutMode: DEFAULT_LAYOUT_MODE, padding: { ...DEFAULT_LAYOUT_PADDING }, gap: DEFAULT_LAYOUT_GAP, alignItems: DEFAULT_LAYOUT_ALIGNMENT, justifyContent: DEFAULT_LAYOUT_JUSTIFY, children: [] }
     : input.type === "text"
       ? { id, name, type: "text", ...geometry, content: input.content ?? "テキスト", style: { ...DEFAULT_TEXT_STYLE } }
       : input.type === "image"
         ? { id, name, type: "image", ...geometry, source: input.source, style: structuredClone(DEFAULT_IMAGE_STYLE) }
       : input.type === "path"
-        ? { id, name, type: "path", ...geometry, commands: structuredClone(input.commands), fillRule: input.fillRule ?? "nonzero",
-          style: { fill: null, stroke: { color: "#24383a", width: 2 } } }
+        ? { id, name, type: "path", ...geometry, commands: structuredClone(input.commands), fillRule: input.fillRule ?? DEFAULT_PATH_FILL_RULE,
+          style: structuredClone(DEFAULT_PATH_STYLE) }
       : input.type === "icon"
         ? { id, name, type: "icon", ...geometry, library: input.library ?? DEFAULT_ICON_LIBRARY, icon: input.icon,
           style: { color: input.color ?? DEFAULT_ICON_STYLE.color, strokeWidth: input.strokeWidth ?? DEFAULT_ICON_STYLE.strokeWidth } }

@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { Animation, ComponentDefinition, ComponentVariant, DocumentNode, EllipseNode, FrameNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, NoteNode, PathFillRule, PathNode, RectangleNode, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
+import { type Animation, type ComponentDefinition, type ComponentVariant, DEFAULT_ICON_STYLE, type DocumentNode, type EllipseNode, type FrameNode, type FrameStyle, type Geometry, type ImageStyle, type InstanceOverride, type NoteNode, type PathFillRule, type PathNode, type RectangleNode, type RectangleStyle, type Shadow, type SpacingToken, type TextMarkRangeEdit, type TextStyle, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
 
 import { type ReactNode, useContext, useState } from "react";
 
@@ -507,7 +507,7 @@ export function Inspector(props: InspectorProps) {
         </Section>}
         {node.type === "icon" && <Section id="iconcolor" title="色">
           <Overridable paths={["style.color"]}>
-            <ColorField label="色" value={node.style.color} fallback="#272b29" onChange={(color) => props.onIcon?.({ color })} />
+            <ColorField label="色" value={node.style.color} fallback={DEFAULT_ICON_STYLE.color} onChange={(color) => props.onIcon?.({ color })} />
           </Overridable>
         </Section>}
         {node.type === "text" && <Section id="text" title="テキスト">

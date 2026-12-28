@@ -5,7 +5,7 @@ import { toPadding } from "@/document/padding.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { collectNodes, mapDocumentNodes, mapTree } from "@/document/documentNodes.ts";
 import { copyTree, findNode, updateNode } from "@/document/commands/tree.ts";
-import type { Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
+import { type Document, type DocumentNode, type InstanceNode, type InstanceOverride, newNodeAttributes } from "@/document/types.ts";
 import { findVariant, resolveInstanceNode, variantSize } from "@/document/instances.ts";
 import { mergeOverrides, overrideDiff, type OverrideValidator, removeOverridePath } from "@/document/overrides.ts";
 import { overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
@@ -47,8 +47,7 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
 
   const node: InstanceNode = {
     id: uniqueId("nd_", usedNodeIds(document)), name, type: "instance", componentRef: input.componentRef, overrides: {}, ...(input.variant === undefined ? {} : { variant: { ...variant!.values } }),
-    x: input.x, y: input.y, width, height, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
-    widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" }, animations: [],
+    x: input.x, y: input.y, width, height, ...newNodeAttributes(),
   };
 
   if (parent === undefined) {
