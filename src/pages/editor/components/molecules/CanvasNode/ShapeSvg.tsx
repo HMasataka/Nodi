@@ -1,7 +1,12 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import type { Border, Color, IconNode } from "@/document/types";
-import { borderPaths, pathToString, type ShapePaths } from "@/document/shapePath.ts";
+import { borderPaths, pathToString, type ResolvedFill, type ShapePaths } from "@/document/shapePath.ts";
+
+function fillAttribute(fill: ResolvedFill, gradientId: string): string {
+  if (fill === null) return "none";
+  return typeof fill === "string" ? fill : `url(#${gradientId})`;
+}
 
 /** 塗りと線を描く SVG。`gradientId` はグラデーションの定義に付ける、画面の中で重ならない ID。 */
 export function ShapeSvg({ shape, gradientId, width, height }: { shape: ShapePaths; gradientId: string; width: number; height: number }) {
@@ -15,7 +20,7 @@ export function ShapeSvg({ shape, gradientId, width, height }: { shape: ShapePat
         : <radialGradient id={gradientId} cx={fill.center.x * width} cy={fill.center.y * height}
           r={fill.radius * Math.min(width, height)} gradientUnits="userSpaceOnUse">{stops}</radialGradient>}
       </defs>}
-      <path d={pathToString(shape.fill)} fill={typeof fill === "string" ? fill : fill ? `url(#${gradientId})` : "none"} fillRule={shape.fillRule} />
+      <path d={pathToString(shape.fill)} fill={fillAttribute(fill, gradientId)} fillRule={shape.fillRule} />
       {shape.stroke && <path d={pathToString(shape.stroke)} fill="none" stroke={shape.strokeColor} strokeWidth={shape.strokeWidth}
         strokeLinecap={shape.strokeCap} strokeLinejoin={shape.strokeJoin} strokeMiterlimit={STROKE_MITER_LIMIT} strokeDasharray={shape.strokeDash?.join(" ")} />}
     </svg>

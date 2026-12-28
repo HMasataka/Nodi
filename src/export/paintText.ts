@@ -3,10 +3,28 @@ import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, tex
 import type { Color, TextNode } from "@/document/types.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 
+/** 行を揃える基準の位置。 */
+function alignmentX({ width, style }: TextNode): number {
+  switch (style.textAlign) {
+    case "center": return width / 2;
+    case "right": return width - TEXT_PADDING;
+    default: return TEXT_PADDING;
+  }
+}
+
+/** 幅 `width` の文字を、基準の位置 `x` に揃えたときの左端。 */
+function alignedLeft(align: CanvasTextAlign, x: number, width: number): number {
+  switch (align) {
+    case "center": return x - width / 2;
+    case "right": return x - width;
+    default: return x;
+  }
+}
+
 function drawSpacedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: CanvasTextAlign) {
   const characters = graphemeSegments(text);
   const width = ctx.measureText(text).width + characters.length * spacing;
-  const left = align === "center" ? x - width / 2 : align === "right" ? x - width : x;
+  const left = alignedLeft(align, x, width);
   ctx.textAlign = "left";
   let prefix = "";
   characters.forEach((character, index) => {
@@ -24,7 +42,7 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
   ctx.textAlign = node.style.textAlign;
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = resolve(node.style.color);
-  const x = node.style.textAlign === "center" ? node.width / 2 : node.style.textAlign === "right" ? node.width - TEXT_PADDING : TEXT_PADDING;
+  const x = alignmentX(node);
   const lineHeight = node.style.fontSize * node.style.lineHeight;
   const { ascent, descent } = textVerticalMetrics(ctx, node.style.fontSize);
   // 編集画面と同じ余白と行高の行ボックスに文字を置く。
@@ -39,8 +57,7 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
       else drawSpacedText(ctx, text, x, y, letterSpacing, node.style.textAlign);
       return;
     }
-    let left = node.style.textAlign === "center" ? (node.width - line.width) / 2
-      : node.style.textAlign === "right" ? node.width - TEXT_PADDING - line.width : TEXT_PADDING;
+    let left = alignedLeft(node.style.textAlign, x, line.width);
     for (const fragment of line.fragments) {
       const appearance = textFragmentStyle(node, fragment.mark);
       ctx.font = canvasFont(appearance, node.style.fontSize);

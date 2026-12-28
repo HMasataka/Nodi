@@ -31,8 +31,8 @@ export function reorderNode(document: Document, id: string, direction: LayerDire
     const index = nodes.findIndex((node) => node.id === id);
     if (index >= 0) {
       found = true;
-      const nextIndex = direction === "front" ? nodes.length - 1 : direction === "back" ? 0
-        : direction === "forward" ? Math.min(nodes.length - 1, index + 1) : Math.max(0, index - 1);
+      const front = nodes.length - 1;
+      const nextIndex = { front, back: 0, forward: Math.min(front, index + 1), backward: Math.max(0, index - 1) }[direction];
       if (index === nextIndex) return nodes;
       const result = [...nodes];
       result.splice(nextIndex, 0, result.splice(index, 1)[0]);

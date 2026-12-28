@@ -1,4 +1,4 @@
-import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type PathFillRule, type PathNode, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin } from "@/document/types.ts";
+import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type PathFillRule, type PathNode, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -105,11 +105,16 @@ export interface ShapePaths {
   fillRule?: PathFillRule;
 }
 
+/** 0〜1 の座標で持つパスの命令を、要素の大きさに合わせる。 */
+function scaleCommand(command: VectorPathCommand, width: number, height: number): PathCommand {
+  if (command.kind === "close") return command;
+  const end = { x: command.x * width, y: command.y * height };
+  if (command.kind !== "cubic") return { kind: command.kind, ...end };
+  return { kind: "cubic", ...end, x1: command.x1 * width, y1: command.y1 * height, x2: command.x2 * width, y2: command.y2 * height };
+}
+
 export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths {
-  const commands: PathCommand[] = node.commands.map((command) => command.kind === "close" ? command : command.kind === "cubic"
-    ? { kind: "cubic", x: command.x * node.width, y: command.y * node.height,
-      x1: command.x1 * node.width, y1: command.y1 * node.height, x2: command.x2 * node.width, y2: command.y2 * node.height }
-    : { kind: command.kind, x: command.x * node.width, y: command.y * node.height });
+  const commands = node.commands.map((command) => scaleCommand(command, node.width, node.height));
   return { fill: commands, fillColor: resolveFill(node.style.fill, resolve), stroke: node.style.stroke?.width ? commands : null,
     strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
     strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };

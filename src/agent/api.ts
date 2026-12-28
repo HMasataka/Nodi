@@ -4,8 +4,10 @@ import { Result } from "@praha/byethrow";
 
 import { childNodes } from "@/document/childGroups.ts";
 import { compactPadding } from "@/document/padding.ts";
+import { fontByteLength } from "@/document/fonts.ts";
 import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
+import { sameGeometry } from "@/document/geometry.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
 import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, updateComponentProperty } from "@/document/commands/index.ts";
 import { type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
@@ -160,9 +162,7 @@ const coordinates = { unit: "px", localOrigin: "parent", absoluteOrigin: "docume
 export interface FontReference { id: string; family: string; style: EmbeddedFont["style"]; weight: [number, number]; bytes: number }
 
 function fontReference(font: EmbeddedFont): FontReference {
-  const base64 = font.source.slice(font.source.indexOf(",") + 1);
-  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
-  return { id: font.id, family: font.family, style: font.style, weight: [font.weight[0], font.weight[1]], bytes: base64.length / 4 * 3 - padding };
+  return { id: font.id, family: font.family, style: font.style, weight: [font.weight[0], font.weight[1]], bytes: fontByteLength(font.source) };
 }
 
 function paletteSnapshot(document: Document): PaletteColor[] {
@@ -192,6 +192,7 @@ export function listElements(document: Document, includeImageSource = false, mea
   function visit(nodes: DocumentNode[], names: string[], parentId: string | null) {
     for (const node of nodes) {
       const path = [...names, node.name];
+      const geometry = resolved.get(node.id);
       elements.push({
         id: node.id, name: node.name, path: path.join(" › "), parentId, type: node.type,
         x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
@@ -221,10 +222,7 @@ export function listElements(document: Document, includeImageSource = false, mea
         ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
         ...(customConstraint(node.widthConstraint) ? { widthConstraint: customConstraint(node.widthConstraint) } : {}),
         ...(customConstraint(node.heightConstraint) ? { heightConstraint: customConstraint(node.heightConstraint) } : {}),
-        ...(() => {
-          const geometry = resolved.get(node.id);
-          return geometry && (geometry.x !== node.x || geometry.y !== node.y || geometry.width !== node.width || geometry.height !== node.height) ? { resolved: geometry } : {};
-        })(),
+        ...(geometry && !sameGeometry(geometry, node) ? { resolved: geometry } : {}),
       });
       visit(childNodes(node), path, node.id);
     }

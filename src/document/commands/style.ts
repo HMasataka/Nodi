@@ -10,6 +10,7 @@ import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
+import { isNonNegative, isPositive, isRatio } from "@/document/numbers.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 import { patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 
@@ -71,26 +72,38 @@ export function setPath(document: Document, id: string, patch: { commands?: Vect
 const STROKE_SHAPE_ERROR = "線の端と角はパスの線だけに設定できます";
 const STROKE_KEYS = ["color", "width", "dash", "cap", "join"];
 
+const STROKE_END_ERROR = "線の端と角の指定が不正です";
+
+/** 色と 0 以上の太さを持ち、`keys` のほかの項目を持たない線か。 */
+function isLine(line: unknown, keys: readonly string[]): boolean {
+  if (!line || typeof line !== "object" || Object.keys(line).some((key) => !keys.includes(key))) return false;
+  const { color, width } = line as Record<string, unknown>;
+  return validColor(color) && isNonNegative(width);
+}
+
+function isBorder(border: unknown): boolean {
+  if (!border || typeof border !== "object" || Array.isArray(border)) return false;
+  return Object.entries(border).every(([side, edge]) => (SIDES as readonly string[]).includes(side) && isLine(edge, ["color", "width"]));
+}
+
 function boxStyleIssue(patch: Partial<RectangleStyle>): string | undefined {
   if (Object.keys(patch).some((key) => !["fill", "stroke", "cornerRadii", "border"].includes(key))) return "未知のスタイル項目です";
   if (patch.fill !== undefined && !validFill(patch.fill)) return "塗りの色またはグラデーションが不正です";
-  if (patch.stroke !== undefined && patch.stroke !== null &&
-    (typeof patch.stroke !== "object" || Object.keys(patch.stroke).some((key) => !STROKE_KEYS.includes(key)) || !validColor(patch.stroke.color) || !Number.isFinite(patch.stroke.width) || patch.stroke.width < 0)) return "線の色と幅が不正です";
-  if (patch.stroke && ((patch.stroke.cap !== undefined && !STROKE_CAPS.includes(patch.stroke.cap)) || (patch.stroke.join !== undefined && !STROKE_JOINS.includes(patch.stroke.join)))) return "線の端と角の指定が不正です";
+  if (patch.stroke !== undefined && patch.stroke !== null && !isLine(patch.stroke, STROKE_KEYS)) return "線の色と幅が不正です";
+  if (patch.stroke?.cap !== undefined && !STROKE_CAPS.includes(patch.stroke.cap)) return STROKE_END_ERROR;
+  if (patch.stroke?.join !== undefined && !STROKE_JOINS.includes(patch.stroke.join)) return STROKE_END_ERROR;
   if (patch.stroke && patch.stroke.dash !== undefined) {
     const issue = strokeDashIssue(patch.stroke.dash);
     if (issue) return issue;
   }
   if (patch.cornerRadii !== undefined && cornerRadiiIssue(patch.cornerRadii)) return "角丸は 0 以上の有限の数値で指定してください";
-  if (patch.border !== undefined && (patch.border === null || typeof patch.border !== "object" || Array.isArray(patch.border) ||
-    Object.entries(patch.border).some(([side, edge]) => !(SIDES as readonly string[]).includes(side) || !edge || typeof edge !== "object" ||
-      Object.keys(edge).some((key) => !["color", "width"].includes(key)) || !validColor(edge.color) || !Number.isFinite(edge.width) || edge.width < 0))) return "辺線の色と幅が不正です";
+  if (patch.border !== undefined && !isBorder(patch.border)) return "辺線の色と幅が不正です";
 }
 
 function cornerRadiiIssue(radii: CornerRadii): boolean {
   return !radii || typeof radii !== "object" || Array.isArray(radii) ||
     Object.keys(radii).some((key) => !["topLeft", "topRight", "bottomRight", "bottomLeft"].includes(key)) ||
-    ![radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft].every((value) => Number.isFinite(value) && value >= 0);
+    ![radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft].every(isNonNegative);
 }
 
 function borderCornerIssue(style: RectangleStyle): boolean {
@@ -127,6 +140,22 @@ export function setBorder(document: Document, id: string, border: Border): Resul
   return node.type === "frame" ? setFrameStyle(document, id, { border }) : setNodeStyle(document, id, { border });
 }
 
+function isFocalPoint(point: unknown): boolean {
+  if (!point || typeof point !== "object" || Object.keys(point).some((key) => !["x", "y"].includes(key))) return false;
+  const { x, y } = point as Record<string, unknown>;
+  return isRatio(x) && isRatio(y);
+}
+
+const IMAGE_FILTER_CHECKS: Record<keyof ImageFilters, (value: unknown) => boolean> = {
+  brightness: isNonNegative, contrast: isNonNegative, saturate: isNonNegative, grayscale: isRatio, sepia: isRatio, hueRotate: Number.isFinite,
+};
+
+function areImageFilters(filters: unknown): boolean {
+  if (!filters || typeof filters !== "object" || Array.isArray(filters)) return false;
+  const checks = new Map(Object.entries(IMAGE_FILTER_CHECKS));
+  return Object.entries(filters).every(([key, value]) => checks.get(key)?.(value) === true);
+}
+
 export function setImageStyle(document: Document, id: string, patch: ImageStylePatch): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node || node.type !== "image") return Result.fail(new Error(`画像が見つかりません: ${id}`));
@@ -134,13 +163,10 @@ export function setImageStyle(document: Document, id: string, patch: ImageStyleP
   if (patch.fit !== undefined && !IMAGE_FITS.includes(patch.fit)) return Result.fail(new Error("画像のフィットが不正です"));
   if (patch.cornerRadii !== undefined && cornerRadiiIssue(patch.cornerRadii)) return Result.fail(new Error("角丸は 0 以上の有限の数値で指定してください"));
   const point = patch.focalPoint;
-  if (point !== undefined && (!point || typeof point !== "object" || Object.keys(point).some((key) => !["x", "y"].includes(key)) ||
-    ![point.x, point.y].every((value) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1))) {
+  if (point !== undefined && !isFocalPoint(point)) {
     return Result.fail(new Error("焦点位置は 0 から 1 の有限値で指定してください"));
   }
-  if (patch.filters !== undefined && (!patch.filters || typeof patch.filters !== "object" || Array.isArray(patch.filters) ||
-    Object.entries(patch.filters).some(([key, value]) => !["brightness", "contrast", "saturate", "grayscale", "sepia", "hueRotate"].includes(key) ||
-      typeof value !== "number" || !Number.isFinite(value) || (key !== "hueRotate" && value < 0) || (["grayscale", "sepia"].includes(key) && value > 1)))) {
+  if (patch.filters !== undefined && !areImageFilters(patch.filters)) {
     return Result.fail(new Error("画像フィルターの値が不正です"));
   }
   return updateStyle(document, id, (current) => current.type === "image" && !matchesPatch(current.style, patch) ? { ...current, style: {
@@ -192,14 +218,14 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
     lineHeight: patch.lineHeight ?? node.style.lineHeight,
     letterSpacing: patch.letterSpacing ?? node.style.letterSpacing,
   };
-  if (!Number.isFinite(style.fontSize) || style.fontSize <= 0) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
+  if (!isPositive(style.fontSize)) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
   if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
   const colorIssue = paletteReferenceIssue(document, style.color);
   if (colorIssue) return Result.fail(new Error(colorIssue));
   if (!TEXT_ALIGNS.includes(style.textAlign)) return Result.fail(new Error("文字揃えが不正です"));
   if (typeof style.fontFamily !== "string" || !knownFontFamily(document.fonts, style.fontFamily)) return Result.fail(new Error(`書体が見つかりません: ${String(style.fontFamily)}（組み込みの ${TEXT_FONT_FAMILIES.join("・")} か、埋め込んだフォントのファミリ名）`));
   if (!isFontWeight(style.fontWeight)) return Result.fail(new Error(FONT_WEIGHT_ISSUE));
-  if (!Number.isFinite(style.lineHeight) || style.lineHeight <= 0) return Result.fail(new Error("行高は正の有限値で指定してください"));
+  if (!isPositive(style.lineHeight)) return Result.fail(new Error("行高は正の有限値で指定してください"));
   if (!Number.isFinite(style.letterSpacing)) return Result.fail(new Error("字間は有限値で指定してください"));
   return updateStyle(document, id, (current) => current.type === "text" && !sameValue(current.style, style) ? { ...current, style } : current);
 }

@@ -6,10 +6,11 @@ import type { Document, DocumentNode, InstanceOverride } from "@/document/types.
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
+const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["theme", "annotation", "paddingRef", "gapRef", "style.stroke.dash"]);
+
 /** `null` で外す、省略可能な指定の属性パス。 */
 function removable(path: string): boolean {
-  return path === "theme" || path === "annotation" || path === "paddingRef" || path === "gapRef" || path === "style.stroke.dash"
-    || /^variableRefs\.[^.]+$/.test(path) || /^style\.border\.(top|right|bottom|left)$/.test(path);
+  return REMOVABLE_PATHS.has(path) || /^variableRefs\.[^.]+$/.test(path) || /^style\.border\.(top|right|bottom|left)$/.test(path);
 }
 
 /** 上書きの問題。`path` は重ねた要素の中の位置。 */

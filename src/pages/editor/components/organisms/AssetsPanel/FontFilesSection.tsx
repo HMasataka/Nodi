@@ -6,7 +6,7 @@ import type { EmbeddedFont } from "@/document/types";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import type { MenuEntry } from "@/pages/editor/components/molecules/Menu";
-import { embeddedFontCssName, fontFamiliesOf } from "@/document/fonts.ts";
+import { embeddedFontCssName, fontByteLength, fontFamiliesOf } from "@/document/fonts.ts";
 
 export interface FontFilesSectionProps {
   /** 埋め込んだフォントファイル。 */
@@ -36,8 +36,7 @@ export function fontFileLabel(font: Pick<EmbeddedFont, "style" | "weight">): str
 
 /** data URI のフォントデータの大きさ（バイトを KB・MB で）。 */
 export function fontFileSize(source: string): string {
-  const base64 = source.slice(source.indexOf(",") + 1);
-  const bytes = Math.floor(base64.length * 3 / 4) - (base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0);
+  const bytes = fontByteLength(source);
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 

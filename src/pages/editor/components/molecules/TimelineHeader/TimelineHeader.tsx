@@ -35,6 +35,13 @@ type TimelineHeaderProps = {
   onClose(): void;
 };
 
+// アニメーションの切り換え。1 つもないときは、その旨を出す。
+function AnimationSwitch({ animations, active, onSelect }: Pick<TimelineHeaderProps, "animations" | "active" | "onSelect">) {
+  if (animations.length === 0 || !active) return <span className="timeline-empty">アニメーションはまだありません</span>;
+  return <Segmented label="アニメーション" className="timeline-animations" value={active.id}
+    options={animations.map((animation) => ({ value: animation.id, label: animation.name }))} onChange={onSelect} />;
+}
+
 // タイムラインの見出し。左にアニメーションの切り換え・追加・削除・名前の変更と、トリガー・長さ・遅延・繰り返しを、右に再生と現在時刻と閉じるを並べる。
 export function TimelineHeader({ animations, active, canAdd, playhead, playing, scrollProgress, onSelect, onAdd, onRemove, onSetTiming, onPlay, onPause, onClose }: TimelineHeaderProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -44,10 +51,7 @@ export function TimelineHeader({ animations, active, canAdd, playhead, playing, 
       {active && renaming === active.id
         ? <RenameInput ref={nameInput} key={active.id} className="timeline-name" label="アニメーションの名前" value={active.name}
           onDone={(name) => { setRenaming(null); if (name !== null) onSetTiming(active.id, { name }); }} />
-        : animations.length > 0 && active
-          ? <Segmented label="アニメーション" className="timeline-animations" value={active.id}
-            options={animations.map((animation) => ({ value: animation.id, label: animation.name }))} onChange={onSelect} />
-          : <span className="timeline-empty">アニメーションはまだありません</span>}
+        : <AnimationSwitch animations={animations} active={active} onSelect={onSelect} />}
       <IconButton icon="plus" label="アニメーションを追加" disabled={!canAdd} onClick={onAdd} />
       {active && <>
         <IconButton icon="pen" label="名前を変更" pressed={renaming === active.id}

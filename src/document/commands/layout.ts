@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { type Document, type FrameNode, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, type Padding, SIZE_MODES, type SizeConstraint } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { isNonNegative, isPositive } from "@/document/numbers.ts";
 import { resolvedGap, resolvedPadding } from "@/document/spacing.ts";
 import { samePadding, toPadding } from "@/document/padding.ts";
 
@@ -19,7 +20,7 @@ function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string |
   if (keys.length === 0 || keys.some((key) => !(LAYOUT_KEYS as readonly string[]).includes(key))) return "変更するレイアウトを指定してください";
   if (patch.layoutMode !== undefined && !LAYOUT_MODES.includes(patch.layoutMode)) return "レイアウト方向が不正です";
   if (patch.padding !== undefined && toPadding(patch.padding) === null) return "余白は 0 以上の有限値（全辺共通）か、top・right・bottom・left の4辺で指定してください";
-  if (patch.gap !== undefined && (typeof patch.gap !== "number" || !Number.isFinite(patch.gap) || patch.gap < 0)) return "間隔は 0 以上の有限値で指定してください";
+  if (patch.gap !== undefined && !isNonNegative(patch.gap)) return "間隔は 0 以上の有限値で指定してください";
   for (const [value, ref] of [[patch.padding, patch.paddingRef], [patch.gap, patch.gapRef]]) {
     if (ref === undefined || ref === null) continue;
     if (value !== undefined) return "直接値と共通値を同時に指定できません";
@@ -67,14 +68,16 @@ export function setNodeSizeConstraint(document: Document, id: string, axis: Size
   const keys = Object.keys(patch);
   if (keys.length === 0 || keys.some((key) => !["mode", "min", "max"].includes(key))) return Result.fail(new Error("変更するサイズ制約を指定してください"));
   if (patch.mode !== undefined && !SIZE_MODES.includes(patch.mode)) return Result.fail(new Error("サイズモードが不正です"));
-  if (patch.min !== undefined && (typeof patch.min !== "number" || !Number.isFinite(patch.min) || patch.min <= 0)) return Result.fail(new Error("最小値は正の有限値で指定してください"));
-  if (patch.max !== undefined && (typeof patch.max !== "number" || !Number.isFinite(patch.max) || patch.max <= 0)) return Result.fail(new Error("最大値は正の有限値で指定してください"));
+  if (patch.min !== undefined && !isPositive(patch.min)) return Result.fail(new Error("最小値は正の有限値で指定してください"));
+  if (patch.max !== undefined && !isPositive(patch.max)) return Result.fail(new Error("最大値は正の有限値で指定してください"));
   const key = axis === "width" ? "widthConstraint" : "heightConstraint";
   const previous = node[key];
+  // 最小・最大は、undefined を渡すと外し、渡さなければ前の値を残す。
+  const { min, max } = { ...previous, ...patch };
   const next: SizeConstraint = {
     mode: patch.mode ?? previous.mode,
-    ...("min" in patch ? (patch.min === undefined ? {} : { min: patch.min }) : (previous.min === undefined ? {} : { min: previous.min })),
-    ...("max" in patch ? (patch.max === undefined ? {} : { max: patch.max }) : (previous.max === undefined ? {} : { max: previous.max })),
+    ...(min === undefined ? {} : { min }),
+    ...(max === undefined ? {} : { max }),
   };
   if (next.min !== undefined && next.max !== undefined && next.min > next.max) return Result.fail(new Error("最小値は最大値以下にしてください"));
   return updateNode(document, id, (current) => {

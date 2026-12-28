@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { isNonNegative } from "@/document/numbers.ts";
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { copyName, newItemId, numberedName } from "@/document/commands/naming.ts";
 import { DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, type Document, type DocumentNode, type FontVariable, type InstanceOverride, type NumberVariable, type Variable, type VariableTarget, type VariableType } from "@/document/types.ts";
@@ -17,7 +18,7 @@ export function nextVariableName(document: Document, type: VariableType): string
 }
 
 function numberIssue(value: unknown): string | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? null : "数値の変数は 0 以上の有限値で指定してください";
+  return isNonNegative(value) ? null : "数値の変数は 0 以上の有限値で指定してください";
 }
 
 function fontIssue(document: Document, family: unknown, weight: unknown): string | null {

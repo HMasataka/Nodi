@@ -44,7 +44,10 @@ export function searchIcons(library: IconLibrary, query: string, limit = 50): st
   const words = query.trim().toLowerCase().split(/[\s-]+/).filter((word) => word.length > 0);
   const matches = iconNames(library).filter((name) => words.every((word) => name.includes(word)));
   const first = words[0] ?? "";
-  const rank = (name: string) => name === first ? 0 : name.startsWith(first) ? 1 : 2;
+  const rank = (name: string) => {
+    if (name === first) return 0;
+    return name.startsWith(first) ? 1 : 2;
+  };
   return matches.sort((a, b) => rank(a) - rank(b) || a.length - b.length || a.localeCompare(b)).slice(0, limit);
 }
 

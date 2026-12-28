@@ -23,6 +23,11 @@ function format(value: number): string {
   return String(Object.is(rounded, -0) ? 0 : rounded);
 }
 
+/** 前の曲線の制御点を現在の点で折り返した、滑らかにつながる制御点。前が曲線でなければ現在の点。 */
+function mirrored(control: Point | null, current: Point): Point {
+  return control ? [2 * current[0] - control[0], 2 * current[1] - control[1]] : current;
+}
+
 /** SVG のパス文字列を、絶対座標の M / L / C / Z だけの文字列に直す。 */
 function normalizePath(d: string): string {
   const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) ?? [];
@@ -72,14 +77,13 @@ function normalizePath(d: string): string {
       case "V": current = [current[0], relative ? current[1] + number() : number()]; out.push(`L${format(current[0])} ${format(current[1])}`); break;
       case "C": cubic(at(number(), number()), at(number(), number()), at(number(), number())); break;
       case "S": {
-        const c1: Point = previousCubic ? [2 * current[0] - previousCubic[0], 2 * current[1] - previousCubic[1]] : current;
+        const c1 = mirrored(previousCubic, current);
         cubic(c1, at(number(), number()), at(number(), number()));
         break;
       }
       case "Q":
       case "T": {
-        const control: Point = upper === "Q" ? at(number(), number())
-          : previousQuad ? [2 * current[0] - previousQuad[0], 2 * current[1] - previousQuad[1]] : current;
+        const control: Point = upper === "Q" ? at(number(), number()) : mirrored(previousQuad, current);
         const end = at(number(), number());
         const from = current;
         cubic([from[0] + (2 / 3) * (control[0] - from[0]), from[1] + (2 / 3) * (control[1] - from[1])],

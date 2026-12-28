@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { documentNodes } from "@/document/documentNodes.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
+import { isPositive } from "@/document/numbers.ts";
 import { overriddenNodes } from "@/document/overrides.ts";
 import { type Document, type Geometry, ICON_LIBRARIES, type IconLibrary } from "@/document/types.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
@@ -31,7 +32,7 @@ export function iconIssue(library: unknown, icon: unknown): string | null {
 /** アイコンの色と線の太さが正しくなければ、その理由を返す。未指定の値は確かめない。 */
 export function iconStyleIssue(document: Document, color: unknown, strokeWidth: unknown): string | null {
   if (color !== undefined && !validColor(color)) return "アイコンの色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください";
-  if (strokeWidth !== undefined && !(typeof strokeWidth === "number" && Number.isFinite(strokeWidth) && strokeWidth > 0)) return "線の太さは正の有限値で指定してください";
+  if (strokeWidth !== undefined && !isPositive(strokeWidth)) return "線の太さは正の有限値で指定してください";
   return paletteReferenceIssue(document, color);
 }
 
@@ -42,8 +43,9 @@ export function iconStyleIssue(document: Document, color: unknown, strokeWidth: 
 export function numberVariableIssue(document: Document, variableId: string, value: number): string | null {
   const nodes = [...documentNodes(document), ...overriddenNodes(document)];
   for (const node of nodes) {
+    const bordered = (node.type === "frame" || node.type === "rectangle") && Object.keys(node.style.border).length > 0;
     if (value === 0 && node.variableRefs?.fontSize === variableId) return "文字サイズから参照されている変数は 0 にできません";
-    if (value !== 0 && node.variableRefs?.cornerRadius === variableId && (node.type === "frame" || node.type === "rectangle") && Object.keys(node.style.border).length > 0) {
+    if (value !== 0 && node.variableRefs?.cornerRadius === variableId && bordered) {
       return "辺線のある要素の角丸から参照されている変数は 0 以外にできません";
     }
   }

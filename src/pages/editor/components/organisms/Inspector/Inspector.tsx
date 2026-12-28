@@ -74,10 +74,10 @@ function KindSections({ node, binding, onOpenSubScreen, ...props }: InspectorPro
 function ElementSections({ node, shown, shownSize, binding, annotating, annotationRef, onCloseAnnotation, onOpenSubScreen, ...props }: InspectorProps & ElementView) {
   const { selectedCount = 1, onAnnotation } = props;
   const editing = props.override !== undefined;
+  // 注記のない要素には節を出さない。上書きの状態では、定義の注記を上書きできるよう常に出す。
+  const annotationShown = editing || node.annotation !== undefined || annotating;
   return <>
-    {/* 注記のない要素には節を出さない。上書きの状態では、定義の注記を上書きできるよう常に出す。 */}
-    {selectedCount === 1 && onAnnotation && (editing || node.annotation !== undefined || annotating)
-      && <AnnotationSection node={node} editing={editing} editorRef={annotationRef} onAnnotation={onAnnotation} onClose={onCloseAnnotation} />}
+    {selectedCount === 1 && onAnnotation && annotationShown && <AnnotationSection node={node} editing={editing} editorRef={annotationRef} onAnnotation={onAnnotation} onClose={onCloseAnnotation} />}
     {!editing && selectedCount > 1 && <SelectionTools {...props} selectedCount={selectedCount} />}
     <GeometrySection {...props} node={node} shown={shown} shownSize={shownSize} inAutoLayout={props.override ? props.override.inAutoLayout : props.inAutoLayout} />
     <KindSections {...props} node={node} binding={binding} onOpenSubScreen={onOpenSubScreen} />

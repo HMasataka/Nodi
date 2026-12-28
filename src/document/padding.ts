@@ -1,3 +1,4 @@
+import { isNonNegative } from "@/document/numbers.ts";
 import { bySide, type Padding, SIDES } from "@/document/types.ts";
 
 export function uniformPadding(value: number): Padding {
@@ -16,15 +17,12 @@ export function samePadding(first: Padding, second: Padding): boolean {
 export function isValidPadding(value: unknown): value is Padding {
   if (typeof value !== "object" || value === null) return false;
   const keys = Object.keys(value);
-  return keys.length === SIDES.length && SIDES.every((side) => {
-    const sideValue = (value as Record<string, unknown>)[side];
-    return typeof sideValue === "number" && Number.isFinite(sideValue) && sideValue >= 0;
-  });
+  return keys.length === SIDES.length && SIDES.every((side) => isNonNegative((value as Record<string, unknown>)[side]));
 }
 
 /** 数値（全辺共通）か4辺の指定を、4辺の余白にそろえる。数値でも4辺でもなければ null。 */
 export function toPadding(value: unknown): Padding | null {
-  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? uniformPadding(value) : null;
+  if (typeof value === "number") return isNonNegative(value) ? uniformPadding(value) : null;
   return isValidPadding(value) ? { top: value.top, right: value.right, bottom: value.bottom, left: value.left } : null;
 }
 

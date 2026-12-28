@@ -40,8 +40,10 @@ function parseSvgIcon(svg: string, parseXml: (source: string) => XMLDocument): R
   const rootAttributes = checkAttributes(root, new Set(["xmlns", "viewBox", "width", "height", "version", "id", "fill", "stroke", "stroke-width", "fill-rule", "color"]));
   if (Result.isFailure(rootAttributes)) return rootAttributes;
   const values = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
-  if (!values || values.length !== 4 || !values.every(Number.isFinite) || values[2] <= 0 || values[3] <= 0) return fail("正しいviewBoxが必要です");
-  const box = { x: values[0], y: values[1], width: values[2], height: values[3] };
+  if (!values || values.length !== 4 || !values.every(Number.isFinite)) return fail("正しいviewBoxが必要です");
+  const [x, y, width, height] = values;
+  if (width <= 0 || height <= 0) return fail("正しいviewBoxが必要です");
+  const box = { x, y, width, height };
   const rootColor = parseColor(root.getAttribute("color"), "#000000", "#000000");
   if (Result.isFailure(rootColor)) return rootColor;
   const currentColor = rootColor.value ?? "#000000";

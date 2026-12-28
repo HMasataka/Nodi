@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 
-import type { DocumentNode } from "../src/document/types.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
+import type { DocumentNode, TextNode } from "../src/document/types.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const screenIds = ["screen_panels_open", "screen_panels_closed", "screen_timeline_open", "screen_file_menu", "screen_assets", "screen_dialog", "screen_toast", "screen_preview"];
+
+/** 要素とその中のテキスト（並びの順）。 */
+function textNodes(node: DocumentNode): TextNode[] {
+  if (node.type === "text") return [node];
+  return node.type === "frame" ? node.children.flatMap(textNodes) : [];
+}
 
 async function load() {
   const result = parseDocument(await readFile(new URL("../designs/nodi.nodi", import.meta.url), "utf8"));
@@ -553,7 +559,7 @@ test("線は太さの下で実線と破線を切り換え、破線では線と�
   const document = resolveDocumentLayout(resolveDocumentInstances(await load()));
   const sheet = document.children.find((child) => child.id === "sheet_inspector");
   if (sheet?.type !== "frame") assert.fail("sheet_inspector がありません");
-  const texts = (node: DocumentNode): string[] => node.type === "text" ? [node.content] : node.type === "frame" ? node.children.flatMap(texts) : [];
+  const texts = (node: DocumentNode): string[] => textNodes(node).map(({ content }) => content);
   const findAll = (node: DocumentNode, match: (node: DocumentNode) => boolean): DocumentNode[] =>
     [...(match(node) ? [node] : []), ...(node.type === "frame" ? node.children.flatMap((child) => findAll(child, match)) : [])];
   const inspector = findAll(sheet, (node) => node.name === "Inspector / 矩形" && texts(node).includes("Drop zone"))[0];
@@ -615,9 +621,8 @@ test("組み合わせはインスタンスのプロパティで属性ごとに�
     return found;
   })();
   assert.equal(menu.y, open?.y, "選択肢を開いた欄の上端にそろえていません");
-  const texts = (node: DocumentNode): { content: string; color: unknown }[] => node.type === "text" ? [{ content: node.content, color: node.style.color }] : node.type === "frame" ? node.children.flatMap(texts) : [];
-  const [regular, compact] = ["Regular", "Compact"].map((label) => texts(menu).find(({ content }) => content === label));
-  assert.notDeepEqual(compact?.color, regular?.color, "定義の無い組み合わせになる値を薄くしていません");
+  const [regular, compact] = ["Regular", "Compact"].map((label) => textNodes(menu).find(({ content }) => content === label));
+  assert.notDeepEqual(compact?.style.color, regular?.style.color, "定義の無い組み合わせになる値を薄くしていません");
 
   const edit = document.children.find((child) => child.id === "screen_variant_edit");
   if (edit?.type !== "frame") assert.fail("screen_variant_edit がありません");
