@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { addNode } from "../src/document/commands/create.ts";
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { vectorPathIssue } from "../src/document/vectorPath.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
@@ -39,12 +41,11 @@ test("開路・複合閉路と曲線を作成・更新し、保存・履歴・MC
   assert.deepEqual(redo(undo(commit(createHistory(initial), colored))).present, colored);
   assert.equal(setPath(colored, open.node.id, { commands: outline, fillRule: "evenodd" }).type, "Success");
   assert.equal(setNodeStyle(colored, open.node.id, { cornerRadii: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 } }).type, "Failure");
-  let current = initial;
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null,
-    apply(next) { current = next; } });
+  const editor = agentEditor(initial);
+  const { api } = editor;
   const created = dispatchAgentRequest(api, "add_element", { type: "path", parentId: "frame", x: 10, y: 10, width: 80, height: 60, commands: outline });
   assert.equal(created.ok, true);
-  const id = current.children[0].type === "frame" ? current.children[0].children[0].id : "";
+  const id = editor.document.children[0].type === "frame" ? editor.document.children[0].children[0].id : "";
   assert.equal(dispatchAgentRequest(api, "set_path", { id, fillRule: "evenodd" }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_shape_style", { id, fill: "#abcdef" }).ok, true);
   assert.equal(dispatchAgentRequest(api, "get_element", { id }).ok, true);
@@ -67,20 +68,17 @@ test("不正なパス命令をWire・コマンドで拒否する", () => {
 
 test("SVGとPNGは同じローカル座標・ベジェ・evenoddを描く", async () => {
   const node = path({ width: 100, height: 50, commands: outline, fillRule: "evenodd", style: { fill: "#12345680" }, rotation: 30 });
-  const noOp = () => {};
   const markup = renderToStaticMarkup(<CanvasNode node={node} selectedId={null}
-    interaction={{ onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp }} />);
+    interaction={canvasInteraction} />);
   assert.match(markup, /fill-rule="evenodd"/);
   assert.match(markup, /C 0 -10 100 10 100 0/);
   assert.match(markup, /M 25 12.5 L 75 12.5 L 50 37.5 Z/);
   const calls: unknown[][] = [];
-  const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, rect() {}, clip() {},
+  const { environment } = fakeCanvas({
     moveTo(...args: number[]) { calls.push(["M", ...args]); }, lineTo(...args: number[]) { calls.push(["L", ...args]); },
     bezierCurveTo(...args: number[]) { calls.push(["C", ...args]); }, closePath() { calls.push(["Z"]); },
-    fillStyle: "", strokeStyle: "", fill(rule: string) { calls.push(["fill", rule, this.fillStyle]); }, stroke() { calls.push(["stroke", this.strokeStyle]); } };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderSingleFramePng(frame({ children: [node] }), { createCanvas: () => canvas as unknown as HTMLCanvasElement,
-    loadImage: async () => ({}) as HTMLImageElement }));
+    fill(rule: string) { calls.push(["fill", rule, this.fillStyle]); }, stroke() { calls.push(["stroke", this.strokeStyle]); } });
+  success(await renderSingleFramePng(frame({ children: [node] }), environment));
   assert.ok(calls.some((call) => call[0] === "C" && call[2] === -10 && call[4] === 10));
   assert.ok(calls.some((call) => call[0] === "fill" && call[1] === "evenodd" && call[2] === "#12345680"));
 });

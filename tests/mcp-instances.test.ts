@@ -1,73 +1,51 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { test } from "vitest";
 import { tmpdir } from "node:os";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { createNodiRequest } from "../scripts/nodi-instances.ts";
-import { commit, createHistory, isDirty } from "../src/document/history.ts";
+import { isDirty } from "../src/document/history.ts";
 import { createDocumentSession, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
-import { document, instanceInfo, rectangle } from "./support/factories.ts";
+import { document, rectangle } from "./support/factories.ts";
+import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 
 async function startInstance(directory: string, name: string, port = 0) {
-  const instanceId = randomUUID();
-  const token = randomUUID();
   const session = createDocumentSession();
   session.replace(`/designs/${name}.nodi`);
-  let history = createHistory(document(rectangle({ name })), true);
+  const editor = agentEditor(document(rectangle({ name })));
   let ready = true;
   let replaceBeforeDispatch = false;
   let beforeProbe: (() => Promise<void>) | undefined;
   let rejection: { status: number; body: unknown } | undefined;
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null,
-    apply(next) { history = commit(history, next); } });
   const requests: string[] = [];
-  const server = createServer(async (request, response) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const payload = JSON.parse(Buffer.concat(chunks).toString());
-    response.setHeader("Content-Type", "application/json");
-    if (request.headers["x-nodi-token"] !== token || payload.instanceId !== instanceId) {
-      response.writeHead(403).end(JSON.stringify({ ok: false, error: "接続先が一致しません" }));
-      return;
-    }
+  const server = await startInstanceServer(directory, async (payload, response) => {
     requests.push(payload.method);
     if (rejection) {
       response.writeHead(rejection.status).end(JSON.stringify(rejection.body));
       rejection = undefined;
-      return;
+      return undefined;
     }
-    if (payload.method === "get_instance_info") await beforeProbe?.();
-    if (replaceBeforeDispatch && payload.method !== "get_instance_info") {
+    if (payload.method === "get_instance_info") {
+      await beforeProbe?.();
+      return instanceInfo(session.info(ready), payload.instanceId);
+    }
+    if (replaceBeforeDispatch) {
       session.replace(`/designs/${name}.nodi`);
       replaceBeforeDispatch = false;
     }
-    const result = payload.method === "get_instance_info" ? instanceInfo(session.info(ready), instanceId) : dispatchSessionRequest(api, session.info(ready), payload);
-    response.end(JSON.stringify(result));
-  });
-  await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
-  const actualPort = (server.address() as { port: number }).port;
-  const file = join(directory, `${instanceId}.json`);
-  const registration = { instanceId, token, port: actualPort, pid: process.pid };
-  await writeFile(file, JSON.stringify(registration));
-  let stopped = false;
+    return dispatchSessionRequest(editor.api, session.info(ready), payload);
+  }, port);
   return {
-    instanceId, session, file, registration, requests,
-    selection: () => ({ instanceId, documentSessionId: session.info().documentSessionId }),
-    history: () => history,
+    ...server, session, requests,
+    selection: () => ({ instanceId: server.instanceId, documentSessionId: session.info().documentSessionId }),
+    history: () => editor.history,
     setReady: (value: boolean) => { ready = value; },
     changeOnNextRequest: () => { replaceBeforeDispatch = true; },
     rejectNextRequest: (status: number, body: unknown) => { rejection = { status, body }; },
     setProbeHook: (hook: () => Promise<void>) => { beforeProbe = hook; },
-    stop: async () => {
-      if (stopped) return;
-      stopped = true;
-      server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    },
   };
 }
 

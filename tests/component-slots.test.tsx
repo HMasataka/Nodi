@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { collectNodes } from "../src/document/documentNodes.ts";
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { findNode } from "../src/document/commands/tree.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
@@ -14,8 +15,6 @@ import { component, document, frame, instance, rectangle, success, text } from "
 import { deleteNode, duplicateNode, fillSlot, renameNode, resetSlot, setComponentSlot } from "../src/document/commands/index.ts";
 import type { Document, DocumentNode, FrameNode } from "../src/document/types.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
-
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 // 見出しと本体（slot）を持つ Dock。本体の既定の中身は「既定」の文字。
 const dock = component({ id: "cp_dock", name: "Dock", node: frame({ id: "dock-root", children: [
@@ -41,17 +40,12 @@ test("slot を差し替えなければ既定の中身、差し替えたら中身
   assert.deepEqual(body(filled).children.map((node) => node.id), ["chart", "note"]);
 
   const resolved = resolveDocumentInstances(filled).children;
-  const markup = renderToStaticMarkup(<CanvasNodes nodes={resolved} selectedId={null} interaction={interaction} />);
+  const markup = renderToStaticMarkup(<CanvasNodes nodes={resolved} selectedId={null} interaction={canvasInteraction} />);
   assert.match(markup, /aria-label="グラフ"/);
   assert.doesNotMatch(markup, /既定の中身/);
 
   const texts: string[] = [];
-  const ctx = new Proxy({ measureText: (value: string) => ({ width: value.length * 8 }), letterSpacing: "0px" } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key] : key === "fillText" ? (value: string) => texts.push(value) : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
-  });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
+  const { environment } = fakeCanvas({ fillText: (value: string) => { texts.push(value); } });
   success(await renderSingleFramePng(frame({ id: "screen", children: filled.children }), environment, { components: filled.components }));
   assert.ok(texts.includes("差し替えた文字"));
   assert.ok(!texts.includes("既定"));
@@ -112,8 +106,8 @@ test("slot の印を外すと差し替えも外れ、既定に戻すと定義の
 });
 
 test("MCP から slot の印付け・差し替え・既定に戻すことができ、中身は要素一覧に並ぶ", () => {
-  let current = design();
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(design());
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_component_slot", { componentId: "cp_dock", nodeId: "dock-title", slot: true }).ok, false);
   assert.equal(dispatchAgentRequest(api, "fill_slot", { id: "dock", slotId: "dock-body", nodeIds: ["chart"] }).ok, true);
   assert.deepEqual(success(api.getElement("dock")).slots, { "dock-body": ["chart"] });

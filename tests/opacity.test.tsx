@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { agentInputs } from "../src/agent/contracts.ts";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { setOpacity } from "../src/document/commands/index.ts";
@@ -33,11 +33,10 @@ test("既存文書を不透明度1で読み、0〜1を検証して保存・Undo/
   assert.equal(parseDocument(json.replace('"type": "frame",', '"type": "frame", "opacity": 1.5,')).type, "Failure");
   assert.equal(agentInputs.set_opacity.safeParse({ id: "frame", opacity: -1 }).success, false);
   assert.equal(agentInputs.set_opacity.safeParse({ id: "frame", opacity: 0.5 }).success, true);
-  let current = original;
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current),
-    getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(original);
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_opacity", { id: "frame", opacity: 0.4 }).ok, true);
-  assert.equal(current.children[0].opacity, 0.4);
+  assert.equal(editor.document.children[0].opacity, 0.4);
   assert.equal(dispatchAgentRequest(api, "set_opacity", { id: "frame", opacity: 2 }).ok, false);
   assert.equal(shapeNodeStyle(rectangle({ opacity: 0.5 })).opacity, 0.5);
   assert.equal(frameNodeStyle(frame({ opacity: 0 })).opacity, 0);

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { borderPaths, pathToString } from "../src/document/shapePath.ts";
 import { corners, document, ellipse, failure, frame, rectangle, resolveHex, success } from "./support/factories.ts";
 import { documentSchema, parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -66,32 +68,29 @@ test("楕円・不正な辺・角丸との併用をコマンドと永続化で�
 test("SVG の辺色とパスは PNG と同じ順で、フレームの子要素より上に描かれる", async () => {
   const child = rectangle({ id: "child", style: { fill: "#abcdef", stroke: null, cornerRadii: corners(0), border } });
   const root = frame({ width: 20, height: 10, style: { fill: "#ffffff", stroke: { color: "#000000", width: 1 }, border }, children: [child] });
-  const svg = renderToStaticMarkup(<CanvasNode node={root} selectedId={null} interaction={{ onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} }} />);
+  const svg = renderToStaticMarkup(<CanvasNode node={root} selectedId={null} interaction={canvasInteraction} />);
   assert.ok(svg.indexOf("frame-contents") < svg.lastIndexOf("canvas-border"));
   for (const edge of borderPaths(20, 10, border, resolveHex)) assert.ok(svg.includes(`d="${pathToString(edge.commands)}" fill="${edge.color}"`));
   const calls: unknown[][] = [];
-  const ctx = {
-    save() {}, restore() {}, translate() {}, clip() {}, rect() {}, beginPath() {}, closePath() {},
+  const { environment } = fakeCanvas({
     moveTo(x: number, y: number) { calls.push(["move", x, y]); },
     lineTo(x: number, y: number) { calls.push(["line", x, y]); },
-    fillStyle: "", fill() { calls.push(["fill", this.fillStyle]); },
-    strokeStyle: "", lineWidth: 0, stroke() { calls.push(["stroke", this.strokeStyle]); },
-  };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+    fill() { calls.push(["fill", this.fillStyle]); },
+    stroke() { calls.push(["stroke", this.strokeStyle]); } });
+  success(await renderSingleFramePng(root, environment));
   const colors = calls.filter(([kind]) => kind === "fill" || kind === "stroke").map(([, color]) => color);
   assert.deepEqual(colors, ["#ffffff", "#000000", "#abcdef", ...Object.values(border).map((edge) => edge.color), ...Object.values(border).map((edge) => edge.color)]);
   assert.ok(calls.some(([kind, x, y]) => kind === "line" && x === 17 && y === 2));
 });
 
 test("MCP set_border は矩形・フレームだけに適用して参照にも反映する", () => {
-  let current = document(rectangle({ style: { cornerRadii: corners(0) } }), frame());
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => ({}) as never, getSelectedId: () => null, apply: (updated) => { current = updated; } });
+  const editor = agentEditor(document(rectangle({ style: { cornerRadii: corners(0) } }), frame()));
+  const { api } = editor;
   const response = dispatchAgentRequest(api, "set_border", { id: "rectangle", border: { top: border.top } });
   assert.equal(response.ok, true);
   assert.deepEqual(success(api.getElement("rectangle")).border, { top: border.top });
   assert.equal(dispatchAgentRequest(api, "set_border", { id: "frame", border: border }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_border", { id: "rectangle", border: { top: { color: "red", width: 1 } } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_border", { id: "rectangle", border: { diagonal: border.top } }).ok, false);
-  assert.deepEqual(current.children[0].style.border, { top: border.top });
+  assert.deepEqual(editor.document.children[0].style.border, { top: border.top });
 });

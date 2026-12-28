@@ -5,12 +5,12 @@ import { createElement } from "react";
 import { readFile } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { noOperation } from "./support/handlers.ts";
 import { shortcutLabel } from "../src/pages/editor/shortcuts.ts";
 import { FileChip, type FileChipProps } from "../src/pages/editor/components/molecules/FileChip/FileChip.tsx";
 
-const noop = () => {};
 const props: FileChipProps = { fileName: "Website.nodi", filePath: "/tmp/Website.nodi", isDirty: false, isBusy: false, canUndo: true, canRedo: false,
-  leftPanelOpen: true, onToggleLeftPanel: noop, onOpen: noop, onSave: noop, onImportSvg: async () => {}, onUndo: noop, onRedo: noop };
+  leftPanelOpen: true, onToggleLeftPanel: noOperation, onOpen: noOperation, onSave: noOperation, onImportSvg: async () => {}, onUndo: noOperation, onRedo: noOperation };
 const render = (overrides: Partial<FileChipProps> = {}) => renderToStaticMarkup(createElement(FileChip, { ...props, ...overrides }));
 
 test("ファイル名を出し、未保存のときだけファイル名の直後に点を出す", () => {

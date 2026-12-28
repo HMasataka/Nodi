@@ -4,14 +4,10 @@ import { test } from "vitest";
 import { renderHook } from "./support/renderHook.tsx";
 import { success } from "./support/factories.ts";
 import { testFontBytes } from "./support/fontFile.ts";
-import { useEditorActions } from "../src/pages/editor/hooks/useEditorActions.ts";
-import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
+import { useEditor } from "./support/editorDocument.ts";
 
 function openEditor() {
-  return renderHook(() => {
-    const session = useEditorDocument();
-    return { session, actions: useEditorActions(session, { playhead: 0, scrollProgress: 0 }) };
-  });
+  return renderHook(useEditor);
 }
 
 /** 読み込みが終わる時を、テストから決められるファイル。 */

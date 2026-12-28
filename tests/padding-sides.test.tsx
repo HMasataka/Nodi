@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { FrameLayoutEditor } from "../src/pages/editor/components/molecules/FrameLayoutEditor/FrameLayoutEditor.tsx";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
@@ -90,9 +89,9 @@ test("インスタンスの余白を数値か4辺で上書きし、保存では4
 });
 
 test("MCP でも余白を数値か4辺で指定でき、要素の情報は4辺が同じなら数値で返す", () => {
-  let current: Document = { ...document(frame({ id: "a", layoutMode: "vertical" })), components: [component({ id: "cp_card", node: frame({ id: "card-root", children: [frame({ id: "card", layoutMode: "vertical" })] }) })] };
-  current = { ...current, children: [...current.children, instance({ id: "use", componentRef: "cp_card" })] };
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const initial = { ...document(frame({ id: "a", layoutMode: "vertical" })), components: [component({ id: "cp_card", node: frame({ id: "card-root", children: [frame({ id: "card", layoutMode: "vertical" })] }) })] };
+  const editor = agentEditor({ ...initial, children: [...initial.children, instance({ id: "use", componentRef: "cp_card" })] });
+  const { api } = editor;
   const padding = (id: string) => { const result = dispatchAgentRequest(api, "get_element", { id }); return result.ok ? (result.data as { padding?: unknown }).padding : undefined; };
 
   assert.equal(dispatchAgentRequest(api, "set_frame_layout", { id: "a", padding: uneven }).ok, true);

@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { Result } from "@praha/byethrow";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { imageDataUri } from "../scripts/image-file.ts";
-import { commit, createHistory } from "../src/document/history.ts";
 import { createDocumentSession, dispatchImageRequest } from "../src/agent/sessionBridge.ts";
 import { document, failure, frame, success } from "./support/factories.ts";
 
@@ -12,11 +11,10 @@ const source = "data:image/png;base64,iVBORw0KGgo=";
 
 function connect(decode = async () => Result.succeed({ width: 400, height: 200 }) as Result.Result<{ width: number; height: number }, Error>) {
   const session = createDocumentSession();
-  let history = createHistory(document(frame({ id: "card" })), true);
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null,
-    apply(next) { history = commit(history, next); } });
+  const editor = agentEditor(document(frame({ id: "card" })));
+  const { api } = editor;
   return {
-    session, history: () => history,
+    session, history: () => editor.history,
     add: (args: Record<string, unknown>) => dispatchImageRequest(() => api, () => session.info(),
       { method: "add_image", args: { source, x: 10, y: 20, ...args }, documentSessionId: session.info().documentSessionId }, decode),
   };

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import type { Animation } from "../src/document/types.ts";
+import { noOperation } from "./support/handlers.ts";
 import { RenameInput } from "../src/pages/editor/components/atoms/RenameInput/RenameInput.tsx";
 import { TimelineHeader } from "../src/pages/editor/components/molecules/TimelineHeader/TimelineHeader.tsx";
 import { fakeEvent, mount } from "./support/mount.ts";
@@ -45,12 +46,11 @@ test("変換を確定する Enter と変換を取り消す Esc では、名前�
 });
 
 const animation: Animation = { id: "a", name: "Fade", trigger: "load", duration: 800, delay: 0, repeat: 1, tracks: [] };
-const noOp = () => {};
 
 async function header() {
   const names: unknown[] = [];
-  const page = await mount(() => <TimelineHeader animations={[animation]} active={animation} canAdd playhead={0} playing={false} onSelect={noOp} onAdd={noOp} onRemove={noOp}
-    onSetTiming={(_, patch) => names.push(patch.name)} onPlay={noOp} onPause={noOp} onClose={noOp} />);
+  const page = await mount(() => <TimelineHeader animations={[animation]} active={animation} canAdd playhead={0} playing={false} onSelect={noOperation} onAdd={noOperation} onRemove={noOperation}
+    onSetTiming={(_, patch) => names.push(patch.name)} onPlay={noOperation} onPause={noOperation} onClose={noOperation} />);
   // 押した時点で欄からフォーカスが移るかは、mousedown の既定の動作を止めたかで決まる。
   const pressPen = async () => {
     const pen = page.get("名前を変更");

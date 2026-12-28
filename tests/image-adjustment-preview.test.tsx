@@ -1,24 +1,19 @@
 import assert from "node:assert/strict";
-import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import type { Document } from "../src/document/types.ts";
-import { useEditorActions } from "../src/pages/editor/hooks/useEditorActions.ts";
-import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
+import { renderHookOnce } from "./support/renderHook.tsx";
+import { useEditor } from "./support/editorDocument.ts";
 import { component, document, frame, image, instance, success } from "./support/factories.ts";
 
 /** `initial` を開き、`selectedId` を選んだ編集画面の操作。 */
 function editor(initial: Document, selectedId: string) {
-  let session: ReturnType<typeof useEditorDocument>;
-  let actions: ReturnType<typeof useEditorActions>;
-  function Harness() {
-    session = useEditorDocument();
-    actions = useEditorActions(session, { playhead: 0, scrollProgress: 0 });
-    if (session.design.children.length === 0) { session.recordDocument(initial); session.setSelectedIds([selectedId]); }
-    return null;
-  }
-  renderToStaticMarkup(<Harness />);
-  return { session: session!, actions: actions!, revisions: () => success(session!.agentApi.listRevisions()).revisions.length };
+  const { session, actions } = renderHookOnce(() => {
+    const opened = useEditor();
+    if (opened.session.design.children.length === 0) { opened.session.recordDocument(initial); opened.session.setSelectedIds([selectedId]); }
+    return opened;
+  });
+  return { session, actions, revisions: () => success(session.agentApi.listRevisions()).revisions.length };
 }
 
 const filters = (brightness: number) => ({ filters: { brightness, contrast: 1, saturate: 1, grayscale: 0, sepia: 0, hueRotate: 0 } });

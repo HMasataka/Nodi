@@ -4,6 +4,7 @@ import { test } from "vitest";
 import { tmpdir } from "node:os";
 import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { imageContentStyle } from "../src/pages/editor/canvasStyles.ts";
@@ -135,9 +136,8 @@ test("画像スタイルは不正値と画像以外への編集を拒否し、MC
     assert.equal(setImageStyle(initial, "image", style).type, "Failure");
   }
   assert.match(failure(setImageStyle(initial, "missing", { fit: "fill" })).message, /画像が見つかりません/);
-  let current = initial;
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null,
-    apply: (document) => { current = document; } });
+  const editor = agentEditor(initial);
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_image_style", { id: "image", fit: "contain", focalPoint: { x: 0, y: 1 } }).ok, true);
   assert.deepEqual(success(api.getElement("image")).style, { ...image().style, fit: "contain", focalPoint: { x: 0, y: 1 } });
   assert.equal(dispatchAgentRequest(api, "set_image_style", { id: "image", focalPoint: { x: 2, y: 0 } }).ok, false);

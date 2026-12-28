@@ -8,16 +8,12 @@ import { CornerRadiiEditor, uniformRadius } from "../src/pages/editor/components
 import type { DocumentNode, RectangleStyle } from "../src/document/types.ts";
 import { ellipse, frame, rectangle } from "./support/factories.ts";
 import { hasStroke, StrokeEditor } from "../src/pages/editor/components/molecules/StrokeEditor/StrokeEditor.tsx";
+import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
-const noOp = () => {};
 const square = { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 };
 
-function inspect(selected: DocumentNode, onShapeStyle: (style: Partial<RectangleStyle>) => void = noOp) {
-  return renderToStaticMarkup(<Inspector selected={selected} onShapeStyle={onShapeStyle} onFrameStyle={noOp} onRename={noOp} onGeometry={noOp}
-    onRotation={noOp} onOpacity={noOp} onShadow={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp} onTextStyle={noOp} onTextMarkRange={noOp}
-    onFrameLayout={noOp} onSizeConstraint={noOp} onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp}
-    onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp} onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp}
-    onDetach={noOp} />);
+function inspect(selected: DocumentNode, onShapeStyle: (style: Partial<RectangleStyle>) => void = noOperation) {
+  return renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={selected} onShapeStyle={onShapeStyle} />);
 }
 
 test("塗りと線は、未設定なら＋、設定済みなら−を見出しに出し、中身は設定済みのときだけ出す", () => {
@@ -36,14 +32,14 @@ test("塗りと線は、未設定なら＋、設定済みなら−を見出し�
 });
 
 test("線は矩形とフレームで全辺・上・右・下・左を切り換え、角丸があるときと楕円では全辺だけにする", () => {
-  const sides = renderToStaticMarkup(<StrokeEditor style={rectangle({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: square } }).style} onChange={noOp} />);
+  const sides = renderToStaticMarkup(<StrokeEditor style={rectangle({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: square } }).style} onChange={noOperation} />);
   assert.deepEqual([...sides.matchAll(/role="radio"[^>]*>([^<]+)</g)].map(([, label]) => label), ["全辺", "上", "右", "下", "左", "実線", "破線"]);
   assert.match(sides, /太さ/);
   const rounded = rectangle({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: { topLeft: 4, topRight: 4, bottomRight: 4, bottomLeft: 4 } } });
-  const roundedMarkup = renderToStaticMarkup(<StrokeEditor style={rounded.style} onChange={noOp} />);
+  const roundedMarkup = renderToStaticMarkup(<StrokeEditor style={rounded.style} onChange={noOperation} />);
   assert.doesNotMatch(roundedMarkup, /aria-label="線を引く辺"/);
   assert.doesNotMatch(roundedMarkup, /property-help/, "UI の中で機能を文字で説明しない");
-  assert.doesNotMatch(renderToStaticMarkup(<StrokeEditor style={ellipse({ style: { stroke: { color: "#000000", width: 1 } } }).style} onChange={noOp} />), /aria-label="線を引く辺"/);
+  assert.doesNotMatch(renderToStaticMarkup(<StrokeEditor style={ellipse({ style: { stroke: { color: "#000000", width: 1 } } }).style} onChange={noOperation} />), /aria-label="線を引く辺"/);
   assert.match(inspect(frame({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: square } })), /aria-label="線を引く辺"/);
 });
 
@@ -52,10 +48,10 @@ test("角丸は1つの値でまとめ、隅ごとに違うときは4隅を出す
   const mixed = { topLeft: 6, topRight: 0, bottomRight: 6, bottomLeft: 0 };
   assert.equal(uniformRadius(same), 6);
   assert.equal(uniformRadius(mixed), null);
-  const single = renderToStaticMarkup(<CornerRadiiEditor radii={same} onChange={noOp} />);
+  const single = renderToStaticMarkup(<CornerRadiiEditor radii={same} onChange={noOperation} />);
   assert.match(single, />角丸<\/label><input[^>]*value="6"/);
   assert.doesNotMatch(single, /左上/);
-  const separate = renderToStaticMarkup(<CornerRadiiEditor radii={mixed} onChange={noOp} />);
+  const separate = renderToStaticMarkup(<CornerRadiiEditor radii={mixed} onChange={noOperation} />);
   assert.match(separate, /aria-pressed="true"/);
   assert.match(separate, /placeholder="混在"/);
   assert.deepEqual([...separate.matchAll(/>(左上|右上|左下|右下)<\/label><input[^>]*value="(\d+)"/g)].map(([, label, value]) => `${label}=${value}`),

@@ -5,13 +5,13 @@ import { test } from "vitest";
 import type { Animation } from "../src/document/types.ts";
 import { rectangle } from "./support/factories.ts";
 
+import { noOperation } from "./support/handlers.ts";
 import { activeAnimation, Timeline } from "../src/pages/editor/components/organisms/Timeline/Timeline.tsx";
 import { animationLength, TimelineHeader } from "../src/pages/editor/components/molecules/TimelineHeader/TimelineHeader.tsx";
 
 const base: Animation = { id: "a", name: "Fade in", trigger: "load", duration: 800, delay: 100, repeat: 2, tracks: [] };
 const hover: Animation = { ...base, id: "b", name: "Hover lift", trigger: "hover" };
-const noOp = () => {};
-const props = { canAdd: true, playhead: 320, playing: false, onSelect: noOp, onAdd: noOp, onRemove: noOp, onSetTiming: noOp, onPlay: noOp, onPause: noOp, onClose: noOp };
+const props = { canAdd: true, playhead: 320, playing: false, onSelect: noOperation, onAdd: noOperation, onRemove: noOperation, onSetTiming: noOperation, onPlay: noOperation, onPause: noOperation, onClose: noOperation };
 
 test("開いているアニメーションは指定の ID、なければ最初のものにする", () => {
   assert.equal(activeAnimation([base, hover], "b"), hover);
@@ -47,9 +47,9 @@ test("スクロールのトリガーでは再生の代わりにスクロール�
 
 test("スクロールのトリガーでは範囲入力を置かず、再生位置の線を進み具合の位置に置く", () => {
   const scroll: Animation = { ...base, trigger: "scroll", delay: 0, repeat: 1, tracks: [{ property: "opacity", keyframes: [{ time: 0, value: 0, easing: "linear" }] }] };
-  const markup = renderToStaticMarkup(<Timeline node={rectangle({ animations: [scroll] })} playback={{ playhead: 0, playing: false, play: noOp, pause: noOp, stop: noOp, seek: noOp }}
-    scrollProgress={0.4} onScrollProgress={noOp} activeAnimationId={null} onSelectAnimation={noOp} onClose={noOp} onAddAnimation={() => null}
-    onRemoveAnimation={noOp} onSetTiming={noOp} onAddKeyframe={noOp} onSetKeyframe={noOp} onRemoveKeyframe={noOp} />);
+  const markup = renderToStaticMarkup(<Timeline node={rectangle({ animations: [scroll] })} playback={{ playhead: 0, playing: false, play: noOperation, pause: noOperation, stop: noOperation, seek: noOperation }}
+    scrollProgress={0.4} onScrollProgress={noOperation} activeAnimationId={null} onSelectAnimation={noOperation} onClose={noOperation} onAddAnimation={() => null}
+    onRemoveAnimation={noOperation} onSetTiming={noOperation} onAddKeyframe={noOperation} onSetKeyframe={noOperation} onRemoveKeyframe={noOperation} />);
   assert.doesNotMatch(markup, /type="range"/);
   assert.match(markup, /role="slider" aria-label="再生位置"[^>]*aria-valuenow="320"[^>]*style="left:40.000%"/);
   assert.match(markup, />40%</);

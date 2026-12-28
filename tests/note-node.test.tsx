@@ -2,21 +2,20 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPanel/LayersPanel.tsx";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { addNode, fillSlot, reparentNode, setNote } from "../src/document/commands/index.ts";
+import { canvasInteraction, inspectorHandlers } from "./support/handlers.ts";
 import { component, document, failure, frame, instance, note, rectangle, success } from "./support/factories.ts";
 import type { Document, DocumentNode } from "../src/document/types.ts";
 import { exportableNotes, noteLabel } from "../src/document/notes.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
-
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 test("メモは本文と書き出しの扱いだけを保存し、既定値（書き出さない）は省く", () => {
   const memo = note({ id: "memo", x: 400, y: 20, content: "余白は 24px\nCover は 4:3" });
@@ -69,7 +68,7 @@ test("キャンバスでは淡い紫の札に本文を描き、レイヤーと�
   const memo = note({ id: "memo", content: "\n  カードの余白は 24px。\nCover は 4:3" });
   assert.equal(noteLabel(memo), "カードの余白は 24px。");
   assert.equal(noteLabel(note({ content: " " })), "メモ");
-  const canvas = renderToStaticMarkup(<CanvasNodes nodes={[memo]} selectedId={null} interaction={interaction} />);
+  const canvas = renderToStaticMarkup(<CanvasNodes nodes={[memo]} selectedId={null} interaction={canvasInteraction} />);
   assert.match(canvas, /class="canvas-node canvas-note" aria-label="カードの余白は 24px。"/);
   assert.match(canvas, /background:#eae2f8;border-radius:8px/);
   assert.match(canvas, /Cover は 4:3/);
@@ -77,11 +76,7 @@ test("キャンバスでは淡い紫の札に本文を描き、レイヤーと�
   const layers = renderToStaticMarkup(<LayersPanel nodes={[memo]} selectedId={null} onSelect={() => {}} onReorder={() => {}} />);
   assert.match(layers, /<span class="layer-name">カードの余白は 24px。<\/span>/);
 
-  const noop = () => {};
-  const inspector = renderToStaticMarkup(<Inspector selected={memo} onRename={noop} onGeometry={noop} onRotation={noop} onOpacity={noop} onShadows={noop} onBlur={noop}
-    onMask={noop} onTextContent={noop} onTextStyle={noop} onTextMarkRange={noop} onShapeStyle={noop} onFrameStyle={noop} onFrameLayout={noop} onSizeConstraint={noop}
-    onImageStyle={noop} onPath={noop} onDuplicate={noop} onDelete={noop} onReorder={noop} onExportFrame={noop} onCopyId={noop} onOpenAnimation={noop}
-    onAddAnimation={noop} isExporting={false} onCreateComponent={noop} onGoToDefinition={noop} onSetOverride={noop} onDetach={noop} />);
+  const inspector = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={memo} />);
   const sections = [...inspector.matchAll(/<section class="inspector-section" aria-labelledby="inspector-([a-z]+)"/g)].map(([, id]) => id);
   assert.deepEqual(sections, ["geometry", "note"], "見た目・効果・アニメーションの節は出さない");
   assert.match(inspector, /<span class="inspector-note-title">カードの余白は 24px。<\/span>/);
@@ -99,22 +94,17 @@ test("PNG には、含める設定でフレームに重なるメモだけを、�
   assert.deepEqual(notes.map(({ id, x, y }) => [id, x, y]), [["inside", 350, 20]]);
 
   const fills: { fillStyle: unknown; text?: string }[] = [];
-  const ctx = new Proxy({ measureText: () => ({ width: 10 }), letterSpacing: "0px" } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key]
-      : key === "fill" ? () => { fills.push({ fillStyle: target.fillStyle }); }
-        : key === "fillText" ? (text: string) => { if (text) fills.push({ fillStyle: target.fillStyle, text }); }
-          : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
+  const { environment } = fakeCanvas({
+    fill() { fills.push({ fillStyle: this.fillStyle }); },
+    fillText(value: string) { if (value) fills.push({ fillStyle: this.fillStyle, text: value }); },
   });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
   success(await renderFramePng(design, "screen", environment));
   assert.deepEqual(fills, [{ fillStyle: "#ffffff" }, { fillStyle: "#eae2f8" }, { fillStyle: "#3b3b3b", text: "描く" }]);
 });
 
 test("MCP でメモを置き、本文と書き出しの扱いを変え、要素の情報で読める", () => {
-  let current = document(frame({ id: "screen" }));
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(document(frame({ id: "screen" })));
+  const { api } = editor;
   const added = dispatchAgentRequest(api, "add_element", { type: "note", content: "見出しは 32px", x: 500, y: 0 });
   assert.equal(added.ok, true);
   assert.deepEqual([added.data.type, added.data.content, added.data.exportable, added.data.width, added.data.parentId], ["note", "見出しは 32px", false, 240, null]);

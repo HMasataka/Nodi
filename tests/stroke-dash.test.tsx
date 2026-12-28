@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { StrokeEditor } from "../src/pages/editor/components/molecules/StrokeEditor/StrokeEditor.tsx";
 import { bindVariable, setFrameStyle, setInstanceOverride, setNodeStyle } from "../src/document/commands/index.ts";
+import { canvasInteraction, noOperation } from "./support/handlers.ts";
 import { component, corners, document, ellipse, failure, frame, instance, path, rectangle, success } from "./support/factories.ts";
 import type { DocumentNode, Stroke } from "../src/document/types.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const dashed: Stroke = { color: "#112233", width: 2, dash: [4, 2] };
-const noop = () => {};
-const interaction = { onNodePointerDown: noop, onResizePointerDown: noop, onNodePointerMove: noop, onNodePointerUp: noop, onImageError: noop };
 
 function wireOf(node: DocumentNode) {
   return { version: 1, children: [JSON.parse(success(serializeDocument(document(node)))).children[0]] };
@@ -74,25 +74,21 @@ test("編集画面は stroke-dasharray、PNG は setLineDash で同じ並びを�
   const root = frame({ width: 40, height: 20, style: { fill: null, stroke: { color: "#000000", width: 1 } }, children: [
     rectangle({ id: "r", width: 20, height: 10, style: { fill: null, stroke: dashed, cornerRadii: corners(0) } }),
   ] });
-  const svg = renderToStaticMarkup(<CanvasNode node={root} selectedId={null} interaction={interaction} />);
+  const svg = renderToStaticMarkup(<CanvasNode node={root} selectedId={null} interaction={canvasInteraction} />);
   assert.equal(svg.match(/stroke-dasharray="4 2"/g)?.length, 1);
   const dashes: number[][] = [];
   let current: number[] = [];
-  const ctx = {
-    save() {}, restore() {}, translate() {}, clip() {}, rect() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, bezierCurveTo() {},
-    fillStyle: "", fill() {}, strokeStyle: "", lineWidth: 0,
+  const { environment } = fakeCanvas({
     setLineDash(segments: number[]) { current = segments; },
-    stroke() { dashes.push(current); },
-  };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+    stroke() { dashes.push(current); } });
+  success(await renderSingleFramePng(root, environment));
   assert.deepEqual(dashes, [[], [4, 2]]);
   assert.deepEqual(current, [], "破線を描いたあとに実線へ戻していません");
 });
 
 test("MCP で線を破線にして要素の情報に返し、不正な破線はエラーにする", () => {
-  let current = document(rectangle({ id: "r" }), frame({ id: "f" }));
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => ({}) as never, getSelectedId: () => null, apply: (updated) => { current = updated; } });
+  const editor = agentEditor(document(rectangle({ id: "r" }), frame({ id: "f" })));
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_shape_style", { id: "r", stroke: dashed }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_frame_style", { id: "f", stroke: { ...dashed, dash: [1] } }).ok, true);
   assert.deepEqual((success(api.getElement("r")) as { style: { stroke: Stroke } }).style.stroke, dashed);
@@ -101,10 +97,10 @@ test("MCP で線を破線にして要素の情報に返し、不正な破線は�
 });
 
 test("線の節は全辺の線にだけ実線と破線の切り換えを出し、破線では線と隙間の長さを並べる", () => {
-  const solid = renderToStaticMarkup(<StrokeEditor style={rectangle({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: corners(0) } }).style} onChange={noop} />);
+  const solid = renderToStaticMarkup(<StrokeEditor style={rectangle({ style: { stroke: { color: "#000000", width: 1 }, cornerRadii: corners(0) } }).style} onChange={noOperation} />);
   assert.match(solid, /aria-label="線の種類"/);
   assert.doesNotMatch(solid, />隙間</);
-  const markup = renderToStaticMarkup(<StrokeEditor style={ellipse({ style: { stroke: { ...dashed, dash: [6] } } }).style} onChange={noop} />);
+  const markup = renderToStaticMarkup(<StrokeEditor style={ellipse({ style: { stroke: { ...dashed, dash: [6] } } }).style} onChange={noOperation} />);
   assert.match(markup, />隙間</);
   assert.equal(markup.match(/value="6"/g)?.length, 2, "1つだけの並びは線と隙間を同じ長さで出す");
 });

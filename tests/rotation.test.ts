@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { setRotation } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
@@ -87,17 +87,17 @@ test("全ノードの回転は保存時に正規化され、既定 0 は再帰�
 });
 
 test("回転コマンドと MCP は同じ履歴を更新し Undo / Redo に反映する", () => {
-  let history = createHistory(document(rectangle()), true);
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null, apply: (next) => { history = commit(history, next); } });
+  const editor = agentEditor(document(rectangle()));
+  const { api } = editor;
   assert.equal(success(api.getElement("rectangle")).rotation, 0);
   assert.deepEqual(dispatchAgentRequest(api, "set_rotation", { id: "rectangle", rotation: -90 }).ok, true);
   assert.equal(success(api.getElement("rectangle")).rotation, 270);
   assert.equal(dispatchAgentRequest(api, "set_rotation", { id: "rectangle", rotation: Infinity }).ok, false);
-  assert.equal(history.past.length, 1);
-  assert.equal(success(api.getRevisionElement(history.presentRevisionId, "rectangle")).rotation, 270);
-  history = undo(history);
+  assert.equal(editor.history.past.length, 1);
+  assert.equal(success(api.getRevisionElement(editor.history.presentRevisionId, "rectangle")).rotation, 270);
+  editor.history = undo(editor.history);
   assert.equal(success(api.getElement("rectangle")).rotation, 0);
-  history = redo(history);
+  editor.history = redo(editor.history);
   assert.equal(success(api.getElement("rectangle")).rotation, 270);
 });
 

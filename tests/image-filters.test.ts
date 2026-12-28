@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { DEFAULT_IMAGE_FILTERS } from "../src/document/types.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
@@ -55,8 +55,8 @@ test("不正値・未知項目を拒否し、MCPで変更できる", () => {
     assert.equal(setImageFilters(initial, "image", filters).type, "Failure");
     assert.equal(parseDocument(JSON.stringify({ version: 1, children: [{ ...initial.children[0], style: { filters } }] })).type, "Failure");
   }
-  let current = initial;
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => ({}) as never, getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(initial);
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_image_filters", { id: "image", filters: { contrast: 0.8, hueRotate: -30 } }).ok, true);
   assert.equal(success(api.getElement("image")).style.filters.contrast, 0.8);
   assert.equal(dispatchAgentRequest(api, "set_image_filters", { id: "image", filters: { bogus: 1 } }).ok, false);

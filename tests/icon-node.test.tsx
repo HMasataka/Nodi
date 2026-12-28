@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { addNode, setIcon, setInstanceOverride } from "../src/document/commands/index.ts";
@@ -14,8 +15,6 @@ import { component, document, frame, icon, instance, success, text } from "./sup
 import type { Document, IconNode } from "../src/document/types.ts";
 import { iconLibraryVersion, iconNames, iconShape, searchIcons } from "../src/document/iconLibrary.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
-
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 // ボタンの中に置いた矢印のアイコン。インスタンスでアイコン名と色を変える。
 const button = component({ id: "cp_button", name: "ボタン", node: frame({ id: "button-root", children: [
@@ -77,23 +76,17 @@ test("インスタンスでアイコン名と色を上書きする。種類に�
 
 test("編集画面と PNG で、同じ形を線の端と角を丸めて描き、パレット色はテーマで解決する", async () => {
   const node = icon({ id: "star", name: "星", icon: "star", width: 48, height: 48, style: { color: "#ff0000" } });
-  const markup = renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId={null} interaction={interaction} />);
+  const markup = renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId={null} interaction={canvasInteraction} />);
   const shape = iconShape(node)!;
   assert.match(markup, /aria-label="星"/);
   assert.match(markup, /stroke="#ff0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/);
 
   const strokes: { strokeStyle: unknown; lineWidth: unknown; lineCap: unknown; lineJoin: unknown; points: number }[] = [];
   let points = 0;
-  const ctx = new Proxy({ measureText: () => ({ width: 0 }), letterSpacing: "0px" } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key]
-      : key === "beginPath" ? () => { points = 0; }
-        : key === "stroke" ? () => { strokes.push({ strokeStyle: target.strokeStyle, lineWidth: target.lineWidth, lineCap: target.lineCap, lineJoin: target.lineJoin, points }); }
-          : key === "moveTo" || key === "lineTo" || key === "bezierCurveTo" ? () => { points += 1; }
-            : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
+  const { environment } = fakeCanvas({
+    beginPath() { points = 0; }, moveTo() { points += 1; }, lineTo() { points += 1; }, bezierCurveTo() { points += 1; },
+    stroke() { strokes.push({ strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, lineCap: this.lineCap, lineJoin: this.lineJoin, points }); },
   });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
   const inked = { ...node, style: { ...node.style, color: { type: "palette" as const, id: "pc_ink" } } };
   const palette = [{ id: "pc_ink", name: "文字", color: "#111111", themes: { dark: "#eeeeee" } }];
   success(await renderSingleFramePng(frame({ id: "screen", theme: "dark", style: { fill: null }, children: [inked] }), environment, { palette }));
@@ -117,8 +110,8 @@ test("アイコンを作り、名前・色・線の太さを変える。存在�
 });
 
 test("MCP でアイコンを探し、置き、名前を変え、インスタンスで上書きする", () => {
-  let current = design();
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(design());
+  const { api } = editor;
   const found = dispatchAgentRequest(api, "search_icons", { query: "calendar check", limit: 3 });
   assert.equal(found.ok, true);
   assert.equal(found.data.library, "lucide");
@@ -131,6 +124,6 @@ test("MCP でアイコンを探し、置き、名前を変え、インスタン�
   assert.equal(dispatchAgentRequest(api, "set_icon", { id: added.data.id, icon: "cog" }).data?.icon, "cog");
   assert.equal(dispatchAgentRequest(api, "set_icon", { id: added.data.id, icon: "no-such-icon" }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "button-icon", override: { icon: "arrow-down", style: { color: "#ff0000" } } }).ok, true);
-  const use = current.children[0];
+  const use = editor.document.children[0];
   assert.deepEqual(use.type === "instance" ? use.overrides["button-icon"] : undefined, { icon: "arrow-down", style: { color: "#ff0000" } });
 });

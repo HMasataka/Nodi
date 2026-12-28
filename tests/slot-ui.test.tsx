@@ -10,9 +10,9 @@ import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPane
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, document, frame, instance, rectangle, text } from "./support/factories.ts";
 import { definitionSlots, resolveDocumentInstances } from "../src/document/instances.ts";
+import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 import { slotAreas, slotDropTarget } from "../src/pages/editor/slots.ts";
 
-const noOp = () => {};
 const card = component({ id: "cp", name: "Card", node: frame({ id: "root", name: "Card", width: 300, height: 200, slot: true, children: [
   text({ id: "title", name: "Title", x: 24, y: 24, width: 252, height: 32 }),
   frame({ id: "body", name: "Body", x: 24, y: 80, width: 252, height: 60, slot: true, children: [text({ id: "default", name: "Default" })] }),
@@ -31,8 +31,8 @@ test("定義の slot は、ルートを除いたフレームの印から集め�
 });
 
 test("レイヤーではインスタンスの下に slot の行を出し、差し替えた中身をその下に並べる。行は slot へドラッグできる", () => {
-  const markup = renderToStaticMarkup(<LayersPanel nodes={design().children} selectedId={null} onSelect={noOp} onReorder={noOp}
-    slotsOf={(node) => node.type === "instance" ? definitionSlots(card.node) : []} onFillSlot={noOp} />);
+  const markup = renderToStaticMarkup(<LayersPanel nodes={design().children} selectedId={null} onSelect={noOperation} onReorder={noOperation}
+    slotsOf={(node) => node.type === "instance" ? definitionSlots(card.node) : []} onFillSlot={noOperation} />);
   const names = [...markup.matchAll(/<span class="layer-name">([^<]+)<\/span>/g)].map(([, name]) => name);
   assert.deepEqual(names, ["Loose", "Card", "Body", "Chip", "Footer"], "差し替えた中身は slot の下、差し替えていない slot には子を出さない");
   assert.match(markup, /class="layer-item slot-item"><div class="layer-row slot-row"/);
@@ -40,19 +40,15 @@ test("レイヤーではインスタンスの下に slot の行を出し、差�
 });
 
 test("アセットでコンポーネントを選ぶと定義の中のフレームを並べ、slot の印を切り換えられる", () => {
-  const markup = renderToStaticMarkup(<AssetsPanel components={[card]} highlightedComponentId="cp" onPlaceInstance={noOp} onRenameComponent={noOp} onDuplicateComponent={noOp}
-    onRemoveComponent={noOp} onSetComponentSlot={noOp} palette={[]} onCreatePalette={noOp} onImportPalette={noOp} onRenamePalette={noOp} onRecolorPalette={noOp}
-    onDuplicatePalette={noOp} onDeletePalette={noOp} spacing={[]} spacingUsages={{}} onCreateSpacing={noOp} onRenameSpacing={noOp} onSetSpacing={noOp} onRemoveSpacing={noOp} />);
+  const markup = renderToStaticMarkup(<AssetsPanel components={[card]} highlightedComponentId="cp" onPlaceInstance={noOperation} onRenameComponent={noOperation} onDuplicateComponent={noOperation}
+    onRemoveComponent={noOperation} onSetComponentSlot={noOperation} palette={[]} onCreatePalette={noOperation} onImportPalette={noOperation} onRenamePalette={noOperation} onRecolorPalette={noOperation}
+    onDuplicatePalette={noOperation} onDeletePalette={noOperation} spacing={[]} spacingUsages={{}} onCreateSpacing={noOperation} onRenameSpacing={noOperation} onSetSpacing={noOperation} onRemoveSpacing={noOperation} />);
   const rows = [...markup.matchAll(/class="asset-row definition-frame-row"[^>]*>.*?<span class="asset-row-name">([^<]+)<\/span>.*?aria-pressed="(true|false)"/g)].map(([, name, pressed]) => [name, pressed]);
   assert.deepEqual(rows, [["Body", "true"], ["Footer", "true"]]);
 });
 
 test("インスタンスの「slot」の節は、差し替えているときは戻す、差し替えていないときは「既定」の札を置く", () => {
-  const markup = renderToStaticMarkup(<Inspector selected={design().children[0]} componentName="Card" componentNode={card.node} components={[card]}
-    onRename={noOp} onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadows={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp}
-    onTextStyle={noOp} onTextMarkRange={noOp} onShapeStyle={noOp} onFrameStyle={noOp} onFrameLayout={noOp} onSizeConstraint={noOp}
-    onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp} onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp}
-    onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp} onSetOverride={noOp} onDetach={noOp} />);
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={design().children[0]} componentName="Card" componentNode={card.node} components={[card]} />);
   assert.match(markup, /<span class="slot-state-name">Body<\/span><button type="button" class="icon-button" aria-label="Bodyを既定の中身に戻す"/);
   assert.match(markup, /<span class="slot-state-name">Footer<\/span><span class="asset-tag">既定<\/span>/);
 });
@@ -69,8 +65,8 @@ test("slot の範囲を求め、ドラッグした要素を入れる先は、点
 
   const markup = renderToStaticMarkup(<Canvas design={resolved} selectedId="use" zoom={1} drawTool="select" drawing={null} pen={null}
     slotOutlines={areas.map(({ bounds }) => bounds)} slotDropBounds={areas[1].bounds}
-    onPanPointerDown={noOp} onPanPointerMove={noOp} onPanPointerUp={noOp} onWorldPointerDown={noOp} onWorldDoubleClick={noOp} onWorldPointerMove={noOp}
-    onWorldPointerUp={noOp} onWorldPointerCancel={noOp} onNodePointerDown={noOp} onResizePointerDown={noOp} onNodePointerMove={noOp} onNodePointerUp={noOp} onImageError={noOp} />);
+    onPanPointerDown={noOperation} onPanPointerMove={noOperation} onPanPointerUp={noOperation} onWorldPointerDown={noOperation} onWorldDoubleClick={noOperation} onWorldPointerMove={noOperation}
+    onWorldPointerUp={noOperation} onWorldPointerCancel={noOperation} onNodePointerDown={noOperation} onResizePointerDown={noOperation} onNodePointerMove={noOperation} onNodePointerUp={noOperation} onImageError={noOperation} />);
   assert.equal(markup.match(/class="slot-outline"/g)?.length, 2);
   assert.match(markup, /class="slot-outline is-drop-target" aria-hidden="true" style="left:124px;top:250px;width:252px;height:30px"/);
 });

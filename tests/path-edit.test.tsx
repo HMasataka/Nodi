@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
+import { noOperation } from "./support/handlers.ts";
 import { PathPointEditor } from "../src/pages/editor/components/molecules/PathPointEditor/PathPointEditor.tsx";
 import { setPath } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
@@ -62,15 +63,14 @@ test("点編集のUIと保存は開いた／複合パスに追従し、操作ハ
   const node = path({ commands: [...line, { kind: "close" },
     { kind: "move", x: 0.2, y: 0.2 }, { kind: "cubic", x1: 0.3, y1: 0, x2: 0.7, y2: 0, x: 0.8, y: 0.2 },
     { kind: "line", x: 0.5, y: 0.8 }, { kind: "close" }], fillRule: "evenodd" });
-  const noOp = () => {};
-  const interaction = { onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp,
-    onNodePointerUp: noOp, onImageError: noOp, onPathPointPointerDown: noOp };
+  const interaction = { onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation,
+    onNodePointerUp: noOperation, onImageError: noOperation, onPathPointPointerDown: noOperation };
   const selected = renderToStaticMarkup(<CanvasNode node={node} selectedId={node.id} interaction={interaction} zoom={2} />);
   assert.match(selected, /class="path-controls"/);
   assert.match(selected, /data-path-control="anchor-0"/);
   assert.match(selected, /data-path-control="in-5"/);
   assert.doesNotMatch(renderToStaticMarkup(<CanvasNode node={node} selectedId={null} interaction={interaction} />), /path-controls/);
-  const editor = renderToStaticMarkup(<PathPointEditor node={node} onChange={noOp} />);
+  const editor = renderToStaticMarkup(<PathPointEditor node={node} onChange={noOperation} />);
   assert.match(editor, /中間点/);
   assert.match(editor, /直線へ/);
   const initial = document(frame({ children: [node] }));

@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
-import { renderToStaticMarkup } from "react-dom/server";
 import { tmpdir } from "node:os";
 import { beforeEach, test, vi } from "vitest";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 
 import { createNodiRequest } from "../scripts/nodi-instances.ts";
+import { renderHookOnce } from "./support/renderHook.tsx";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { dispatchFileRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
-import { failure, instanceInfo, success } from "./support/factories.ts";
+import { failure, success } from "./support/factories.ts";
+import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 
 const disk = vi.hoisted(() => ({ files: new Map<string, string>(), beforeRead: () => {} }));
 
@@ -23,12 +22,7 @@ vi.mock("../src/ipc/documentFiles.ts", () => ({
 
 type Editor = ReturnType<typeof useEditorDocument>;
 
-function openEditor(): Editor {
-  let editor!: Editor;
-  function Harness() { editor = useEditorDocument(); return null; }
-  renderToStaticMarkup(<Harness />);
-  return editor;
-}
+const openEditor = () => renderHookOnce(useEditorDocument);
 
 const names = (editor: Editor) => editor.designRef.current.children.map((node) => node.name);
 const addBox = (editor: Editor, name: string) => success(editor.agentApi.add({ type: "rectangle", name, x: 0, y: 0, width: 10, height: 10 }));
@@ -75,23 +69,17 @@ test("読み込めないファイルと、読み込み中に編集された場�
 
 test("自分で切り替えた文書は選び直さずに操作でき、ほかの接続は選び直しになる", async () => {
   const editor = openEditor();
-  const instanceId = randomUUID();
-  const http = createServer(async (request, response) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const payload = JSON.parse(Buffer.concat(chunks).toString());
-    const session = () => editor.mcpSession.info();
-    const files = { save: editor.saveFromAgent, create: editor.createFromAgent, open: editor.openFromAgent };
-    const answer = () => /_document$/.test(payload.method) ? dispatchFileRequest(session, payload, files) : dispatchSessionRequest(editor.agentApi, session(), payload);
-    response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify(payload.method === "get_instance_info" ? instanceInfo(session(), instanceId) : await answer()));
-  });
-  await new Promise<void>((done) => http.listen(0, "127.0.0.1", done));
   const directory = await mkdtemp(join(tmpdir(), "nodi-open-"));
-  await writeFile(join(directory, `${instanceId}.json`), JSON.stringify({ instanceId, pid: process.pid, port: (http.address() as { port: number }).port, token: "token" }));
+  const files = { save: editor.saveFromAgent, create: editor.createFromAgent, open: editor.openFromAgent };
+  const server = await startInstanceServer(directory, (payload) => {
+    if (payload.method === "get_instance_info") return instanceInfo(editor.mcpSession.info(), payload.instanceId);
+    return payload.method.endsWith("_document")
+      ? dispatchFileRequest(() => editor.mcpSession.info(), payload, files)
+      : dispatchSessionRequest(editor.agentApi, editor.mcpSession.info(), payload);
+  });
   try {
     const [mine, other] = [createNodiRequest(directory), createNodiRequest(directory)];
-    const selection = { instanceId, documentSessionId: editor.mcpSession.info().documentSessionId };
+    const selection = { instanceId: server.instanceId, documentSessionId: editor.mcpSession.info().documentSessionId };
     await mine("select_instance", selection);
     await other("select_instance", selection);
     const box = { type: "rectangle", name: "案", x: 0, y: 0, width: 10, height: 10 };
@@ -106,7 +94,7 @@ test("自分で切り替えた文書は選び直さずに操作でき、ほか�
     assert.deepEqual(names(editor), ["案", "案"]);
     assert.equal((await other("get_state")).code, "document_changed");
   } finally {
-    await new Promise((done) => http.close(done));
+    await server.stop();
     await rm(directory, { recursive: true, force: true });
   }
 });

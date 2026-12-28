@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { applyOverride } from "../src/document/overrides.ts";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { instanceChildGeometry } from "../src/document/geometry.ts";
 import { overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
@@ -15,12 +15,7 @@ import { component, document, ellipse, frame, icon, image, instance, path, recta
 import type { Document, DocumentNode, InstanceOverride } from "../src/document/types.ts";
 import { editComponentVariantOverride, editInstanceOverride, findNode, resetInstanceOverride, setFrameLayout, setFrameStyle, setIcon, setImageStyle, setNodeStyle, setPath, setRotation, setShadows, setTextContent, setTextStyle } from "../src/document/commands/index.ts";
 import { Inspector, type OverrideEditing } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
-
-const noOp = () => {};
-const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadows: noOp, onBlur: noOp, onMask: noOp,
-  onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
-  onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-  onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp };
+import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
 const card = component({ id: "cp", node: frame({ id: "root", name: "Card", width: 300, height: 200, children: [
   rectangle({ id: "cover", name: "Cover", x: 24, y: 24, width: 252, height: 100 }),
@@ -36,9 +31,9 @@ function design(overrides: Record<string, InstanceOverride> = {}): Document {
 function renderOverride(key: string, override?: InstanceOverride) {
   const target = overrideTargetOf(card.node, [card], key)!;
   const editing: OverrideEditing = { instanceName: "Project card", node: applyOverride(applyOverride(target.node, target.inner), override), override,
-    inAutoLayout: target.inAutoLayout, onBack: noOp, onResetAll: noOp, onReset: noOp };
+    inAutoLayout: target.inAutoLayout, onBack: noOperation, onResetAll: noOperation, onReset: noOperation };
   const selected = design(override ? { [key]: override } : {}).children[1];
-  return renderToStaticMarkup(<Inspector {...handlers} onAnnotation={noOp} selected={selected} componentName="Card" componentNode={card.node} components={[card]} override={editing} />);
+  return renderToStaticMarkup(<Inspector {...inspectorHandlers} onAnnotation={noOperation} selected={selected} componentName="Card" componentNode={card.node} components={[card]} override={editing} />);
 }
 
 const sectionTitles = (markup: string) => [...markup.matchAll(/<h3 id="inspector-[a-z]+" class="section-header-title">([^<]+)<\/h3>/g)].map(([, title]) => title);
@@ -152,10 +147,10 @@ test("組み合わせの差分も、ふだんの編集コマンドで定義の�
 });
 
 test("属性のパスを指定して上書きを外すと、ほかの属性の上書きは残る（MCP の paths）", () => {
-  let current = design({ title: { content: "Everyday forms", style: { color: "#ff0000" } } });
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(design({ title: { content: "Everyday forms", style: { color: "#ff0000" } } }));
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "second", childId: "title", paths: ["style.color"] }).ok, true);
-  const second = current.children[1];
+  const second = editor.document.children[1];
   assert.deepEqual(second.type === "instance" ? second.overrides : undefined, { title: { content: "Everyday forms" } });
   assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "second", childId: "title", paths: ["style.fontSize"] }).ok, false);
 });

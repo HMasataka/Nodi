@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { addSpacingToken, removeSpacingToken, renameSpacingToken, setFrameLayout, setSpacingToken } from "../src/document/commands/index.ts";
@@ -60,8 +60,8 @@ test("参照を直接値で上書きでき、未定義ID・重複ID・不正値�
 });
 
 test("MCP経由の共通値操作も同じ文書に適用される", () => {
-  let current = design();
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current, true), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(design());
+  const { api } = editor;
   const add = dispatchAgentRequest(api, "add_spacing_token", { name: "標準", value: 16 });
   assert.equal(add.ok, true);
   if (!add.ok) return;
@@ -73,6 +73,6 @@ test("MCP経由の共通値操作も同じ文書に適用される", () => {
   assert.equal(element.ok && (element.data as { padding: number }).padding, 20);
   assert.equal(dispatchAgentRequest(api, "rename_spacing_token", { id, name: "新しい名前" }).ok, true);
   assert.equal(dispatchAgentRequest(api, "remove_spacing_token", { id }).ok, true);
-  assert.equal(current.spacing.length, 0);
-  assert.deepEqual(current.children[0].type === "frame" && current.children[0].padding, sides(20));
+  assert.equal(editor.document.spacing.length, 0);
+  assert.deepEqual(editor.document.children[0].type === "frame" && editor.document.children[0].padding, sides(20));
 });

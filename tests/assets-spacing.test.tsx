@@ -4,14 +4,14 @@ import { test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { noOperation } from "./support/handlers.ts";
 import { AssetsPanel, type AssetsPanelProps, nextSpacingName, parseSpacingInput, spacingMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 
-const noop = () => {};
 const props: AssetsPanelProps = {
-  components: [], onPlaceInstance: noop, onRenameComponent: noop, onDuplicateComponent: noop, onRemoveComponent: noop,
-  palette: [], onCreatePalette: noop, onImportPalette: noop, onRenamePalette: noop, onRecolorPalette: noop, onDuplicatePalette: noop, onDeletePalette: noop,
+  components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
+  palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
   spacing: [{ id: "inset", name: "Card / Inset", value: 24 }, { id: "gap", name: "Card / Gap", value: 16 }],
-  spacingUsages: { inset: 3 }, onCreateSpacing: noop, onRenameSpacing: noop, onSetSpacing: noop, onRemoveSpacing: noop,
+  spacingUsages: { inset: 3 }, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
 };
 
 test("見出しに名前・件数・追加を置き、行に名前と px 値を並べる", () => {

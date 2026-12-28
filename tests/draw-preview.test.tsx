@@ -7,12 +7,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
 import { document } from "./support/factories.ts";
 import { IDENTITY_TRANSFORM } from "../src/document/transform.ts";
+import { noOperation } from "./support/handlers.ts";
 import type { DrawingState, ShapeDrawTool } from "../src/pages/editor/types.ts";
 
-const noop = () => {};
-const props = { design: document(), selectedId: null, selectedIds: [], zoom: 1, onNodePointerDown: noop, onResizePointerDown: noop,
-  onNodePointerMove: noop, onNodePointerUp: noop, onImageError: noop, onPanPointerDown: noop, onPanPointerMove: noop, onPanPointerUp: noop,
-  onWorldPointerDown: noop, onWorldDoubleClick: noop, onWorldPointerMove: noop, onWorldPointerUp: noop, onWorldPointerCancel: noop };
+const props = { design: document(), selectedId: null, selectedIds: [], zoom: 1, onNodePointerDown: noOperation, onResizePointerDown: noOperation,
+  onNodePointerMove: noOperation, onNodePointerUp: noOperation, onImageError: noOperation, onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation,
+  onWorldPointerDown: noOperation, onWorldDoubleClick: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation };
 
 function render(tool: ShapeDrawTool, end: { x: number; y: number }): string {
   const drawing: DrawingState = { pointerId: 1, tool, start: { x: 10, y: 20 }, end, parentId: null, parentTransform: IDENTITY_TRANSFORM };

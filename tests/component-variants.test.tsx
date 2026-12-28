@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { detachPaletteReferences } from "../src/document/colorRef.ts";
 import { duplicateComponent } from "../src/document/commands/index.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { fontFamilyUsage } from "../src/document/fonts.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { component, document, failure, frame, instance, paletteColor, success, text } from "./support/factories.ts";
 import type { ComponentDefinition, Document, FrameNode, TextNode } from "../src/document/types.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
-
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 // dock / inactive を既定のツリーにしたタブ。ほかの組み合わせは差分で持つ。
 const tab: ComponentDefinition = component({
@@ -44,16 +44,11 @@ test("選んだ組み合わせの差分で描き、編集画面と PNG で同じ
   assert.equal(label.style.fontWeight, 700);
   assert.equal(root.id, "tab");
 
-  const markup = renderToStaticMarkup(<CanvasNodes nodes={resolveDocumentInstances(active).children} selectedId={null} interaction={interaction} />);
+  const markup = renderToStaticMarkup(<CanvasNodes nodes={resolveDocumentInstances(active).children} selectedId={null} interaction={canvasInteraction} />);
   assert.match(markup, /#2563eb/i);
 
   const fills: string[] = [];
-  const ctx = new Proxy({ measureText: (value: string) => ({ width: value.length * 8 }), letterSpacing: "0px" } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key] : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { if (key === "fillStyle") fills.push(String(value).toLowerCase()); target[key] = value; return true; },
-  });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
+  const { environment } = fakeCanvas({ get fillStyle() { return fills.at(-1) ?? ""; }, set fillStyle(value: string) { fills.push(value.toLowerCase()); } });
   success(await renderSingleFramePng(frame({ id: "screen", width: 200, height: 100, children: active.children }), environment, { components: active.components }));
   assert.ok(fills.some((fill) => fill.includes("2563eb") || fill.includes("37, 99, 235")));
   assert.ok(!fills.some((fill) => fill.includes("eeeeee") || fill.includes("238, 238, 238")));

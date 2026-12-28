@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
+import { undo } from "../src/document/history.ts";
 import { addComponentProperty, addComponentVariant, createInstance, removeComponentProperty, removeComponentVariant, resetComponentVariantOverride, setComponentVariantOverride, setInstanceOverride, setInstanceVariant, updateComponentProperty } from "../src/document/commands/index.ts";
-import { commit, createHistory, type DocumentHistory, undo } from "../src/document/history.ts";
 import { component, document, failure, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, FrameNode, InstanceNode, TextNode } from "../src/document/types.ts";
 import { overrideValueIssues, serializeDocument } from "../src/persistence/format.ts";
@@ -121,8 +121,8 @@ test("属性を外すと組み合わせとインスタンスからも外れ、�
 });
 
 test("MCP から属性・組み合わせ・差分を編集してインスタンスを切り換え、1回の Undo で操作ごとに戻る", () => {
-  let history: DocumentHistory = createHistory(design());
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null, apply: (next) => { history = commit(history, next); } });
+  const editor = agentEditor(design());
+  const { api } = editor;
   const call = (method: string, args: unknown) => dispatchAgentRequest(api, method, args);
   assert.equal(call("add_component_property", { componentId: "cp_tab", name: "state", values: ["inactive", "active"] }).ok, true);
   assert.equal(call("add_component_variant", { componentId: "cp_tab", values: { state: "active" } }).ok, true);
@@ -133,25 +133,25 @@ test("MCP から属性・組み合わせ・差分を編集してインスタン�
   const switched = call("set_instance_variant", { id: "tab", values: { state: "active" } });
   assert.equal(switched.ok, true);
   assert.deepEqual((switched as { data: { variant: unknown } }).data.variant, { state: "active" });
-  assert.equal(rendered(history.present).root.style.fill, "#2563eb");
+  assert.equal(rendered(editor.document).root.style.fill, "#2563eb");
   assert.equal(call("set_instance_variant", { id: "tab", values: { state: "hover" } }).ok, false);
   const placed = call("add_instance", { componentRef: "cp_tab", x: 0, y: 40, variant: { state: "active" } });
   assert.equal(placed.ok, true);
   const listed = call("list_components", {});
   assert.deepEqual((listed as { data: { components: { properties: unknown }[] } }).data.components[0].properties, [{ name: "state", values: ["inactive", "active"] }]);
 
-  history = undo(history);
-  history = undo(history);
-  assert.equal(instanceOf(history.present).variant, undefined);
-  assert.equal(rendered(history.present).root.style.fill, "#eeeeee");
+  editor.history = undo(editor.history);
+  editor.history = undo(editor.history);
+  assert.equal(instanceOf(editor.document).variant, undefined);
+  assert.equal(rendered(editor.document).root.style.fill, "#eeeeee");
 
   assert.equal(call("batch", { operations: [
     { method: "set_instance_variant", args: { id: "tab", values: { state: "active" } } },
     { method: "reset_component_variant_override", args: { componentId: "cp_tab", values: { state: "active" }, childId: "tab-root", paths: ["padding"] } },
   ] }).ok, true);
-  assert.deepEqual(history.present.components[0].variants![1].overrides["tab-root"], { style: { fill: "#2563eb" } });
+  assert.deepEqual(editor.document.components[0].variants![1].overrides["tab-root"], { style: { fill: "#2563eb" } });
   assert.equal(call("remove_component_variant", { componentId: "cp_tab", values: { state: "active" } }).ok, false);
   assert.equal(call("update_component_property", { componentId: "cp_tab", name: "state", renames: { active: "on" } }).ok, true);
-  assert.deepEqual(instanceOf(history.present).variant, { state: "on" });
+  assert.deepEqual(instanceOf(editor.document).variant, { state: "on" });
   assert.equal(call("remove_component_property", { componentId: "cp_tab", name: "state" }).ok, false);
 });

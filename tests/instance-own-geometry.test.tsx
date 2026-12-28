@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
@@ -80,29 +82,19 @@ test("編集画面と PNG はインスタンス自身の回転と不透明度で
     components: [component({ node: frame({ id: "component-root", width: 40, height: 20 }) })] };
   const page = resolveDocumentInstances(design).children[0];
   if (page.type !== "frame") assert.fail("ページがフレームではありません");
-  const interaction = { onNodePointerDown: () => {}, onResizePointerDown: () => {}, onNodePointerMove: () => {}, onNodePointerUp: () => {}, onImageError: () => {} };
-  const markup = renderToStaticMarkup(<CanvasNode node={page.children[0]} interaction={interaction} />);
+  const markup = renderToStaticMarkup(<CanvasNode node={page.children[0]} interaction={canvasInteraction} />);
   assert.match(markup, /rotate\(90deg\)/);
   assert.match(markup, /opacity:\s*0\.5/);
 
   const calls: unknown[][] = [];
   const alphas: number[] = [];
-  const ctx = new Proxy({ globalAlpha: 1 } as Record<string, unknown>, {
-    get(target, key: string) {
-      if (key in target) return target[key];
-      if (key === "measureText") return (value: string) => ({ width: value.length * 8 });
-      if (key === "getTransform") return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
-      if (key === "getImageData") return (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4), width, height });
-      if (key === "createLinearGradient" || key === "createRadialGradient") return () => ({ addColorStop: () => {} });
-      return (...args: unknown[]) => { calls.push([key, ...args]); };
-    },
-    set(target, key: string, value) { if (key === "globalAlpha") alphas.push(value as number); target[key] = value; return true; },
+  const { environment } = fakeCanvas({
+    get globalAlpha() { return alphas.at(-1) ?? 1; }, set globalAlpha(value: number) { alphas.push(value); },
+    rotate(...args: number[]) { calls.push(["rotate", ...args]); },
   });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  ctx.canvas = canvas;
   const pageNode = design.children[0];
   if (pageNode.type !== "frame") assert.fail("ページがフレームではありません");
-  success(await renderSingleFramePng(pageNode, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }, { components: design.components }));
+  success(await renderSingleFramePng(pageNode, environment, { components: design.components }));
   assert.ok(calls.some(([method, angle]) => method === "rotate" && angle === Math.PI / 2), "PNG で回転していません");
   assert.ok(alphas.some((alpha) => Math.abs(alpha - 0.5) < 1e-9), "PNG で不透明度を掛けていません");
 });

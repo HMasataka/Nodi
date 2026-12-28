@@ -5,6 +5,7 @@ import { test } from "vitest";
 
 import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { FrameLayoutEditor } from "../src/pages/editor/components/molecules/FrameLayoutEditor/FrameLayoutEditor.tsx";
+import { noOperation } from "./support/handlers.ts";
 import { parseDocument } from "../src/persistence/format.ts";
 import { spacingTokenUsage } from "../src/document/spacing.ts";
 import { document, frame, success } from "./support/factories.ts";
@@ -15,10 +16,9 @@ test("共通値の一覧は使用数を示し、参照中のフレームは名�
   const second = frame({ id: "second", paddingRef: token.id });
   const design = { ...document(first, second), spacing: [token] };
   assert.equal(spacingTokenUsage(design, token.id), 3);
-  const noop = () => {};
-  const manage = renderToStaticMarkup(<AssetsPanel components={[]} onPlaceInstance={noop} onRenameComponent={noop} onDuplicateComponent={noop} onRemoveComponent={noop}
-    palette={[]} onCreatePalette={noop} onImportPalette={noop} onRenamePalette={noop} onRecolorPalette={noop} onDuplicatePalette={noop} onDeletePalette={noop}
-    spacing={[token]} spacingUsages={{ sp1: 3 }} onCreateSpacing={noop} onRenameSpacing={noop} onSetSpacing={noop} onRemoveSpacing={noop} />);
+  const manage = renderToStaticMarkup(<AssetsPanel components={[]} onPlaceInstance={noOperation} onRenameComponent={noOperation} onDuplicateComponent={noOperation} onRemoveComponent={noOperation}
+    palette={[]} onCreatePalette={noOperation} onImportPalette={noOperation} onRenamePalette={noOperation} onRecolorPalette={noOperation} onDuplicatePalette={noOperation} onDeletePalette={noOperation}
+    spacing={[token]} spacingUsages={{ sp1: 3 }} onCreateSpacing={noOperation} onRenameSpacing={noOperation} onSetSpacing={noOperation} onRemoveSpacing={noOperation} />);
   assert.match(manage, />カード余白<\/button><span class="asset-row-value">24<\/span>/);
   const layout = renderToStaticMarkup(<FrameLayoutEditor node={first} tokens={[token]} onChange={() => {}} />);
   assert.match(layout, /カード余白 · 24px/);

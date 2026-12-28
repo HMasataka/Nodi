@@ -5,12 +5,9 @@ import type { DocumentNode } from "../src/document/types.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { type FakeElement, mount } from "./support/mount.ts";
 import { frame, icon, note, rectangle, sides, text } from "./support/factories.ts";
+import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
-const noOp = () => {};
-const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadows: noOp, onBlur: noOp, onMask: noOp,
-  onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
-  onSizeConstraint: noOp, onImageStyle: noOp, onImageStylePreview: noOp, onPreviewEnd: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-  onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp, onAnnotation: noOp };
+const handlers = { ...inspectorHandlers, onAnnotation: noOperation };
 
 const isField = (element: FakeElement) => ["input", "textarea"].includes(element.tagName);
 

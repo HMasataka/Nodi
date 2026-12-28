@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { agentInputs } from "../src/agent/contracts.ts";
 import { blurPixels } from "../src/document/blur.ts";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { frameNodeStyle } from "../src/pages/editor/canvasStyles.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
@@ -29,11 +29,10 @@ test("全体ぼかしは既定0を省略し、全種別で保存・Undo/Redo・M
     assert.equal(parseDocument(JSON.stringify(document(frame({ blur: invalid })))).type, "Failure");
   }
   assert.equal(agentInputs.set_blur.safeParse({ id: "frame", blur: -1 }).success, false);
-  let current = original;
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null,
-    apply(next) { current = next; } });
+  const editor = agentEditor(original);
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_blur", { id: "frame", blur: 3 }).ok, true);
-  assert.equal(current.children[0].blur, 3);
+  assert.equal(editor.document.children[0].blur, 3);
   assert.equal(frameNodeStyle(frame({ blur: 2, shadows: [{ kind: "outer", color: "#00000080", offsetX: 1, offsetY: 2, blur: 4, spread: 0 }] }), "shadows-1").filter,
     "blur(2px) url(#shadows-1)");
 });

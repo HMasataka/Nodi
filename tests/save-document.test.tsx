@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { renderToStaticMarkup } from "react-dom/server";
 import { Result } from "@praha/byethrow";
 import { beforeEach, test, vi } from "vitest";
 
 import { parseDocumentContents } from "../src/persistence/documentFile.ts";
+import { renderHookOnce } from "./support/renderHook.tsx";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { createDocumentSession, dispatchFileRequest } from "../src/agent/sessionBridge.ts";
 import { failure, success } from "./support/factories.ts";
@@ -26,12 +26,7 @@ vi.mock("../src/ipc/documentFiles.ts", () => ({
 
 const EMPTY = '{"version":1,"children":[]}';
 
-function openEditor() {
-  let editor!: ReturnType<typeof useEditorDocument>;
-  function Harness() { editor = useEditorDocument(); return null; }
-  renderToStaticMarkup(<Harness />);
-  return editor;
-}
+const openEditor = () => renderHookOnce(useEditorDocument);
 
 const addButton = (editor: ReturnType<typeof useEditorDocument>, name: string) =>
   success(editor.agentApi.add({ type: "rectangle", name, x: 0, y: 0, width: 10, height: 10 }));

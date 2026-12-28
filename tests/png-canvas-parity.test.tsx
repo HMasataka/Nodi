@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorResolverContext } from "../src/pages/editor/colorContext.ts";
 import { createColorResolver } from "../src/document/colorRef.ts";
 import { createLayoutMeasure } from "../src/rendering/textLayout.ts";
 import type { Document } from "../src/document/types.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
@@ -18,7 +20,6 @@ const ink = { type: "palette" as const, id: "ink" };
 // 1 要素ぶんの描画。位置は親の中での値、塗りは「形 色」、文字は「大きさ 色 本文」で表す。
 interface Drawn { position: [number, number]; fills: string[]; box?: [number, number]; font?: string; text: string }
 
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 function sample(): Document {
   const badge = component({ id: "badge", node: frame({ id: "badge-root", width: 90, height: 30, layoutMode: "horizontal", padding: 6, gap: 4,
@@ -49,7 +50,7 @@ function sample(): Document {
 function drawnOnCanvas(design: Document, frameId: string, measure: ReturnType<typeof createLayoutMeasure>): Drawn[] {
   const resolved = resolveDocumentLayout(resolveDocumentInstances(design), { measure });
   const markup = renderToStaticMarkup(<ColorResolverContext.Provider value={createColorResolver(design.palette)}>
-    <CanvasNodes nodes={resolved.children} selectedId={null} interaction={interaction} />
+    <CanvasNodes nodes={resolved.children} selectedId={null} interaction={canvasInteraction} />
   </ColorResolverContext.Provider>);
   return markup.slice(markup.indexOf(`data-frame-id="${frameId}"`)).split(/(?=style="left:)/).slice(1).map((element) => {
     const [, left, top, width, height] = element.match(/^style="left:([^p]+)px;top:([^p]+)px;width:([^p]+)px;height:([^p]+)px/)!.map(Number);
@@ -68,8 +69,7 @@ function pngRecorder() {
   let shape: PathCommand[] = [];
   const last = () => drawn[drawn.length - 1];
   const context = {
-    letterSpacing: "0px", font: "", fillStyle: "",
-    measureText: (value: string) => ({ width: value.length * 8 }),
+    font: "", fillStyle: "",
     translate: (x: number, y: number) => { drawn.push({ position: [x, y], fills: [], text: "" }); },
     beginPath: () => { shape = []; },
     moveTo: (x: number, y: number) => { shape.push({ kind: "move", x, y }); },
@@ -84,10 +84,8 @@ function pngRecorder() {
       last().font = `${context.font.match(/(\d+)px/)?.[1]} ${context.fillStyle}`;
       last().text += value.replaceAll(" ", "");
     },
-    save() {}, restore() {}, clip() {}, stroke() {},
   };
-  const canvas = { width: 0, height: 0, getContext: () => context, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement };
+  const { canvas, environment } = fakeCanvas(context);
   return { canvas, drawn, environment, measure: createLayoutMeasure(context as unknown as CanvasRenderingContext2D) };
 }
 

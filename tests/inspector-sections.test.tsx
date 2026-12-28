@@ -3,17 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import type { DocumentNode } from "../src/document/types.ts";
+import { inspectorHandlers } from "./support/handlers.ts";
 import { ellipse, frame, image, instance, path, rectangle, text } from "./support/factories.ts";
 import { Inspector, moreMenuEntries } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 
-const noOp = () => {};
-const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadow: noOp, onBlur: noOp, onMask: noOp,
-  onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
-  onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-  onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp };
-
 function sections(selected: DocumentNode, extra: Record<string, unknown> = {}): string[] {
-  const markup = renderToStaticMarkup(<Inspector {...handlers} selected={selected} {...extra} />);
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={selected} {...extra} />);
   return [...markup.matchAll(/<h3 id="inspector-[a-z]+" class="section-header-title">([^<]+)<\/h3>/g)].map(([, title]) => title);
 }
 
@@ -29,7 +24,7 @@ test("どの種類でも、位置とサイズ・種類ごとの節・見た目�
 });
 
 test("見出しに種類と名前と「⋯」を出し、列から操作のボタンを外す", () => {
-  const markup = renderToStaticMarkup(<Inspector {...handlers} selected={frame({ id: "f1", name: "Card" })} />);
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={frame({ id: "f1", name: "Card" })} />);
   assert.match(markup, /<span class="inspector-kind">.*フレーム<\/span>/);
   assert.match(markup, /<input id="node-name"[^>]*value="Card"/);
   assert.match(markup, /aria-haspopup="menu"[^>]*aria-label="要素の操作"/);
@@ -69,7 +64,7 @@ test("アニメーションの節に名前とトリガーの行を並べ、押�
     { id: "a1", name: "Fade in", trigger: "load" as const, duration: 800, delay: 0, repeat: 1, tracks: [] },
     { id: "a2", name: "Hover lift", trigger: "hover" as const, duration: 200, delay: 0, repeat: 1, tracks: [] },
   ];
-  const markup = renderToStaticMarkup(<Inspector {...handlers} selected={frame({ animations })} onOpenAnimation={(id: string) => opened.push(id)}
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={frame({ animations })} onOpenAnimation={(id: string) => opened.push(id)}
     onAddAnimation={() => { added += 1; }} />);
   assert.deepEqual([...markup.matchAll(/class="animation-row-name">([^<]+)<\/span><span class="animation-row-trigger">([^<]+)</g)].map(([, name, trigger]) => `${name}:${trigger}`),
     ["Fade in:読み込み", "Hover lift:ホバー"]);
