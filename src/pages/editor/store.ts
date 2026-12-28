@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** 画面が使う 1 つの値の置き場所。`set` はその場で値を変えるので、書いた直後に `get` で読める。 */
-interface Store<T> {
+export interface Store<T> {
   get(): T;
   set(next: T): void;
   subscribe(listener: () => void): () => void;

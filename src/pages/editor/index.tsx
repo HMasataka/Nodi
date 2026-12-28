@@ -160,11 +160,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
     ? measureTextIconAlignment(design, selectedIds, countRenderedTextLines) : null;
   const textIcon = textIconResult ? Result.isFailure(textIconResult) ? { error: textIconResult.error.message }
     : { measurement: textIconResult.value } : undefined;
-  const { drag, pathDrag, camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, drawTool, setDrawTool, drawing, pen, selection, guides, selectedPathPoint,
-    startDrag, startResize, continueDrag, finishDrag, stepHistory, canUndo, canRedo, startPan, continuePan, finishPan,
-    onWorldPointerDown, updateDrawing, finishDrawing, cancelDrawing, updatePenCursor, finishPen,
-    startPathPointDrag, continuePathPointDrag, finishPathPointDrag, cancelPathPointDrag,
-    updateSelection, finishSelection, cancelSelection } = interaction;
+  const { drawTool, setDrawTool, stepHistory, canUndo, canRedo, viewport: { camera, zoom, zoomBy, zoomTo, fitAll, viewportRef } } = interaction;
   // ttf・otf のファイルをキャンバスへドロップすると、フォントファイルとして取り込む。
   const importFontsRef = useRef<(files: File[]) => void>(() => {});
   importFontsRef.current = actions.fonts.onImport;
@@ -198,7 +194,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       if (drawTool !== "select") { setDrawTool("select"); return true; }
       return actions.edit.clearSelection();
     },
-    nudge: ({ dx, dy }) => drag.current || pathDrag.current ? true : actions.edit.nudgeSelected(dx, dy),
+    nudge: ({ dx, dy }) => interaction.isDragging() ? true : actions.edit.nudgeSelected(dx, dy),
     reorder: ({ direction }) => { if (selectedId) actions.reorderLayer(selectedId, direction); },
     zoomIn: () => zoomBy(ZOOM_STEP),
     zoomOut: () => zoomBy(1 / ZOOM_STEP),
@@ -247,9 +243,8 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       </div>}
       <div className="editor-center">
         <div className="canvas-stage">
-          <Canvas design={shownDesign} slotOutlines={slotOutlines} slotDropBounds={interaction.slotDrop?.bounds ?? null} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
-            drawTool={drawTool} drawing={drawing} pen={pen} selectedPathPoint={selectedPathPoint} selection={selection} selectable={selectable} guides={guides} camera={camera}
-            onNodePointerDown={startDrag} onResizePointerDown={startResize} onNodePointerMove={continueDrag} onNodePointerUp={finishDrag}
+          <Canvas design={shownDesign} slotOutlines={slotOutlines} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
+            drawTool={drawTool} selectable={selectable} camera={camera} {...interaction.preview} {...interaction.handlers}
             onNodeEnter={(id) => setHoveredId(id)}
             onNodeLeave={(id) => setHoveredId((current) => current === id ? null : current)}
             onNodeClick={(id) => setClickedIds((current) => {
@@ -257,13 +252,6 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
               if (next.has(id)) next.delete(id); else next.add(id);
               return next;
             })}
-            onPathPointPointerDown={startPathPointDrag} onPathPointPointerMove={continuePathPointDrag}
-            onPathPointPointerUp={finishPathPointDrag} onPathPointPointerCancel={cancelPathPointDrag}
-            onPanPointerDown={startPan} onPanPointerMove={continuePan} onPanPointerUp={finishPan}
-            onWorldPointerDown={onWorldPointerDown} onWorldDoubleClick={() => finishPen(false)}
-            onWorldPointerMove={(event) => { updateDrawing(event); updatePenCursor(event); updateSelection(event); }}
-            onWorldPointerUp={(event) => { finishDrawing(event); finishSelection(event); }}
-            onWorldPointerCancel={(pointerId) => { cancelDrawing(pointerId); cancelSelection(pointerId); }}
             onImageError={(id) => setError(`画像を表示できません: ${id}`)} />
           <FileChip fileName={fileName} filePath={filePath} isDirty={isDirty} isBusy={isBusy} canUndo={canUndo} canRedo={canRedo}
             leftPanelOpen={panels.layout.left} onToggleLeftPanel={() => panels.toggle("left")}

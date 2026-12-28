@@ -237,7 +237,7 @@ function AnimationList({ animations, onOpen }: { animations: readonly Animation[
 function NoteFields({ node, onNote }: { node: NoteNode; onNote(patch: NotePatch): void }) {
   const draft = useDraft(node.content, (content) => onNote({ content }));
   return <>
-    <textarea className="content-editor" {...draft} aria-label="メモの本文" placeholder="メモを入力" />
+    <textarea className="content-editor" {...draft} data-note-content aria-label="メモの本文" placeholder="メモを入力" />
     <Checkbox label="PNG 書き出しに含める" checked={node.exportable} onChange={(exportable) => onNote({ exportable })} />
   </>;
 }

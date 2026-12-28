@@ -22,7 +22,7 @@ async function canvas() {
     const resolved = resolveForScreen(session.state.design);
     return { session, interaction: useCanvasInteraction(session, drawToolState, { resolved, shown: resolved }) };
   });
-  hook.current.interaction.viewportRef.current = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as HTMLElement;
+  hook.current.interaction.viewport.viewportRef.current = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as HTMLElement;
   await hook.act(() => hook.current.session.agentApi.add({ type: "rectangle", x: 0, y: 0, width: 10, height: 10 }));
   const pointer = (x: number, y: number) => ({ button: 0, pointerId: 1, clientX: x, clientY: y, target: null, currentTarget: { setPointerCapture() {} },
     preventDefault() {}, stopPropagation() {} }) as unknown as PointerEvent<HTMLDivElement>;
@@ -30,8 +30,8 @@ async function canvas() {
     get interaction() { return hook.current.interaction; },
     get session() { return hook.current.session; },
     pick: (tool: DrawTool) => hook.act(() => hook.current.interaction.setDrawTool(tool)),
-    press: (x: number, y: number) => hook.act(() => hook.current.interaction.onWorldPointerDown(pointer(x, y))),
-    release: (x: number, y: number) => hook.act(() => hook.current.interaction.finishDrawing(pointer(x, y))),
+    press: (x: number, y: number) => hook.act(() => hook.current.interaction.handlers.onWorldPointerDown(pointer(x, y))),
+    release: (x: number, y: number) => hook.act(() => hook.current.interaction.handlers.onWorldPointerUp(pointer(x, y))),
     act: hook.act,
   };
 }
@@ -41,9 +41,9 @@ test("図形を描いている途中でほかのツールに切り替えると�
   for (const from of SHAPE_TOOLS) for (const to of TOOLS.filter((tool) => tool !== from)) {
     await editor.pick(from);
     await editor.press(20, 20);
-    assert.equal(editor.interaction.drawing?.tool, from);
+    assert.equal(editor.interaction.preview.drawing?.tool, from);
     await editor.pick(to);
-    assert.equal(editor.interaction.drawing, null, `${from} から ${to}`);
+    assert.equal(editor.interaction.preview.drawing, null, `${from} から ${to}`);
     await editor.release(80, 80);
     assert.equal(editor.session.state.design.children.length, 1, `${from} から ${to} へ切り替えたあとは、離しても要素を足さない`);
   }
@@ -54,9 +54,9 @@ test("ペンで描いている途中でほかのツールに切り替えると�
   for (const to of TOOLS.filter((tool) => tool !== "path")) {
     await editor.pick("path");
     await editor.press(20, 20);
-    assert.ok(editor.interaction.pen);
+    assert.ok(editor.interaction.preview.pen);
     await editor.pick(to);
-    assert.equal(editor.interaction.pen, null, to);
+    assert.equal(editor.interaction.preview.pen, null, to);
   }
 });
 
