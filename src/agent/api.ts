@@ -8,7 +8,7 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
 import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, updateComponentProperty } from "@/document/commands/index.ts";
-import { type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -261,6 +261,26 @@ export function createAgentApi(port: EditorPort) {
     return applyEdit(edited, ({ components }) => Result.succeed(componentSnapshot(components.find((item) => item.id === componentId)!)));
   }
 
+  function getSpacingToken(id: string): Result.Result<SpacingToken, Error> {
+    const token = port.getDocument().spacing.find((item) => item.id === id);
+    return token ? Result.succeed(token) : Result.fail(new Error(`余白値が見つかりません: ${id}`));
+  }
+
+  function applyToSpacingToken(id: string, edit: (document: Document) => Result.Result<Document, Error>): Result.Result<SpacingToken, Error> {
+    const token = getSpacingToken(id);
+    return Result.isFailure(token) ? token : applyEdit(edit(port.getDocument()), () => getSpacingToken(id));
+  }
+
+  function getPaletteColor(id: string): Result.Result<PaletteColor, Error> {
+    const color = port.getDocument().palette.find((item) => item.id === id);
+    return color ? Result.succeed(color) : Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
+  }
+
+  function applyToPaletteColor(id: string, edit: (document: Document) => Result.Result<Document, Error>): Result.Result<PaletteColor, Error> {
+    const color = getPaletteColor(id);
+    return Result.isFailure(color) ? color : applyEdit(edit(port.getDocument()), () => getPaletteColor(id));
+  }
+
   function applyThemes(edited: Result.Result<Document, Error>): Result.Result<{ themes: string[]; palette: PaletteColor[] }, Error> {
     return applyEdit(edited, (document) => Result.succeed({ themes: [...(document.themes ?? [])], palette: paletteSnapshot(document) }));
   }
@@ -381,13 +401,16 @@ export function createAgentApi(port: EditorPort) {
     addSpacingToken(name: string, value: number) {
       return applyEdit(addSpacingToken(port.getDocument(), name, value), ({ token }) => Result.succeed(token));
     },
-    changeSpacingToken(id: string, patch: { name?: string; value?: number; remove?: boolean }) {
-      const original = port.getDocument().spacing.find((token) => token.id === id);
-      if (!original) return Result.fail(new Error(`余白値が見つかりません: ${id}`));
-      const edited = patch.remove ? removeSpacingToken(port.getDocument(), id)
-        : patch.name !== undefined ? renameSpacingToken(port.getDocument(), id, patch.name)
-          : setSpacingToken(port.getDocument(), id, patch.value!);
-      return applyEdit(edited, (document) => Result.succeed(patch.remove ? { ...original, deleted: true } : document.spacing.find((token) => token.id === id)!));
+    renameSpacingToken(id: string, name: string) {
+      return applyToSpacingToken(id, (document) => renameSpacingToken(document, id, name));
+    },
+    setSpacingToken(id: string, value: number) {
+      return applyToSpacingToken(id, (document) => setSpacingToken(document, id, value));
+    },
+    removeSpacingToken(id: string) {
+      const original = getSpacingToken(id);
+      if (Result.isFailure(original)) return original;
+      return applyEdit(removeSpacingToken(port.getDocument(), id), () => Result.succeed({ ...original.value, deleted: true }));
     },
     listVariables() {
       return Result.succeed({ variables: structuredClone(port.getDocument().variables ?? []) });
@@ -396,13 +419,13 @@ export function createAgentApi(port: EditorPort) {
       return applyEdit(addVariable(port.getDocument(), input), ({ variable }) => Result.succeed(variable));
     },
     // 名前・値（既定のテーマ）・テーマごとの値（null で外す）・書体・太さを、指定した順にまとめて変える。どれかが失敗したら何も変えない。
-    updateVariable(id: string, patch: { name?: string; value?: number; themes?: Record<string, number | null>; family?: string; weight?: number }) {
+    updateVariable(id: string, { name, value, themes = {}, family, weight }: { name?: string; value?: number; themes?: Record<string, number | null>; family?: string; weight?: number }) {
       let current = port.getDocument();
       const steps: ((document: Document) => Result.Result<Document, Error>)[] = [
-        ...(patch.name === undefined ? [] : [(document: Document) => renameVariable(document, id, patch.name!)]),
-        ...(patch.value === undefined ? [] : [(document: Document) => setNumberVariable(document, id, patch.value!)]),
-        ...Object.entries(patch.themes ?? {}).map(([theme, value]) => (document: Document) => setNumberVariableTheme(document, id, theme, value)),
-        ...(patch.family === undefined && patch.weight === undefined ? [] : [(document: Document) => setFontVariable(document, id, { family: patch.family, weight: patch.weight })]),
+        ...(name === undefined ? [] : [(document: Document) => renameVariable(document, id, name)]),
+        ...(value === undefined ? [] : [(document: Document) => setNumberVariable(document, id, value)]),
+        ...Object.entries(themes).map(([theme, themeValue]) => (document: Document) => setNumberVariableTheme(document, id, theme, themeValue)),
+        ...(family === undefined && weight === undefined ? [] : [(document: Document) => setFontVariable(document, id, { family, weight })]),
       ];
       for (const step of steps) {
         const next = step(current);
@@ -449,16 +472,19 @@ export function createAgentApi(port: EditorPort) {
     addPaletteColor(input: { name: string; color: string }) {
       return applyEdit(addPaletteColor(port.getDocument(), input), ({ color }) => Result.succeed(color));
     },
-    changePaletteColor(id: string, patch: { name?: string; color?: string; remove?: boolean; duplicate?: boolean }) {
-      const original = port.getDocument().palette.find((color) => color.id === id);
-      if (!original) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
-      if (patch.duplicate) {
-        return applyEdit(duplicatePaletteColor(port.getDocument(), id), ({ color }) => Result.succeed(color));
-      }
-      const edited = patch.remove ? removePaletteColor(port.getDocument(), id)
-        : patch.name !== undefined ? renamePaletteColor(port.getDocument(), id, patch.name)
-          : setPaletteColor(port.getDocument(), id, patch.color!);
-      return applyEdit(edited, (document) => Result.succeed(patch.remove ? { ...original, deleted: true } : document.palette.find((color) => color.id === id)!));
+    renamePaletteColor(id: string, name: string) {
+      return applyToPaletteColor(id, (document) => renamePaletteColor(document, id, name));
+    },
+    setPaletteColor(id: string, color: string) {
+      return applyToPaletteColor(id, (document) => setPaletteColor(document, id, color));
+    },
+    removePaletteColor(id: string) {
+      const original = getPaletteColor(id);
+      if (Result.isFailure(original)) return original;
+      return applyEdit(removePaletteColor(port.getDocument(), id), () => Result.succeed({ ...original.value, deleted: true }));
+    },
+    duplicatePaletteColor(id: string) {
+      return applyEdit(duplicatePaletteColor(port.getDocument(), id), ({ color }) => Result.succeed(color));
     },
     setBorder(id: string, border: Border) {
       return applyToElement(id, setBorder(port.getDocument(), id, border));
