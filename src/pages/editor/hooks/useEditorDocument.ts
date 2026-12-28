@@ -62,12 +62,18 @@ export function useEditorDocument() {
     return previewActive.current ? Result.fail(new Error("ドラッグ中は他の編集やファイル操作を実行できません")) : Result.succeed();
   }
 
+  // 失敗なら理由を画面に出し、true を返す。`context` は、何に失敗したかを理由の前に付けるときに渡す。
+  function reportFailure<T>(result: Result.Result<T, Error>, context?: string): result is Result.Failure<Error> {
+    if (Result.isSuccess(result)) return false;
+    setError(context ? `${context}: ${result.error.message}` : result.error.message);
+    return true;
+  }
+
   function beginPreview() { previewActive.current = true; }
 
   function queueRecovery(action: () => Promise<Result.Result<void, Error>>) {
     recoveryQueue.current = recoveryQueue.current.then(async () => {
-      const result = await action();
-      if (Result.isFailure(result)) setError(result.error.message);
+      reportFailure(await action());
     }).catch((error: unknown) => { setError(`復元データの処理に失敗しました: ${errorMessage(error)}`); });
   }
 
@@ -153,10 +159,7 @@ export function useEditorDocument() {
   async function reloadChangedFile(path: string) {
     const startedAt = revision.current;
     const contents = await readDocumentContents(documentFiles, path);
-    if (Result.isFailure(contents)) {
-      setError(`外部の変更を読み込めませんでした: ${contents.error.message}`);
-      return;
-    }
+    if (reportFailure(contents, "外部の変更を読み込めませんでした")) return;
     if (contents.value === onDiskContentRef.current) return;
     onDiskContentRef.current = contents.value;
     if (revision.current !== startedAt) {
@@ -164,10 +167,7 @@ export function useEditorDocument() {
       return;
     }
     const parsed = parseDocumentContents(contents.value);
-    if (Result.isFailure(parsed)) {
-      setError(`外部で更新されたファイルを読み込めませんでした: ${parsed.error.message}`);
-      return;
-    }
+    if (reportFailure(parsed, "外部で更新されたファイルを読み込めませんでした")) return;
     let changed = { document: parsed.value, contents: contents.value };
     if (isDocumentDirty(historyRef.current, designRef.current)) {
       if (!await confirm(externalChangeConfirmation(path))) return;
@@ -178,10 +178,7 @@ export function useEditorDocument() {
         setError("外部の変更を確認する間に編集されたため、現在のドキュメントを維持しました");
         return;
       }
-      if (Result.isFailure(latest)) {
-        setError(`外部で更新されたファイルを読み込めませんでした: ${latest.error.message}`);
-        return;
-      }
+      if (reportFailure(latest, "外部で更新されたファイルを読み込めませんでした")) return;
       changed = latest.value;
     }
     replaceDocument(changed.document, path, changed.contents);
@@ -217,7 +214,7 @@ export function useEditorDocument() {
   // 編集を履歴に残す。ドラッグ中などで受け付けなかったときは、理由を表示して false を返す。
   function recordDocument(document: Document): boolean {
     const editable = ensureEditable();
-    if (Result.isFailure(editable)) { setError(editable.error.message); return false; }
+    if (reportFailure(editable)) return false;
     if (document === designRef.current) { setError(null); return true; }
     const next = commit(historyRef.current, document);
     historyRef.current = next;
@@ -241,8 +238,14 @@ export function useEditorDocument() {
   useMcpBridge(agentApi, setError, () => mcpSession.info(recoveryStatus.kind === "none"), captureCanvas, { save: saveFromAgent, create: createFromAgent, open: openFromAgent });
 
   function applyDocument(result: Result.Result<Document, Error>): boolean {
-    if (Result.isFailure(result)) { setError(result.error.message); return false; }
+    if (reportFailure(result)) return false;
     return recordDocument(result.value);
+  }
+
+  // 文書と一緒に作ったものを返す編集を記録する。記録できたときだけ、その結果を返す。
+  function applyEdit<T extends { document: Document }>(result: Result.Result<T, Error>): T | null {
+    if (reportFailure(result)) return null;
+    return recordDocument(result.value.document) ? result.value : null;
   }
 
   function previewDocument(document: Document) {
@@ -254,7 +257,7 @@ export function useEditorDocument() {
 
   // 値を動かしている途中の編集を、履歴に残さず見た目に出す。終えるときは finishPreview を呼ぶ。
   function previewEdit(result: Result.Result<Document, Error>) {
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    if (reportFailure(result)) return;
     beginPreview();
     previewDocument(result.value);
   }
@@ -308,12 +311,12 @@ export function useEditorDocument() {
 
   async function openFile() {
     const editable = ensureEditable();
-    if (Result.isFailure(editable)) { setError(editable.error.message); return; }
+    if (reportFailure(editable)) return;
     if (fileOperation.current) return;
     if (isDocumentDirty(historyRef.current, designRef.current) && designRef.current.children.length > 0 && !await confirm(UNSAVED_OPEN_CONFIRMATION)) return;
     const startedAt = revision.current;
     const result = await withFileOperation(() => openDocumentFile(documentFiles), () => Result.succeed(null));
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    if (reportFailure(result)) return;
     if (result.value === null) return;
     if (revision.current !== startedAt) { setError("読み込み中に編集されたため、現在のドキュメントを維持しました"); return; }
     replaceDocument(result.value.document, result.value.path, result.value.contents);
@@ -321,11 +324,11 @@ export function useEditorDocument() {
 
   async function saveFile() {
     const editable = ensureEditable();
-    if (Result.isFailure(editable)) { setError(editable.error.message); return; }
+    if (reportFailure(editable)) return;
     await withFileOperation(async () => {
       const snapshot = designRef.current;
       const result = await saveDocumentFile(documentFiles, snapshot, filePath);
-      if (Result.isFailure(result)) { setError(result.error.message); return; }
+      if (reportFailure(result)) return;
       if (result.value === null) return;
       finishSave(result.value, snapshot);
     }, () => {});
@@ -398,6 +401,6 @@ export function useEditorDocument() {
   return {
     history, design, designRef, documentSession, selectedId, selectedIds, setSelectedId, setSelectedIds, selected,
     error, setError, filePath, isBusy, isDirty, agentApi, confirmation, isDialogOpen, recoveryStatus, restoreRecovery, discardRecovery, focusElementRef, canvasCaptureRef,
-    recordDocument, applyDocument, beginPreview, previewDocument, previewEdit, finishPreview, stepHistory, withFileOperation, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
+    reportFailure, recordDocument, applyDocument, applyEdit, beginPreview, previewDocument, previewEdit, finishPreview, stepHistory, withFileOperation, openFile, saveFile, saveFromAgent, createFromAgent, openFromAgent, mcpSession,
   };
 }

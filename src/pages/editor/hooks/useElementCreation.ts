@@ -1,16 +1,14 @@
-import { Result } from "@praha/byethrow";
-
 import { readImageFile } from "@/ipc/imageFiles";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { creationPlacement, iconCreationInput, imageCreationInput } from "@/pages/editor/creation";
 import { importSvgPaths, svgSizeIssue } from "@/document/svgPath.ts";
 
 export function useElementCreation(session: ReturnType<typeof useEditorDocument>) {
-  const { agentApi, designRef, selected, setError, setSelectedId } = session;
+  const { agentApi, designRef, selected, setError, reportFailure, setSelectedId } = session;
 
   function add(input: Parameters<typeof agentApi.add>[0]) {
     const result = agentApi.add(input);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    if (reportFailure(result)) return;
     setSelectedId(result.value.id);
   }
 
@@ -20,7 +18,7 @@ export function useElementCreation(session: ReturnType<typeof useEditorDocument>
 
   async function importImage(file: File) {
     const imported = await readImageFile(file);
-    if (Result.isFailure(imported)) { setError(imported.error.message); return; }
+    if (reportFailure(imported)) return;
     add(imageCreationInput(designRef.current, selected, file.name, imported.value));
   }
 
@@ -32,10 +30,10 @@ export function useElementCreation(session: ReturnType<typeof useEditorDocument>
     try { source = await file.text(); }
     catch { setError("SVGファイルを読み取れません"); return; }
     const parsed = importSvgPaths(source);
-    if (Result.isFailure(parsed)) { setError(parsed.error.message); return; }
+    if (reportFailure(parsed)) return;
     const result = agentApi.importSvg({ icon: parsed.value, name: file.name.replace(/\.svg$/i, "") || "アイコン",
       ...creationPlacement(designRef.current, selected) });
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
+    if (reportFailure(result)) return;
     setSelectedId(result.value.id);
   }
 

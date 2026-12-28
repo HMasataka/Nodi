@@ -11,13 +11,15 @@ import { renderFramePng } from "@/export/framePng";
 import { savePng } from "@/export/savePng";
 import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useElementCreation } from "@/pages/editor/hooks/useElementCreation";
-import { addAnimation, addComponentProperty, addComponentVariant, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, editComponentVariantOverride, editInstanceOverride, fillSlot, type FrameLayoutPatch, type IconPatch, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnimationTiming, setAnnotation, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setInstanceVariant, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleFlip, toggleVisibility, updateComponentProperty } from "@/document/commands/index.ts";
-import type { AnimatableProperty, Document, DocumentNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, Keyframe, PathFillRule, RectangleStyle, Shadow, TextMarkRangeEdit, TextStyle, VariableTarget, VariableType, VectorPathCommand } from "@/document/types";
+import { addAnimation, addComponentProperty, addComponentVariant, addFont, addKeyframe, addPaletteColor, addSpacingToken, addTheme, addVariable, type Alignment, alignNodes, alignTextIcon, type AnimationTimingPatch, bindVariable, createComponent, createInstance, deleteNode, deleteNodes, detachInstance, distributeNodes, duplicateComponent, duplicateNode, duplicatePaletteColor, duplicateVariable, editComponentVariantOverride, editInstanceOverride, fillSlot, importPalette, type KeyframePatch, type LayerDirection, type LayoutPositioning, moveNodes, type NotePatch, removeAnimation, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removeKeyframe, removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameComponent, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnimationTiming, setAnnotation, setBlur, setComponentSlot, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setInstanceOverride, setInstanceVariant, setKeyframe, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, type SpacingAxis, toggleFlip, toggleVisibility, updateComponentProperty } from "@/document/commands/index.ts";
+import type { AnimatableProperty, Document, DocumentNode, Geometry, ImageStyle, InstanceOverride, Keyframe, VariableTarget, VariableType } from "@/document/types";
 
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
+type NodeEdit = (document: Document, id: string) => Result.Result<Document, Error>;
+
 export function useEditorActions(session: ReturnType<typeof useEditorDocument>, playback: { playhead: number; scrollProgress: number }) {
-  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, applyDocument, recordDocument, previewEdit, finishPreview, withFileOperation, agentApi, mcpSession } = session;
+  const { designRef, selected, selectedId, selectedIds, setSelectedId, setSelectedIds, setError, reportFailure, applyDocument, applyEdit, recordDocument, previewEdit, finishPreview, withFileOperation, agentApi, mcpSession } = session;
   const creation = useElementCreation(session);
   const [isExporting, setIsExporting] = useState(false);
   const exporting = useRef(false);
@@ -30,41 +32,31 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
 
   function duplicateSelected() {
     if (!selectedId) return;
-    const result = duplicateNode(designRef.current, selectedId);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    if (recordDocument(result.value.document)) setSelectedId(result.value.node.id);
+    const created = applyEdit(duplicateNode(designRef.current, selectedId));
+    if (created) setSelectedId(created.node.id);
   }
 
   function createComponentFromSelected() {
     if (selected?.type !== "frame") return;
-    const result = createComponent(designRef.current, { sourceId: selected.id, name: selected.name });
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
+    applyEdit(createComponent(designRef.current, { sourceId: selected.id, name: selected.name }));
   }
 
   function placeInstance(componentId: string) {
     const offset = (designRef.current.children.length % 6) * 28;
-    const result = createInstance(designRef.current, { componentRef: componentId, x: 80 + offset, y: 80 + offset });
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    if (recordDocument(result.value.document)) setSelectedId(result.value.node.id);
+    const created = applyEdit(createInstance(designRef.current, { componentRef: componentId, x: 80 + offset, y: 80 + offset }));
+    if (created) setSelectedId(created.node.id);
   }
 
   function renameDefinition(componentId: string, name: string) {
-    const result = renameComponent(designRef.current, componentId, name);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value);
+    applyDocument(renameComponent(designRef.current, componentId, name));
   }
 
   function removeDefinition(componentId: string) {
-    const result = removeComponent(designRef.current, componentId);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value);
+    applyDocument(removeComponent(designRef.current, componentId));
   }
 
   function duplicateDefinition(componentId: string) {
-    const result = duplicateComponent(designRef.current, componentId);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
+    applyEdit(duplicateComponent(designRef.current, componentId));
   }
 
   function setOverride(instanceId: string, childId: string, patch: InstanceOverride) {
@@ -109,16 +101,16 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     if (errors.length > 0) setError(errors.join("\n"));
   }
 
-  /**
-   * 上書きの状態のプロパティで使う編集の操作。ふだんの操作と同じ形で、要素の代わりに上書き（または組み合わせの差分）を変える。
-   * `commit` は、定義に上書きを重ねた要素をふだんの編集コマンドで変えた結果を、上書きとして文書に重ねる。
-   */
-  function overrideHandlers(commit: (edit: (document: Document, id: string) => Result.Result<Document, Error>) => Result.Result<Document, Error>) {
-    const editOverride = (edit: (document: Document, id: string) => Result.Result<Document, Error>) => applyDocument(commit(edit));
-    const change = <T,>(command: (document: Document, id: string, value: T) => Result.Result<Document, Error>) =>
-      (value: T) => editOverride((document, id) => command(document, id, value));
+  // プロパティの編集の操作。`target` は、選択中の要素や上書きなど、編集を当てる先ごとの文書の変え方。当てる先がなければ undefined を返す。
+  function nodeHandlers(target: (edit: NodeEdit) => ReturnType<NodeEdit> | undefined) {
+    const apply = (edit: NodeEdit) => {
+      const result = target(edit);
+      if (result) applyDocument(result);
+    };
+    const change = <T,>(command: (document: Document, id: string, value: T) => ReturnType<NodeEdit>) =>
+      (value: T) => apply((document, id) => command(document, id, value));
     return {
-      onGeometry: (value: Geometry, shown: Geometry) => editOverride((document, id) => setNodeGeometry(document, id, value, shown)),
+      onGeometry: (value: Geometry, shown: Geometry) => apply((document, id) => setNodeGeometry(document, id, value, shown)),
       onRotation: change(setRotation),
       onOpacity: change(setOpacity),
       onShadows: change(setShadows),
@@ -133,20 +125,23 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onFrameStyle: change(setFrameStyle),
       onFrameLayout: change(setFrameLayout),
       onImageStyle: change(setImageStyle),
-      onImageStylePreview: (value: Partial<ImageStyle>) => previewEdit(commit((document, id) => setImageStyle(document, id, value))),
-      onLayoutPositioning: (positioning: LayoutPositioning, shown?: Geometry) => editOverride((document, id) => setLayoutPositioning(document, id, positioning, shown)),
+      onImageStylePreview: (value: Partial<ImageStyle>) => {
+        const result = target((document, id) => setImageStyle(document, id, value));
+        if (result) previewEdit(result);
+      },
+      onLayoutPositioning: (positioning: LayoutPositioning, shown?: Geometry) => apply((document, id) => setLayoutPositioning(document, id, positioning, shown)),
       onSizeConstraint: (axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }) =>
-        editOverride((document, id) => setNodeSizeConstraint(document, id, axis, patch, shown)),
-      onFlip: (axis: "x" | "y") => editOverride((document, id) => toggleFlip(document, [id], axis)),
-      onBindVariable: (target: VariableTarget, variableId: string | null) => editOverride((document, id) => bindVariable(document, id, target, variableId)),
-      onFrameTheme: (theme: string | null) => editOverride((document, id) => setFrameTheme(document, id, theme)),
+        apply((document, id) => setNodeSizeConstraint(document, id, axis, patch, shown)),
+      onFlip: (axis: "x" | "y") => apply((document, id) => toggleFlip(document, [id], axis)),
+      onBindVariable: (variableTarget: VariableTarget, variableId: string | null) => apply((document, id) => bindVariable(document, id, variableTarget, variableId)),
+      onFrameTheme: (theme: string | null) => apply((document, id) => setFrameTheme(document, id, theme)),
     };
   }
 
   /** インスタンス `instanceId` の子 `childId` の上書きを、ふだんのプロパティで編集する操作。 */
   function overrideInspector(instanceId: string, childId: string, base: DocumentNode) {
     return {
-      ...overrideHandlers((edit) => editInstanceOverride(designRef.current, instanceId, childId, base, edit, overrideValueIssues)),
+      ...nodeHandlers((edit) => editInstanceOverride(designRef.current, instanceId, childId, base, edit, overrideValueIssues)),
       onResetAll: () => resetOverride(instanceId, childId),
       onReset: (paths: string[]) => resetOverrideKeys(instanceId, childId, paths),
     };
@@ -155,7 +150,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   /** コンポーネント `componentId` の組み合わせ `values` の、子 `childId` の差分を、ふだんのプロパティで編集する操作。 */
   function variantOverrideInspector(componentId: string, values: Record<string, string>, childId: string, base: DocumentNode) {
     return {
-      ...overrideHandlers((edit) => editComponentVariantOverride(designRef.current, componentId, values, childId, base, edit, overrideValueIssues)),
+      ...nodeHandlers((edit) => editComponentVariantOverride(designRef.current, componentId, values, childId, base, edit, overrideValueIssues)),
       onResetAll: () => applyDocument(resetComponentVariantOverride(designRef.current, componentId, values, childId, overrideValueIssues)),
       onReset: (paths: string[]) => applyDocument(resetComponentVariantOverride(designRef.current, componentId, values, childId, overrideValueIssues, paths)),
     };
@@ -185,9 +180,8 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
 
   function detachSelectedInstance() {
     if (!selectedId) return;
-    const result = detachInstance(designRef.current, selectedId);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    if (recordDocument(result.value.document)) setSelectedId(result.value.node.id);
+    const created = applyEdit(detachInstance(designRef.current, selectedId));
+    if (created) setSelectedId(created.node.id);
   }
 
   async function exportSelectedFrame() {
@@ -196,11 +190,11 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     setIsExporting(true);
     try {
       const rendered = await renderFramePng(designRef.current, selected.id, undefined, { timeMs: playback.playhead, scrollProgress: playback.scrollProgress });
-      if (Result.isFailure(rendered)) { setError(rendered.error.message); return; }
+      if (reportFailure(rendered)) return;
       const name = selected.name.trim().replace(/[\\/:*?"<>|]/g, "_") || "frame";
       const saved = await savePng(pngFiles, rendered.value, `${name}.png`);
-      if (Result.isFailure(saved)) setError(saved.error.message);
-      else if (saved.value !== null) setError(null);
+      if (reportFailure(saved)) return;
+      if (saved.value !== null) setError(null);
     } finally {
       exporting.current = false;
       setIsExporting(false);
@@ -209,13 +203,10 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
 
   function renameSelected(name: string) {
     if (!selected) return;
-    const result = agentApi.rename(selected.id, name);
-    if (Result.isFailure(result)) setError(result.error.message);
+    reportFailure(agentApi.rename(selected.id, name));
   }
 
-  function changeSelected<T>(value: T, command: (document: typeof designRef.current, id: string, value: T) => ReturnType<typeof setNodeGeometry>) {
-    if (selected) applyDocument(command(designRef.current, selected.id, value));
-  }
+  const editSelected = (edit: NodeEdit) => selected && edit(designRef.current, selected.id);
 
   function reorderLayer(id: string, direction: LayerDirection) {
     applyDocument(reorderNode(designRef.current, id, direction));
@@ -227,9 +218,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   }
 
   function createPaletteColor() {
-    const result = addPaletteColor(designRef.current, { name: numberedName("色", designRef.current.palette.map((item) => item.name)), color: "#000000" });
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
+    applyEdit(addPaletteColor(designRef.current, { name: numberedName("色", designRef.current.palette.map((item) => item.name)), color: "#000000" }));
   }
 
   function renamePalette(id: string, name: string) {
@@ -245,28 +234,22 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   }
 
   function duplicatePalette(id: string) {
-    const result = duplicatePaletteColor(designRef.current, id);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
+    applyEdit(duplicatePaletteColor(designRef.current, id));
   }
 
   async function importPaletteFromFile() {
     const opened = await withFileOperation(() => openDocumentFile(documentFiles), () => Result.succeed(null));
-    if (Result.isFailure(opened)) { setError(opened.error.message); return; }
+    if (reportFailure(opened)) return;
     if (opened.value === null) return;
     const entries = opened.value.document.palette.map((item) => ({ name: item.name, color: item.color }));
     if (entries.length === 0) { setError("取り込み元のドキュメントにパレットがありません"); return; }
-    const result = importPalette(designRef.current, entries);
-    if (Result.isFailure(result)) { setError(result.error.message); return; }
-    recordDocument(result.value.document);
+    applyEdit(importPalette(designRef.current, entries));
   }
 
   // 選択中の要素を動かす。動かせる要素がないときは false を返し、キーの既定の動作を止めない。
   function nudgeSelected(dx: number, dy: number): boolean {
     if (selectedIds.length === 0) return false;
-    const result = moveNodes(designRef.current, selectedIds, dx, dy);
-    if (Result.isFailure(result)) { setError(result.error.message); return true; }
-    recordDocument(result.value);
+    applyDocument(moveNodes(designRef.current, selectedIds, dx, dy));
     return true;
   }
 
@@ -286,11 +269,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
     // レイヤーの目のボタン。選択には関わらず、押した行の要素だけを切り換える。
     toggleLayerVisible: (id: string) => { toggleVisible([id]); },
     spacingTokens: {
-      onCreate: (name: string, value: number) => {
-        const result = addSpacingToken(designRef.current, name, value);
-        if (Result.isFailure(result)) { setError(result.error.message); return; }
-        recordDocument(result.value.document);
-      },
+      onCreate: (name: string, value: number) => { applyEdit(addSpacingToken(designRef.current, name, value)); },
       onRename: (id: string, name: string) => applyDocument(renameSpacingToken(designRef.current, id, name)),
       onValue: (id: string, value: number) => applyDocument(setSpacingToken(designRef.current, id, value)),
       onRemove: (id: string) => applyDocument(removeSpacingToken(designRef.current, id)),
@@ -305,17 +284,9 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onSetThemeColor: (id: string, theme: string, color: string | null) => applyDocument(setPaletteThemeColor(designRef.current, id, theme, color)),
     },
     variables: {
-      onCreate: (type: VariableType) => {
-        const result = addVariable(designRef.current, { type });
-        if (Result.isFailure(result)) { setError(result.error.message); return; }
-        recordDocument(result.value.document);
-      },
+      onCreate: (type: VariableType) => { applyEdit(addVariable(designRef.current, { type })); },
       onRename: (id: string, name: string) => applyDocument(renameVariable(designRef.current, id, name)),
-      onDuplicate: (id: string) => {
-        const result = duplicateVariable(designRef.current, id);
-        if (Result.isFailure(result)) { setError(result.error.message); return; }
-        recordDocument(result.value.document);
-      },
+      onDuplicate: (id: string) => { applyEdit(duplicateVariable(designRef.current, id)); },
       onRemove: (id: string) => applyDocument(removeVariable(designRef.current, id)),
       onSetNumber: (id: string, value: number) => applyDocument(setNumberVariable(designRef.current, id, value)),
       onSetNumberTheme: (id: string, theme: string, value: number | null) => applyDocument(setNumberVariableTheme(designRef.current, id, theme, value)),
@@ -326,40 +297,15 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onRemove: (id: string) => applyDocument(removeFont(designRef.current, id)),
     },
     themes: {
-      onCreate: () => {
-        const result = addTheme(designRef.current);
-        if (Result.isFailure(result)) { setError(result.error.message); return; }
-        recordDocument(result.value.document);
-      },
+      onCreate: () => { applyEdit(addTheme(designRef.current)); },
       onRename: (from: string, to: string) => applyDocument(renameTheme(designRef.current, from, to)),
       onRemove: (theme: string) => applyDocument(removeTheme(designRef.current, theme)),
     },
     inspector: {
       onRename: renameSelected,
-      onGeometry: (value: Geometry, shown: Geometry) => { if (selected) applyDocument(setNodeGeometry(designRef.current, selected.id, value, shown)); },
-      onRotation: (value: number) => changeSelected(value, setRotation),
-      onOpacity: (value: number) => changeSelected(value, setOpacity),
-      onShadows: (value: Shadow[]) => changeSelected(value, setShadows),
-      onBlur: (value: number) => changeSelected(value, setBlur),
-      onMask: (value: boolean) => changeSelected(value, setMask),
-      onTextContent: (value: string) => changeSelected(value, setTextContent),
-      onNote: (value: NotePatch) => changeSelected(value, setNote),
-      onAnnotation: (value: string | null) => changeSelected(value, setAnnotation),
-      onIcon: (value: IconPatch) => changeSelected(value, setIcon),
-      onTextStyle: (value: Partial<TextStyle>) => changeSelected(value, setTextStyle),
-      onTextMarkRange: (value: TextMarkRangeEdit) => changeSelected(value, setTextMarkRange),
-      onShapeStyle: (value: Partial<RectangleStyle>) => changeSelected(value, setNodeStyle),
-      onPath: (value: { commands?: VectorPathCommand[]; fillRule?: PathFillRule }) => changeSelected(value, setPath),
-      onFrameStyle: (value: Partial<FrameStyle>) => changeSelected(value, setFrameStyle),
-      onFrameLayout: (value: FrameLayoutPatch) => changeSelected(value, setFrameLayout),
-      onLayoutPositioning: (positioning: LayoutPositioning, shown?: Geometry) => {
-        if (selected) applyDocument(setLayoutPositioning(designRef.current, selected.id, positioning, shown));
-      },
-      onSizeConstraint: (axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }) => {
-        if (selected) applyDocument(setNodeSizeConstraint(designRef.current, selected.id, axis, patch, shown));
-      },
-      onImageStyle: (value: Partial<ImageStyle>) => changeSelected(value, setImageStyle),
-      onImageStylePreview: (value: Partial<ImageStyle>) => { if (selected) previewEdit(setImageStyle(designRef.current, selected.id, value)); },
+      ...nodeHandlers(editSelected),
+      onMask: (value: boolean) => { if (selected) applyDocument(setMask(designRef.current, selected.id, value)); },
+      onNote: (value: NotePatch) => { if (selected) applyDocument(setNote(designRef.current, selected.id, value)); },
       onPreviewEnd: finishPreview,
       onDuplicate: duplicateSelected,
       onDelete: deleteSelected,
@@ -370,8 +316,6 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       onExportFrame: () => { void exportSelectedFrame(); },
       onToggleVisible: () => { toggleVisible(selectedIds); },
       onFlip: (axis: "x" | "y") => { flip(selectedIds, axis); },
-      onBindVariable: (target: VariableTarget, id: string | null) => { if (selected) applyDocument(bindVariable(designRef.current, selected.id, target, id)); },
-      onFrameTheme: (theme: string | null) => { if (selected) applyDocument(setFrameTheme(designRef.current, selected.id, theme)); },
       isExporting,
     },
     components: {
@@ -400,9 +344,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
       // 足したアニメーションの ID を返す。タイムラインとプロパティは、足したアニメーションを開くのに使う。
       onAddAnimation: (): string | null => {
         if (!selectedId) return null;
-        const result = addAnimation(designRef.current, selectedId, { name: "アニメーション", trigger: "load" });
-        if (Result.isFailure(result)) { setError(result.error.message); return null; }
-        return recordDocument(result.value.document) ? result.value.animation.id : null;
+        return applyEdit(addAnimation(designRef.current, selectedId, { name: "アニメーション", trigger: "load" }))?.animation.id ?? null;
       },
       onRemoveAnimation: (animationId: string) => {
         if (selectedId) applyDocument(removeAnimation(designRef.current, selectedId, animationId));
