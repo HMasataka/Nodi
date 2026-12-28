@@ -15,11 +15,15 @@ interface OpenedFile {
   baseContents: string;
 }
 
+export interface VariantSelection { componentId: string; values: Record<string, string> }
+
 interface DocumentState {
   history: DocumentHistory;
   /** ドラッグなど、値を動かしている途中の文書。動かしていなければ null。 */
   preview: Document | null;
   selectedIds: string[];
+  /** アセットで選んだ組み合わせ。要素を選んでいない間だけ持ち、右のプロパティでその組み合わせの差分を編集する。 */
+  selectedVariant: VariantSelection | null;
   file: OpenedFile | null;
   /** 文書を開き直すたびに変わる ID。同じファイルを開き直しても変わり、保存や Undo では変わらない。 */
   documentSessionId: string;
@@ -35,7 +39,7 @@ export const selectedIdOf = (state: DocumentState): string | null => state.selec
 export const isStateDirty = (state: DocumentState): boolean => isDirty(state.history, shownDocument(state));
 
 function initialState(): DocumentState {
-  return { history: createHistory(createDocument(), true), preview: null, selectedIds: [], file: null,
+  return { history: createHistory(createDocument(), true), preview: null, selectedIds: [], selectedVariant: null, file: null,
     documentSessionId: crypto.randomUUID(), revision: 0, isBusy: false, error: null };
 }
 
@@ -48,8 +52,12 @@ export function createDocumentStore() {
   const design = () => shownDocument(store.get());
 
   function setSelectedIds(next: string[] | ((ids: string[]) => string[])) {
-    update({ selectedIds: typeof next === "function" ? next(store.get().selectedIds) : next });
+    const { selectedIds: current, selectedVariant } = store.get();
+    const selectedIds = typeof next === "function" ? next(current) : next;
+    update({ selectedIds, selectedVariant: selectedIds.length > 0 ? null : selectedVariant });
   }
+
+  function selectVariant(selectedVariant: VariantSelection) { update({ selectedIds: [], selectedVariant }); }
 
   function setError(error: string | null) { update({ error }); }
 
@@ -110,7 +118,7 @@ export function createDocumentStore() {
 
   // 別の文書に替える。画面は文書ごとに作り直すので、前の文書のドラッグはここで終わる。
   function replace(history: DocumentHistory, file: { path: string; contents: string } | null) {
-    update({ history, preview: null, selectedIds: [], file: file && { path: file.path, onDiskContents: file.contents, baseContents: file.contents },
+    update({ history, preview: null, selectedIds: [], selectedVariant: null, file: file && { path: file.path, onDiskContents: file.contents, baseContents: file.contents },
       documentSessionId: crypto.randomUUID(), revision: store.get().revision + 1, error: null });
   }
 
@@ -141,7 +149,7 @@ export function createDocumentStore() {
       return documentSessionInfo({ documentSessionId, filePath: file?.path ?? null }, ready);
     },
     setSelectedId: (id: string | null) => setSelectedIds(id ? [id] : []),
-    setSelectedIds, setError, reportFailure, ensureEditable,
+    setSelectedIds, selectVariant, setError, reportFailure, ensureEditable,
     recordDocument, applyDocument, applyEdit, beginPreview, previewDocument, previewEdit, finishPreview, stepHistory,
     replace, markFileSaved, setOnDiskContents, withFileOperation,
   };

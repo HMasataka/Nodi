@@ -9,7 +9,7 @@
 | `src/pages/<page>/components/atoms/` | 単一の入力やアイコン、リサイズハンドル |
 | `src/pages/<page>/components/molecules/` | 入力を組み合わせた編集欄や描画ノード |
 | `src/pages/<page>/components/organisms/` | キャンバス、レイヤー一覧、プロパティなど画面領域 |
-| `src/pages/editor/documentStore.ts` | 履歴・ドラッグ中の仮の文書・選択・開いているファイル・エラーを 1 つに持つ、編集中の文書の状態と、それを変える操作 |
+| `src/pages/editor/documentStore.ts` | 履歴・ドラッグ中の仮の文書・選択（要素かコンポーネントの組み合わせのどちらか）・開いているファイル・エラーを 1 つに持つ、編集中の文書の状態と、それを変える操作 |
 | `src/pages/editor/documentFileOperations.ts` | 文書を開く・保存する・読み直す操作。画面と MCP の両方の入口 |
 | `src/pages/editor/hooks/useEditorDocument.ts` | 文書の状態を画面で読み、ファイル操作・復元・確認ダイアログ・外部の変更の監視・MCP をつなぐ |
 | `src/pages/editor/hooks/useRecovery.ts`・`useConfirmation.ts`・`useExternalChanges.ts` | 復元データの読み書き、確認のダイアログ、開いているファイルの外部の変更の監視 |
@@ -40,6 +40,10 @@
 | `src/pages/editor/numberInput.ts` | 数値の欄の入力の読み取り。数値の欄は `atoms/NumberField` を使い、空欄と数でない入力は確定せず元の値に戻す |
 | `src/pages/editor/hooks/useDraft.ts` | 入力欄の下書きと、欄を離れたときの確定。外からの値の変化も取り込む |
 | `src/pages/editor/hooks/usePopover.ts` | ボタンから開くメニュー・アイコンの選択肢・書体の選択肢に共通の、開閉（外側を押す・Esc・フォーカスの戻し）と置き場所 |
+| `src/pages/editor/hooks/useEmbeddedFonts.ts`・`useFontFileDrop.ts` | 埋め込みフォントの読み込みと、フォントファイルのドロップ |
+| `src/pages/editor/hooks/useRecentIcons.ts` | 最近使ったアイコン（ブラウザに残す） |
+| `src/pages/editor/hooks/useAnimationTriggers.ts` | ポインタを重ねた・押した要素から、動かすアニメーションのきっかけを求める |
+| `src/pages/editor/selectionDetails.ts` | 選択中の要素について画面に出す値（間隔、文字とアイコンのずれ、インスタンスの参照元、上書きを重ねた要素） |
 | `src/pages/editor/hooks/usePlayback.ts` | アニメーション再生ヘッドの再生・停止・シーク |
 | `src/pages/editor/canvasStyles.ts`・`colorContext.ts` | キャンバスに描く要素の CSS と、文書の色参照を画面の部品で解決するための React コンテキスト |
 | `src/pages/editor/snapping.ts` | 移動・リサイズ中の吸着とガイドの計算 |

@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 import { openEditorPage } from "./support/editorPage.tsx";
 import { serializeDocument } from "../src/persistence/format.ts";
-import { document as designDocument, frame, success } from "./support/factories.ts";
+import { component, document as designDocument, frame, success } from "./support/factories.ts";
 
 type Page = Awaited<ReturnType<typeof openEditorPage>>;
 
@@ -101,4 +101,27 @@ test("未保存のまま外部で更新されると、ファイルの場所を�
   await page.changeOutside("/designs/a.nodi", contents("外部2"));
   await click(page, "再読み込み");
   assert.deepEqual(names(page), ["外部2"]);
+});
+
+test("アセットで組み合わせを選ぶと要素の選択を外してその差分を開き、要素を選ぶと閉じて、選択を外しても開き直さない", async () => {
+  const button = component({ id: "button", node: frame({ id: "root" }), properties: [{ name: "tone", values: ["Light"] }], variants: [{ values: { tone: "Light" }, overrides: {} }] });
+  const page = await openEditorPage({ "/designs/a.nodi": success(serializeDocument({ ...designDocument(frame({ id: "screen" })), components: [button] })) });
+  await page.open("/designs/a.nodi");
+  await page.act(() => page.props.LayersPanel.onSelect("screen"));
+  await click(page, "アセット");
+  await page.act(() => page.props.AssetsPanel.onSelectVariant("button", { tone: "Light" }));
+  assert.equal(page.props.Canvas.selectedId, null);
+  assert.deepEqual(page.props.Inspector.editingVariant?.variant.values, { tone: "Light" });
+  await click(page, "レイヤー");
+  await page.act(() => page.props.LayersPanel.onSelect("screen"));
+  assert.equal(page.props.Inspector.editingVariant, undefined);
+  await page.act(() => page.props.LayersPanel.onSelect("screen", true));
+  assert.equal(page.props.Canvas.selectedId, null);
+  assert.equal(page.props.Inspector.editingVariant, undefined);
+});
+
+test("使ったアイコンは、続けて選んでも新しい順に残る", async () => {
+  const page = await openEditorPage();
+  await page.act(() => { page.props.Inspector.onUseIcon("house"); page.props.Inspector.onUseIcon("bell"); });
+  assert.deepEqual(page.props.FloatingTools.recentIcons, ["bell", "house"]);
 });
