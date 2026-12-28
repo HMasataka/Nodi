@@ -3,7 +3,7 @@ import { Result } from "@praha/byethrow";
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
-import { findVariant, overriddenVariant, variantSize, variantUsage } from "@/document/instances.ts";
+import { findVariant, overriddenVariant, variantSize, variantUsage, variantValuesText } from "@/document/instances.ts";
 import { type InstanceOverridePatch, overridePatch, overridePatchFromEdit, withoutOverride } from "@/document/commands/instance.ts";
 import { mapDocumentOverrides, type OverrideValidator } from "@/document/overrides.ts";
 
@@ -16,10 +16,6 @@ function findComponent(document: Document, componentId: string): Result.Result<C
 
 function replaceComponent(document: Document, component: ComponentDefinition): Document {
   return { ...document, components: document.components.map((item) => item.id === component.id ? component : item) };
-}
-
-function label(values: Values): string {
-  return Object.entries(values).map(([key, value]) => `${key}=${value}`).join(", ");
 }
 
 function nameIssue(name: unknown, subject: string): Error | null {
@@ -53,7 +49,7 @@ function mapVariantSelections(document: Document, componentId: string, update: (
 function variantOf(component: ComponentDefinition, values: Values): Result.Result<ComponentVariant, Error> {
   if (!component.variants) return Result.fail(new Error(`組み合わせを持たないコンポーネントです: ${component.id}`));
   const variant = findVariant(component.variants, values);
-  return variant ? Result.succeed(variant) : Result.fail(new Error(`組み合わせが見つかりません: ${label(values)}`));
+  return variant ? Result.succeed(variant) : Result.fail(new Error(`組み合わせが見つかりません: ${variantValuesText(values)}`));
 }
 
 // 前にある組み合わせと同じ値を持つ、最初の組み合わせ。
@@ -127,7 +123,7 @@ export function updateComponentProperty(
   if (missing) return Result.fail(new Error(`組み合わせが使っている値は外せません: ${nextName}=${missing.values[nextName]}`));
   const nextProperties = properties.map((item) => item === property ? { name: nextName, values: [...nextValues] } : item);
   const duplicated = duplicatedVariant(variants);
-  if (duplicated) return Result.fail(new Error(`組み合わせが重複します: ${label(duplicated.values)}`));
+  if (duplicated) return Result.fail(new Error(`組み合わせが重複します: ${variantValuesText(duplicated.values)}`));
   const updated = replaceComponent(document, { ...component.value, properties: nextProperties, variants });
   return Result.succeed(mapVariantSelections(updated, componentId, ({ [name]: value, ...others }) => ({ ...others, [nextName]: rename(value) })));
 }
@@ -148,7 +144,7 @@ export function removeComponentProperty(document: Document, componentId: string,
   });
   if (rest.length === 0 && variants.length > 1) return Result.fail(new Error("組み合わせが2つ以上あるうちは最後の属性を外せません。先に組み合わせを外してください"));
   const duplicated = duplicatedVariant(variants);
-  if (duplicated) return Result.fail(new Error(`属性を外すと組み合わせが重複します: ${label(duplicated.values)}`));
+  if (duplicated) return Result.fail(new Error(`属性を外すと組み合わせが重複します: ${variantValuesText(duplicated.values)}`));
   if (rest.length === 0 && variants.some((variant) => Object.keys(variant.overrides).length > 0)) {
     return Result.fail(new Error("差分を持つ組み合わせがあるうちは最後の属性を外せません。先に差分を外してください"));
   }
@@ -164,7 +160,7 @@ export function addComponentVariant(document: Document, componentId: string, val
   if (!component.value.properties) return Result.fail(new Error(`属性を持たないコンポーネントです。先に属性を足してください: ${componentId}`));
   const issue = combinationIssue(component.value.properties, values);
   if (issue) return Result.fail(issue);
-  if (findVariant(component.value.variants, values)) return Result.fail(new Error(`組み合わせが重複しています: ${label(values)}`));
+  if (findVariant(component.value.variants, values)) return Result.fail(new Error(`組み合わせが重複しています: ${variantValuesText(values)}`));
   return Result.succeed(replaceComponent(document, { ...component.value, variants: [...(component.value.variants ?? []), { values: { ...values }, overrides: {} }] }));
 }
 
@@ -176,7 +172,7 @@ export function removeComponentVariant(document: Document, componentId: string, 
   if (Result.isFailure(variant)) return variant;
   const variants = component.value.variants!;
   if (variants.length === 1) return Result.fail(new Error("最後の組み合わせは外せません。属性ごと外してください"));
-  if (variantUsage(document, componentId, values) > 0) return Result.fail(new Error(`使っているインスタンスがある組み合わせは外せません: ${label(values)}`));
+  if (variantUsage(document, componentId, values) > 0) return Result.fail(new Error(`使っているインスタンスがある組み合わせは外せません: ${variantValuesText(values)}`));
   return Result.succeed(replaceComponent(document, { ...component.value, variants: variants.filter((item) => item !== variant.value) }));
 }
 

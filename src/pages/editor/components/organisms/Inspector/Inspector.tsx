@@ -255,7 +255,7 @@ function NoteFields({ node, onNote }: { node: NoteNode; onNote(patch: NotePatch)
 // `resetPaths` は並びを丸ごと上書きする節（影・アニメーションなど）の属性で、上書きの状態で上書きしていれば見出しの右端に戻すを置く。
 function Section({ id, title, action, resetPaths, children }: { id: string; title: string; action?: SectionHeaderAction; resetPaths?: readonly string[]; children: ReactNode }) {
   const scope = useContext(OverrideScopeContext);
-  const overridden = scope && resetPaths ? scope.overriddenPaths(resetPaths) : [];
+  const overridden = scope && resetPaths ? scope.overriddenAmong(resetPaths) : [];
   const reset = scope && overridden.length > 0 ? { label: `${title}の上書きを戻す`, onClick: () => scope.reset(overridden) } : undefined;
   return <section className="inspector-section" aria-labelledby={`inspector-${id}`}>
     <SectionHeader id={`inspector-${id}`} title={title} action={action} reset={reset} />
@@ -394,7 +394,7 @@ export function Inspector(props: InspectorProps) {
   const editing = props.override;
   const node = editing?.node ?? selected;
   const scope: OverrideScope | null = editing ? {
-    overriddenPaths: (paths) => paths.filter((path) => valueAt(editing.override, path) !== undefined),
+    overriddenAmong: (paths) => paths.filter((path) => valueAt(editing.override, path) !== undefined),
     reset: editing.onReset,
   } : null;
   // 内容に合わせる向きは、格納値ではなく解決後の大きさを出す。上書きの状態では定義の値を出す。

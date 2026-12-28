@@ -3,7 +3,6 @@ import { z } from "zod";
 
 import { canonicalStroke } from "@/document/stroke.ts";
 import { errorMessage } from "@/document/errors.ts";
-import { findVariant } from "@/document/instances.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
@@ -13,6 +12,7 @@ import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type
 import { applyOverride, excludedOverrideKeys, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
+import { findVariant, variantValuesText } from "@/document/instances.ts";
 import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, MIN_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
@@ -81,17 +81,17 @@ const fontWeight = z.number().refine(isFontWeight, FONT_WEIGHT_ISSUE);
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
   fontWeight: fontWeight.optional(),
   underline: z.literal(true).optional(), code: z.literal(true).optional() });
-const radius = z.number().finite().nonnegative();
-const cornerRadii = z.strictObject({ topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius });
+const nonnegative = z.number().finite().nonnegative();
+const cornerRadii = z.strictObject({ topLeft: nonnegative, topRight: nonnegative, bottomRight: nonnegative, bottomLeft: nonnegative });
 const strokeDash = z.array(z.number()).superRefine((value, context) => {
   const issue = strokeDashIssue(value);
   if (issue) context.addIssue({ code: "custom", message: issue });
 });
-const stroke = z.strictObject({ color, width: radius, dash: strokeDash.optional() }).nullable();
+const stroke = z.strictObject({ color, width: nonnegative, dash: strokeDash.optional() }).nullable();
 const shapeStyle = z.strictObject({ fill, stroke: stroke.optional() });
 const normalizedShapeStyle = z.strictObject({ fill, stroke });
 // パスの線だけが端と角の形を持てる。矩形・楕円・フレームの線は閉じた内側線なので持たない（strictObject で拒否する）。
-const pathStroke = z.strictObject({ color, width: radius, dash: strokeDash.optional(), cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() }).nullable();
+const pathStroke = z.strictObject({ color, width: nonnegative, dash: strokeDash.optional(), cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() }).nullable();
 const pathStyle = z.strictObject({ fill, stroke: pathStroke.optional() });
 const normalizedPathStyle = z.strictObject({ fill, stroke: pathStroke });
 const vectorCommand = z.discriminatedUnion("kind", [
@@ -103,7 +103,7 @@ const vectorCommand = z.discriminatedUnion("kind", [
 const vectorCommands = z.array(vectorCommand).min(MIN_PATH_COMMANDS).max(MAX_PATH_COMMANDS)
   .refine((value) => vectorPathIssue(value, "nonzero") === null, "パス命令の順序が不正です");
 const fillRule = z.enum(PATH_FILL_RULES);
-const borderEdge = z.strictObject({ color, width: radius });
+const borderEdge = z.strictObject({ color, width: nonnegative });
 const border = z.strictObject(bySide(borderEdge.optional()));
 const compatibleBorder = (style: { border?: z.infer<typeof border>; cornerRadii?: z.infer<typeof cornerRadii> }) =>
   !style.border || Object.keys(style.border).length === 0 || !style.cornerRadii || Object.values(style.cornerRadii).every((value) => value === 0);
@@ -132,8 +132,8 @@ const textStyleBase = { fontSize: z.number().finite().positive(), color, textAli
 const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional() });
 const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate });
 const intensity = z.number().finite().min(0).max(1);
-const filterFields = { brightness: radius, contrast: radius, saturate: radius, grayscale: intensity, sepia: intensity, hueRotate: coordinate };
-const imageFilters = z.strictObject({ brightness: radius.optional(), contrast: radius.optional(), saturate: radius.optional(), grayscale: intensity.optional(), sepia: intensity.optional(), hueRotate: coordinate.optional() });
+const filterFields = { brightness: nonnegative, contrast: nonnegative, saturate: nonnegative, grayscale: intensity, sepia: intensity, hueRotate: coordinate };
+const imageFilters = z.strictObject({ brightness: nonnegative.optional(), contrast: nonnegative.optional(), saturate: nonnegative.optional(), grayscale: intensity.optional(), sepia: intensity.optional(), hueRotate: coordinate.optional() });
 const normalizedImageFilters = z.strictObject(filterFields);
 const fit = z.enum(IMAGE_FITS);
 const focalPoint = z.strictObject({ x: intensity, y: intensity });
@@ -372,7 +372,7 @@ function checkVariants(document: CheckedDocument, context: Issues) {
         else if (!property.values.includes(variant.values[property.name])) context.addIssue({ code: "custom", path: [...path, property.name], message: `属性の値が見つかりません: ${property.name}=${variant.values[property.name]}` });
       }
       const combination = JSON.stringify(properties.map((property) => variant.values[property.name] ?? null));
-      if (combinations.has(combination)) context.addIssue({ code: "custom", path, message: `組み合わせが重複しています: ${variantLabel(variant.values)}` });
+      if (combinations.has(combination)) context.addIssue({ code: "custom", path, message: `組み合わせが重複しています: ${variantValuesText(variant.values)}` });
       combinations.add(combination);
     });
   });
@@ -386,11 +386,7 @@ function checkVariants(document: CheckedDocument, context: Issues) {
 function variantSelectionIssue(definition: ComponentLike | undefined, selection: Record<string, string> | undefined): string | null {
   if (!definition || selection === undefined) return null;
   if (definition.variants === undefined) return `組み合わせを持たないコンポーネントです: ${definition.id}`;
-  return findVariant(definition.variants, selection) ? null : `組み合わせが見つかりません: ${variantLabel(selection)}`;
-}
-
-function variantLabel(values: Record<string, string>): string {
-  return Object.entries(values).map(([key, value]) => `${key}=${value}`).join(", ");
+  return findVariant(definition.variants, selection) ? null : `組み合わせが見つかりません: ${variantValuesText(selection)}`;
 }
 
 // メモはデザインの要素ではないので、文書の最上位にだけ置ける（フレーム・コンポーネント・slot の中には置けない）。
