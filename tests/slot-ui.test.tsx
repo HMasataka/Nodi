@@ -49,7 +49,7 @@ test("アセットでコンポーネントを選ぶと定義の中のフレー�
 
 test("インスタンスの「slot」の節は、差し替えているときは戻す、差し替えていないときは「既定」の札を置く", () => {
   const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={design().children[0]} componentName="Card" componentNode={card.node} components={[card]} />);
-  assert.match(markup, /<span class="slot-state-name">Body<\/span><button type="button" class="icon-button" aria-label="Bodyを既定の中身に戻す"/);
+  assert.match(markup, /<span class="slot-state-name">Body<\/span><button type="button" class="icon-button is-small" aria-label="Bodyを既定の中身に戻す"/);
   assert.match(markup, /<span class="slot-state-name">Footer<\/span><span class="asset-tag">既定<\/span>/);
 });
 

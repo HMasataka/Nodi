@@ -21,8 +21,8 @@ type SectionHeaderProps = {
 export function SectionHeader({ title, action, reset, id }: SectionHeaderProps) {
   return <div className="section-header">
     <h3 id={id} className="section-header-title">{title}</h3>
-    {reset ? <IconButton icon="reset" label={reset.label} className="section-header-action" onClick={reset.onClick} /> : null}
-    {action ? <IconButton icon={action.kind === "add" ? "plus" : "minus"} label={action.label} className="section-header-action"
+    {reset ? <IconButton size="small" icon="reset" label={reset.label} className="section-header-action" onClick={reset.onClick} /> : null}
+    {action ? <IconButton size="small" icon={action.kind === "add" ? "plus" : "minus"} label={action.label} className="section-header-action"
       disabled={action.disabled} onClick={action.onClick} /> : null}
   </div>;
 }

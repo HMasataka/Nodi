@@ -23,7 +23,7 @@ export function nextEffect(effects: Effects): Partial<Effects> {
 function EffectHeading({ title, onRemove }: { title: string; onRemove(): void }) {
   return <div className="effect-heading">
     <span>{title}</span>
-    <IconButton icon="minus" label={`${title}を外す`} onClick={onRemove} />
+    <IconButton size="small" icon="minus" label={`${title}を外す`} onClick={onRemove} />
   </div>;
 }
 

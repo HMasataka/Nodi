@@ -1,5 +1,6 @@
-import { FONT_WEIGHTS, type TextAlign, type TextNode, type TextStyle } from "@/document/types";
+import { FONT_WEIGHTS, TEXT_FONT_FAMILIES, type TextAlign, type TextNode, type TextStyle } from "@/document/types";
 
+import { fontFamilyLabel } from "@/pages/editor/fontFamilyLabel.ts";
 import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
 import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Overridable } from "@/pages/editor/components/atoms/Overridable";
@@ -10,16 +11,13 @@ import { VariableBinding, type VariableBindings } from "@/pages/editor/component
 
 type FontFamily = TextStyle["fontFamily"];
 
-const BUILTIN_FAMILIES: readonly { value: FontFamily; label: string }[] = [
-  { value: "default", label: "標準" }, { value: "system", label: "システム" }, { value: "serif", label: "セリフ" }, { value: "monospace", label: "等幅" },
-];
 export const WEIGHT_OPTIONS = FONT_WEIGHTS.map((weight) => ({ value: String(weight), label: String(weight) }));
 const WEIGHTS = WEIGHT_OPTIONS;
 const ALIGNS: readonly { value: TextAlign; label: string }[] = [{ value: "left", label: "左" }, { value: "center", label: "中央" }, { value: "right", label: "右" }];
 
 // 書体の候補。組み込みの書体のあとに、文書に埋め込んだフォントのファミリ名を並べる。
 export function fontFamilyOptions(embedded: readonly string[]): { value: FontFamily; label: string }[] {
-  return [...BUILTIN_FAMILIES, ...embedded.map((family) => ({ value: family, label: family }))];
+  return [...TEXT_FONT_FAMILIES, ...embedded].map((family) => ({ value: family, label: fontFamilyLabel(family) }));
 }
 
 // 書体、サイズと太さ、行高と字間、揃えを並べる。

@@ -20,6 +20,7 @@
 | `src/pages/editor/panelLayout.ts`・`hooks/usePanelLayout.ts` | 左右のパネルとタイムラインの開閉状態と列の幅 |
 | `src/pages/editor/components/molecules/TextAppearance/` | テキストの本文・選択範囲の装飾・文字の見た目の編集欄 |
 | `src/pages/editor/overrideLabels.ts` | 上書きできる属性の表示名。プロパティの欄と上書きの一覧で使う |
+| `src/pages/editor/fontFamilyLabel.ts` | 書体の表示名 |
 | `src/pages/editor/composingKey.ts` | 日本語などの変換中に押したキーかの判定 |
 | `src/pages/editor/editingField.ts` | 選択を変える前に、編集中の入力欄を確定する |
 | `src/pages/editor/hooks/useCanvasInteraction.ts` | 要素のドラッグ・範囲選択・描画ツールと Undo / Redo |
@@ -84,5 +85,6 @@ MCP の公開ツールとアプリ側の要求検証は `src/agent/contracts.ts`
   - 文字サイズ：`--font-size-11`・`12`・`13`・`15`
   - 行高：`--line-height-11`・`12`・`13`・`15`。対応する文字サイズと組にして使う。
 - 新しく書くルールでは、`padding`・`margin`・`gap`・`border-radius`・`font-size`・`line-height` に数値を直接書かず、段を参照する。段にない値が必要になったら、先にデザインを見直す。
+- 行や見出しの中の 24px のアイコンボタンは `IconButton` の `size="small"` を使い、置き場所ごとに大きさを書かない。プロパティに 28px 高の行を足すときは、`App.css` の共通のルールにクラスを加え、違いだけを個別に書く。
 - 既存のルールは、デザインに合わせて書き換えるときに段へ置き換える。
 

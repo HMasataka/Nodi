@@ -1,17 +1,11 @@
 import { type CSSProperties, useState } from "react";
 
+import { fontFamilyLabel } from "@/pages/editor/fontFamilyLabel.ts";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { LucideGlyph } from "@/pages/editor/components/atoms/LucideGlyph";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import { TEXT_FONT_FAMILIES } from "@/document/types";
 import { besideInspector, usePopover } from "@/pages/editor/hooks/usePopover.ts";
-
-const BUILTIN_LABELS: Record<string, string> = { default: "標準", system: "システム", serif: "セリフ", monospace: "等幅" };
-
-/** 書体の表示名。組み込みは日本語の名前、埋め込みはファミリ名。 */
-export function fontFamilyLabel(family: string): string {
-  return BUILTIN_LABELS[family] ?? family;
-}
 
 /** 選択肢に並べる書体。名前（表示名とファミリ名）に検索の語を含むものに絞り、組み込みと埋め込みに分ける。 */
 export function fontChoices(embedded: readonly string[], query: string): { builtin: string[]; embedded: string[] } {

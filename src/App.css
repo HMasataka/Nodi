@@ -231,7 +231,25 @@ button {
   background: var(--surface);
   box-shadow: 0 8px 24px var(--menu-shadow);
 }
-.icon-picker-search { display: flex; flex: none; align-items: center; gap: var(--space-8); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--text-label); background: var(--surface-muted); }
+/* 入力欄と、プロパティに並べる行に共通の、28px 高の淡い地。 */
+.field, .flip-toggle, .icon-picker-search, .icon-picker-field, .link-row, .animation-row, .override-row, .slot-state-row, .visibility-row, .path-point-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-4);
+  padding: 0 var(--space-8);
+  background: var(--surface-muted);
+}
+/* 上の行のうち、押すと別の画面や選択肢を開くもの。 */
+.icon-picker-field, .link-row, .animation-row, .override-row {
+  color: var(--ink);
+  font-size: var(--font-size-12);
+  text-align: left;
+  cursor: pointer;
+}
+.icon-picker-search { flex: none; color: var(--text-label); }
 .icon-picker-search input { flex: 1; min-width: 0; border: 0; padding: 0; color: var(--ink); background: transparent; font: inherit; font-size: var(--font-size-12); }
 .icon-picker-search input:focus { outline: none; }
 .icon-picker-search:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -257,7 +275,7 @@ button {
 .font-choice-check { display: flex; flex: none; width: 16px; color: var(--accent-strong); }
 .font-choice-name { overflow: hidden; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 /* アイコンの欄。今のアイコンと名前を出し、右端に下向きの矢印を置く。 */
-.icon-picker-field { display: flex; align-items: center; gap: var(--space-8); width: 100%; height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; font-size: var(--font-size-12); text-align: left; cursor: pointer; }
+.icon-picker-field { width: 100%; }
 .icon-picker-field-name { overflow: hidden; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 .icon-picker-field > .icon:last-child { color: var(--text-label); }
 .floating-tools-divider {
@@ -489,6 +507,7 @@ button {
   background: transparent;
   cursor: pointer;
 }
+.icon-button.is-small { width: 24px; height: 24px; padding: var(--space-4); }
 .icon-button:hover { background: var(--surface-muted); }
 .icon-button[aria-pressed="true"] {
   color: var(--accent-strong);
@@ -527,14 +546,8 @@ button {
 }
 .field {
   position: relative;
-  display: flex;
-  align-items: center;
   gap: var(--space-4);
   min-width: 0;
-  height: 28px;
-  border-radius: var(--radius-4);
-  padding: 0 var(--space-8);
-  background: var(--surface-muted);
 }
 .field:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .field-label-text {
@@ -574,16 +587,8 @@ button {
 .field-pair > .override-field.is-overridden { grid-column: 1 / -1; }
 /* 反転の切り換え。入力欄と同じ地に置き、反転しているあいだは押されたボタンと同じ淡い紫の地と濃い紫の文字にする。 */
 .flip-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
   min-width: 0;
-  height: 28px;
-  border: 0;
-  border-radius: var(--radius-4);
-  padding: 0 var(--space-8);
   color: var(--ink);
-  background: var(--surface-muted);
   font-size: var(--font-size-12);
   line-height: var(--line-height-12);
   cursor: pointer;
@@ -692,9 +697,6 @@ button {
   white-space: nowrap;
 }
 .icon-button.section-header-action {
-  width: 24px;
-  height: 24px;
-  padding: var(--space-4);
   color: var(--text-label);
 }
 .menu-anchor {
@@ -755,7 +757,7 @@ button {
 .variable-binding > .menu-anchor { position: absolute; top: 2px; right: 2px; visibility: hidden; }
 .variable-binding:hover > .menu-anchor,
 .variable-binding:focus-within > .menu-anchor { visibility: visible; }
-.variable-button.icon-button { width: 24px; height: 24px; padding: var(--space-4); background: var(--surface-muted); }
+.variable-button.icon-button { background: var(--surface-muted); }
 .menu-item-shortcut {
   color: var(--text-label);
   font: inherit;
@@ -870,11 +872,13 @@ button {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  height: 32px;
+  height: 28px;
   box-sizing: border-box;
   border-radius: var(--radius-6);
   padding: 0 var(--space-8);
 }
+.component-row,
+.definition-frame-row { height: 32px; }
 .asset-row > .icon { color: var(--text-label); }
 .asset-row:hover { background: var(--surface-muted); }
 .asset-row.is-active { background: var(--accent-soft); }
@@ -897,7 +901,6 @@ button {
 .asset-row.is-active .asset-row-name { color: var(--accent-ink); font-weight: 600; }
 .asset-row-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-4); }
 .asset-row-actions { display: flex; gap: var(--space-4); }
-.asset-row-actions .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .asset-row-actions .icon-button[aria-expanded="true"] { background: var(--surface); }
 .asset-swatch {
   flex: none;
@@ -915,8 +918,6 @@ button {
   line-height: var(--line-height-11);
   font-variant-numeric: tabular-nums;
 }
-.color-row,
-.spacing-row { height: 28px; }
 .asset-spacing-editor {
   display: grid;
   grid-template-columns: 96px 1fr;
@@ -939,38 +940,30 @@ button {
 /* テーマを持つ文書では、色の行の直下でテーマを切り換えてから値を編集する。既定以外のテーマの値は右端の戻すで外す。 */
 .asset-color-editing { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
 .asset-color-editing .asset-color-editor { grid-template-columns: 104px 72px 24px; align-items: center; gap: var(--space-4); padding: 0; }
-.asset-color-editing .asset-color-editor .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 /* コンポーネントの定義の中のフレームの行。右端の切り換えで slot の印を付け外しする。 */
 .definition-frame-row .asset-row-name { cursor: default; color: var(--text-body); }
-.definition-frame-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 /* 選んだコンポーネントの属性と組み合わせ。行を字下げし、属性の行は値の一覧を薄く添える。 */
-.variant-subheader, .property-row, .variant-row { height: 28px; padding-left: var(--space-16); }
+.variant-subheader, .property-row, .variant-row { padding-left: var(--space-16); }
 .variant-subheader:hover { background: transparent; }
 .variant-subheader .asset-row-name { cursor: default; color: var(--text-label); font-size: var(--font-size-11); font-weight: 600; }
 .property-row .asset-row-name { flex: none; max-width: 72px; }
 .property-values { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.variant-subheader .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .property-value-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-16); }
 .property-value-chips .rename-input { flex: none; width: 72px; }
-.property-value-chips .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .value-chip { min-width: 56px; height: 24px; border: 1px solid var(--input-border); border-radius: 12px; padding: 0 var(--space-8); color: var(--text-body); background: var(--surface); font-size: var(--font-size-11); cursor: pointer; }
 /* フォントファイル。ファミリの行は名前をそのフォントで出し、ファイルの行を字下げして並べる。読み込めなかったファイルは名前を薄くする。 */
-.font-family-row { height: 28px; }
 .font-family-row:hover { background: transparent; }
 .font-family-name { cursor: default; font-size: 13px; font-weight: 600; }
-.font-file-row { height: 28px; padding-left: var(--space-16); }
+.font-file-row { padding-left: var(--space-16); }
 .font-file-row > .icon { color: var(--text-label); }
 .font-file-row.is-failed .asset-row-name { color: var(--text-hidden); }
 /* 数値とフォントの変数。選んだ行の直下で値を編集する。 */
-.number-row, .font-row { height: 28px; }
 .asset-variable-editor { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
 .asset-variable-value { display: grid; grid-template-columns: 1fr 24px; align-items: center; gap: var(--space-4); }
 .asset-variable-value:not(:has(.icon-button)) { grid-template-columns: 1fr; }
-.asset-variable-value .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .asset-swatches { display: flex; flex: none; gap: var(--space-4); margin-right: var(--space-4); }
 .asset-swatches .asset-swatch { margin-right: 0; }
 /* テーマの行。既定のテーマに札を付け、「⋯」は常に出す。 */
-.theme-row { height: 28px; }
 .theme-row .asset-row-name { cursor: default; }
 .asset-tag { flex: none; border-radius: var(--radius-4); padding: 0 var(--space-4); color: var(--text-label); background: var(--surface-muted); font-size: var(--font-size-11); line-height: 20px; }
 .rename-input {
@@ -989,27 +982,25 @@ button {
 /* 上書きの行：名前・値・戻すを1行に並べる。上書きした値は濃く出す。 */
 .override-rows { display: flex; flex-direction: column; gap: var(--space-4); }
 /* インスタンスの「上書き」の行。名前、上書きしている属性の名前、右端の矢印を並べ、押すと要素を上書きの状態で開く。 */
-.override-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 16px; align-items: center; gap: var(--space-8); width: 100%; height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; text-align: left; cursor: pointer; }
+.override-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 16px; width: 100%; }
 .override-row .icon { color: var(--text-label); }
 /* 上書きの状態の欄。上書きしていない属性は定義の値を薄く出し、上書きした属性は濃く出して右に戻すを置く。 */
 .override-field { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-8); }
 .override-field.is-overridden { grid-template-columns: minmax(0, 1fr) 24px; }
-.override-field > .icon-button { width: 24px; height: 24px; margin-top: 2px; padding: var(--space-4); }
+.override-field > .icon-button { margin-top: 2px; }
 .override-field.is-definition :is(input, select, .segmented-item[aria-checked="true"]) { color: var(--text-tertiary); }
 .override-control { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .override-row-name { overflow: hidden; color: var(--ink); font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
 .override-row-summary { overflow: hidden; color: var(--text-label); font-size: var(--font-size-11); text-overflow: ellipsis; white-space: nowrap; }
 /* インスタンスの slot の状態。差し替えているときは戻す、差し替えていないときは「既定」の札。 */
-.slot-state-row { display: flex; align-items: center; gap: var(--space-8); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-4) 0 var(--space-8); background: var(--surface-muted); }
+.slot-state-row { padding-right: var(--space-4); }
 .slot-state-row > .icon { color: var(--text-label); }
 .slot-state-name { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
-.slot-state-row .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .slot-state-row .asset-tag { margin-right: var(--space-4); }
 /* インスタンスの要素の表示。名前・（上書きしていれば）戻す・目の順に並べ、コンポーネントで隠したままの要素は名前を薄くする。 */
-.visibility-row { display: flex; align-items: center; gap: var(--space-4); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-4) 0 var(--space-8); background: var(--surface-muted); }
+.visibility-row { gap: var(--space-4); padding-right: var(--space-4); }
 .visibility-row-name { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); font-size: var(--font-size-12); text-overflow: ellipsis; white-space: nowrap; }
 .visibility-row.is-hidden-in-component .visibility-row-name { color: var(--text-hidden); }
-.visibility-row .icon-button { width: 24px; height: 24px; }
 
 .canvas-container {
   position: relative;
@@ -1040,7 +1031,7 @@ button {
 .canvas-world > :is(.canvas-frame, .canvas-node, .canvas-text, .canvas-image) { pointer-events: auto; }
 .canvas-surface.is-drawing { cursor: crosshair; }
 /* 描いている途中の形。外接する枠・四隅のつまみ・寸法の札を、選択枠と同じ見た目で出す。 */
-.draw-preview { position: absolute; outline: calc(1px / var(--canvas-zoom)) solid var(--accent); pointer-events: none; z-index: 10; }
+.draw-preview { z-index: 10; }
 .draw-preview .resize-handle { pointer-events: none; }
 .draw-preview-shape { position: absolute; inset: 0; background: var(--accent-translucent); }
 .draw-preview-shape.is-ellipse { border: calc(1px / var(--canvas-zoom)) solid var(--accent); border-radius: 50%; }
@@ -1149,33 +1140,27 @@ button {
 /* メモの札。本文は札の余白の内側に、テキストと同じ折り返しで描く。 */
 .canvas-note { overflow: hidden; }
 .canvas-note-text { pointer-events: none; }
-.image-style-fields, .image-adjustments { display: flex; flex-direction: column; gap: var(--space-8); }
+.image-style-fields { display: flex; flex-direction: column; gap: var(--space-8); }
 /* 下位の画面へ進む行。入力欄と同じ地に、右端へ矢印を置く。 */
-.link-row { display: flex; align-items: center; gap: var(--space-8); height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; font-size: var(--font-size-12); text-align: left; cursor: pointer; }
 .link-row > span:first-child { flex: 1; }
 .link-row-note { color: var(--text-label); font-size: var(--font-size-11); }
 .link-row .icon { color: var(--text-secondary); }
 .link-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sub-screen { display: flex; flex-direction: column; gap: var(--space-8); }
 .sub-screen-heading { display: flex; align-items: center; justify-content: space-between; height: 24px; }
-.sub-screen-heading .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .sub-screen-back { display: flex; align-items: center; gap: var(--space-4); border: 0; padding: 0; color: var(--ink); background: none; font: inherit; font-size: var(--font-size-11); font-weight: 600; cursor: pointer; }
 /* 上書きの見出し。上の行でインスタンスへ戻り、その下に種類と要素の名前、右端に上書きをすべて戻す。 */
 .override-heading { display: flex; flex-direction: column; gap: var(--space-4); }
 .override-heading-back { display: flex; align-items: center; gap: var(--space-4); height: 20px; border: 0; padding: 0; color: var(--text-tertiary); background: none; font: inherit; font-size: var(--font-size-11); cursor: pointer; }
 .override-heading-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
-.override-heading-title .icon-button { width: 24px; height: 24px; padding: var(--space-4); }
 .override-heading-name { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .override-heading-node { overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .path-point-list { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.path-point-row { display: flex; align-items: center; gap: var(--space-4); height: 28px; border-radius: var(--radius-4); padding: 0 var(--space-8); background: var(--surface-muted); font-size: var(--font-size-11); }
+.path-point-row { gap: var(--space-4); font-size: var(--font-size-11); }
 .path-point-name { flex: 1; color: var(--ink); }
 .path-point-row button { border: 0; border-radius: var(--radius-4); padding: 2px var(--space-4); color: var(--text-secondary); background: var(--surface); font: inherit; cursor: pointer; }
 .path-point-row button:hover { color: var(--ink); }
-.image-adjustments-heading { display: flex; align-items: center; justify-content: space-between; height: 24px; }
-.image-adjustments-heading .icon-button { width: 24px; height: 24px; }
-.image-adjustments-back { display: flex; align-items: center; gap: var(--space-4); border: 0; padding: 0; color: var(--ink); background: none; font: inherit; font-size: var(--font-size-11); font-weight: 600; cursor: pointer; }
-.image-adjustments .slider { grid-template-columns: 84px minmax(0, 1fr) 40px; }
+.sub-screen .slider { grid-template-columns: 84px minmax(0, 1fr) 40px; }
 .canvas-image svg { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
 .image-file-input { display: none; }
 .text-style-fields, .text-mark-controls { display: flex; flex-direction: column; gap: var(--space-8); }
@@ -1242,8 +1227,9 @@ button {
     translateY(50%) scale(var(--canvas-label-flip-x, 1), var(--canvas-label-flip-y, 1)) translateY(-50%);
   transform-origin: 50% 0;
 }
-/* 複数を選んだときの、まとめた範囲の枠。つまみと寸法は表示だけにする。 */
-.selection-bounds {
+/* 複数を選んだ範囲・上書きを編集している要素・描いている途中の形の枠。 */
+.selection-bounds,
+.draw-preview {
   position: absolute;
   outline: calc(1px / var(--canvas-zoom)) solid var(--accent);
   pointer-events: none;
@@ -1297,10 +1283,8 @@ button {
 .effects-editor, .effect { display: flex; flex-direction: column; gap: var(--space-8); }
 .effects-editor { gap: var(--space-12); }
 .effect-heading { display: flex; align-items: center; justify-content: space-between; height: 24px; color: var(--text-label); font-size: var(--font-size-11); line-height: var(--line-height-11); }
-.effect-heading .icon-button { width: 24px; height: 24px; }
 /* アニメーションの行：名前とトリガーを並べ、押すとタイムラインで開く。 */
 .animation-rows { display: flex; flex-direction: column; gap: var(--space-4); }
-.animation-row { display: flex; align-items: center; gap: var(--space-8); height: 28px; border: 0; border-radius: var(--radius-4); padding: 0 var(--space-8); color: var(--ink); background: var(--surface-muted); font: inherit; font-size: var(--font-size-12); text-align: left; cursor: pointer; }
 .animation-row:hover { background: var(--accent-soft); }
 .animation-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .animation-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
