@@ -11,7 +11,7 @@ import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPanel/LayersPanel.tsx";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { corners, document, ellipse, frame, image, rectangle, success } from "./support/factories.ts";
+import { corners, document, ellipse, frame, image, nodeOf, rectangle, success } from "./support/factories.ts";
 import { deleteNode, duplicateNode, reorderNode, setMask } from "../src/document/commands/index.ts";
 import { maskGroups, maskPath } from "../src/document/masks.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -98,7 +98,7 @@ test("マスクを外す・削除・複製・並べ替えると対象グルー�
   assert.deepEqual(maskGroups(disabled.children).map(({ mask: item, children }) => [item, children.length]), [[null, 3]]);
   assert.deepEqual(maskGroups(success(deleteNode(original, "mask")).children).map(({ mask: item }) => item), [null]);
   const duplicated = success(duplicateNode(original, "mask"));
-  assert.equal(duplicated.node.isMask, true);
+  assert.equal(nodeOf(duplicated.node, "rectangle").isMask, true);
   assert.notEqual(duplicated.node.id, mask.id);
   assert.deepEqual(maskGroups(success(reorderNode(original, "mask", "front")).children).map(({ mask: item, children }) =>
     [item?.id ?? null, children.length]), [[null, 2], ["mask", 0]]);

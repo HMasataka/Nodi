@@ -5,7 +5,7 @@ import { drawPreviewStyle } from "../src/pages/editor/canvasStyles.ts";
 import { nodesInMarquee } from "./support/marquee.ts";
 import { absoluteGeometry, listLocatedNodes } from "../src/document/geometry.ts";
 import { alignNodes, moveNodes } from "../src/document/commands/index.ts";
-import { document, frame, rectangle, success } from "./support/factories.ts";
+import { document, frame, nodeOf, rectangle, success } from "./support/factories.ts";
 import { drawingGeometry, geometryWithFixedCorner, resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
 import { nodeTransform, transformPoint } from "../src/document/transform.ts";
 import { snapMove, snapResize } from "../src/pages/editor/snapping.ts";
@@ -59,7 +59,7 @@ test("回転フレーム内の整列・グループ移動は世界差分を親�
   near(absoluteGeometry(aligned, target.id)!.x, 100);
   const moved = success(moveNodes(doc, [child.id], 10, 0));
   near(absoluteGeometry(moved, child.id)!.x, absoluteGeometry(doc, child.id)!.x + 10);
-  assert.deepEqual(moved.children[0].children[0].y, 0);
+  assert.deepEqual(nodeOf(moved.children[0], "frame").children[0].y, 0);
 });
 
 test("範囲選択と回転フレーム内の描画プレビューは回転後AABBとローカル変換を使う", () => {

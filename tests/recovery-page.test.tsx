@@ -14,11 +14,11 @@ const draft = (name: string) => JSON.stringify({ version: 1, sourcePath: ORIGINA
 
 /** メモリ上の復元データ。 */
 function recoveryData(initial: string | null) {
-  const file = { data: initial, access: {
+  const file: { data: string | null; access: RecoveryFileAccess } = { data: initial, access: {
     read: async () => file.data,
-    write: async (data: string) => { file.data = data; },
+    write: async (data) => { file.data = data; },
     clear: async () => { file.data = null; },
-  } satisfies RecoveryFileAccess };
+  } };
   return file;
 }
 

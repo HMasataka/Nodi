@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { agentEditor } from "./support/agentEditor.ts";
 import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
@@ -11,6 +10,7 @@ import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { addNode, setIcon, setInstanceOverride } from "../src/document/commands/index.ts";
+import { agentEditor, responseData } from "./support/agentEditor.ts";
 import { component, document, frame, icon, instance, success, text } from "./support/factories.ts";
 import type { Document, IconNode } from "../src/document/types.ts";
 import { iconLibraryVersion, iconNames, iconShape, searchIcons } from "../src/document/iconLibrary.ts";
@@ -112,17 +112,15 @@ test("アイコンを作り、名前・色・線の太さを変える。存在�
 test("MCP でアイコンを探し、置き、名前を変え、インスタンスで上書きする", () => {
   const editor = agentEditor(design());
   const { api } = editor;
-  const found = dispatchAgentRequest(api, "search_icons", { query: "calendar check", limit: 3 });
-  assert.equal(found.ok, true);
-  assert.equal(found.data.library, "lucide");
-  assert.ok(found.data.icons.length <= 3 && found.data.icons.includes("calendar-check"));
+  const found = responseData<{ library: string; icons: string[] }>(dispatchAgentRequest(api, "search_icons", { query: "calendar check", limit: 3 }));
+  assert.equal(found.library, "lucide");
+  assert.ok(found.icons.length <= 3 && found.icons.includes("calendar-check"));
 
-  const added = dispatchAgentRequest(api, "add_element", { type: "icon", icon: "settings", x: 0, y: 0, width: 32, height: 32, color: "#123456" });
-  assert.equal(added.ok, true);
-  assert.deepEqual([added.data.library, added.data.icon, added.data.style], ["lucide", "settings", { color: "#123456", strokeWidth: 2 }]);
+  const added = responseData(dispatchAgentRequest(api, "add_element", { type: "icon", icon: "settings", x: 0, y: 0, width: 32, height: 32, color: "#123456" }));
+  assert.deepEqual([added.library, added.icon, added.style], ["lucide", "settings", { color: "#123456", strokeWidth: 2 }]);
   assert.equal(dispatchAgentRequest(api, "add_element", { type: "icon", icon: "no-such-icon", x: 0, y: 0, width: 32, height: 32 }).ok, false);
-  assert.equal(dispatchAgentRequest(api, "set_icon", { id: added.data.id, icon: "cog" }).data?.icon, "cog");
-  assert.equal(dispatchAgentRequest(api, "set_icon", { id: added.data.id, icon: "no-such-icon" }).ok, false);
+  assert.equal(responseData(dispatchAgentRequest(api, "set_icon", { id: added.id, icon: "cog" })).icon, "cog");
+  assert.equal(dispatchAgentRequest(api, "set_icon", { id: added.id, icon: "no-such-icon" }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "button-icon", override: { icon: "arrow-down", style: { color: "#ff0000" } } }).ok, true);
   const use = editor.document.children[0];
   assert.deepEqual(use.type === "instance" ? use.overrides["button-icon"] : undefined, { icon: "arrow-down", style: { color: "#ff0000" } });

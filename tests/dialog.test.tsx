@@ -11,8 +11,8 @@ import { fakeEvent, mount } from "./support/mount.ts";
 
 test("見出し・本文・ファイルの場所・操作の行を並べ、主となる操作を紫地で右端に置く", () => {
   const markup = renderToStaticMarkup(createElement(Dialog, { title: "ファイルが外部で更新されました", path: "~/Documents/Website.nodi",
-    cancel: { label: "今の内容を残す", onSelect: noOperation }, primary: { label: "再読み込み", onSelect: noOperation } },
-  createElement("p", null, "再読み込みすると、保存していない変更は破棄されます。")));
+    cancel: { label: "今の内容を残す", onSelect: noOperation }, primary: { label: "再読み込み", onSelect: noOperation },
+    children: createElement("p", null, "再読み込みすると、保存していない変更は破棄されます。") }));
   const [, titleId] = markup.match(/<h2 id="([^"]+)" class="dialog-title">ファイルが外部で更新されました<\/h2>/) ?? [];
   assert.ok(titleId);
   assert.match(markup, new RegExp(`^<div class="dialog-scrim"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="${titleId}"`));

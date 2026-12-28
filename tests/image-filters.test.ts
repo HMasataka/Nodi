@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { agentEditor } from "./support/agentEditor.ts";
 import { DEFAULT_IMAGE_FILTERS } from "../src/document/types.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { setImageFilters } from "../src/document/commands/index.ts";
+import { agentEditor, styleOf } from "./support/agentEditor.ts";
 import { cssImageFilter, filterPixels, hasImageFilters } from "../src/document/imageFilters.ts";
-import { document, frame, image, success } from "./support/factories.ts";
+import { document, frame, image, nodeOf, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("CSS文字列とCPU処理は明るさから色相まで同じ順序を使う", () => {
@@ -17,7 +17,7 @@ test("CSS文字列とCPU処理は明るさから色相まで同じ順序を使�
   assert.equal(hasImageFilters(DEFAULT_IMAGE_FILTERS), false);
   assert.equal(hasImageFilters(filters), true);
   const input = new Uint8ClampedArray([100, 150, 200, 128]);
-  const sequential = ["brightness", "contrast", "saturate", "grayscale", "sepia", "hueRotate"].reduce((pixels, key) =>
+  const sequential = ["brightness", "contrast", "saturate", "grayscale", "sepia", "hueRotate"].reduce<Uint8ClampedArray>((pixels, key) =>
     filterPixels(pixels, { ...DEFAULT_IMAGE_FILTERS, [key]: filters[key as keyof typeof filters] }), input);
   filterPixels(input, filters).forEach((value, index) => assert.ok(Math.abs(value - sequential[index]) <= 2));
   assert.deepEqual(Array.from(input), [100, 150, 200, 128]);
@@ -43,10 +43,10 @@ test("フィルターの既定値は保存せず、指定値と部分変更は�
   assert.deepEqual(JSON.parse(success(serializeDocument(original))).children[0].style, {});
   assert.deepEqual(success(parseDocument(success(serializeDocument(original)))), original);
   const edited = success(setImageFilters(original, "image", { brightness: 1.2, grayscale: 0.4 }));
-  assert.deepEqual(edited.children[0].style.filters, { ...DEFAULT_IMAGE_FILTERS, brightness: 1.2, grayscale: 0.4 });
+  assert.deepEqual(nodeOf(edited.children[0], "image").style.filters, { ...DEFAULT_IMAGE_FILTERS, brightness: 1.2, grayscale: 0.4 });
   assert.deepEqual(JSON.parse(success(serializeDocument(edited))).children[0].style.filters, { brightness: 1.2, grayscale: 0.4 });
   assert.deepEqual(success(parseDocument(success(serializeDocument(edited)))), edited);
-  assert.deepEqual(original.children[0].style.filters, DEFAULT_IMAGE_FILTERS);
+  assert.deepEqual(nodeOf(original.children[0], "image").style.filters, DEFAULT_IMAGE_FILTERS);
 });
 
 test("不正値・未知項目を拒否し、MCPで変更できる", () => {
@@ -58,7 +58,7 @@ test("不正値・未知項目を拒否し、MCPで変更できる", () => {
   const editor = agentEditor(initial);
   const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_image_filters", { id: "image", filters: { contrast: 0.8, hueRotate: -30 } }).ok, true);
-  assert.equal(success(api.getElement("image")).style.filters.contrast, 0.8);
+  assert.equal(styleOf(success(api.getElement("image")), "image").filters.contrast, 0.8);
   assert.equal(dispatchAgentRequest(api, "set_image_filters", { id: "image", filters: { bogus: 1 } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_image_filters", { id: "image", filters: {} }).ok, false);
 });

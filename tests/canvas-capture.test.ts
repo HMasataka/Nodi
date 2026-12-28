@@ -12,6 +12,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { agentEditor } from "./support/agentEditor.ts";
 import { isDirty } from "../src/document/history.ts";
 import { MAX_CAPTURE_EDGE } from "../src/agent/contracts.ts";
+import { toolText } from "./support/toolText.ts";
 import { type CanvasCamera, captureCamera } from "../src/pages/editor/camera.ts";
 import { type CanvasCaptureSource, type CanvasView, type CaptureEnvironment, captureLayout, createCanvasCapture } from "../src/pages/editor/canvasCapture.ts";
 import { dispatchCaptureRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
@@ -216,7 +217,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     assert.equal(JSON.parse((frame.content as [unknown, { text: string }])[1].text).frameId, "nd_card");
     const missingFrame = await client.callTool({ name: "capture_canvas", arguments: { frameId: "missing" } });
     assert.equal(missingFrame.isError, true);
-    assert.match((missingFrame.content as [{ text: string }])[0].text, /要素が見つかりません: missing/);
+    assert.match(toolText(missingFrame), /要素が見つかりません: missing/);
 
     const withOverlays = await client.callTool({ name: "capture_canvas", arguments: { includeOverlays: true } });
     assert.equal(withOverlays.isError, false);
@@ -229,7 +230,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     session.replace("/designs/other.nodi");
     const changed = await client.callTool({ name: "capture_canvas", arguments: {} });
     assert.equal(changed.isError, true);
-    assert.match((changed.content as [{ text: string }])[0].text, /文書が切り替わりました/);
+    assert.match(toolText(changed), /文書が切り替わりました/);
     assert.equal(captures, 4);
 
     // 撮っているあいだに文書が切り替わったら、撮った画像を返さない。
@@ -237,7 +238,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     afterCapture = () => session.replace("/designs/third.nodi");
     const switched = await client.callTool({ name: "capture_canvas", arguments: {} });
     assert.equal(switched.isError, true);
-    assert.match((switched.content as [{ text: string }])[0].text, /文書が切り替わりました/);
+    assert.match(toolText(switched), /文書が切り替わりました/);
     assert.equal(captures, 5);
   } finally {
     await client.close();

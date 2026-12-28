@@ -6,7 +6,7 @@ import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPane
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { variantMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/ComponentVariants.tsx";
 import { allCombinations, variantDefinitionNode, variantUsage } from "../src/document/instances.ts";
-import { assetsPanelProps, noOperation } from "./support/handlers.ts";
+import { assetsPanelProps, inspectorHandlers, noOperation } from "./support/handlers.ts";
 import { component, document, frame, instance, text } from "./support/factories.ts";
 import type { ComponentDefinition, Document, FrameNode, TextNode } from "../src/document/types.ts";
 
@@ -23,16 +23,9 @@ const card: ComponentDefinition = component({
 });
 const design: Document = { ...document(instance({ id: "dark", componentRef: "cp_card", variant: { tone: "Dark", size: "Regular" } }), instance({ id: "plain", componentRef: "cp_card" })), components: [card] };
 
-const inspectorProps = {
-  onRename: noOperation, onGeometry: noOperation, onRotation: noOperation, onOpacity: noOperation, onShadows: noOperation, onBlur: noOperation, onMask: noOperation, onTextContent: noOperation,
-  onTextStyle: noOperation, onTextMarkRange: noOperation, onShapeStyle: noOperation, onFrameStyle: noOperation, onFrameLayout: noOperation, onSizeConstraint: noOperation,
-  onImageStyle: noOperation, onPath: noOperation, onDuplicate: noOperation, onDelete: noOperation, onReorder: noOperation, onExportFrame: noOperation, onCopyId: noOperation, isExporting: false,
-  onCreateComponent: noOperation, onGoToDefinition: noOperation, onSetOverride: noOperation, onResetOverride: noOperation, onDetach: noOperation, onOpenAnimation: noOperation, onAddAnimation: noOperation,
-};
-
 test("インスタンスの「組み合わせ」の節に属性ごとの選ぶ欄を並べ、定義の無い組み合わせになる値は選べなくする", () => {
   const selected = design.children[0];
-  const markup = renderToStaticMarkup(<Inspector {...inspectorProps} selected={selected} componentName="Project card"
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={selected} componentName="Project card"
     componentNode={variantDefinitionNode(card, { tone: "Dark", size: "Regular" })} components={[card]} componentDefinition={card} />);
   const sections = [...markup.matchAll(/<h3[^>]*id="inspector-([a-z-]+)"/g)].map(([, id]) => id);
   assert.equal(sections.indexOf("variant"), sections.indexOf("component") + 1, "組み合わせの節をコンポーネントの次に置いていません");
@@ -43,7 +36,7 @@ test("インスタンスの「組み合わせ」の節に属性ごとの選ぶ�
 });
 
 test("組み合わせを持たない定義のインスタンスには「組み合わせ」の節を出さない", () => {
-  const markup = renderToStaticMarkup(<Inspector {...inspectorProps} selected={instance({ componentRef: "plain" })} componentName="Plain" componentNode={frame({ id: "plain-root" })} components={[]} />);
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={instance({ componentRef: "plain" })} componentName="Plain" componentNode={frame({ id: "plain-root" })} components={[]} />);
   assert.doesNotMatch(markup, /inspector-variant"/);
 });
 
@@ -55,7 +48,7 @@ test("上書きの欄には、インスタンスが選んだ組み合わせの�
 });
 
 test("アセットで選んだ組み合わせは、要素を選んでいないプロパティで定義の要素（ルートを含む）ごとの差分の行を並べる", () => {
-  const markup = renderToStaticMarkup(<Inspector {...inspectorProps} components={[card]}
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} components={[card]}
     editingVariant={{ component: card, variant: card.variants![1], components: [card], overrideActions: () => ({ onResetAll: noOperation, onReset: noOperation }) }} />);
   assert.match(markup, /組み合わせ<\/span><span class="inspector-note-title">Dark \/ Regular<\/span>/);
   const rows = [...markup.matchAll(/<span class="override-row-name" title="([^"]+)">[^<]*<\/span><span class="override-row-summary">([^<]*)</g)].map(([, name, summary]) => [name, summary]);

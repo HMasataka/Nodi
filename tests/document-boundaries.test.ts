@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 const root = new URL("../src/document/", import.meta.url);
 const rootPath = fileURLToPath(root);
 
-async function sourceFiles(directory) {
+async function sourceFiles(directory: URL): Promise<URL[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(entries.map(async (entry) => {
     const url = new URL(entry.name + (entry.isDirectory() ? "/" : ""), directory);

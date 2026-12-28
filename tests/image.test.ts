@@ -11,7 +11,7 @@ import { imageContentStyle } from "../src/pages/editor/canvasStyles.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { addNode, createDocument, deleteNode, duplicateNode, findNode, setImageStyle, setNodeGeometry } from "../src/document/commands/index.ts";
 import { commit, createHistory, undo } from "../src/document/history.ts";
-import { failure, frame, image, success } from "./support/factories.ts";
+import { defined, document, failure, frame, image, mistyped, nodeOf, success } from "./support/factories.ts";
 import { imageObjectPosition, imagePlacement } from "../src/document/imagePlacement.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { readImageFile, validateImageFile } from "../src/ipc/imageFiles.ts";
@@ -23,10 +23,10 @@ test("フレーム内の画像は移動・サイズ変更・複製・削除・Un
   const resized = success(setNodeGeometry(added.document, added.node.id, { x: 30, y: 40, width: 200, height: 120 }));
   const copied = success(duplicateNode(resized, added.node.id));
   assert.notEqual(copied.node.id, added.node.id);
-  assert.equal(copied.node.source, source);
+  assert.equal(nodeOf(copied.node, "image").source, source);
   const api = createAgentApi({ getDocument: () => copied.document, getHistory: () => createHistory(copied.document), getSelectedId: () => null, apply: () => {} });
   assert.equal(success(api.getElement(copied.node.id)).source, source);
-  assert.equal(success(api.getState()).elements.find((item) => item.id === copied.node.id).source, undefined);
+  assert.equal(defined(success(api.getState()).elements.find((item) => item.id === copied.node.id)).source, undefined);
   const deleted = success(deleteNode(copied.document, added.node.id));
   assert.equal(findNode(deleted, added.node.id), undefined);
   assert.equal(undo(commit(createHistory(copied.document), deleted)).present, copied.document);
@@ -41,7 +41,7 @@ test("画像を埋め込んだ .nodi は単体で移動しても読み込める"
     await writeFile(first, success(serializeDocument(added.document)));
     await copyFile(first, moved);
     const loaded = success(parseDocument(await readFile(moved, "utf8")));
-    assert.equal(loaded.children[0].source, source);
+    assert.equal(nodeOf(loaded.children[0], "image").source, source);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -61,13 +61,16 @@ test("画像のデコードに失敗した場合は追加前に失敗を返す",
   const originalReader = globalThis.FileReader;
   const originalImage = globalThis.Image;
   globalThis.FileReader = class {
-    readAsDataURL() { this.result = source; queueMicrotask(() => this.onload()); }
-  };
+    result?: string;
+    onload?(): void;
+    readAsDataURL() { this.result = source; queueMicrotask(() => this.onload?.()); }
+  } as unknown as typeof FileReader;
   globalThis.Image = class {
-    set src(_) { queueMicrotask(() => this.onerror()); }
-  };
+    onerror?(): void;
+    set src(_: string) { queueMicrotask(() => this.onerror?.()); }
+  } as unknown as typeof Image;
   try {
-    const result = await readImageFile({ type: "image/png", size: 100 });
+    const result = await readImageFile({ type: "image/png", size: 100 } as File);
     assert.equal(result.type, "Failure");
     assert.match(result.error.message, /画像を表示できません/);
   } finally {
@@ -87,7 +90,7 @@ test("cover は焦点を元画像の切り抜き位置に反映し、DOM の obj
 });
 
 test("contain は画像全体を保ったまま余白位置を焦点に揃え、fill は焦点を無視する", () => {
-  const style = { fit: "contain", focalPoint: { x: 0.25, y: 1 } } as const;
+  const { style } = image({ style: { fit: "contain", focalPoint: { x: 0.25, y: 1 } } });
   assert.deepEqual(imagePlacement(400, 200, 100, 100, style),
     { sx: 0, sy: 0, sw: 400, sh: 200, dx: 0, dy: 50, dw: 100, dh: 50 });
   assert.deepEqual(imagePlacement(200, 400, 100, 100, style),
@@ -100,13 +103,13 @@ test("contain は画像全体を保ったまま余白位置を焦点に揃え、
 test("PNG は DOM と同じ焦点配置を用い、contain の余白を背景色で描く", async () => {
   for (const fit of ["cover", "contain", "fill"] as const) {
     const node = image({ width: 100, height: 100, style: { fit, focalPoint: { x: 0.25, y: 1 } } });
-    const calls = [];
+    const calls: unknown[][] = [];
     const ctx = { save() {}, restore() {}, translate() {}, beginPath() {}, rect() {}, clip() {},
-      moveTo() {}, lineTo() {}, closePath() {}, fill() {}, fillRect: (...args) => calls.push(["fillRect", ...args]),
-      drawImage: (...args) => calls.push(["drawImage", ...args]) };
-    const picture = { naturalWidth: 400, naturalHeight: 200 };
+      moveTo() {}, lineTo() {}, closePath() {}, fill() {}, fillRect: (...args: unknown[]) => calls.push(["fillRect", ...args]),
+      drawImage: (...args: unknown[]) => calls.push(["drawImage", ...args]) };
+    const picture = { naturalWidth: 400, naturalHeight: 200 } as HTMLImageElement;
     const result = await renderSingleFramePng(frame({ width: 100, height: 100, children: [node] }), {
-      createCanvas: () => ({ getContext: () => ctx, toBlob: (callback) => callback(new Blob(["png"])) }),
+      createCanvas: () => ({ getContext: () => ctx, toBlob: (callback: BlobCallback) => callback(new Blob(["png"])) }) as unknown as HTMLCanvasElement,
       loadImage: async () => picture,
     });
     success(result);
@@ -120,7 +123,7 @@ test("PNG は DOM と同じ焦点配置を用い、contain の余白を背景色
 test("旧画像は cover・中央で正規化し、既定値は保存せず再読込できる", () => {
   const legacy = { version: 1, children: [{ ...image(), style: {} }] };
   const loaded = success(parseDocument(JSON.stringify(legacy)));
-  assert.deepEqual(loaded.children[0].style, image().style);
+  assert.deepEqual(nodeOf(loaded.children[0], "image").style, image().style);
   const compact = JSON.parse(success(serializeDocument(loaded)));
   assert.deepEqual(compact.children[0].style, {});
   assert.deepEqual(success(parseDocument(JSON.stringify(compact))), loaded);
@@ -129,11 +132,11 @@ test("旧画像は cover・中央で正規化し、既定値は保存せず再�
 });
 
 test("画像スタイルは不正値と画像以外への編集を拒否し、MCP から変更・参照できる", () => {
-  const initial = { version: 1, children: [image()] };
+  const initial = document(image());
   for (const style of [{ fit: "invalid" }, { focalPoint: { x: -0.1, y: 0.5 } }, { focalPoint: { x: 0.5, y: 1.1 } },
     { focalPoint: { x: null, y: 0.5 } }, { focalPoint: { x: 0.5 } }, { focalPoint: { x: 0.5, y: 0.5, z: 1 } }]) {
     assert.equal(parseDocument(JSON.stringify({ version: 1, children: [{ ...image(), style }] })).type, "Failure");
-    assert.equal(setImageStyle(initial, "image", style).type, "Failure");
+    assert.equal(setImageStyle(initial, "image", mistyped(style)).type, "Failure");
   }
   assert.match(failure(setImageStyle(initial, "missing", { fit: "fill" })).message, /画像が見つかりません/);
   const editor = agentEditor(initial);

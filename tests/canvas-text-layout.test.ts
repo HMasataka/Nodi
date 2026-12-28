@@ -8,12 +8,13 @@ import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { RENDER_COLORS } from "../src/rendering/colors.ts";
 import { text } from "./support/factories.ts";
+import { textContext } from "./support/fakeCanvas.ts";
 
 test("キャンバスのテキストは共通の計測結果を行として描き、空行も高さを保つ", async () => {
   const previousDocument = globalThis.document;
   try {
-    const ctx = { font: "", letterSpacing: "0px", measureText(text) { return { width: [...text].length * (8 + Number.parseFloat(this.letterSpacing)) }; } };
-    globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+    const ctx = textContext(({ letterSpacing }) => 8 + Number.parseFloat(letterSpacing));
+    globalThis.document = { createElement: () => ({ getContext: () => ctx }) } as unknown as Document;
     const markup = renderToStaticMarkup(createElement(CanvasNode, {
       node: text({ id: "text", name: "説明", width: 52, height: 100,
         content: "Hello world\n\nABCDEF", style: { color: "#000000", lineHeight: 1.5, letterSpacing: 0 } }),

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { document, rectangle, success } from "./support/factories.ts";
+import { document, mistyped, rectangle, success } from "./support/factories.ts";
 import { setNodeSizeConstraint, type SizeConstraintPatch } from "../src/document/commands/index.ts";
 
 test("サイズモードと min / max を設定でき、Undo / Redo できる", () => {
@@ -38,5 +38,5 @@ test("不正な値・未知項目・対象外は拒否する", () => {
   }
   assert.equal(setNodeSizeConstraint(original, "rectangle", "width", { min: 20, max: 10 }).type, "Failure");
   assert.equal(setNodeSizeConstraint(original, "missing", "width", { mode: "fill" }).type, "Failure");
-  assert.equal(setNodeSizeConstraint(original, "rectangle", "depth", { mode: "fill" }).type, "Failure");
+  assert.equal(setNodeSizeConstraint(original, "rectangle", mistyped("depth"), { mode: "fill" }).type, "Failure");
 });

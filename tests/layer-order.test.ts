@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { success } from "./support/factories.ts";
 import { addNode, createDocument, reorderNode } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty, redo, undo } from "../src/document/history.ts";
+import { nodeOf, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("同じ親の子だけを並べ替え、位置と ID を維持して保存・Undo / Redo する", () => {
@@ -15,15 +15,15 @@ test("同じ親の子だけを並べ替え、位置と ID を維持して保存�
   const before = createHistory(other.document, true);
   const changed = success(reorderNode(other.document, first.node.id, "front"));
   assert.deepEqual(changed.children.map((node) => node.id), other.document.children.map((node) => node.id));
-  assert.deepEqual(changed.children[0].children.map((node) => node.id), [second.node.id, third.node.id, first.node.id]);
-  assert.deepEqual(changed.children[0].children.find((node) => node.id === first.node.id), first.node);
-  assert.deepEqual(other.document.children[0].children.map((node) => node.id), [first.node.id, second.node.id, third.node.id]);
+  assert.deepEqual(nodeOf(changed.children[0], "frame").children.map((node) => node.id), [second.node.id, third.node.id, first.node.id]);
+  assert.deepEqual(nodeOf(changed.children[0], "frame").children.find((node) => node.id === first.node.id), first.node);
+  assert.deepEqual(nodeOf(other.document.children[0], "frame").children.map((node) => node.id), [first.node.id, second.node.id, third.node.id]);
   assert.deepEqual(success(parseDocument(success(serializeDocument(changed)))), changed);
   const history = commit(before, changed);
   assert.ok(isDirty(history));
   assert.equal(undo(history).present, other.document);
   assert.equal(redo(undo(history)).present, changed);
-  assert.equal(reorderNode(changed, first.node.id, "front").value, changed);
+  assert.equal(success(reorderNode(changed, first.node.id, "front")), changed);
   assert.equal(reorderNode(changed, "missing", "back").type, "Failure");
-  assert.deepEqual(success(reorderNode(changed, first.node.id, "backward")).children[0].children.map((node) => node.id), [second.node.id, first.node.id, third.node.id]);
+  assert.deepEqual(nodeOf(success(reorderNode(changed, first.node.id, "backward")).children[0], "frame").children.map((node) => node.id), [second.node.id, first.node.id, third.node.id]);
 });

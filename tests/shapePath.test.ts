@@ -50,16 +50,16 @@ test("ellipsePath は2つの半円弧で楕円を描く", () => {
 });
 
 test("boxShape は線なしなら stroke を返さない", () => {
-  const shape = boxShape(20, 10, { fill: "#ffffff", stroke: null, cornerRadii: corners(0) }, resolveHex);
+  const shape = boxShape(20, 10, { fill: "#ffffff", stroke: null, cornerRadii: corners(0), border: {} }, resolveHex);
   assert.equal(shape.fillColor, "#ffffff");
   assert.equal(shape.stroke, null);
 });
 
 test("boxShape の線は内側に寄り、線幅は寸法で抑える", () => {
-  const shape = boxShape(20, 10, { fill: null, stroke: { color: "#000000", width: 2 }, cornerRadii: corners(4) }, resolveHex);
+  const shape = boxShape(20, 10, { fill: null, stroke: { color: "#000000", width: 2 }, cornerRadii: corners(4), border: {} }, resolveHex);
   assert.equal(shape.strokeWidth, 2);
   assert.deepEqual(shape.stroke, roundedRectPath(1, 1, 18, 8, corners(3)));
-  const oversized = boxShape(20, 10, { fill: null, stroke: { color: "#000000", width: 40 }, cornerRadii: corners(4) }, resolveHex);
+  const oversized = boxShape(20, 10, { fill: null, stroke: { color: "#000000", width: 40 }, cornerRadii: corners(4), border: {} }, resolveHex);
   assert.equal(oversized.strokeWidth, 10);
   assert.deepEqual(oversized.stroke, roundedRectPath(5, 5, 10, 0, corners(0)));
 });

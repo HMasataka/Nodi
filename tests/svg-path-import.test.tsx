@@ -14,7 +14,7 @@ import { importSvgPaths } from "../src/document/svgPath.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { canvasInteraction, noOperation } from "./support/handlers.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { document, frame, success } from "./support/factories.ts";
+import { document, frame, nodeOf, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const parse = (source: string) => new DOMParser().parseFromString(source, "image/svg+xml") as unknown as XMLDocument;
@@ -59,7 +59,7 @@ test("SVGの複数パスを一つの透明フレームとして取り込み、Un
   assert.equal(imported.node.style.fill, null);
   assert.deepEqual([imported.node.width, imported.node.height], [96, 48]);
   assert.deepEqual(imported.node.children.map((node) => node.type), ["path", "path"]);
-  assert.deepEqual(imported.node.children.map((node) => node.style.fill), ["#d9e8e1", null]);
+  assert.deepEqual(imported.node.children.map((node) => nodeOf(node, "path").style.fill), ["#d9e8e1", null]);
   assert.deepEqual(success(parseDocument(success(serializeDocument(imported.document)))), imported.document);
   const history = commit(createHistory(original), imported.document);
   assert.deepEqual(undo(history).present, original);

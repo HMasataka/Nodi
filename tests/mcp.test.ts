@@ -14,17 +14,19 @@ import { agentInputs } from "../src/agent/contracts.ts";
 import { createDocument } from "../src/document/commands/index.ts";
 import { dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { instanceInputs } from "../scripts/nodi-instances.ts";
+import { toolText } from "./support/toolText.ts";
 import { cameraScreenGeometry, focusCamera } from "../src/pages/editor/camera.ts";
+import { defined, nodeOf } from "./support/factories.ts";
 import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 import { isDirty, redo, undo } from "../src/document/history.ts";
 
 test("MCP クライアントから編集と履歴の数値照会ができ、照会は履歴を変えない", { timeout: 20000 }, async () => {
-  let selectedId = null;
+  let selectedId: string | null = null;
   const session = documentSession();
   const editor = agentEditor(createDocument(), {
     getSelectedId: () => selectedId,
     focus: (id) => {
-      const absolute = absoluteGeometry(editor.document, id);
+      const absolute = defined(absoluteGeometry(editor.document, id));
       const view = focusCamera(absolute, { width: 240, height: 160 }, 1);
       selectedId = id;
       return { type: "Success", value: {
@@ -47,65 +49,65 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
   });
   try {
     await client.connect(transport);
-    assert.match(client.getInstructions(), /変更前と変更後の実画面スクリーンショット/);
-    assert.match(client.getInstructions(), /数値とテスト/);
+    assert.match(defined(client.getInstructions()), /変更前と変更後の実画面スクリーンショット/);
+    assert.match(defined(client.getInstructions()), /数値とテスト/);
     const tools = await client.listTools();
     assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), [...Object.keys(agentInputs), ...Object.keys(instanceInputs)].sort());
     assert.ok(tools.tools.some((tool) => tool.name === "add_element"));
     assert.ok(tools.tools.some((tool) => tool.name === "set_mask"));
     assert.ok(tools.tools.some((tool) => tool.name === "set_image_style"));
-    assert.match(tools.tools.find((tool) => tool.name === "add_element").description, /Before\/After/);
+    assert.match(defined(tools.tools.find((tool) => tool.name === "add_element")?.description), /Before\/After/);
     for (const name of ["list_revisions", "get_revision_element", "compare_revisions", "measure_elements"]) {
       assert.ok(tools.tools.some((tool) => tool.name === name));
     }
     assert.equal((await client.callTool({ name: "get_state", arguments: {} })).isError, true);
     const instances = await client.callTool({ name: "list_instances", arguments: {} });
-    const listedInstances = JSON.parse(instances.content[0].text).instances;
+    const listedInstances = JSON.parse(toolText(instances)).instances;
     assert.equal(listedInstances.length, 1);
     assert.equal(listedInstances[0].documentSessionId, session.info().documentSessionId);
     assert.equal(Object.hasOwn(listedInstances[0], "token"), false);
     assert.equal((await client.callTool({ name: "select_instance", arguments: { instanceId, documentSessionId: listedInstances[0].documentSessionId } })).isError, false);
     const initial = await client.callTool({ name: "list_revisions", arguments: {} });
     assert.equal(initial.isError, false);
-    assert.deepEqual(JSON.parse(initial.content[0].text).revisions, [{
+    assert.deepEqual(JSON.parse(toolText(initial)).revisions, [{
       id: editor.history.presentRevisionId, parentId: null, isCurrent: true, isSaved: true,
     }]);
     assert.equal(isDirty(editor.history), false);
     const added = await client.callTool({ name: "add_element", arguments: { type: "rectangle", name: "ボタン", x: 0, y: 0, width: 100, height: 40 } });
     assert.equal(added.isError, false);
-    const element = JSON.parse(added.content[0].text);
+    const element = JSON.parse(toolText(added));
     assert.equal(element.name, "ボタン");
     assert.ok(element.id.startsWith("nd_"));
     const state = await client.callTool({ name: "get_state", arguments: {} });
-    assert.equal(JSON.parse(state.content[0].text).elements[0].id, element.id);
+    assert.equal(JSON.parse(toolText(state)).elements[0].id, element.id);
     const moved = await client.callTool({ name: "move_element", arguments: { id: element.id, x: 24, y: 32 } });
-    assert.equal(JSON.parse(moved.content[0].text).x, 24);
+    assert.equal(JSON.parse(toolText(moved)).x, 24);
     const renamed = await client.callTool({ name: "rename_element", arguments: { id: element.id, name: "送信" } });
-    assert.equal(JSON.parse(renamed.content[0].text).path, "送信");
+    assert.equal(JSON.parse(toolText(renamed)).path, "送信");
     const missing = await client.callTool({ name: "get_element", arguments: { id: "missing" } });
     assert.equal(missing.isError, true);
     const frame = await client.callTool({ name: "add_element", arguments: { type: "frame", name: "画面", x: 0, y: 0, width: 400, height: 300 } });
-    const frameId = JSON.parse(frame.content[0].text).id;
+    const frameId = JSON.parse(toolText(frame)).id;
     const addedText = await client.callTool({ name: "add_element", arguments: { type: "text", parentId: frameId, name: "見出し", content: "Hello", x: 10, y: 50, width: 200, height: 40 } });
     assert.equal(addedText.isError, false);
-    const text = JSON.parse(addedText.content[0].text);
+    const text = JSON.parse(toolText(addedText));
     assert.equal(text.path, "画面 › 見出し");
     assert.equal(text.content, "Hello");
     assert.equal(text.style.fontSize, 16);
     const updated = await client.callTool({ name: "set_text_content", arguments: { id: text.id, content: "Nodi" } });
-    assert.equal(JSON.parse(updated.content[0].text).content, "Nodi");
+    assert.equal(JSON.parse(toolText(updated)).content, "Nodi");
     const invalid = await client.callTool({ name: "set_text_content", arguments: { id: frameId, content: "invalid" } });
     assert.equal(invalid.isError, true);
     const ellipse = await client.callTool({ name: "add_element", arguments: { type: "ellipse", name: "状態", x: 10, y: 10, width: 24, height: 24 } });
     assert.equal(ellipse.isError, false);
-    const ellipseId = JSON.parse(ellipse.content[0].text).id;
+    const ellipseId = JSON.parse(toolText(ellipse)).id;
     const ellipseRef = await client.callTool({ name: "get_element", arguments: { id: ellipseId } });
-    assert.equal(JSON.parse(ellipseRef.content[0].text).type, "ellipse");
-    assert.equal(JSON.parse(ellipseRef.content[0].text).style.fill, "#f3d9c8");
+    assert.equal(JSON.parse(toolText(ellipseRef)).type, "ellipse");
+    assert.equal(JSON.parse(toolText(ellipseRef)).style.fill, "#f3d9c8");
     const image = api.add({ type: "image", source: "data:image/png;base64,aGVsbG8=", x: 0, y: 0, width: 20, height: 20 });
     assert.equal(image.type, "Success");
     const imageRef = await client.callTool({ name: "get_element", arguments: { id: image.value.id } });
-    assert.equal(JSON.parse(imageRef.content[0].text).source, "data:image/png;base64,aGVsbG8=");
+    assert.equal(JSON.parse(toolText(imageRef)).source, "data:image/png;base64,aGVsbG8=");
     const invalidFilter = await client.callTool({ name: "set_image_filters", arguments: { id: image.value.id, filters: {} } });
     assert.equal(invalidFilter.isError, true);
     const unexpectedField = await client.callTool({ name: "add_element", arguments: { type: "rectangle", x: 0, y: 0, width: 20, height: 20, extra: true } });
@@ -116,7 +118,7 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     const beforeId = editor.history.presentRevisionId;
     const before = await client.callTool({ name: "get_revision_element", arguments: { revisionId: beforeId, elementId: text.id } });
     assert.equal(before.isError, false);
-    const measured = JSON.parse(before.content[0].text);
+    const measured = JSON.parse(toolText(before));
     assert.equal(measured.id, text.id);
     assert.equal(measured.name, "見出し");
     assert.equal(measured.path, "画面 › 見出し");
@@ -132,7 +134,7 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     const afterId = editor.history.presentRevisionId;
     const compared = await client.callTool({ name: "compare_revisions", arguments: { fromRevisionId: beforeId, toRevisionId: afterId, elementId: text.id } });
     assert.equal(compared.isError, false);
-    const comparison = JSON.parse(compared.content[0].text);
+    const comparison = JSON.parse(toolText(compared));
     assert.equal(comparison.unit, "px");
     assert.equal(comparison.from.path, "画面 › 見出し");
     assert.equal(comparison.to.absolute.x, 40);
@@ -141,7 +143,7 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
 
     const relative = await client.callTool({ name: "measure_elements", arguments: { revisionId: afterId, firstId: ellipseId, secondId: text.id } });
     assert.equal(relative.isError, false);
-    const relation = JSON.parse(relative.content[0].text);
+    const relation = JSON.parse(toolText(relative));
     assert.equal(relation.unit, "px");
     assert.equal(relation.absoluteOrigin, "document");
     assert.equal(relation.first.id, ellipseId);
@@ -155,13 +157,13 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     const snapshot = editor.history;
     const dirty = isDirty(editor.history);
     const listed = await client.callTool({ name: "list_revisions", arguments: {} });
-    const revisions = JSON.parse(listed.content[0].text).revisions;
+    const revisions = JSON.parse(toolText(listed)).revisions;
     assert.equal(revisions.length, 10);
     assert.equal(revisions.at(-1).id, afterId);
     assert.equal(revisions.at(-1).parentId, beforeId);
     assert.equal(revisions.at(-1).isCurrent, true);
     assert.equal(revisions[0].isSaved, true);
-    for (const [name, args] of [
+    for (const [name, args] of <[string, Record<string, unknown>][]>[
       ["get_revision_element", { revisionId: "rev_missing", elementId: text.id }],
       ["get_revision_element", { revisionId: afterId, elementId: "missing" }],
       ["compare_revisions", { fromRevisionId: beforeId, toRevisionId: "rev_missing", elementId: text.id }],
@@ -170,7 +172,7 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     ]) {
       const invalid = await client.callTool({ name, arguments: args });
       assert.equal(invalid.isError, true);
-      assert.ok(JSON.parse(invalid.content[0].text).error);
+      assert.ok(JSON.parse(toolText(invalid)).error);
     }
     const blank = await client.callTool({ name: "get_revision_element", arguments: { revisionId: "", elementId: text.id } });
     assert.equal(blank.isError, true);
@@ -182,21 +184,21 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     editor.history = undo(editor.history);
     const branched = await client.callTool({ name: "move_element", arguments: { id: frameId, x: -20, y: 0 } });
     assert.equal(branched.isError, false);
-    const branchRevisions = JSON.parse((await client.callTool({ name: "list_revisions", arguments: {} })).content[0].text).revisions;
+    const branchRevisions = JSON.parse(toolText(await client.callTool({ name: "list_revisions", arguments: {} }))).revisions;
     assert.equal(branchRevisions.length, 11);
     assert.equal(branchRevisions.at(-1).parentId, beforeId);
-    assert.equal(branchRevisions.find((item) => item.id === afterId).isCurrent, false);
+    assert.equal(branchRevisions.find((item: { id: string }) => item.id === afterId).isCurrent, false);
     const oldBranch = await client.callTool({ name: "get_revision_element", arguments: { revisionId: afterId, elementId: text.id } });
-    assert.equal(JSON.parse(oldBranch.content[0].text).absolute.x, 40);
+    assert.equal(JSON.parse(toolText(oldBranch)).absolute.x, 40);
 
     assert.ok(tools.tools.some((tool) => tool.name === "select_element"));
     const sibling = await client.callTool({ name: "add_element", arguments: { type: "text", parentId: frameId, name: "見出し", content: "同名", x: 100, y: 90, width: 300, height: 50 } });
-    const siblingId = JSON.parse(sibling.content[0].text).id;
+    const siblingId = JSON.parse(toolText(sibling)).id;
     const beforeSelection = editor.history;
     const dirtyBeforeSelection = isDirty(editor.history);
     const focused = await client.callTool({ name: "select_element", arguments: { id: siblingId } });
     assert.equal(focused.isError, false);
-    const selected = JSON.parse(focused.content[0].text);
+    const selected = JSON.parse(toolText(focused));
     assert.equal(selected.id, siblingId);
     assert.equal(selected.name, "見出し");
     assert.equal(selected.path, "画面 › 見出し");
@@ -207,7 +209,7 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     assert.ok(selected.zoom < 1);
     assert.ok(selected.screen.x >= 0 && selected.screen.x + selected.screen.width <= 240);
     assert.ok(selected.screen.y >= 0 && selected.screen.y + selected.screen.height <= 160);
-    assert.equal(JSON.parse((await client.callTool({ name: "get_state", arguments: {} })).content[0].text).selected.id, siblingId);
+    assert.equal(JSON.parse(toolText(await client.callTool({ name: "get_state", arguments: {} }))).selected.id, siblingId);
     assert.equal(editor.history, beforeSelection);
     assert.equal(isDirty(editor.history), dirtyBeforeSelection);
     const missingSelection = await client.callTool({ name: "select_element", arguments: { id: "missing" } });
@@ -217,28 +219,28 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
 
     for (const name of ["set_element_geometry", "set_shape_style", "set_frame_style", "set_text_style", "set_text_marks", "delete_element", "duplicate_element"]) {
       assert.ok(tools.tools.some((tool) => tool.name === name));
-      assert.match(tools.tools.find((tool) => tool.name === name).description, /Before\/After/);
+      assert.match(defined(tools.tools.find((tool) => tool.name === name)?.description), /Before\/After/);
     }
     const beforeEditCount = editor.history.past.length;
     const geometryChanged = await client.callTool({ name: "set_element_geometry", arguments: { id: siblingId, x: 120, y: 110, width: 320, height: 70 } });
     assert.equal(geometryChanged.isError, false);
-    assert.equal(JSON.parse(geometryChanged.content[0].text).width, 320);
+    assert.equal(JSON.parse(toolText(geometryChanged)).width, 320);
     assert.equal(editor.history.past.length, beforeEditCount + 1);
-    assert.equal(undo(editor.history).present.children.find((node) => node.id === frameId).children.find((node) => node.id === siblingId).width, 300);
+    assert.equal(nodeOf(undo(editor.history).present.children.find((node) => node.id === frameId), "frame").children.find((node) => node.id === siblingId)?.width, 300);
     const shapeChanged = await client.callTool({ name: "set_shape_style", arguments: { id: element.id, fill: "#123456", cornerRadii: { topLeft: 8, topRight: 8, bottomRight: 8, bottomLeft: 8 } } });
-    assert.equal(JSON.parse(shapeChanged.content[0].text).style.fill, "#123456");
+    assert.equal(JSON.parse(toolText(shapeChanged)).style.fill, "#123456");
     const frameChanged = await client.callTool({ name: "set_frame_style", arguments: { id: frameId, fill: "#abcdef", clipContent: false } });
-    assert.equal(JSON.parse(frameChanged.content[0].text).clipContent, false);
+    assert.equal(JSON.parse(toolText(frameChanged)).clipContent, false);
     const textChanged = await client.callTool({ name: "set_text_style", arguments: { id: text.id, fontSize: 24, color: "#654321", textAlign: "center", fontFamily: "system", fontWeight: 700, lineHeight: 1.6, letterSpacing: -0.5 } });
-    assert.equal(JSON.parse(textChanged.content[0].text).style.fontSize, 24);
-    assert.equal(JSON.parse(textChanged.content[0].text).style.fontFamily, "system");
-    assert.equal(JSON.parse(textChanged.content[0].text).style.fontWeight, 700);
-    assert.equal(JSON.parse(textChanged.content[0].text).style.lineHeight, 1.6);
-    assert.equal(JSON.parse(textChanged.content[0].text).style.letterSpacing, -0.5);
+    assert.equal(JSON.parse(toolText(textChanged)).style.fontSize, 24);
+    assert.equal(JSON.parse(toolText(textChanged)).style.fontFamily, "system");
+    assert.equal(JSON.parse(toolText(textChanged)).style.fontWeight, 700);
+    assert.equal(JSON.parse(toolText(textChanged)).style.lineHeight, 1.6);
+    assert.equal(JSON.parse(toolText(textChanged)).style.letterSpacing, -0.5);
     const marksChanged = await client.callTool({ name: "set_text_marks", arguments: { id: text.id, marks: [{ start: 0, end: 4, color: "#0969da", underline: true }] } });
-    assert.deepEqual(JSON.parse(marksChanged.content[0].text).marks, [{ start: 0, end: 4, color: "#0969da", underline: true }]);
+    assert.deepEqual(JSON.parse(toolText(marksChanged)).marks, [{ start: 0, end: 4, color: "#0969da", underline: true }]);
     const beforeInvalid = editor.history;
-    for (const [name, args] of [
+    for (const [name, args] of <[string, Record<string, unknown>][]>[
       ["set_element_geometry", { id: siblingId, x: 0, y: 0, width: -1, height: 20 }],
       ["set_shape_style", { id: element.id, stroke: { color: "#000000", width: -1 } }],
       ["set_shape_style", { id: element.id }],
@@ -257,15 +259,15 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
 
     const duplicated = await client.callTool({ name: "duplicate_element", arguments: { id: frameId } });
     assert.equal(duplicated.isError, false);
-    const copyId = JSON.parse(duplicated.content[0].text).id;
+    const copyId = JSON.parse(toolText(duplicated)).id;
     const frames = editor.history.present.children.filter((node) => node.type === "frame");
-    const originalFrame = frames.find((node) => node.id === frameId);
+    const originalFrame = defined(frames.find((node) => node.id === frameId));
     const copiedFrame = frames.find((node) => node.id === copyId);
     assert.ok(copiedFrame);
     assert.deepEqual(copiedFrame.children.map((node) => node.name), originalFrame.children.map((node) => node.name));
     assert.ok(copiedFrame.children.every((node, index) => node.id !== originalFrame.children[index].id));
     const deleted = await client.callTool({ name: "delete_element", arguments: { id: frameId } });
-    assert.equal(JSON.parse(deleted.content[0].text).deleted, true);
+    assert.equal(JSON.parse(toolText(deleted)).deleted, true);
     assert.ok(!editor.history.present.children.some((node) => node.id === frameId));
     assert.ok(isDirty(editor.history));
     editor.history = undo(editor.history);
@@ -275,9 +277,9 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     assert.ok(tools.tools.some((tool) => tool.name === "set_rotation"));
     const rotated = await client.callTool({ name: "set_rotation", arguments: { id: element.id, rotation: -90 } });
     assert.equal(rotated.isError, false);
-    assert.equal(JSON.parse(rotated.content[0].text).rotation, 270);
+    assert.equal(JSON.parse(toolText(rotated)).rotation, 270);
     const measuredRotation = await client.callTool({ name: "get_revision_element", arguments: { revisionId: editor.history.presentRevisionId, elementId: element.id } });
-    assert.equal(JSON.parse(measuredRotation.content[0].text).rotation, 270);
+    assert.equal(JSON.parse(toolText(measuredRotation)).rotation, 270);
     const invalidRotation = await client.callTool({ name: "set_rotation", arguments: { id: element.id, rotation: "invalid" } });
     assert.equal(invalidRotation.isError, true);
     const beforeSwitch = editor.history;
@@ -286,7 +288,7 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     assert.equal(stale.isError, true);
     assert.equal(editor.history, beforeSwitch);
     assert.equal((await client.callTool({ name: "select_instance", arguments: { instanceId, documentSessionId: listedInstances[0].documentSessionId } })).isError, true);
-    const refreshed = JSON.parse((await client.callTool({ name: "list_instances", arguments: {} })).content[0].text).instances[0];
+    const refreshed = JSON.parse(toolText(await client.callTool({ name: "list_instances", arguments: {} }))).instances[0];
     assert.equal(refreshed.documentName, "other.nodi");
     assert.equal((await client.callTool({ name: "select_instance", arguments: { instanceId, documentSessionId: refreshed.documentSessionId } })).isError, false);
     assert.equal((await client.callTool({ name: "get_state", arguments: {} })).isError, false);

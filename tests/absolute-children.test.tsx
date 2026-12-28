@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { setLayoutPositioning } from "../src/document/commands/index.ts";
+import { agentEditor, responseData } from "./support/agentEditor.ts";
 import { document, frame, rectangle, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode, FrameNode } from "../src/document/types.ts";
 import { inspectorHandlers, noOperation } from "./support/handlers.ts";
@@ -68,9 +68,8 @@ test("プロパティは自動レイアウトの子にだけ絶対位置の切�
 test("MCP で絶対位置を切り替え、要素の情報に返す", () => {
   const editor = agentEditor(design({}), { measure });
   const { api } = editor;
-  const result = dispatchAgentRequest(api, "set_layout_positioning", { id: "badge", positioning: "absolute" });
-  assert.equal(result.ok, true);
-  assert.deepEqual([result.data.layoutPositioning, result.data.x], ["absolute", 10 + 16 + 8 + 50 + 8]);
-  assert.equal(dispatchAgentRequest(api, "set_layout_positioning", { id: "badge", positioning: "auto" }).data.layoutPositioning, undefined);
+  const badge = responseData(dispatchAgentRequest(api, "set_layout_positioning", { id: "badge", positioning: "absolute" }));
+  assert.deepEqual([badge.layoutPositioning, badge.x], ["absolute", 10 + 16 + 8 + 50 + 8]);
+  assert.equal(responseData(dispatchAgentRequest(api, "set_layout_positioning", { id: "badge", positioning: "auto" })).layoutPositioning, undefined);
   assert.equal(dispatchAgentRequest(api, "set_layout_positioning", { id: "badge", positioning: "fixed" }).ok, false);
 });

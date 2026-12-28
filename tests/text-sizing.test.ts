@@ -3,14 +3,11 @@ import { test } from "vitest";
 
 import { measureTextSize } from "../src/rendering/textLayout.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
-import { document, frame, text } from "./support/factories.ts";
+import { textContext } from "./support/fakeCanvas.ts";
+import { document, frame, nodeOf, text } from "./support/factories.ts";
 
 test("テキストの内容とフォントから必要な幅・高さを計測する", () => {
-  const ctx = {
-    font: "",
-    letterSpacing: "0px",
-    measureText: (value: string) => ({ width: [...value].length * 8 }),
-  };
+  const ctx = textContext();
   const node = text({ content: "ABCD", style: { fontSize: 16, lineHeight: 1.5, letterSpacing: 0 } });
   assert.deepEqual(measureTextSize(ctx, node), { width: 4 * 8 + 4, height: 16 * 1.5 + 4 });
   // 幅を制限すると折り返して高さが増える
@@ -29,11 +26,11 @@ test("hug は内容サイズで、fill は親幅へ伸ばして高さを折り�
     layoutMode: "horizontal", padding: 0, gap: 0, width: 200, height: 200,
     children: [text({ id: "t", content: "abc", widthConstraint: { mode: "hug" }, heightConstraint: { mode: "hug" } })],
   })), { measure });
-  assert.deepEqual([hug.children[0].children[0].width, hug.children[0].children[0].height], [34, 24]);
+  assert.deepEqual([nodeOf(hug.children[0], "frame").children[0].width, nodeOf(hug.children[0], "frame").children[0].height], [34, 24]);
 
   const fill = resolveDocumentLayout(document(frame({
     layoutMode: "horizontal", padding: 0, gap: 0, width: 100, height: 200,
     children: [text({ id: "t", content: "abcdefghij", widthConstraint: { mode: "fill" }, heightConstraint: { mode: "hug" } })],
   })), { measure });
-  assert.deepEqual([fill.children[0].children[0].width, fill.children[0].children[0].height], [100, 44]);
+  assert.deepEqual([nodeOf(fill.children[0], "frame").children[0].width, nodeOf(fill.children[0], "frame").children[0].height], [100, 44]);
 });

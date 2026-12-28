@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { document, frame, image, rectangle, success, text } from "./support/factories.ts";
+import { document, frame, image, mistyped, nodeOf, rectangle, success, text } from "./support/factories.ts";
 import { documentSchema, internalDocumentSchema, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("Wire の省略値は内部モデルで必須となり、マスク false は保存時だけ省略する", () => {
@@ -15,7 +15,7 @@ test("Wire の省略値は内部モデルで必須となり、マスク false �
   const normalized = success(parseDocument(JSON.stringify(wire)));
   assert.equal(internalDocumentSchema.safeParse(normalized).success, true);
   assert.equal(documentSchema.safeParse(normalized).success, false);
-  assert.equal(normalized.children[0].isMask, false);
+  assert.equal(nodeOf(normalized.children[0], "rectangle").isMask, false);
   assert.deepEqual(JSON.parse(success(serializeDocument(normalized))), wire);
   assert.equal(parseDocument(JSON.stringify({ ...wire, children: [{ ...wire.children[0], isMask: false }] })).type, "Failure");
 });
@@ -27,13 +27,13 @@ test("内部モデルの欠落・未知項目・不正な子孫は省略値で�
   const [box, label, picture] = root.children;
   const invalid = [
     { ...root, children: [{ ...box, isMask: undefined }, label, picture] },
-    { ...root, children: [{ ...box, style: { ...box.style, border: undefined } }, label, picture] },
-    { ...root, children: [box, { ...label, style: { ...label.style, fontFamily: undefined } }, picture] },
-    { ...root, children: [box, label, { ...picture, style: { ...picture.style, filters: { brightness: 1 } } }] },
-    { ...root, children: [box, label, { ...picture, style: { ...picture.style, unknown: 1 } }] },
+    { ...root, children: [{ ...box, style: { ...nodeOf(box, "rectangle").style, border: undefined } }, label, picture] },
+    { ...root, children: [box, { ...label, style: { ...nodeOf(label, "text").style, fontFamily: undefined } }, picture] },
+    { ...root, children: [box, label, { ...picture, style: { ...nodeOf(picture, "image").style, filters: { brightness: 1 } } }] },
+    { ...root, children: [box, label, { ...picture, style: { ...nodeOf(picture, "image").style, unknown: 1 } }] },
     { ...root, children: undefined },
   ];
-  for (const node of invalid) assert.equal(serializeDocument({ version: 1, children: [node] }).type, "Failure");
+  for (const node of invalid) assert.equal(serializeDocument(document(mistyped(node))).type, "Failure");
 });
 
 test("保存時の角度正規化は入力を変えずに Wire だけを正規化する", () => {

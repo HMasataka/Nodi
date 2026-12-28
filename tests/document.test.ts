@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { addNode, createDocument, findNode, moveNode, renameNode } from "../src/document/commands/index.ts";
-import { document, failure, frame, rectangle, success } from "./support/factories.ts";
+import { defined, document, failure, frame, mistyped, nodeOf, rectangle, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const button = rectangle({ id: "nd_button", name: "ログインボタン", x: 24, y: 680, width: 342, height: 48 });
@@ -28,7 +28,7 @@ test("未知の項目、型の変換、不正な数値と無名の要素を拒�
     { ...valid, children: [{ ...button, style: { ...button.style, stroke: { color: "#000000", width: -1 } } }] },
     { ...valid, children: [{ ...valid.children[0], children: undefined }] },
   ]) {
-    assert.ok(Array.isArray(failure(serializeDocument(invalid))));
+    assert.ok(Array.isArray(failure(serializeDocument(mistyped(invalid)))));
   }
   assert.match(failure(parseDocument("{invalid"))[0].message, /JSON/);
 });
@@ -59,8 +59,8 @@ test("名前付き作成・移動・改名を保存し直しても ID が変わ�
   const reloaded = success(parseDocument(success(serializeDocument(edited))));
 
   assert.deepEqual(findNode(reloaded, button.id), { ...button, name: "送信ボタン", x: 32, y: 700 });
-  assert.equal(reloaded.children[0].children[0].id, button.id);
-  assert.equal(findNode(withButton, button.id).name, "ログインボタン");
+  assert.equal(nodeOf(reloaded.children[0], "frame").children[0].id, button.id);
+  assert.equal(defined(findNode(withButton, button.id)).name, "ログインボタン");
 });
 
 test("名前省略時は初期名を付け、不正な編集操作を拒否する", () => {

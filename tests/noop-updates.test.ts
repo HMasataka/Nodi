@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { createAgentApi } from "../src/agent/api.ts";
 import { addAnimation, findNode, moveNode, removeKeyframe, renameNode, setAnimationTiming, setBorder, setFrameStyle, setIcon, setImageFilters, setImageStyle, setKeyframe, setMask, setNodeGeometry, setNodeStyle, setRotation, setShadows, setTextContent, setTextMarkRange, setTextMarks, setTextStyle } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty } from "../src/document/history.ts";
-import { corners, document, failure, frame, icon, image, paletteColor, rectangle, success, text } from "./support/factories.ts";
+import { corners, document, failure, frame, icon, image, nodeOf, paletteColor, rectangle, success, text } from "./support/factories.ts";
 
 test("同じ値の編集は文書参照と履歴・保存状態を変えない", () => {
   const original = document(frame({ children: [rectangle(), text(), image()] }));
@@ -44,7 +44,7 @@ test("入れ子要素の更新では対象への経路だけを複製する", ()
   assert.notEqual(findNode(updated, "inner"), inner);
   assert.equal(findNode(updated, "neighbor"), neighbor);
   assert.equal(updated.children[1], sibling);
-  assert.equal(original.children[0].children[0].children[0].name, "矩形");
+  assert.equal(nodeOf(nodeOf(original.children[0], "frame").children[0], "frame").children[0].name, "矩形");
 });
 
 test("MCP の無変更編集は apply を呼ばず新しいリビジョンを作らない", () => {

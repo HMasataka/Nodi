@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { absoluteGeometry } from "../src/document/geometry.ts";
-import { success } from "./support/factories.ts";
+import type { Alignment } from "../src/document/commands/align.ts";
+import type { Geometry } from "../src/document/types.ts";
 import { addNode, alignNodes, createDocument, findNode } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty, redo, undo } from "../src/document/history.ts";
+import { defined, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { snapMove, snapResize } from "../src/pages/editor/snapping.ts";
 
@@ -51,14 +53,14 @@ test("別フレームの要素を左右・上下・中心で整列して保存�
   const a = success(addNode(frameA.document, { type: "rectangle", parentId: frameA.node.id, x: 10, y: 20, width: 40, height: 20 }));
   const frameB = success(addNode(a.document, { type: "frame", x: 300, y: 150, width: 200, height: 180 }));
   const b = success(addNode(frameB.document, { type: "rectangle", parentId: frameB.node.id, x: 15, y: 25, width: 80, height: 40 }));
-  for (const [alignment, anchor] of [
+  for (const [alignment, anchor] of <[Alignment, (bounds: Geometry) => number][]>[
     ["left", (bounds) => bounds.x], ["centerX", (bounds) => bounds.x + bounds.width / 2], ["right", (bounds) => bounds.x + bounds.width],
     ["top", (bounds) => bounds.y], ["centerY", (bounds) => bounds.y + bounds.height / 2], ["bottom", (bounds) => bounds.y + bounds.height],
   ]) {
     const aligned = success(alignNodes(b.document, [a.node.id, b.node.id], alignment));
-    assert.equal(anchor(absoluteGeometry(aligned, a.node.id)), anchor(absoluteGeometry(aligned, b.node.id)), alignment);
-    assert.equal(findNode(aligned, frameA.node.id).x, 100);
-    assert.equal(findNode(aligned, frameB.node.id).x, 300);
+    assert.equal(anchor(defined(absoluteGeometry(aligned, a.node.id))), anchor(defined(absoluteGeometry(aligned, b.node.id))), alignment);
+    assert.equal(defined(findNode(aligned, frameA.node.id)).x, 100);
+    assert.equal(defined(findNode(aligned, frameB.node.id)).x, 300);
     assert.deepEqual(success(parseDocument(success(serializeDocument(aligned)))), aligned);
   }
   const aligned = success(alignNodes(b.document, [a.node.id, b.node.id], "left"));

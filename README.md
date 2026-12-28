@@ -59,7 +59,7 @@ pnpm tauri dev
 
 ### テストとビルド
 
-リポジトリのルートで実行します。`pnpm build` は lint、型チェック、Vite のビルドを順に実行します。
+リポジトリのルートで実行します。`pnpm build` は lint、アプリとテストの型チェック、Vite のビルドを順に実行します。
 
 ```sh
 pnpm test          # Vitest

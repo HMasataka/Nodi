@@ -7,7 +7,7 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest } from "../src/agent/sessionBridge.ts";
 
 const session = documentSession();
-const request = (method: string, args: unknown) => ({ method, args, documentSessionId: session.info().documentSessionId });
+const request = <Method extends string>(method: Method, args: unknown) => ({ method, args, documentSessionId: session.info().documentSessionId });
 const unused = () => assert.fail("入力が不正なら操作を呼ばない");
 const api = new Proxy({}, { get: unused }) as AgentApi;
 const files = { save: unused, create: unused, open: unused };

@@ -6,8 +6,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
+import { canvasProps } from "./support/handlers.ts";
 import { marqueeTargets } from "../src/pages/editor/geometry.ts";
-import { noOperation } from "./support/handlers.ts";
 import { document, rectangle } from "./support/factories.ts";
 
 const design = document(rectangle({ id: "a", x: 0, y: 0, width: 40, height: 20 }), rectangle({ id: "b", x: 100, y: 60, width: 20, height: 20 }));
@@ -20,11 +20,8 @@ test("範囲選択の途中で、離したときに選ばれる要素を外接�
 });
 
 test("ドラッグした範囲を枠と地で示し、掛かる要素に選択枠を出す", async () => {
-  const markup = renderToStaticMarkup(createElement(Canvas, { design, selectedId: null, zoom: 1, drawTool: "select", drawing: null,
-    selection: { start: { x: -10, y: -10 }, end: { x: 50, y: 30 } },
-    onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation, onImageError: noOperation,
-    onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation, onWorldPointerDown: noOperation, onWorldDoubleClick: noOperation,
-    onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation }));
+  const markup = renderToStaticMarkup(createElement(Canvas, { ...canvasProps, design,
+    selection: { start: { x: -10, y: -10 }, end: { x: 50, y: 30 } } }));
   assert.match(markup, /<div class="marquee-hit" style="left:0;top:0;width:40px;height:20px"><\/div><div class="selection-preview" style="left:-10px;top:-10px;width:60px;height:40px"><\/div>/);
   assert.equal(markup.match(/marquee-hit/g)?.length, 1);
   const css = await readFile(new URL("../src/App.css", import.meta.url), "utf8");

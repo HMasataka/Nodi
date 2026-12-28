@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { success } from "./support/factories.ts";
 import { test } from "vitest";
 import { addNode, createDocument, moveNode, renameNode } from "../src/document/commands/index.ts";
-import { commit, createHistory, getRevision, isDirty, listRevisions, markSaved, redo, undo } from "../src/document/history.ts";
+import { commit, createHistory, type DocumentHistory, getRevision, isDirty, listRevisions, markSaved, redo, undo } from "../src/document/history.ts";
+import { defined, success } from "./support/factories.ts";
 
 test("編集時点は不変の ID と親 ID を持ち、Undo / Redo でも変わらない", () => {
   const initial = createDocument();
@@ -14,8 +14,8 @@ test("編集時点は不変の ID と親 ID を持ち、Undo / Redo でも変わ
   assert.match(first.presentRevisionId, /^rev_/);
   assert.notEqual(first.presentRevisionId, second.presentRevisionId);
   assert.notEqual(second.presentRevisionId, third.presentRevisionId);
-  assert.equal(getRevision(third, second.presentRevisionId).parentId, first.presentRevisionId);
-  assert.equal(getRevision(third, third.presentRevisionId).parentId, second.presentRevisionId);
+  assert.equal(defined(getRevision(third, second.presentRevisionId)).parentId, first.presentRevisionId);
+  assert.equal(defined(getRevision(third, third.presentRevisionId)).parentId, second.presentRevisionId);
   assert.equal(undo(third).presentRevisionId, second.presentRevisionId);
   assert.equal(redo(undo(third)).presentRevisionId, third.presentRevisionId);
   assert.equal(listRevisions(third).length, 3);
@@ -30,15 +30,15 @@ test("分岐後も旧分岐を照会でき、ID は再利用しない", () => {
   const oldId = old.presentRevisionId;
   const branched = commit(undo(old), success(moveNode(base.present, added.node.id, 0, 20)));
   assert.notEqual(branched.presentRevisionId, oldId);
-  assert.equal(getRevision(branched, oldId).document.children[0].x, 10);
-  assert.equal(getRevision(branched, branched.presentRevisionId).document.children[0].y, 20);
-  assert.equal(getRevision(branched, branched.presentRevisionId).parentId, base.presentRevisionId);
+  assert.equal(defined(getRevision(branched, oldId)).document.children[0].x, 10);
+  assert.equal(defined(getRevision(branched, branched.presentRevisionId)).document.children[0].y, 20);
+  assert.equal(defined(getRevision(branched, branched.presentRevisionId)).parentId, base.presentRevisionId);
   assert.equal(branched.future.length, 0);
   assert.equal(redo(branched), branched);
   assert.equal(listRevisions(branched).length, 4);
-  const snapshot = getRevision(branched, oldId);
+  const snapshot = defined(getRevision(branched, oldId));
   snapshot.document.children[0].x = 999;
-  assert.equal(getRevision(branched, oldId).document.children[0].x, 10);
+  assert.equal(defined(getRevision(branched, oldId)).document.children[0].x, 10);
 });
 
 test("保存済み時点とプレビューの確定を追跡し、別ファイルの履歴を混同しない", () => {
@@ -67,7 +67,7 @@ test("履歴にない文書を保存したら、その文書を確定するま�
   const added = success(addNode(start.present, { type: "rectangle", x: 0, y: 0, width: 40, height: 30 }));
   const base = commit(start, added.document);
   const preview = success(moveNode(base.present, added.node.id, 10, 20));
-  const savedIds = (history) => listRevisions(history).filter((revision) => revision.isSaved).map((revision) => revision.id);
+  const savedIds = (history: DocumentHistory) => listRevisions(history).filter((revision) => revision.isSaved).map((revision) => revision.id);
 
   const pending = markSaved(base, preview);
   assert.deepEqual(savedIds(pending), []);

@@ -6,7 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 
 const root = fileURLToPath(new URL("../src/pages/editor/components/", import.meta.url));
 const srcRoot = fileURLToPath(new URL("../src/", import.meta.url));
-const rank = { atoms: 0, molecules: 1, organisms: 2 };
+const rank: Record<string, number> = { atoms: 0, molecules: 1, organisms: 2 };
 
 test("ページ内コンポーネントは粒度別フォルダに置き、下位から上位を import しない", async () => {
   for (const layer of Object.keys(rank)) {

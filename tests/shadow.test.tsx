@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { agentEditor } from "./support/agentEditor.ts";
 import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { setShadows } from "../src/document/commands/index.ts";
 import type { Shadow } from "../src/document/types.ts";
+import { agentEditor, responseData } from "./support/agentEditor.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, ellipse, frame, image, rectangle, success, text } from "./support/factories.ts";
 import { innerShadowAlpha, outerShadowAlpha, spreadAlpha, tintAlpha } from "../src/rendering/shadowPixels.ts";
@@ -45,9 +45,8 @@ test("影を複数・内側・広がりつきで保存し、外側と広がり 0
 test("MCP で影をまとめて置き換え、kind と spread は省略できる", () => {
   const editor = agentEditor(document(frame()));
   const { api } = editor;
-  const result = dispatchAgentRequest(api, "set_shadows", { id: "frame", shadows: [{ color: "#00000080", offsetX: 0, offsetY: 4, blur: 8 }, { kind: "inner", color: "#ffffff", offsetX: 0, offsetY: 1, blur: 0, spread: 1 }] });
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.data.shadows, [{ kind: "outer", color: "#00000080", offsetX: 0, offsetY: 4, blur: 8, spread: 0 }, { kind: "inner", color: "#ffffff", offsetX: 0, offsetY: 1, blur: 0, spread: 1 }]);
+  const result = responseData(dispatchAgentRequest(api, "set_shadows", { id: "frame", shadows: [{ color: "#00000080", offsetX: 0, offsetY: 4, blur: 8 }, { kind: "inner", color: "#ffffff", offsetX: 0, offsetY: 1, blur: 0, spread: 1 }] }));
+  assert.deepEqual(result.shadows, [{ kind: "outer", color: "#00000080", offsetX: 0, offsetY: 4, blur: 8, spread: 0 }, { kind: "inner", color: "#ffffff", offsetX: 0, offsetY: 1, blur: 0, spread: 1 }]);
   assert.equal(dispatchAgentRequest(api, "set_shadows", { id: "frame", shadows: [] }).ok, true);
   assert.deepEqual(editor.document.children[0].shadows, []);
   assert.equal(dispatchAgentRequest(api, "set_shadows", { id: "frame", shadows: [{ color: "#000000", offsetX: 0, offsetY: 0, blur: -1 }] }).ok, false);

@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { createComponent, createDocument, duplicateComponent, removeComponent, renameComponent } from "../src/document/commands/index.ts";
-import { document, frame, rectangle, success, text } from "./support/factories.ts";
+import { document, frame, nodeOf, rectangle, success, text } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("フレームと子要素からコンポーネントを作成し、子ツリーへ新しい ID を割り当てる", () => {
@@ -12,8 +12,8 @@ test("フレームと子要素からコンポーネントを作成し、子ツ�
   assert.match(created.component.id, /^cp_/);
   assert.equal(created.component.name, "ボタン");
   assert.notEqual(created.component.node.id, "frame1");
-  assert.notEqual(created.component.node.children[0].id, "rect1");
-  assert.notEqual(created.component.node.children[1].id, "label1");
+  assert.notEqual(nodeOf(created.component.node, "frame").children[0].id, "rect1");
+  assert.notEqual(nodeOf(created.component.node, "frame").children[1].id, "label1");
   assert.deepEqual(created.document.components, [created.component]);
   // 元のフレームは文書ツリーに残り、変更されない。
   assert.equal(created.document.children[0].id, "frame1");

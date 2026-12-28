@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import type { Animation } from "../src/document/types.ts";
 import { createAgentApi } from "../src/agent/api.ts";
+import { styleOf } from "./support/agentEditor.ts";
+import type { Animation, DocumentNode } from "../src/document/types.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { corners, document, ellipse, frame, image, path, rectangle, success, text } from "./support/factories.ts";
+import { corners, defined, document, ellipse, frame, image, mistyped, nodeOf, path, rectangle, success, text } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setFrameStyle, setNodeStyle } from "../src/document/commands/index.ts";
 
@@ -52,7 +53,7 @@ test("非既定値と明示的な null を保持し、ゼロ幅の線を null �
     text({ style: { fontFamily: "monospace", fontWeight: 700, lineHeight: 2, letterSpacing: -1 } }),
   ] }));
   const json = success(serializeDocument(original));
-  const { border: _border, ...wireStyle } = original.children[0].style;
+  const { border: _border, ...wireStyle } = nodeOf(original.children[0], "frame").style;
   assert.deepEqual(JSON.parse(json).children[0].style, wireStyle);
   assert.deepEqual(success(parseDocument(json)), original);
   const explicit = document(rectangle({ style: { stroke: null, cornerRadii: corners(0) } }));
@@ -79,9 +80,8 @@ test("ノード・style・stroke・cornerRadii・画像の器の未知項目を�
     { ...frame(), background: "#ffffff" },
   ];
   for (const node of invalidNodes) {
-    const invalid = { version: 1, children: [node] };
-    assert.equal(parseDocument(JSON.stringify(invalid)).type, "Failure");
-    assert.equal(serializeDocument(invalid).type, "Failure");
+    assert.equal(parseDocument(JSON.stringify({ version: 1, children: [node] })).type, "Failure");
+    assert.equal(serializeDocument(document(mistyped(node))).type, "Failure");
   }
 });
 
@@ -104,20 +104,21 @@ test("塗りと線を null にする編集は Undo / Redo・保存で維持さ�
   assert.deepEqual(undo(history).present, original);
   assert.deepEqual(redo(undo(history)).present, edited);
   assert.deepEqual(success(parseDocument(success(serializeDocument(edited)))), edited);
-  assert.equal(edited.children[0].children[0].style.fill, null);
-  assert.equal(edited.children[0].children[1].style.stroke, null);
-  assert.equal(original.children[0].children[0].style.fill, "#f3d9c8");
+  assert.equal(nodeOf(nodeOf(edited.children[0], "frame").children[0], "rectangle").style.fill, null);
+  assert.equal(nodeOf(nodeOf(edited.children[0], "frame").children[1], "ellipse").style.stroke, null);
+  assert.equal(nodeOf(nodeOf(original.children[0], "frame").children[0], "rectangle").style.fill, "#f3d9c8");
 });
 
 test("MCP 用の入れ子 style を変更しても文書や履歴を変更しない", () => {
   const history = createHistory(document(rectangle()));
   const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null, apply: () => assert.fail("読み取り専用") });
   const reference = success(api.getElement("rectangle"));
-  reference.style.stroke.width = 99;
-  reference.style.cornerRadii.topLeft = 99;
+  const style = styleOf(reference, "rectangle");
+  defined(style.stroke).width = 99;
+  style.cornerRadii.topLeft = 99;
   const actual = success(api.getElement("rectangle"));
-  assert.equal(actual.style.stroke.width, 1);
-  assert.equal(actual.style.cornerRadii.topLeft, 2);
+  assert.equal(styleOf(actual, "rectangle").stroke?.width, 1);
+  assert.equal(styleOf(actual, "rectangle").cornerRadii.topLeft, 2);
   assert.equal(Object.hasOwn(actual, "fill"), false);
 });
 
@@ -129,8 +130,8 @@ test("スタイルの省略パッチは既存値を維持し、入れ子入力�
   const edited = success(setNodeStyle(original, "rectangle", patch));
   patch.stroke.width = 99;
   patch.cornerRadii.topLeft = 99;
-  assert.equal(edited.children[0].style.stroke.width, 3);
-  assert.equal(edited.children[0].style.cornerRadii.topLeft, 7);
+  assert.equal(nodeOf(edited.children[0], "rectangle").style.stroke?.width, 3);
+  assert.equal(nodeOf(edited.children[0], "rectangle").style.cornerRadii.topLeft, 7);
 });
 
 test("フレームのレイアウト設定を読み書きし、既定値は省略して none に補完する", () => {
@@ -166,9 +167,8 @@ test("レイアウト設定とサイズ制約の未知項目を拒否する", ()
     { ...frame(), layoutMode: "horizontal", extraLayout: true },
   ];
   for (const node of cases) {
-    const invalid = { version: 1, children: [node] };
-    assert.equal(parseDocument(JSON.stringify(invalid)).type, "Failure");
-    assert.equal(serializeDocument(invalid).type, "Failure");
+    assert.equal(parseDocument(JSON.stringify({ version: 1, children: [node] })).type, "Failure");
+    assert.equal(serializeDocument(document(mistyped(node))).type, "Failure");
   }
 });
 
@@ -226,7 +226,7 @@ test("アニメーション未指定は空配列に補完し、保存時は省�
 test("全ノード種別で共通項目の既定値を省略し、非既定値を再帰的に保持する", () => {
   const nodes = [rectangle(), ellipse(), path(), image(), text({ marks: [] }), frame({ id: "nested" })];
   const defaults = JSON.parse(success(serializeDocument(document(...nodes))));
-  const optionalKeys = ["rotation", "opacity", "shadows", "blur", "widthConstraint", "heightConstraint", "animations"];
+  const optionalKeys = ["rotation", "opacity", "shadows", "blur", "widthConstraint", "heightConstraint", "animations"] as const;
   for (const node of defaults.children) {
     for (const key of optionalKeys) assert.equal(Object.hasOwn(node, key), false, `${node.type}.${key}`);
   }
@@ -240,11 +240,11 @@ test("全ノード種別で共通項目の既定値を省略し、非既定値�
   const json = success(serializeDocument(original));
   const wire = JSON.parse(json);
   for (const node of wire.children[0].children) {
-    for (const key of optionalKeys.filter((key) => key !== "animations")) assert.deepEqual(node[key], common[key], `${node.type}.${key}`);
+    for (const key of optionalKeys) if (key !== "animations") assert.deepEqual(node[key], common[key], `${node.type}.${key}`);
     assert.equal(node.animations[0].delay, 20);
     assert.equal(node.animations[0].repeat, 2);
   }
-  assert.deepEqual(wire.children[0].children.find((node) => node.type === "text").marks, []);
+  assert.deepEqual(wire.children[0].children.find((node: DocumentNode) => node.type === "text").marks, []);
   assert.deepEqual(success(parseDocument(json)), original);
   assert.deepEqual(original, before);
   assert.equal(success(serializeDocument(success(parseDocument(json)))), json);
@@ -252,10 +252,10 @@ test("全ノード種別で共通項目の既定値を省略し、非既定値�
 
 test("内部モデルの必須共通項目が欠けていてもWireの既定値で補修しない", () => {
   for (const node of [rectangle(), ellipse(), path(), image(), text(), frame()]) {
-    for (const key of ["rotation", "opacity", "shadows", "blur", "widthConstraint", "heightConstraint", "animations"]) {
-      const incomplete = { ...node };
+    for (const key of ["rotation", "opacity", "shadows", "blur", "widthConstraint", "heightConstraint", "animations"] as const) {
+      const incomplete: Partial<DocumentNode> = { ...node };
       delete incomplete[key];
-      assert.equal(serializeDocument(document(incomplete)).type, "Failure", `${node.type}.${key}`);
+      assert.equal(serializeDocument(document(mistyped(incomplete))).type, "Failure", `${node.type}.${key}`);
     }
   }
 });

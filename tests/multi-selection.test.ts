@@ -6,7 +6,7 @@ import { nodesInMarquee } from "./support/marquee.ts";
 import { toggleSelection } from "../src/pages/editor/selection.ts";
 import { addNode, createDocument, deleteNodes, findNode, moveNodes } from "../src/document/commands/index.ts";
 import { commit, createHistory, isDirty, redo, undo } from "../src/document/history.ts";
-import { component, document, frame, instance, rectangle, success } from "./support/factories.ts";
+import { component, defined, document, frame, instance, rectangle, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("Shift 選択と範囲選択は履歴を変えず、別フレームの要素を見つける", () => {
@@ -25,8 +25,8 @@ test("Shift 選択と範囲選択は履歴を変えず、別フレームの要�
   const moved = success(moveNodes(second.document, [first.node.id, second.node.id], 20, -10));
   assert.deepEqual(absoluteGeometry(moved, first.node.id), { x: 130, y: 60, width: 40, height: 30 });
   assert.deepEqual(absoluteGeometry(moved, second.node.id), { x: 335, y: 165, width: 40, height: 30 });
-  assert.equal(findNode(moved, firstFrame.node.id).x, 100);
-  assert.equal(findNode(moved, secondFrame.node.id).x, 300);
+  assert.equal(defined(findNode(moved, firstFrame.node.id)).x, 100);
+  assert.equal(defined(findNode(moved, secondFrame.node.id)).x, 300);
   const changed = commit(history, moved);
   assert.equal(changed.past.length, 1);
   assert.equal(undo(changed).present, second.document);
@@ -34,8 +34,8 @@ test("Shift 選択と範囲選択は履歴を変えず、別フレームの要�
   assert.deepEqual(success(parseDocument(success(serializeDocument(moved)))), moved);
 
   const parentMoved = success(moveNodes(second.document, [firstFrame.node.id, first.node.id], 20, 10));
-  assert.equal(findNode(parentMoved, first.node.id).x, 10);
-  assert.equal(absoluteGeometry(parentMoved, first.node.id).x, 130);
+  assert.equal(defined(findNode(parentMoved, first.node.id)).x, 10);
+  assert.equal(defined(absoluteGeometry(parentMoved, first.node.id)).x, 130);
   assert.equal(moveNodes(second.document, [first.node.id, "missing"], 1, 1).type, "Failure");
   assert.equal(moveNodes(second.document, [first.node.id], Infinity, 0).type, "Failure");
   assert.equal(second.document.children[0].x, 100);

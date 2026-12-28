@@ -9,7 +9,7 @@ import { agentEditor } from "./support/agentEditor.ts";
 import { canvasInteraction } from "./support/handlers.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { borderPaths, pathToString } from "../src/document/shapePath.ts";
-import { corners, document, ellipse, failure, frame, rectangle, resolveHex, success } from "./support/factories.ts";
+import { corners, document, ellipse, failure, frame, mistyped, nodeOf, rectangle, resolveHex, success } from "./support/factories.ts";
 import { documentSchema, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setBorder, setFrameStyle, setNodeStyle } from "../src/document/commands/index.ts";
 
@@ -36,9 +36,9 @@ test("保存時に空の辺線を省略し、片辺と既存の均一線を保�
   assert.equal(wire.version, 1);
   assert.equal(wire.children[0].style.border, undefined);
   assert.deepEqual(wire.children[1].style.border, { top: border.top });
-  assert.deepEqual(wire.children[1].style.stroke, original.children[1].style.stroke);
+  assert.deepEqual(wire.children[1].style.stroke, nodeOf(original.children[1], "rectangle").style.stroke);
   assert.deepEqual(success(parseDocument(serialized)), original);
-  assert.deepEqual(success(parseDocument(JSON.stringify({ version: 1, children: [{ ...wire.children[0], style: { fill: null } }] }))).children[0].style.border, {});
+  assert.deepEqual(nodeOf(success(parseDocument(JSON.stringify({ version: 1, children: [{ ...wire.children[0], style: { fill: null } }] }))).children[0], "frame").style.border, {});
 });
 
 test("楕円・不正な辺・角丸との併用をコマンドと永続化で拒否する", () => {
@@ -47,14 +47,14 @@ test("楕円・不正な辺・角丸との併用をコマンドと永続化で�
   const flat = success(setNodeStyle(doc, "rectangle", { cornerRadii: corners(0) }));
   const edited = success(setBorder(flat, "rectangle", { top: border.top }));
   assert.equal(setNodeStyle(edited, "rectangle", { cornerRadii: corners(1) }).type, "Failure");
-  assert.deepEqual(success(setBorder(edited, "rectangle", {})).children[0].style.border, {});
+  assert.deepEqual(nodeOf(success(setBorder(edited, "rectangle", {})).children[0], "rectangle").style.border, {});
   assert.equal(setFrameStyle(success(setBorder(doc, "frame", border)), "frame", { cornerRadii: corners(1) }).type, "Failure");
   for (const invalid of [{ top: { color: "red", width: 2 } }, { left: { color: "#ffffff", width: -1 } }, { top: { color: "#ffffff", width: Infinity } }, { diagonal: border.top }]) {
-    assert.equal(setBorder(flat, "rectangle", invalid).type, "Failure");
-    assert.equal(parseDocument(JSON.stringify({ version: 1, children: [{ ...flat.children[0], style: { ...flat.children[0].style, border: invalid } }] })).type, "Failure");
+    assert.equal(setBorder(flat, "rectangle", mistyped(invalid)).type, "Failure");
+    assert.equal(parseDocument(JSON.stringify({ version: 1, children: [{ ...flat.children[0], style: { ...nodeOf(flat.children[0], "rectangle").style, border: invalid } }] })).type, "Failure");
   }
-  assert.equal(serializeDocument({ ...edited, children: [{ ...edited.children[0], style: { ...edited.children[0].style, cornerRadii: corners(1) } }] }).type, "Failure");
-  const roundedBorder = { version: 1, children: [{ ...edited.children[0], style: { ...edited.children[0].style, cornerRadii: corners(1) } }] };
+  assert.equal(serializeDocument({ ...edited, children: [{ ...nodeOf(edited.children[0], "rectangle"), style: { ...nodeOf(edited.children[0], "rectangle").style, cornerRadii: corners(1) } }] }).type, "Failure");
+  const roundedBorder = { version: 1, children: [{ ...edited.children[0], style: { ...nodeOf(edited.children[0], "rectangle").style, cornerRadii: corners(1) } }] };
   assert.equal(parseDocument(JSON.stringify(roundedBorder)).type, "Failure");
   const parsed = documentSchema.safeParse(roundedBorder);
   assert.equal(parsed.success, false);
@@ -92,5 +92,5 @@ test("MCP set_border は矩形・フレームだけに適用して参照にも�
   assert.equal(dispatchAgentRequest(api, "set_border", { id: "frame", border: border }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_border", { id: "rectangle", border: { top: { color: "red", width: 1 } } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_border", { id: "rectangle", border: { diagonal: border.top } }).ok, false);
-  assert.deepEqual(editor.document.children[0].style.border, { top: border.top });
+  assert.deepEqual(nodeOf(editor.document.children[0], "rectangle").style.border, { top: border.top });
 });

@@ -82,7 +82,7 @@ test("編集画面と PNG はインスタンス自身の回転と不透明度で
     components: [component({ node: frame({ id: "component-root", width: 40, height: 20 }) })] };
   const page = resolveDocumentInstances(design).children[0];
   if (page.type !== "frame") assert.fail("ページがフレームではありません");
-  const markup = renderToStaticMarkup(<CanvasNode node={page.children[0]} interaction={canvasInteraction} />);
+  const markup = renderToStaticMarkup(<CanvasNode node={page.children[0]} selectedId={null} interaction={canvasInteraction} />);
   assert.match(markup, /rotate\(90deg\)/);
   assert.match(markup, /opacity:\s*0\.5/);
 

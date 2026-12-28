@@ -5,6 +5,7 @@ import { beforeEach, test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 
 import { createNodiRequest } from "../scripts/nodi-instances.ts";
+import { FILE_METHODS } from "../src/agent/contracts.ts";
 import { renderHookOnce } from "./support/renderHook.tsx";
 import { dispatchFileRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { type EditorSession, useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
@@ -71,8 +72,9 @@ test("自分で切り替えた文書は選び直さずに操作でき、ほか�
   const files = { save: editor.files.saveFromAgent, create: editor.files.createFromAgent, open: editor.files.openFromAgent };
   const server = await startInstanceServer(directory, (payload) => {
     if (payload.method === "get_instance_info") return instanceInfo(editor.editor.sessionInfo(), payload.instanceId);
-    return payload.method.endsWith("_document")
-      ? dispatchFileRequest(() => editor.editor.sessionInfo(), payload, files)
+    const method = FILE_METHODS.find((item) => item === payload.method);
+    return method
+      ? dispatchFileRequest(() => editor.editor.sessionInfo(), { ...payload, method }, files)
       : dispatchSessionRequest(editor.agentApi, editor.editor.sessionInfo(), payload);
   });
   try {
