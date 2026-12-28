@@ -239,36 +239,30 @@ export function createAgentApi(port: EditorPort) {
     return element ? Result.succeed({ ...element, palette: paletteSnapshot(port.getDocument()) }) : Result.fail(new Error(`要素が見つかりません: ${id}`));
   }
 
-  function applyToElement(id: string, result: Result.Result<Document, Error>): Result.Result<ElementReference, Error> {
-    if (Result.isFailure(result)) return result;
+  /** 編集の結果を文書へ反映する。編集が失敗したときと、今は編集できないときは反映しない。文書が変わらなければ、履歴に積まないよう反映を省く。 */
+  function applyEdit<T extends Document | { document: Document }, R>(edited: Result.Result<T, Error>, respond: (value: T) => Result.Result<R, Error>): Result.Result<R, Error> {
+    if (Result.isFailure(edited)) return edited;
     const editable = port.canEdit?.();
     if (editable && Result.isFailure(editable)) return editable;
-    if (result.value !== port.getDocument()) port.apply(result.value);
-    return getElement(id);
+    const next: Document = "document" in edited.value ? edited.value.document : edited.value;
+    if (next !== port.getDocument()) port.apply(next);
+    return respond(edited.value);
   }
 
-  function applyToComponent(componentId: string, result: Result.Result<Document, Error>) {
-    if (Result.isFailure(result)) return result;
-    const editable = port.canEdit?.();
-    if (editable && Result.isFailure(editable)) return editable;
-    if (result.value !== port.getDocument()) port.apply(result.value);
-    return Result.succeed(componentSnapshot(result.value.components.find((item) => item.id === componentId)!));
+  function applyToElement(id: string, edited: Result.Result<Document, Error>): Result.Result<ElementReference, Error> {
+    return applyEdit(edited, () => getElement(id));
   }
 
-  function applyThemes(result: Result.Result<Document, Error>): Result.Result<{ themes: string[]; palette: PaletteColor[] }, Error> {
-    if (Result.isFailure(result)) return result;
-    const editable = port.canEdit?.();
-    if (editable && Result.isFailure(editable)) return editable;
-    if (result.value !== port.getDocument()) port.apply(result.value);
-    return Result.succeed({ themes: [...(result.value.themes ?? [])], palette: paletteSnapshot(result.value) });
+  function applyNewNode(edited: Result.Result<{ document: Document; node: DocumentNode }, Error>): Result.Result<ElementReference, Error> {
+    return applyEdit(edited, ({ node }) => getElement(node.id));
   }
 
-  function applyNewNode(result: Result.Result<{ document: Document; node: DocumentNode }, Error>): Result.Result<ElementReference, Error> {
-    if (Result.isFailure(result)) return result;
-    const editable = port.canEdit?.();
-    if (editable && Result.isFailure(editable)) return editable;
-    port.apply(result.value.document);
-    return getElement(result.value.node.id);
+  function applyToComponent(componentId: string, edited: Result.Result<Document, Error>) {
+    return applyEdit(edited, ({ components }) => Result.succeed(componentSnapshot(components.find((item) => item.id === componentId)!)));
+  }
+
+  function applyThemes(edited: Result.Result<Document, Error>): Result.Result<{ themes: string[]; palette: PaletteColor[] }, Error> {
+    return applyEdit(edited, (document) => Result.succeed({ themes: [...(document.themes ?? [])], palette: paletteSnapshot(document) }));
   }
 
   return {
@@ -385,35 +379,21 @@ export function createAgentApi(port: EditorPort) {
       return applyToElement(id, setFrameLayout(port.getDocument(), id, patch));
     },
     addSpacingToken(name: string, value: number) {
-      const result = addSpacingToken(port.getDocument(), name, value);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value.document);
-      return Result.succeed(result.value.token);
+      return applyEdit(addSpacingToken(port.getDocument(), name, value), ({ token }) => Result.succeed(token));
     },
     changeSpacingToken(id: string, patch: { name?: string; value?: number; remove?: boolean }) {
       const original = port.getDocument().spacing.find((token) => token.id === id);
       if (!original) return Result.fail(new Error(`余白値が見つかりません: ${id}`));
-      const result = patch.remove ? removeSpacingToken(port.getDocument(), id)
+      const edited = patch.remove ? removeSpacingToken(port.getDocument(), id)
         : patch.name !== undefined ? renameSpacingToken(port.getDocument(), id, patch.name)
           : setSpacingToken(port.getDocument(), id, patch.value!);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      if (result.value !== port.getDocument()) port.apply(result.value);
-      return Result.succeed(patch.remove ? { ...original, deleted: true } : result.value.spacing.find((token) => token.id === id)!);
+      return applyEdit(edited, (document) => Result.succeed(patch.remove ? { ...original, deleted: true } : document.spacing.find((token) => token.id === id)!));
     },
     listVariables() {
       return Result.succeed({ variables: structuredClone(port.getDocument().variables ?? []) });
     },
     addVariable(input: AddVariableInput) {
-      const result = addVariable(port.getDocument(), input);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value.document);
-      return Result.succeed(result.value.variable);
+      return applyEdit(addVariable(port.getDocument(), input), ({ variable }) => Result.succeed(variable));
     },
     // 名前・値（既定のテーマ）・テーマごとの値（null で外す）・書体・太さを、指定した順にまとめて変える。どれかが失敗したら何も変えない。
     updateVariable(id: string, patch: { name?: string; value?: number; themes?: Record<string, number | null>; family?: string; weight?: number }) {
@@ -429,18 +409,10 @@ export function createAgentApi(port: EditorPort) {
         if (Result.isFailure(next)) return next;
         current = next.value;
       }
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      if (current !== port.getDocument()) port.apply(current);
-      return Result.succeed(structuredClone((current.variables ?? []).find((item) => item.id === id)!));
+      return applyEdit(Result.succeed(current), ({ variables }) => Result.succeed(structuredClone((variables ?? []).find((item) => item.id === id)!)));
     },
     removeVariable(id: string) {
-      const result = removeVariable(port.getDocument(), id);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value);
-      return Result.succeed({ id });
+      return applyEdit(removeVariable(port.getDocument(), id), () => Result.succeed({ id }));
     },
     bindVariable(id: string, target: VariableTarget, variableId: string | null) {
       return applyToElement(id, bindVariable(port.getDocument(), id, target, variableId));
@@ -455,12 +427,7 @@ export function createAgentApi(port: EditorPort) {
       return applyThemes(renameTheme(port.getDocument(), from, to));
     },
     setPaletteThemeColor(id: string, theme: string, color: string | null) {
-      const result = setPaletteThemeColor(port.getDocument(), id, theme, color);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      if (result.value !== port.getDocument()) port.apply(result.value);
-      return Result.succeed(result.value.palette.find((item) => item.id === id)!);
+      return applyEdit(setPaletteThemeColor(port.getDocument(), id, theme, color), (document) => Result.succeed(document.palette.find((item) => item.id === id)!));
     },
     setFrameTheme(id: string, theme: string | null) {
       return applyToElement(id, setFrameTheme(port.getDocument(), id, theme));
@@ -469,52 +436,29 @@ export function createAgentApi(port: EditorPort) {
       return Result.succeed({ builtin: [...TEXT_FONT_FAMILIES], fonts: (port.getDocument().fonts ?? []).map(fontReference) });
     },
     addFont(source: string) {
-      const result = addFont(port.getDocument(), source);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value.document);
-      return Result.succeed(fontReference(result.value.font));
+      return applyEdit(addFont(port.getDocument(), source), ({ font }) => Result.succeed(fontReference(font)));
     },
     removeFont(id: string) {
       const font = port.getDocument().fonts?.find((item) => item.id === id);
-      const result = removeFont(port.getDocument(), id);
-      if (Result.isFailure(result) || !font) return Result.isFailure(result) ? result : Result.fail(new Error(`フォントが見つかりません: ${id}`));
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value);
-      return Result.succeed({ ...fontReference(font), deleted: true });
+      if (!font) return Result.fail(new Error(`フォントが見つかりません: ${id}`));
+      return applyEdit(removeFont(port.getDocument(), id), () => Result.succeed({ ...fontReference(font), deleted: true }));
     },
     listPalette() {
       return Result.succeed(paletteSnapshot(port.getDocument()));
     },
     addPaletteColor(input: { name: string; color: string }) {
-      const result = addPaletteColor(port.getDocument(), input);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value.document);
-      return Result.succeed(result.value.color);
+      return applyEdit(addPaletteColor(port.getDocument(), input), ({ color }) => Result.succeed(color));
     },
     changePaletteColor(id: string, patch: { name?: string; color?: string; remove?: boolean; duplicate?: boolean }) {
       const original = port.getDocument().palette.find((color) => color.id === id);
       if (!original) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
       if (patch.duplicate) {
-        const result = duplicatePaletteColor(port.getDocument(), id);
-        if (Result.isFailure(result)) return result;
-        const editable = port.canEdit?.();
-        if (editable && Result.isFailure(editable)) return editable;
-        port.apply(result.value.document);
-        return Result.succeed(result.value.color);
+        return applyEdit(duplicatePaletteColor(port.getDocument(), id), ({ color }) => Result.succeed(color));
       }
-      const result = patch.remove ? removePaletteColor(port.getDocument(), id)
+      const edited = patch.remove ? removePaletteColor(port.getDocument(), id)
         : patch.name !== undefined ? renamePaletteColor(port.getDocument(), id, patch.name)
           : setPaletteColor(port.getDocument(), id, patch.color!);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      if (result.value !== port.getDocument()) port.apply(result.value);
-      return Result.succeed(patch.remove ? { ...original, deleted: true } : result.value.palette.find((color) => color.id === id)!);
+      return applyEdit(edited, (document) => Result.succeed(patch.remove ? { ...original, deleted: true } : document.palette.find((color) => color.id === id)!));
     },
     setBorder(id: string, border: Border) {
       return applyToElement(id, setBorder(port.getDocument(), id, border));
@@ -534,12 +478,7 @@ export function createAgentApi(port: EditorPort) {
     delete(id: string) {
       const element = getElement(id);
       if (Result.isFailure(element)) return element;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      const removed = deleteNode(port.getDocument(), id);
-      if (Result.isFailure(removed)) return removed;
-      port.apply(removed.value);
-      return Result.succeed({ ...element.value, deleted: true });
+      return applyEdit(deleteNode(port.getDocument(), id), () => Result.succeed({ ...element.value, deleted: true }));
     },
     duplicate(id: string) {
       return applyNewNode(duplicateNode(port.getDocument(), id));
@@ -551,36 +490,16 @@ export function createAgentApi(port: EditorPort) {
       return Result.succeed({ components: port.getDocument().components.map(componentSnapshot) });
     },
     createComponent(sourceId: string, name: string) {
-      const result = createComponent(port.getDocument(), { sourceId, name });
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value.document);
-      return Result.succeed({ id: result.value.component.id, name: result.value.component.name });
+      return applyEdit(createComponent(port.getDocument(), { sourceId, name }), ({ component }) => Result.succeed({ id: component.id, name: component.name }));
     },
     renameComponent(id: string, name: string) {
-      const result = renameComponent(port.getDocument(), id, name);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      if (result.value !== port.getDocument()) port.apply(result.value);
-      return Result.succeed({ id, name });
+      return applyEdit(renameComponent(port.getDocument(), id, name), () => Result.succeed({ id, name }));
     },
     removeComponent(id: string) {
-      const result = removeComponent(port.getDocument(), id);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value);
-      return Result.succeed({ id, deleted: true });
+      return applyEdit(removeComponent(port.getDocument(), id), () => Result.succeed({ id, deleted: true }));
     },
     duplicateComponent(id: string) {
-      const result = duplicateComponent(port.getDocument(), id);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value.document);
-      return Result.succeed({ id: result.value.component.id, name: result.value.component.name });
+      return applyEdit(duplicateComponent(port.getDocument(), id), ({ component }) => Result.succeed({ id: component.id, name: component.name }));
     },
     addInstance(input: CreateInstanceInput) {
       return applyNewNode(createInstance(port.getDocument(), input));
@@ -592,13 +511,10 @@ export function createAgentApi(port: EditorPort) {
       return applyToElement(id, resetInstanceOverride(port.getDocument(), id, childId, overrideValueIssues, paths));
     },
     setComponentSlot(componentId: string, nodeId: string, slot: boolean) {
-      const result = setComponentSlot(port.getDocument(), componentId, nodeId, slot);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      if (result.value !== port.getDocument()) port.apply(result.value);
-      const component = result.value.components.find((item) => item.id === componentId)!;
-      return Result.succeed({ id: component.id, name: component.name, node: structuredClone(component.node) });
+      return applyEdit(setComponentSlot(port.getDocument(), componentId, nodeId, slot), ({ components }) => {
+        const component = components.find((item) => item.id === componentId)!;
+        return Result.succeed({ id: component.id, name: component.name, node: structuredClone(component.node) });
+      });
     },
     addComponentProperty(componentId: string, name: string, values: string[]) {
       return applyToComponent(componentId, addComponentProperty(port.getDocument(), componentId, name, values));
@@ -631,12 +547,7 @@ export function createAgentApi(port: EditorPort) {
       return applyToElement(id, resetSlot(port.getDocument(), id, slotId));
     },
     detachInstance(id: string) {
-      const result = detachInstance(port.getDocument(), id);
-      if (Result.isFailure(result)) return result;
-      const editable = port.canEdit?.();
-      if (editable && Result.isFailure(editable)) return editable;
-      port.apply(result.value.document);
-      return getElement(result.value.node.id);
+      return applyNewNode(detachInstance(port.getDocument(), id));
     },
     /**
      * 操作を順に作業用の文書へ当て、全部成功したときだけ一度に反映する（Undo の1回でまとめて戻る）。
@@ -659,13 +570,9 @@ export function createAgentApi(port: EditorPort) {
         if (!response.ok) return Result.fail(new Error(`${label}で失敗しました: ${response.error}`));
         results.push(response.data);
       }
-      const changed = working !== original;
-      if (changed) {
-        const editable = port.canEdit?.();
-        if (editable && Result.isFailure(editable)) return editable;
-        port.apply(working);
-      }
-      return Result.succeed({ results, changed });
+      // 読むだけの操作は、編集できないときでも応答する。
+      if (working === original) return Result.succeed({ results, changed: false });
+      return applyEdit(Result.succeed(working), () => Result.succeed({ results, changed: true }));
     },
   };
 }
