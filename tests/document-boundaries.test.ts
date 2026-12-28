@@ -11,7 +11,8 @@ async function sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(entries.map(async (entry) => {
     const url = new URL(entry.name + (entry.isDirectory() ? "/" : ""), directory);
-    return entry.isDirectory() ? sourceFiles(url) : entry.name.endsWith(".ts") ? [url] : [];
+    if (entry.isDirectory()) return sourceFiles(url);
+    return entry.name.endsWith(".ts") ? [url] : [];
   }));
   return nested.flat();
 }

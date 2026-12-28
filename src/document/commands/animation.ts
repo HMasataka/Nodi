@@ -5,13 +5,14 @@ import { sameValue } from "@/document/sameValue.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { ANIMATABLE_PROPERTIES, type AnimatableProperty, type Animation, ANIMATION_TRIGGERS, type AnimationTrigger, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_DURATION, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, type Document, type Easing, EASINGS, type Keyframe } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { isNonNegative, isPositive } from "@/document/numbers.ts";
 
 function animationIn(node: { animations: Animation[] }, animationId: string): Animation | undefined {
   return node.animations.find((animation) => animation.id === animationId);
 }
 
 function keyframeIssue(time: number, value: number, easing: Easing): string | undefined {
-  if (!Number.isFinite(time) || time < 0) return "キーフレームの時刻は 0 以上の有限値で指定してください";
+  if (!isNonNegative(time)) return "キーフレームの時刻は 0 以上の有限値で指定してください";
   if (!Number.isFinite(value)) return "キーフレームの値は有限値で指定してください";
   if (!EASINGS.includes(easing)) return "緩急が不正です";
 }
@@ -56,8 +57,8 @@ export function setAnimationTiming(document: Document, nodeId: string, animation
   if (keys.length === 0 || keys.some((key) => !["name", "trigger", "duration", "delay", "repeat"].includes(key))) return Result.fail(new Error("変更する項目を指定してください"));
   if (patch.name !== undefined && Result.isFailure(validateName(patch.name))) return Result.fail(new Error("名前は空にできません"));
   if (patch.trigger !== undefined && !ANIMATION_TRIGGERS.includes(patch.trigger)) return Result.fail(new Error("トリガーが不正です"));
-  if (patch.duration !== undefined && (typeof patch.duration !== "number" || !Number.isFinite(patch.duration) || patch.duration <= 0)) return Result.fail(new Error("長さは正の有限値で指定してください"));
-  if (patch.delay !== undefined && (typeof patch.delay !== "number" || !Number.isFinite(patch.delay) || patch.delay < 0)) return Result.fail(new Error("遅延は 0 以上の有限値で指定してください"));
+  if (patch.duration !== undefined && !isPositive(patch.duration)) return Result.fail(new Error("長さは正の有限値で指定してください"));
+  if (patch.delay !== undefined && !isNonNegative(patch.delay)) return Result.fail(new Error("遅延は 0 以上の有限値で指定してください"));
   if (patch.repeat !== undefined && (!Number.isInteger(patch.repeat) || patch.repeat < 1)) return Result.fail(new Error("繰り返しは 1 以上の整数で指定してください"));
   return updateNode(document, nodeId, (current) => {
     const existing = animationIn(current, animationId);
@@ -97,7 +98,7 @@ export function setKeyframe(document: Document, nodeId: string, animationId: str
   if (missing) return Result.fail(missing);
   const keys = Object.keys(patch);
   if (keys.length === 0 || keys.some((key) => !["time", "value", "easing"].includes(key))) return Result.fail(new Error("変更する項目を指定してください"));
-  if (patch.time !== undefined && (typeof patch.time !== "number" || !Number.isFinite(patch.time) || patch.time < 0)) return Result.fail(new Error("キーフレームの時刻は 0 以上の有限値で指定してください"));
+  if (patch.time !== undefined && !isNonNegative(patch.time)) return Result.fail(new Error("キーフレームの時刻は 0 以上の有限値で指定してください"));
   if (patch.value !== undefined && (typeof patch.value !== "number" || !Number.isFinite(patch.value))) return Result.fail(new Error("キーフレームの値は有限値で指定してください"));
   if (patch.easing !== undefined && !EASINGS.includes(patch.easing)) return Result.fail(new Error("緩急が不正です"));
   return updateNode(document, nodeId, (current) => {

@@ -6,7 +6,8 @@ import { sameValue } from "@/document/sameValue.ts";
 import { type Document, type DocumentNode, type Geometry, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, placeNodes, updateNode } from "@/document/commands/tree.ts";
 import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
-import { listLocatedNodes, locateSelection } from "@/document/geometry.ts";
+import { isNonNegative, isRatio } from "@/document/numbers.ts";
+import { listLocatedNodes, locateSelection, sameGeometry } from "@/document/geometry.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 import { validateGeometry, validateName } from "@/document/commands/validation.ts";
 
@@ -72,9 +73,10 @@ export function setNodeGeometry(
     const height = heightChanged ? geometry.height : node.height;
     const widthConstraint = widthChanged && node.widthConstraint.mode === "hug" ? { ...node.widthConstraint, mode: "fixed" as const } : node.widthConstraint;
     const heightConstraint = heightChanged && node.heightConstraint.mode === "hug" ? { ...node.heightConstraint, mode: "fixed" as const } : node.heightConstraint;
-    if (node.x === geometry.x && node.y === geometry.y && node.width === width && node.height === height
-      && widthConstraint === node.widthConstraint && heightConstraint === node.heightConstraint) return node;
-    return { ...node, x: geometry.x, y: geometry.y, width, height, widthConstraint, heightConstraint };
+    const next = { x: geometry.x, y: geometry.y, width, height };
+    const sameConstraints = widthConstraint === node.widthConstraint && heightConstraint === node.heightConstraint;
+    if (sameGeometry(node, next) && sameConstraints) return node;
+    return { ...node, ...next, widthConstraint, heightConstraint };
   });
 }
 
@@ -127,7 +129,7 @@ export function toggleFlip(document: Document, ids: string[], axis: FlipAxis): R
 }
 
 export function setOpacity(document: Document, id: string, opacity: number): Result.Result<Document, Error> {
-  if (typeof opacity !== "number" || !Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
+  if (!isRatio(opacity)) {
     return Result.fail(new Error("不透明度は 0 から 1 の有限値で指定してください"));
   }
   return updateNode(document, id, (node) => node.opacity === opacity ? node : { ...node, opacity });
@@ -206,7 +208,7 @@ export function shadowIssue(shadow: unknown): string | null {
   if (!validColor(value.color)) return "影の色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください";
   const finite = (key: string) => typeof value[key] === "number" && Number.isFinite(value[key]);
   if (!finite("offsetX") || !finite("offsetY") || !finite("spread")) return "影の位置と広がりは有限値で指定してください";
-  if (!finite("blur") || (value.blur as number) < 0) return "影のぼかしは 0 以上の有限値で指定してください";
+  if (!isNonNegative(value.blur)) return "影のぼかしは 0 以上の有限値で指定してください";
   return null;
 }
 
@@ -222,7 +224,7 @@ export function setShadows(document: Document, id: string, shadows: Shadow[]): R
 }
 
 export function setBlur(document: Document, id: string, blur: number): Result.Result<Document, Error> {
-  if (typeof blur !== "number" || !Number.isFinite(blur) || blur < 0) return Result.fail(new Error("ぼかし量は 0 以上の有限値で指定してください"));
+  if (!isNonNegative(blur)) return Result.fail(new Error("ぼかし量は 0 以上の有限値で指定してください"));
   return updateNode(document, id, (node) => node.blur === blur ? node : { ...node, blur });
 }
 

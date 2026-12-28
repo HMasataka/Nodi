@@ -107,6 +107,22 @@ export function compareElementRevisions(
   });
 }
 
+type AbsoluteEdges = Pick<Bounds, "left" | "top" | "right" | "bottom">;
+
+/** 1 つ目から見た 2 つ目の左右の位置と、間の距離。 */
+function horizontalRelation(first: AbsoluteEdges, second: AbsoluteEdges): Pick<RelativeMeasurement, "horizontal" | "gapX"> {
+  if (second.left >= first.right) return { horizontal: "right", gapX: second.left - first.right };
+  if (second.right <= first.left) return { horizontal: "left", gapX: first.left - second.right };
+  return { horizontal: "overlap", gapX: 0 };
+}
+
+/** 1 つ目から見た 2 つ目の上下の位置と、間の距離。 */
+function verticalRelation(first: AbsoluteEdges, second: AbsoluteEdges): Pick<RelativeMeasurement, "vertical" | "gapY"> {
+  if (second.top >= first.bottom) return { vertical: "below", gapY: second.top - first.bottom };
+  if (second.bottom <= first.top) return { vertical: "above", gapY: first.top - second.bottom };
+  return { vertical: "overlap", gapY: 0 };
+}
+
 export function measureRelativeAtRevision(
   history: DocumentHistory,
   revisionId: string,
@@ -122,10 +138,8 @@ export function measureRelativeAtRevision(
   if (Result.isFailure(second)) return second;
   const a = first.value.absolute;
   const b = second.value.absolute;
-  const horizontal = b.left >= a.right ? "right" : b.right <= a.left ? "left" : "overlap";
-  const vertical = b.top >= a.bottom ? "below" : b.bottom <= a.top ? "above" : "overlap";
-  const gapX = horizontal === "right" ? b.left - a.right : horizontal === "left" ? a.left - b.right : 0;
-  const gapY = vertical === "below" ? b.top - a.bottom : vertical === "above" ? a.top - b.bottom : 0;
+  const { horizontal, gapX } = horizontalRelation(a, b);
+  const { vertical, gapY } = verticalRelation(a, b);
   const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
   const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   return Result.succeed({

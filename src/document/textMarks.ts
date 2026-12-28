@@ -6,6 +6,11 @@ import { type TextMark, type TextMarkPatch } from "@/document/types.ts";
 
 const MARK_KEYS = new Set(["start", "end", "color", "fontWeight", "underline", "code"]);
 
+/** `min` から `max` までに収まる、空でない範囲か。 */
+function isRangeWithin(start: number, end: number, min: number, max: number): boolean {
+  return Number.isInteger(start) && Number.isInteger(end) && min <= start && start < end && end <= max;
+}
+
 export function textMarkIssue(content: string, marks: TextMark[]): string | null {
   if (!Array.isArray(marks)) return "装飾範囲は配列で指定してください";
   const boundaries = graphemeBoundaries(content);
@@ -14,7 +19,7 @@ export function textMarkIssue(content: string, marks: TextMark[]): string | null
     if (!mark || typeof mark !== "object" || Array.isArray(mark) || Object.keys(mark).some((key) => !MARK_KEYS.has(key))) {
       return "装飾範囲の形式が不正です";
     }
-    if (!Number.isInteger(mark.start) || !Number.isInteger(mark.end) || mark.start < previousEnd || mark.start >= mark.end || mark.end > content.length) {
+    if (!isRangeWithin(mark.start, mark.end, previousEnd, content.length)) {
       return "装飾範囲の順序または位置が不正です";
     }
     if (!boundaries.has(mark.start) || !boundaries.has(mark.end)) return "装飾範囲は文字の境界で指定してください";
@@ -59,8 +64,7 @@ export function remapTextMarks(before: string, after: string, marks: TextMark[])
 const PATCH_KEYS = new Set(["color", "fontWeight", "underline", "code"]);
 
 export function textMarkPatchIssue(content: string, start: number, end: number, patch: TextMarkPatch): string | null {
-  if (typeof content !== "string" || !Number.isInteger(start) || !Number.isInteger(end) ||
-    start < 0 || start >= end || end > content.length) return "装飾する文字範囲が不正です";
+  if (typeof content !== "string" || !isRangeWithin(start, end, 0, content.length)) return "装飾する文字範囲が不正です";
   const boundaries = graphemeBoundaries(content);
   if (!boundaries.has(start) || !boundaries.has(end)) return "装飾する文字範囲が不正です";
   if (!patch || typeof patch !== "object" || Array.isArray(patch) ||

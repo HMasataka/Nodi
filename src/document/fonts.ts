@@ -41,6 +41,13 @@ export function embeddedFontCssName(family: string): string {
   return `Nodi Embedded ${family}`;
 }
 
+/** data URI に入っているフォントデータのバイト数。 */
+export function fontByteLength(source: string): number {
+  const base64 = source.slice(source.indexOf(",") + 1);
+  const padding = base64.slice(-2).split("=").length - 1;
+  return Math.floor(base64.length * 3 / 4) - padding;
+}
+
 /** その書体を指すフォントの変数の数。 */
 export function fontVariableUsage(document: Document, family: string): number {
   return (document.variables ?? []).filter((variable) => variable.type === "font" && variable.family === family).length;

@@ -49,6 +49,12 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
     onTextMarkRange({ content: draft, start: selection.start, end: selection.end, patch });
   }
 
+  function toggleBold() {
+    // 要素の太さがもともと太字なら、装飾を外しても細くならないので、標準の太さを付ける。
+    const regular = baseWeight >= 600 ? 400 : null;
+    apply({ fontWeight: bold ? regular : 700 });
+  }
+
   // ボタンを押しても本文の選択範囲を失わないよう、押した時点でフォーカスを移さない。
   const keepSelection = { onMouseDown: (event: MouseEvent) => event.preventDefault() };
   return <>
@@ -63,7 +69,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
         const mark = matchTextMarkKey(event);
         if (!mark || !canStyle) return;
         event.preventDefault();
-        if (mark === "bold") apply({ fontWeight: bold ? (baseWeight >= 600 ? 400 : null) : 700 });
+        if (mark === "bold") toggleBold();
         else apply({ underline: !underline });
       }} />
     </Overridable>
@@ -72,7 +78,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
       <div className="text-mark-row">
         <span className="text-mark-caption">{canStyle ? `選択範囲（${graphemeSegments(draft.slice(selection.start, selection.end)).length} 文字）` : "選択範囲"}</span>
         <IconButton icon="bold" label="太字" pressed={bold} disabled={!canStyle} {...keepSelection}
-          onClick={() => apply({ fontWeight: bold ? (baseWeight >= 600 ? 400 : null) : 700 })} />
+          onClick={toggleBold} />
         <IconButton icon="underline" label="下線" pressed={underline} disabled={!canStyle} {...keepSelection}
           onClick={() => apply({ underline: !underline })} />
         <IconButton icon="code" label="コード" pressed={code} disabled={!canStyle} {...keepSelection}

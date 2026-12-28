@@ -5,9 +5,17 @@ import { readdir, readFile } from "node:fs/promises";
 
 /** アプリの識別子（src-tauri/tauri.conf.json の identifier）。設定フォルダの名前になる。 */
 export const APP_IDENTIFIER = "com.hmasataka.nodi";
-const configDir = process.platform === "darwin" ? join(homedir(), "Library", "Application Support")
-  : process.platform === "win32" ? process.env.APPDATA ?? join(homedir(), "AppData", "Roaming")
-    : process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
+
+/** OS がアプリの設定を置くフォルダ。 */
+function configDirectory(): string {
+  switch (process.platform) {
+    case "darwin": return join(homedir(), "Library", "Application Support");
+    case "win32": return process.env.APPDATA ?? join(homedir(), "AppData", "Roaming");
+    default: return process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
+  }
+}
+
+const configDir = configDirectory();
 const defaultDirectory = process.env.NODI_INSTANCES_DIR ?? join(configDir, APP_IDENTIFIER, "instances");
 
 export const instanceInputs = {

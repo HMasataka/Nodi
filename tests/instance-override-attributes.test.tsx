@@ -9,7 +9,7 @@ import { InstanceOverrides } from "../src/pages/editor/components/molecules/Inst
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, corners, document, frame, image, instance, path, rectangle, sides, success, text } from "./support/factories.ts";
-import type { Document, FrameNode, InstanceNode } from "../src/document/types.ts";
+import type { Document, DocumentNode, FrameNode, InstanceNode } from "../src/document/types.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameTheme, resetInstanceOverride, setInstanceOverride, setThemes } from "../src/document/commands/index.ts";
 
@@ -66,8 +66,9 @@ test("これまで上書きできなかった位置・回転・自由配置・�
     arrow: { style: { stroke: { color: "#000000", width: 2, cap: "round", join: "bevel" } } },
   };
   const original = design(overrides);
+  const targets: Record<string, DocumentNode> = { "tab-a": (list() as FrameNode).children[0], "tabs-list": list(), arrow: (tabs.node as FrameNode).children[1] };
   for (const [key, override] of Object.entries(overrides)) {
-    assert.deepEqual(overrideValueIssues(original, key === "arrow" ? (tabs.node as FrameNode).children[1] : key === "tabs-list" ? list() : (list() as FrameNode).children[0], override), [], key);
+    assert.deepEqual(overrideValueIssues(original, targets[key], override), [], key);
   }
   const resolved = resolveDocumentLayout(resolveDocumentInstances(original)).children[0];
   if (resolved.type !== "frame") assert.fail("インスタンスを解決できません");

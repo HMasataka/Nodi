@@ -99,7 +99,8 @@ export function matchTextMarkKey(event: ShortcutKey, mac: boolean = isMacPlatfor
   const primary = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   if (!primary || event.altKey || event.shiftKey) return null;
   const key = event.key.toLowerCase();
-  return key === "b" ? "bold" : key === "u" ? "underline" : null;
+  if (key === "b") return "bold";
+  return key === "u" ? "underline" : null;
 }
 
 // 入力中でも動かすショートカット。入力中の下書きを確定してから実行する。

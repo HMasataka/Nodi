@@ -885,6 +885,14 @@ function compactNode(node: DocumentNode): WireNode {
   }
 }
 
+/** 子の並びと入れ子の上書き・slot の中身を除いた、要素そのもの。 */
+function withoutContents(node: DocumentNode): DocumentNode {
+  if (node.type === "frame") return { ...node, children: [] };
+  if (node.type !== "instance") return node;
+  const { slots: _slots, ...rest } = node;
+  return { ...rest, overrides: {} };
+}
+
 /**
  * 上書きを定義の要素へ重ねた結果が、要素として正しいかを確かめる。範囲・組み合わせの規則と、
  * 文書の中の参照（テーマ・変数・共通余白・パレット色・書体・アイコン）は要素と同じ検証に通す。`path` は重ねた要素の中の位置。
@@ -893,10 +901,8 @@ export function overrideValueIssues(document: Document, target: DocumentNode, ov
   if (typeof override !== "object" || override === null || Array.isArray(override)) return [{ path: [], message: "上書きはオブジェクトで指定してください" }];
   const excluded = excludedOverrideKeys(target.type, override);
   if (excluded.length > 0) return [{ path: [], message: `${target.type} には上書きできない属性です: ${excluded.join(", ")}` }];
-  const applied = applyOverride(target, override);
   // 子の並びと入れ子の上書きは上書きの対象外なので、重ねた要素だけを確かめる。
-  const node = (applied.type === "frame" ? { ...applied, children: [] }
-    : applied.type === "instance" ? (({ slots: _slots, ...rest }) => ({ ...rest, overrides: {} }))(applied) : applied) as DocumentNode;
+  const node = withoutContents(applyOverride(target, override));
   const parsed = internalNodeSchema.safeParse(node);
   if (!parsed.success) return parsed.error.issues.map((issue) => ({ path: issue.path.filter((key): key is string | number => typeof key !== "symbol"), message: issue.message }));
   const issues: OverrideIssue[] = [];

@@ -164,9 +164,9 @@ function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): Docu
   let main = mainStart + offset;
   return children.map((child, index) => {
     const cross = horizontal ? heights[index] : widths[index];
-    const crossPosition = frame.alignItems === "center" ? crossStart + (innerCross - cross) / 2
-      : frame.alignItems === "end" ? crossStart + innerCross - cross
-      : crossStart;
+    let crossPosition = crossStart;
+    if (frame.alignItems === "center") crossPosition = crossStart + (innerCross - cross) / 2;
+    else if (frame.alignItems === "end") crossPosition = crossStart + innerCross - cross;
     const positioned: DocumentNode = horizontal
       ? { ...child, x: main, y: crossPosition, width: widths[index], height: heights[index] }
       : { ...child, x: crossPosition, y: main, width: widths[index], height: heights[index] };

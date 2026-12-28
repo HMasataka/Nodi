@@ -6,6 +6,10 @@ import type { Document, DocumentNode, Geometry } from "@/document/types.ts";
 export interface LocatedNode { node: DocumentNode; absolute: Geometry; parent: Transform; world: Transform }
 export interface VisibleNode extends LocatedNode { visible: Geometry }
 
+export function sameGeometry(first: Geometry, second: Geometry): boolean {
+  return first.x === second.x && first.y === second.y && first.width === second.width && first.height === second.height;
+}
+
 type VisitDecision = "stop" | "skipChildren" | void;
 
 export function walkLocatedNodes(document: Document, visit: (entry: LocatedNode) => VisitDecision): void {

@@ -18,7 +18,8 @@ type NumberFieldProps = Omit<ComponentProps<typeof Field>, "value" | "onCommit">
 
 // 数値の入力欄。空欄と数でない入力は確定せず、元の値に戻す。
 export function NumberField({ value, percent = false, range, onCommit, onClear, ...props }: NumberFieldProps) {
-  const text = value === null ? "" : percent ? formatPercent(value) : String(value);
+  const format = percent ? formatPercent : String;
+  const text = value === null ? "" : format(value);
   return <Field type="number" min={range?.min ?? range?.above} max={range?.max} step="any" {...props} value={text} onCommit={(raw) => {
     if (onClear && raw.trim() === "") { onClear(); return; }
     const read = readNumber(raw, range);

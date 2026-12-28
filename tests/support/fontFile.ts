@@ -9,6 +9,8 @@ export interface TestFontOptions {
   signature?: "ttf" | "otf" | "woff2";
 }
 
+const SIGNATURES = { ttf: 0x00010000, otf: 0x4f54544f, woff2: 0x774f4632 };
+
 function table(size: number, fill: (view: DataView) => void): Uint8Array {
   const bytes = new Uint8Array(size);
   fill(new DataView(bytes.buffer));
@@ -61,7 +63,7 @@ export function testFontBytes(options: TestFontOptions): Uint8Array {
   const total = headerSize + tables.reduce((sum, [, bytes]) => sum + bytes.length, 0);
   const result = new Uint8Array(total);
   const view = new DataView(result.buffer);
-  view.setUint32(0, options.signature === "otf" ? 0x4f54544f : options.signature === "woff2" ? 0x774f4632 : 0x00010000);
+  view.setUint32(0, SIGNATURES[options.signature ?? "ttf"]);
   view.setUint16(4, tables.length);
   let offset = headerSize;
   tables.forEach(([tag, bytes], index) => {

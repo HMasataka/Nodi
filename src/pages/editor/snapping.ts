@@ -136,8 +136,10 @@ export function snapResize(document: Document, id: string, geometry: Geometry, z
   if (!selected) return { geometry, guides: [] as SnapGuide[] };
 
   // 回転・反転した要素や、回転・反転した親の中では、つまみの位置を世界座標に直してから合わせる。
-  if (selected.node.rotation !== 0 || selected.node.flipX || selected.node.flipY
-    || selected.parent.b !== 0 || selected.parent.c !== 0 || selected.parent.a < 0 || selected.parent.d < 0) {
+  const { node, parent } = selected;
+  const nodeTurned = node.rotation !== 0 || node.flipX || node.flipY;
+  const parentTurned = parent.b !== 0 || parent.c !== 0 || parent.a < 0 || parent.d < 0;
+  if (nodeTurned || parentTurned) {
     const orientation = composeTransform(selected.parent, nodeTransform({ ...selected.node, ...geometry }));
     const handle = transformPoint(orientation, { x: geometry.width, y: geometry.height });
     const point = { x: handle.x, y: handle.y, width: 0, height: 0 };
