@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { iconBounds } from "@/document/iconBounds.ts";
+import { TEXT_PADDING } from "@/document/textLayout.ts";
 import type { Document, TextNode } from "@/document/types.ts";
 import { findNode, placeNodes, selectionParents } from "@/document/commands/tree.ts";
 import { invertTransform, transformPoint, transformVector } from "@/document/transform.ts";
@@ -11,10 +12,10 @@ export type TextLineCounter = (node: TextNode) => number;
 
 function singleLine(node: TextNode, countLines?: TextLineCounter): boolean {
   if (!node.content.trim() || /[\r\n]/.test(node.content)) return false;
-  if (node.height < node.style.fontSize * node.style.lineHeight + 4) return false;
+  if (node.height < node.style.fontSize * node.style.lineHeight + TEXT_PADDING * 2) return false;
   if (countLines) return countLines(node) === 1;
   // Conservative fallback for non-DOM clients; the editor supplies its renderer's Canvas measurement.
-  return Array.from(node.content).length * node.style.fontSize * 0.6 <= node.width - 4;
+  return Array.from(node.content).length * node.style.fontSize * 0.6 <= node.width - TEXT_PADDING * 2;
 }
 
 function selection(document: Document, ids: string[], countLines?: TextLineCounter) {
@@ -38,9 +39,8 @@ export function measureTextIconAlignment(document: Document, ids: string[], coun
   const result = selection(document, ids, countLines);
   if (Result.isFailure(result)) return result;
   const { text, icon } = result.value;
-  // SVG text has 2px inner padding, matching Canvas PNG's line-box baseline calculation.
   const lineHeight = text.node.style.fontSize * text.node.style.lineHeight;
-  const textY = transformPoint(text.world, { x: text.node.width / 2, y: 2 + lineHeight / 2 }).y;
+  const textY = transformPoint(text.world, { x: text.node.width / 2, y: TEXT_PADDING + lineHeight / 2 }).y;
   const bounds = iconBounds(icon.node, icon.world, icon.absolute);
   const iconY = bounds.y + bounds.height / 2;
   return Result.succeed({ textY, iconY, offset: textY - iconY,

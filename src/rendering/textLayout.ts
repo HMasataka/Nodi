@@ -1,10 +1,24 @@
 import type { LayoutMeasure } from "@/document/layout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
-import { graphemeSegments, type TextUnit, wrapTextUnits } from "@/document/textLayout.ts";
+import { graphemeSegments, TEXT_PADDING, type TextUnit, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 
 export interface TextFragment { text: string; mark: TextMark | null; width: number }
 export interface TextLine { fragments: TextFragment[]; width: number }
+
+/** コードの装飾の背景の角丸。 */
+export const CODE_CORNER_RADIUS = 3;
+
+/** Canvas の `font` に渡す書式。 */
+export function canvasFont({ fontWeight, fontFamily }: { fontWeight: number; fontFamily: string }, fontSize: number): string {
+  return `${fontWeight} ${fontSize}px ${fontFamily}`;
+}
+
+/** 今の `font` で描く文字の、基準線から上と下の高さ。測れない環境では文字サイズから見積もる。 */
+export function textVerticalMetrics(ctx: CanvasRenderingContext2D, fontSize: number): { ascent: number; descent: number } {
+  const metrics = ctx.measureText("Mg");
+  return { ascent: metrics.fontBoundingBoxAscent ?? fontSize, descent: metrics.fontBoundingBoxDescent ?? fontSize * 0.35 };
+}
 
 export function textFragmentStyle(node: TextNode, mark: TextMark | null) {
   const font = resolvedTextFont({ fontFamily: mark?.code ? "monospace" : node.style.fontFamily,
@@ -13,8 +27,8 @@ export function textFragmentStyle(node: TextNode, mark: TextMark | null) {
 }
 
 export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = node.width) {
-  const baseFont = resolvedTextFont(node.style);
-  ctx.font = `${baseFont.fontWeight} ${node.style.fontSize}px ${baseFont.fontFamily}`;
+  const baseFont = canvasFont(resolvedTextFont(node.style), node.style.fontSize);
+  ctx.font = baseFont;
   const letterSpacing = node.style.letterSpacing;
   const nativeSpacing = "letterSpacing" in ctx;
   if (nativeSpacing) ctx.letterSpacing = `${letterSpacing}px`;
@@ -28,17 +42,17 @@ export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, w
     }
     return groups.map(({ text, mark }) => {
       const style = textFragmentStyle(node, mark);
-      ctx.font = `${style.fontWeight} ${node.style.fontSize}px ${style.fontFamily}`;
+      ctx.font = canvasFont(style, node.style.fontSize);
       return { text, mark, width: ctx.measureText(text).width + (nativeSpacing ? 0 : graphemeSegments(text).length * letterSpacing) };
     });
   }
-  const lines: TextLine[] = wrapTextUnits(node.content, wrapWidth - 4,
+  const lines: TextLine[] = wrapTextUnits(node.content, wrapWidth - TEXT_PADDING * 2,
     (units) => fragments(units).reduce((width, fragment) => width + fragment.width, 0))
     .map((units) => {
       const parts = fragments(units);
       return { fragments: parts, width: parts.reduce((width, fragment) => width + fragment.width, 0) };
     });
-  ctx.font = `${baseFont.fontWeight} ${node.style.fontSize}px ${baseFont.fontFamily}`;
+  ctx.font = baseFont;
   return { lines, nativeSpacing, letterSpacing };
 }
 
@@ -49,8 +63,8 @@ export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, w
 export function measureTextSize(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = Number.POSITIVE_INFINITY): { width: number; height: number } {
   const { lines } = layoutTextLines(ctx, node, wrapWidth);
   const lineHeight = node.style.fontSize * node.style.lineHeight;
-  const width = lines.reduce((max, line) => Math.max(max, line.width), 0) + 4;
-  const height = lines.length * lineHeight + 4;
+  const width = lines.reduce((max, line) => Math.max(max, line.width), 0) + TEXT_PADDING * 2;
+  const height = lines.length * lineHeight + TEXT_PADDING * 2;
   return { width, height };
 }
 
