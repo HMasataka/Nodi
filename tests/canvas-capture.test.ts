@@ -11,8 +11,9 @@ import { Result } from "@praha/byethrow";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 import { createAgentApi } from "../src/agent/api.ts";
+import { MAX_CAPTURE_EDGE } from "../src/agent/contracts.ts";
 import { type CanvasCamera, captureCamera } from "../src/pages/editor/camera.ts";
-import { type CanvasCaptureSource, type CanvasView, type CaptureEnvironment, captureLayout, createCanvasCapture, MAX_CAPTURE_EDGE } from "../src/pages/editor/canvasCapture.ts";
+import { type CanvasCaptureSource, type CanvasView, type CaptureEnvironment, captureLayout, createCanvasCapture } from "../src/pages/editor/canvasCapture.ts";
 import { commit, createHistory, isDirty } from "../src/document/history.ts";
 import { createDocumentSession, dispatchCaptureRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { document, rectangle } from "./support/factories.ts";
@@ -208,7 +209,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     const before = history;
 
     const captured = await client.callTool({ name: "capture_canvas", arguments: {} });
-    assert.equal(captured.isError, undefined);
+    assert.equal(captured.isError, false);
     const [image, details] = captured.content as [{ type: string; data: string; mimeType: string }, { type: string; text: string }];
     assert.deepEqual(image, { type: "image", data: fakePng(MAX_CAPTURE_EDGE, 1176), mimeType: "image/png" });
     assert.deepEqual(JSON.parse(details.text), {
@@ -219,7 +220,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     assert.equal(isDirty(history, history.present), false);
 
     const frame = await client.callTool({ name: "capture_canvas", arguments: { frameId: "nd_card" } });
-    assert.equal(frame.isError, undefined);
+    assert.equal(frame.isError, false);
     assert.deepEqual(JSON.parse((frame.content as [unknown, { text: string }])[1].text).region, FRAMES.nd_card);
     assert.equal(JSON.parse((frame.content as [unknown, { text: string }])[1].text).frameId, "nd_card");
     const missingFrame = await client.callTool({ name: "capture_canvas", arguments: { frameId: "missing" } });
@@ -227,7 +228,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     assert.match((missingFrame.content as [{ text: string }])[0].text, /要素が見つかりません: missing/);
 
     const withOverlays = await client.callTool({ name: "capture_canvas", arguments: { includeOverlays: true } });
-    assert.equal(withOverlays.isError, undefined);
+    assert.equal(withOverlays.isError, false);
     assert.equal((await client.callTool({ name: "capture_canvas", arguments: { includeOverlays: "yes" } })).isError, true);
 
     const unknownArgument = await client.callTool({ name: "capture_canvas", arguments: { scale: 2 } });

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { internalNodeAttributes } from "../src/persistence/format.ts";
-import { OVERRIDE_EXCLUDED_KEYS } from "../src/document/overrides.ts";
+import { OVERRIDE_EXCLUDED_KEYS } from "../src/document/overridePath.ts";
 import { overrideSummary } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { VARIABLE_TARGETS } from "../src/document/types.ts";
 import type { DocumentNode, InstanceOverride } from "../src/document/types.ts";

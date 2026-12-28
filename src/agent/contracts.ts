@@ -49,6 +49,16 @@ export const imagePlacement = { name: z.string().min(1).optional(), parentId: id
 /** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 */
 export const FILE_METHODS = ["save_document", "new_document", "open_document"] as const;
 
+/** まとめて実行に入れられない操作。画面の表示を動かすもの、画面を撮るもの、ファイルを読み書きするもの、入れ子のまとめて実行。 */
+export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "add_font", "add_image", ...FILE_METHODS] as const;
+export const MAX_BATCH_OPERATIONS = 5000;
+
+/**
+ * MCP へ返す画像の長辺の上限（px）。Claude が通常の解像度で読む長辺の上限に合わせる。
+ * tool_result の画像は自動で縮小されず、大きすぎるとエラーになる（https://platform.claude.com/docs/en/build-with-claude/vision）。
+ */
+export const MAX_CAPTURE_EDGE = 1568;
+
 export const agentInputs = {
   get_state: z.strictObject({}),
   get_element: idInput,
@@ -140,7 +150,7 @@ export const agentInputs = {
     fontWeight: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_text_marks: z.strictObject({ id, marks: z.array(z.strictObject({ start: z.number(), end: z.number(), color: color.optional(),
     fontWeight: z.number().optional(), underline: z.literal(true).optional(), code: z.literal(true).optional() })) }),
-  batch: z.strictObject({ operations: z.array(z.strictObject({ method: z.string().min(1), args: z.record(z.string(), z.unknown()).optional() })).min(1).max(5000) }),
+  batch: z.strictObject({ operations: z.array(z.strictObject({ method: z.string().min(1), args: z.record(z.string(), z.unknown()).optional() })).min(1).max(MAX_BATCH_OPERATIONS) }),
   delete_element: idInput,
   duplicate_element: idInput,
   list_components: z.strictObject({}),

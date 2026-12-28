@@ -1,4 +1,4 @@
-import { FILE_METHODS } from "@/agent/contracts.ts";
+import { BATCH_EXCLUDED_METHODS } from "@/agent/contracts.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 
@@ -8,7 +8,7 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
 import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, updateComponentProperty } from "@/document/commands/index.ts";
-import { type Border, type ComponentDefinition, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -103,9 +103,6 @@ export interface EditorPort {
 /** まとめて実行する1つの操作。`args` の中の "$0"・"$0.x" は、前の操作の結果を指す。 */
 export interface BatchOperation { method: string; args?: Record<string, unknown> }
 type Dispatch = (api: AgentApi, method: string, args: unknown) => { ok: boolean; data?: unknown; error?: string };
-
-/** まとめて実行に入れられない操作。画面の表示を動かすもの、画面を撮るもの、ファイルを読み書きするもの、入れ子のまとめて実行。 */
-export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "add_font", "add_image", ...FILE_METHODS] as const;
 
 const REFERENCE = /^\$(\d+)((?:\.[A-Za-z0-9_]+)*)$/;
 
@@ -356,7 +353,7 @@ export function createAgentApi(port: EditorPort) {
     setAnnotation(id: string, annotation: string | null) {
       return applyToElement(id, setAnnotation(port.getDocument(), id, annotation));
     },
-    searchIcons(query: string, library: IconLibrary = "lucide", limit = 50) {
+    searchIcons(query: string, library: IconLibrary = DEFAULT_ICON_LIBRARY, limit = 50) {
       const icons = searchIcons(library, query, limit);
       return Result.succeed({ library, version: iconLibraryVersion(library), icons });
     },

@@ -1,5 +1,27 @@
+import type { DocumentNode } from "@/document/types.ts";
+
 /** インスタンスのオーバーライドのキーで、入れ子のインスタンスの子を指すときの区切り。要素の ID には使えない。 */
 export const OVERRIDE_PATH_SEPARATOR = "/";
+
+/**
+ * 種類ごとの、上書きできない属性。これ以外の属性はすべて上書きできる。
+ * 新しい属性を足すときは、上書きできるか、ここで除くかを決める（tests/override-attributes.test.ts が確かめる）。
+ */
+export const OVERRIDE_EXCLUDED_KEYS: Record<DocumentNode["type"], readonly string[]> = {
+  frame: ["id", "type", "children", "slot"],
+  rectangle: ["id", "type", "isMask"],
+  ellipse: ["id", "type", "isMask"],
+  path: ["id", "type"],
+  text: ["id", "type"],
+  image: ["id", "type"],
+  icon: ["id", "type"],
+  instance: ["id", "type", "componentRef", "overrides", "slots"],
+  // メモはコンポーネントの中に置けないので、上書きの対象にならない。
+  note: ["id", "type", "name", "content", "exportable"],
+};
+
+/** 中の属性ごとに重ねるオブジェクトの属性パス。それ以外の値は丸ごと置き換える。 */
+export const MERGED_OVERRIDE_PATHS: ReadonlySet<string> = new Set(["style", "style.stroke", "style.border", "style.filters", "variableRefs"]);
 
 // 保存形式（省略あり）と内部モデルの両方で使えるよう、たどるのに要る項目だけを見る。
 interface PathNode { id: string; type: string }

@@ -1,30 +1,10 @@
 import { Result } from "@praha/byethrow";
 
-import { overrideTarget } from "@/document/overridePath.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { withoutVariableRefs } from "@/document/variables.ts";
 import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import type { Document, DocumentNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
-
-/**
- * 種類ごとの、上書きできない属性。これ以外の属性はすべて上書きできる。
- * 新しい属性を足すときは、上書きできるか、ここで除くかを決める（tests/override-attributes.test.ts が確かめる）。
- */
-export const OVERRIDE_EXCLUDED_KEYS: Record<DocumentNode["type"], readonly string[]> = {
-  frame: ["id", "type", "children", "slot"],
-  rectangle: ["id", "type", "isMask"],
-  ellipse: ["id", "type", "isMask"],
-  path: ["id", "type"],
-  text: ["id", "type"],
-  image: ["id", "type"],
-  icon: ["id", "type"],
-  instance: ["id", "type", "componentRef", "overrides", "slots"],
-  // メモはコンポーネントの中に置けないので、上書きの対象にならない。
-  note: ["id", "type", "name", "content", "exportable"],
-};
-
-/** 中の属性ごとに重ねるオブジェクトの属性パス。それ以外の値は丸ごと置き換える。 */
-const MERGED_PATHS = new Set(["style", "style.stroke", "style.border", "style.filters", "variableRefs"]);
+import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
 /** `null` で外す、省略可能な指定の属性パス。 */
 function removable(path: string): boolean {
@@ -61,7 +41,7 @@ export function mergeOverrides(base: InstanceOverride, patch: InstanceOverride, 
   for (const [key, value] of Object.entries(patch)) {
     const at = join(path, key);
     const current = result[key];
-    result[key] = MERGED_PATHS.has(at) && isPlainObject(value) && isPlainObject(current) ? mergeOverrides(current, value, at) : value;
+    result[key] = MERGED_OVERRIDE_PATHS.has(at) && isPlainObject(value) && isPlainObject(current) ? mergeOverrides(current, value, at) : value;
   }
   return result;
 }
@@ -74,7 +54,7 @@ function applyPatch(target: Record<string, unknown>, patch: InstanceOverride, pa
     // 上書きでは既定値も明示する。並びに従う・裏返さない向きは、要素では属性を持たないことで表す。
     else if (at === "layoutPositioning" && value === "auto") delete result[key];
     else if ((at === "flipX" || at === "flipY") && value === false) delete result[key];
-    else if (MERGED_PATHS.has(at) && isPlainObject(value)) {
+    else if (MERGED_OVERRIDE_PATHS.has(at) && isPlainObject(value)) {
       const merged = applyPatch(isPlainObject(result[key]) ? result[key] as Record<string, unknown> : {}, value, at);
       if (at === "variableRefs" && Object.keys(merged).length === 0) delete result[key];
       else result[key] = merged;
@@ -158,7 +138,7 @@ function diffObject(before: Record<string, unknown>, after: Record<string, unkno
     const previous = before[key];
     const next = after[key];
     if (sameValue(previous, next)) continue;
-    if (MERGED_PATHS.has(at) && (isPlainObject(next) || next === undefined) && isPlainObject(previous)) {
+    if (MERGED_OVERRIDE_PATHS.has(at) && (isPlainObject(next) || next === undefined) && isPlainObject(previous)) {
       const inner = diffObject(previous, isPlainObject(next) ? next : {}, at, skipped, unrepresentable);
       if (Object.keys(inner).length > 0) result[key] = inner;
       continue;

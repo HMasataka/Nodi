@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { AgentApi } from "@/agent/api.ts";
 import { agentInputs } from "@/agent/contracts.ts";
 import { describeIssues } from "@/document/issues.ts";
-import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH } from "@/document/types.ts";
+import { DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD } from "@/document/types.ts";
 
 /** MCP の要求の引数を確かめる。不正なら、どの項目がなぜ不正かを文にして返す。 */
 export function parseInput<Input>(schema: z.ZodType<Input>, args: unknown): Result.Result<Input, Error> {
@@ -45,7 +45,7 @@ export function dispatchAgentRequest(api: AgentApi, method: string, args: unknow
       case "set_rotation": return withInput(agentInputs.set_rotation, args, ({ id, rotation }) => api.setRotation(id, rotation));
       case "set_flip": return withInput(agentInputs.set_flip, args, ({ id, ...patch }) => api.setFlip(id, patch));
       case "set_opacity": return withInput(agentInputs.set_opacity, args, ({ id, opacity }) => api.setOpacity(id, opacity));
-      case "set_shadows": return withInput(agentInputs.set_shadows, args, ({ id, shadows }) => api.setShadows(id, shadows.map((shadow) => ({ kind: shadow.kind ?? "outer", spread: shadow.spread ?? 0, ...shadow }))));
+      case "set_shadows": return withInput(agentInputs.set_shadows, args, ({ id, shadows }) => api.setShadows(id, shadows.map((shadow) => ({ kind: shadow.kind ?? DEFAULT_SHADOW_KIND, spread: shadow.spread ?? DEFAULT_SHADOW_SPREAD, ...shadow }))));
       case "set_blur": return withInput(agentInputs.set_blur, args, ({ id, blur }) => api.setBlur(id, blur));
       case "set_mask": return withInput(agentInputs.set_mask, args, ({ id, isMask }) => api.setMask(id, isMask));
       case "set_layout_positioning": return withInput(agentInputs.set_layout_positioning, args, ({ id, positioning }) => api.setLayoutPositioning(id, positioning));

@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
-import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_PADDING, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
+import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_PADDING, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type Geometry, type IconLibrary, IMAGE_SOURCE_PATTERN, MAX_IMAGE_SOURCE_LENGTH, type PathFillRule, type VectorPathCommand } from "@/document/types.ts";
 import { iconIssue, iconStyleIssue, validateGeometry, validateName } from "@/document/commands/validation.ts";
 
 export type AddNodeInput = Geometry & { parentId?: string; name?: string } & (
@@ -49,7 +49,7 @@ export function addNode(
     if (issue) return Result.fail(new Error(issue));
   }
   if (input.type === "icon") {
-    const issue = iconIssue(input.library ?? "lucide", input.icon) ?? iconStyleIssue(document, input.color, input.strokeWidth);
+    const issue = iconIssue(input.library ?? DEFAULT_ICON_LIBRARY, input.icon) ?? iconStyleIssue(document, input.color, input.strokeWidth);
     if (issue) return Result.fail(new Error(issue));
   }
 
@@ -72,7 +72,7 @@ export function addNode(
         ? { id, name, type: "path", ...geometry, commands: structuredClone(input.commands), fillRule: input.fillRule ?? "nonzero",
           style: { fill: null, stroke: { color: "#24383a", width: 2 } } }
       : input.type === "icon"
-        ? { id, name, type: "icon", ...geometry, library: input.library ?? "lucide", icon: input.icon,
+        ? { id, name, type: "icon", ...geometry, library: input.library ?? DEFAULT_ICON_LIBRARY, icon: input.icon,
           style: { color: input.color ?? DEFAULT_ICON_STYLE.color, strokeWidth: input.strokeWidth ?? DEFAULT_ICON_STYLE.strokeWidth } }
       : input.type === "note"
         // 高さは本文に合わせる。格納する高さは、本文を測れないときの代わり。
