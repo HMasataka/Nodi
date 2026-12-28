@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { internalNodeAttributes } from "../src/persistence/format.ts";
 import { OVERRIDE_EXCLUDED_KEYS } from "../src/document/overridePath.ts";
+import type { OverrideEditing } from "../src/pages/editor/components/organisms/Inspector/inspectorProps.ts";
 import { overrideSummary } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { VARIABLE_TARGETS } from "../src/document/types.ts";
 import type { DocumentNode, InstanceOverride } from "../src/document/types.ts";
 import { ellipse, frame, icon, image, instance, path, rectangle, text } from "./support/factories.ts";
-import { Inspector, type OverrideEditing } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
 const NODES = [frame({ layoutMode: "vertical" }), rectangle({ style: { stroke: { color: "#000000", width: 1 } } }), ellipse(), path(), text(), image(), icon(), instance()];

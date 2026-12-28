@@ -5,7 +5,9 @@ import { test } from "vitest";
 import { agentEditor } from "./support/agentEditor.ts";
 import { applyOverride } from "../src/document/overrides.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { instanceChildGeometry } from "../src/document/geometry.ts";
+import type { OverrideEditing } from "../src/pages/editor/components/organisms/Inspector/inspectorProps.ts";
 import { overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { overrideValueIssues } from "../src/persistence/format.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
@@ -14,7 +16,6 @@ import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { component, document, ellipse, frame, icon, image, instance, path, rectangle, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode, InstanceOverride } from "../src/document/types.ts";
 import { editComponentVariantOverride, editInstanceOverride, findNode, resetInstanceOverride, setFrameLayout, setFrameStyle, setIcon, setImageStyle, setNodeStyle, setPath, setRotation, setShadows, setTextContent, setTextStyle } from "../src/document/commands/index.ts";
-import { Inspector, type OverrideEditing } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
 const card = component({ id: "cp", node: frame({ id: "root", name: "Card", width: 300, height: 200, children: [

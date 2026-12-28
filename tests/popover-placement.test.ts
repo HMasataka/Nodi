@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { belowAlignedEnd } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
+import { belowAlignedEnd } from "../src/pages/editor/components/organisms/Inspector/InspectorHeading.tsx";
 import { besideInspector } from "../src/pages/editor/hooks/usePopover.ts";
 
 const element = (rect: { top: number; left: number }, panel: { left: number } | null) =>
