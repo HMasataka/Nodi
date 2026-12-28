@@ -1,7 +1,9 @@
 {
-  "jsPlugins": ["./scripts/no-throw.ts", "./scripts/no-source-text.ts"],
+  "jsPlugins": ["./scripts/no-throw.ts", "./scripts/no-source-text.ts", "./scripts/no-empty-catch.ts"],
   "rules": {
     "nodi/no-throw": "error",
+    "nodi-catch/no-empty-catch": "error",
+    "eslint/no-nested-ternary": "error",
     "sort-imports": ["error", {
       "allowSeparatedGroups": true,
       "ignoreCase": true,
