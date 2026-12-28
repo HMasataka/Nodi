@@ -2,7 +2,6 @@ import { Result } from "@praha/byethrow";
 import { z } from "zod";
 
 import { canonicalStroke } from "@/document/stroke.ts";
-import { childGroups } from "@/document/childGroups.ts";
 import { errorMessage } from "@/document/errors.ts";
 import { findVariant } from "@/document/instances.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
@@ -12,6 +11,7 @@ import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
 import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, PATH_FILL_RULES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, type OverrideIssue } from "@/document/overrides.ts";
+import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, MIN_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
@@ -231,7 +231,7 @@ interface DocumentVisitor<N, C> extends NodeVisitor<N> {
   leaveComponent?(component: C, path: IssuePath): void;
 }
 
-function walkNode<N extends AnyNode>(entry: NodeEntry<N>, visitor: NodeVisitor<N>) {
+function walkNode<N extends AnyNode & TreeNode<N>>(entry: NodeEntry<N>, visitor: NodeVisitor<N>) {
   const { node, path, inDefinition } = entry;
   visitor.enter?.(entry);
   for (const group of childGroups(node)) {
@@ -242,11 +242,11 @@ function walkNode<N extends AnyNode>(entry: NodeEntry<N>, visitor: NodeVisitor<N
   visitor.leave?.(entry);
 }
 
-function walkChildren<N extends AnyNode>(document: { children: N[] }, visitor: NodeVisitor<N>) {
+function walkChildren<N extends AnyNode & TreeNode<N>>(document: { children: N[] }, visitor: NodeVisitor<N>) {
   document.children.forEach((node, index) => walkNode({ node, path: ["children", index], inDefinition: false }, visitor));
 }
 
-function walkComponents<N extends AnyNode, C extends { node: N }>(document: { components?: C[] }, visitor: DocumentVisitor<N, C>) {
+function walkComponents<N extends AnyNode & TreeNode<N>, C extends { node: N }>(document: { components?: C[] }, visitor: DocumentVisitor<N, C>) {
   (document.components ?? []).forEach((component, index) => {
     const path = ["components", index];
     visitor.enterComponent?.(component, path);
@@ -256,7 +256,7 @@ function walkComponents<N extends AnyNode, C extends { node: N }>(document: { co
 }
 
 /** 文書の要素と、コンポーネントの定義の中の要素を、slot の中身も含めてたどる。 */
-function walkDocument<N extends AnyNode, C extends { node: N }>(document: { children: N[]; components?: C[] }, visitor: DocumentVisitor<N, C>) {
+function walkDocument<N extends AnyNode & TreeNode<N>, C extends { node: N }>(document: { children: N[]; components?: C[] }, visitor: DocumentVisitor<N, C>) {
   walkChildren(document, visitor);
   walkComponents(document, visitor);
 }
@@ -265,7 +265,7 @@ function walkDocument<N extends AnyNode, C extends { node: N }>(document: { chil
 interface OverrideEntry<N> { key: string; override: InstanceOverride; path: IssuePath; target: N | undefined; root: boolean }
 
 /** インスタンスの上書きと、コンポーネントの組み合わせの差分をたどる。定義のないインスタンスの上書きは飛ばす。 */
-function walkOverrides<N extends AnyNode, C extends { id: string; node: N; variants?: { overrides?: Record<string, InstanceOverride> }[] }>(
+function walkOverrides<N extends AnyNode & TreeNode<N>, C extends { id: string; node: N; variants?: { overrides?: Record<string, InstanceOverride> }[] }>(
   document: { children: N[]; components?: C[] }, visit: (entry: OverrideEntry<N>) => void) {
   const components = new Map((document.components ?? []).map((component) => [component.id, component.node]));
   const definitionOf = (ref: string) => components.get(ref);

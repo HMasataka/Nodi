@@ -94,12 +94,13 @@ export function valueAt(source: unknown, path: string): unknown {
  */
 export function applyOverride(node: DocumentNode, override: InstanceOverride | undefined): DocumentNode {
   if (!override || Object.keys(override).length === 0) return node;
-  const result = applyPatch(node as unknown as Record<string, unknown>, override, "");
+  const result = applyPatch({ ...node }, override, "");
   // 装飾範囲は本文の位置に結び付くので、本文だけを上書きしたときは定義の装飾範囲を外す。
   if ("content" in override && !("marks" in override)) delete result.marks;
   if ("padding" in override && !("paddingRef" in override)) delete result.paddingRef;
   if ("gap" in override && !("gapRef" in override)) delete result.gapRef;
   const detached = editedVariableTargets((path) => replacesPath(override, path)).filter((target) => !hasPath(override, `variableRefs.${target}`));
+  // 上書きは任意の属性の差分なので、重ねた結果が要素の形かは型で確かめられない。呼び出し側が検証する。
   return withoutVariableRefs(result as unknown as DocumentNode, detached);
 }
 
@@ -161,7 +162,7 @@ function diffObject(before: Record<string, unknown>, after: Record<string, unkno
 export function overrideDiff(before: DocumentNode, after: DocumentNode): Result.Result<InstanceOverride, Error> {
   const skipped = new Set(["children", ...OVERRIDE_EXCLUDED_KEYS[before.type]]);
   const unrepresentable: string[] = [];
-  const diff = diffObject(before as unknown as Record<string, unknown>, after as unknown as Record<string, unknown>, "", skipped, unrepresentable);
+  const diff = diffObject({ ...before }, { ...after }, "", skipped, unrepresentable);
   return unrepresentable.length > 0 ? Result.fail(new Error(`この変更は上書きで表せません: ${unrepresentable.join(", ")}`)) : Result.succeed(diff);
 }
 

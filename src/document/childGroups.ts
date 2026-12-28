@@ -1,5 +1,11 @@
 import type { DocumentNode } from "@/document/types.ts";
 
+/** 木をたどるのに要る項目だけを持つ要素。保存形式（省略あり）と内部モデルのどちらの要素も当てはまる。 */
+export type TreeNode<N> =
+  | { id: string; type: "frame"; children: N[] }
+  | { id: string; type: "instance"; componentRef: string; slots?: Record<string, N[]> }
+  | { id: string; type: Exclude<DocumentNode["type"], "frame" | "instance"> };
+
 /** 子の並びの1つ。フレームの `children`、またはインスタンスの slot に差し替えた中身。`path` は要素から見た場所。 */
 export interface ChildGroup<N> { path: (string | number)[]; nodes: N[] }
 
@@ -7,17 +13,16 @@ export interface ChildGroup<N> { path: (string | number)[]; nodes: N[] }
  * 要素の直下にある子の並び。フレームは `children`、インスタンスは slot ごとの差し替えた中身を返す。
  * 文書の木をたどる処理（検索・更新・検証）はこれを使い、slot の中身も文書の一部として扱う。
  */
-export function childGroups<N extends { type: string }>(node: N): ChildGroup<N>[] {
-  if (node.type === "frame") return [{ path: ["children"], nodes: (node as unknown as { children: N[] }).children }];
+export function childGroups<N extends TreeNode<N>>(node: N): ChildGroup<N>[] {
+  if (node.type === "frame") return [{ path: ["children"], nodes: node.children }];
   if (node.type === "instance") {
-    const slots = (node as unknown as { slots?: Record<string, N[]> }).slots ?? {};
-    return Object.entries(slots).map(([key, nodes]) => ({ path: ["slots", key], nodes }));
+    return Object.entries(node.slots ?? {}).map(([key, nodes]) => ({ path: ["slots", key], nodes }));
   }
   return [];
 }
 
 /** 要素の直下の子をすべて並べる（フレームの子と slot の中身）。 */
-export function childNodes<N extends { type: string }>(node: N): N[] {
+export function childNodes<N extends TreeNode<N>>(node: N): N[] {
   return childGroups(node).flatMap((group) => group.nodes);
 }
 
