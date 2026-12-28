@@ -31,22 +31,22 @@ beforeEach(() => { watch.handlers.clear(); watch.startError = null; watch.listen
 test("ファイルの監視を始められないと、文書は開いたまま、外部の変更を反映できないことと理由を示す", async () => {
   watch.startError = "監視の上限に達しました";
   const editor = await renderHook(useEditorDocument);
-  await editor.act(() => editor.current.openFile());
-  assert.equal(editor.current.filePath, PATH);
-  assert.match(editor.current.error ?? "", /変更は反映されません.*監視の上限に達しました/);
+  await editor.act(() => editor.current.files.open());
+  assert.equal(editor.current.state.filePath, PATH);
+  assert.match(editor.current.state.error ?? "", /変更は反映されません.*監視の上限に達しました/);
 });
 
 test("変更の通知を購読できないときも、理由を示す", async () => {
   watch.listenError = "購読できません";
   const editor = await renderHook(useEditorDocument);
-  assert.match(editor.current.error ?? "", /変更は反映されません.*購読できません/);
+  assert.match(editor.current.state.error ?? "", /変更は反映されません.*購読できません/);
 });
 
 test("StrictMode でも通知の購読は1つだけで、画面を外すと残らない", async () => {
   const editor = await renderHook(useEditorDocument, { strict: true });
   assert.equal(watch.handlers.size, 1);
-  await editor.act(() => editor.current.openFile());
-  assert.equal(editor.current.error, null);
+  await editor.act(() => editor.current.files.open());
+  assert.equal(editor.current.state.error, null);
   await editor.unmount();
   assert.equal(watch.handlers.size, 0);
 });

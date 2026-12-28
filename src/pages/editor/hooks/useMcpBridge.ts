@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import type { Result } from "@praha/byethrow";
-import { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { useEffect, useRef } from "react";
 
 import type { AgentApi } from "@/agent/api";
 import { decodeImage } from "@/ipc/imageFiles.ts";
@@ -11,7 +11,7 @@ import { dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest, disp
 
 const publishSession = (session: DocumentSessionInfo) => invoke<void>("set_document_session", { session });
 
-export function useMcpBridge(agentApi: AgentApi, setError: Dispatch<SetStateAction<string | null>>, getSession: () => DocumentSessionInfo,
+export function useMcpBridge(agentApi: AgentApi, setError: (message: string) => void, getSession: () => DocumentSessionInfo,
   captureCanvas: (options: { frameId?: string; includeOverlays?: boolean }) => Promise<Result.Result<unknown, Error>>, fileActions: DocumentFileActions) {
   const apiRef = useRef(agentApi);
   const sessionRef = useRef(getSession);

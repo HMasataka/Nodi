@@ -1,12 +1,12 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
+import type { EditorSession } from "@/pages/editor/hooks/useEditorDocument";
 import { listLocatedNodes } from "@/document/geometry.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
 import { screenDeltaToDocument } from "@/pages/editor/viewport";
 import type { Transform } from "@/document/transform.ts";
 import { useCanvasViewport } from "@/pages/editor/hooks/useCanvasViewport";
-import type { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import type { Document, DocumentNode, PathNode } from "@/document/types";
 import { dragNode, dragPathPoint, dropIntoSlot, grabNode } from "@/pages/editor/dragging.ts";
 import type { DragState, DrawingState, DrawTool, PenState, ScreenDocuments, SelectionRegion } from "@/pages/editor/types";
@@ -20,11 +20,9 @@ import { type SnapGuide, snapMove } from "@/pages/editor/snapping";
 import { drawnElementInput } from "@/pages/editor/creation";
 import { isTextEditingTarget } from "@/pages/editor/shortcuts.ts";
 
-export function useCanvasInteraction(session: ReturnType<typeof useEditorDocument>, [drawTool, setDrawToolState]: [DrawTool, (tool: DrawTool) => void], { resolved, shown }: ScreenDocuments) {
-  const {
-    designRef, history, selectedIds, setSelectedId, setSelectedIds, setError, reportFailure, agentApi, isDialogOpen,
-    beginPreview, previewDocument, finishPreview, stepHistory: stepDocumentHistory,
-  } = session;
+export function useCanvasInteraction(session: EditorSession, [drawTool, setDrawToolState]: [DrawTool, (tool: DrawTool) => void], { resolved, shown }: ScreenDocuments) {
+  const { state: { history, selectedIds }, editor, agentApi, isDialogOpen } = session;
+  const { setSelectedId, setSelectedIds, setError, reportFailure, beginPreview, previewDocument, finishPreview } = editor;
   const drag = useRef<DragState | null>(null);
   const pathDrag = useRef<{ original: Document; world: Transform; node: PathNode; index: number; part: PathPointPart; pointerId: number } | null>(null);
   const { camera, zoom, zoomBy, zoomTo, fitAll, viewportRef, pan, spacePressed, startPan, continuePan, finishPan } = useCanvasViewport(session, drag, pathDrag);
@@ -68,7 +66,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     beginPreview();
-    pathDrag.current = { original: designRef.current, world: located.world, node, index, part, pointerId: event.pointerId };
+    pathDrag.current = { original: editor.design(), world: located.world, node, index, part, pointerId: event.pointerId };
     if (part === "anchor") setSelectedPathPoint({ nodeId: node.id, index });
   }
 
@@ -87,7 +85,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const active = pathDrag.current;
     if (!active || active.pointerId !== pointerId) return;
     pathDrag.current = null;
-    const final = findNode(designRef.current, active.node.id);
+    const final = findNode(editor.design(), active.node.id);
     finishPreview(final?.type === "path" && JSON.stringify(final.commands) !== JSON.stringify(active.node.commands));
   }
 
@@ -124,7 +122,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       return;
     }
     const frameId = event.target instanceof Element ? event.target.closest("[data-frame-id]")?.getAttribute("data-frame-id") ?? null : null;
-    const parentTransform = drawingParentTransform(designRef.current, shown, frameId);
+    const parentTransform = drawingParentTransform(editor.design(), shown, frameId);
     if (!parentTransform) return;
     const point = penLocalPoint(world, parentTransform);
     const next = { parentId: frameId, parentTransform, points: [point], cursor: point };
@@ -153,14 +151,14 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     event.currentTarget.setPointerCapture(event.pointerId);
     beginPreview();
     if (selectedIds.length > 1 && selectedIds.includes(node.id)) {
-      drag.current = { mode: "group", ids: selectedIds, original: designRef.current, resolved, pointerId: event.pointerId,
+      drag.current = { mode: "group", ids: selectedIds, original: editor.design(), resolved, pointerId: event.pointerId,
         clientX: event.clientX, clientY: event.clientY, zoom };
       return;
     }
     // 要素を slot の範囲へドラッグして入れられるよう、ドラッグを始めたときの slot の範囲を求めておく。
-    slotDrag.current = { areas: slotAreas(designRef.current, resolved), target: null, dx: 0, dy: 0 };
+    slotDrag.current = { areas: slotAreas(editor.design(), resolved), target: null, dx: 0, dy: 0 };
     drag.current = {
-      mode: "move", ...grabbed, original: designRef.current, pointerId: event.pointerId,
+      mode: "move", ...grabbed, original: editor.design(), pointerId: event.pointerId,
       clientX: event.clientX, clientY: event.clientY, zoom,
     };
     setSelectedId(node.id);
@@ -175,7 +173,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     event.currentTarget.parentElement?.setPointerCapture(event.pointerId);
     beginPreview();
     drag.current = {
-      mode: "resize", corner, ...grabbed, original: designRef.current, pointerId: event.pointerId,
+      mode: "resize", corner, ...grabbed, original: editor.design(), pointerId: event.pointerId,
       clientX: event.clientX, clientY: event.clientY, zoom,
     };
     setSelectedId(node.id);
@@ -191,7 +189,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
       setGuides(snapped.guides);
       const moved = moveNodes(active.original, active.ids, snapped.dx, snapped.dy);
       if (reportFailure(moved)) return;
-      if (moved.value !== designRef.current) previewDocument(moved.value);
+      if (moved.value !== editor.design()) previewDocument(moved.value);
       return;
     }
     if (active.mode === "move" && slotDrag.current) {
@@ -202,7 +200,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     const moved = dragNode(active, { x: dx, y: dy });
     setGuides(moved.guides);
     if (reportFailure(moved.document)) return;
-    if (moved.document.value !== designRef.current) previewDocument(moved.document.value);
+    if (moved.document.value !== editor.design()) previewDocument(moved.document.value);
   }
 
   function finishDrag(pointerId: number) {
@@ -210,20 +208,20 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     if (!active || active.pointerId !== pointerId) return;
     drag.current = null;
     setGuides([]);
-    if (active.mode === "group") { finishPreview(designRef.current !== active.original); return; }
+    if (active.mode === "group") { finishPreview(editor.design() !== active.original); return; }
     const dropped = active.mode === "move" ? slotDrag.current?.target : null;
     const moved = slotDrag.current;
     slotDrag.current = null;
     setSlotDrop(null);
     if (dropped && moved) {
       const placed = dropIntoSlot(active, dropped, { x: moved.dx, y: moved.dy });
-      if (reportFailure(placed)) { finishPreview(designRef.current !== active.original); return; }
+      if (reportFailure(placed)) { finishPreview(editor.design() !== active.original); return; }
       previewDocument(placed.value);
       finishPreview(true);
       return;
     }
     // 掴んだときの大きさは解決後の値で格納値と違うことがあるため、文書が変わったかで判断する。
-    finishPreview(designRef.current !== active.original);
+    finishPreview(editor.design() !== active.original);
   }
 
   // 元に戻す・やり直すを今できるか。ボタンの表示と実行の両方で使う。
@@ -233,7 +231,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
   }
 
   function stepHistory(direction: "undo" | "redo") {
-    if (canStepHistory(direction)) stepDocumentHistory(direction);
+    if (canStepHistory(direction)) editor.stepHistory(direction);
   }
 
   function beginDrawing(event: PointerEvent<HTMLDivElement>) {
@@ -242,7 +240,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     event.stopPropagation();
     // メモはフレームの上でも最上位に置く。
     const frameId = drawTool === "note" || !(event.target instanceof Element) ? null : event.target.closest("[data-frame-id]")?.getAttribute("data-frame-id") ?? null;
-    const parentTransform = drawingParentTransform(designRef.current, shown, frameId);
+    const parentTransform = drawingParentTransform(editor.design(), shown, frameId);
     if (!parentTransform) return;
     const start = worldPoint(event);
     const next = { pointerId: event.pointerId, tool: drawTool, start, end: start, parentId: frameId, parentTransform };
@@ -279,7 +277,7 @@ export function useCanvasInteraction(session: ReturnType<typeof useEditorDocumen
     selectionRef.current = null;
     setSelection(null);
     const end = worldPoint(event);
-    const ids = marqueeTargets(shown, { start: active.start, end }, selectableIds(designRef.current)).map(({ id }) => id);
+    const ids = marqueeTargets(shown, { start: active.start, end }, selectableIds(editor.design())).map(({ id }) => id);
     setSelectedIds((current) => active.additive ? [...new Set([...current, ...ids])] : ids);
   }
 

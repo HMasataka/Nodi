@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { documentSession } from "./support/documentSession.ts";
 import { test } from "vitest";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,15 +12,15 @@ import { absoluteGeometry } from "../src/pages/editor/geometry.ts";
 import { agentEditor } from "./support/agentEditor.ts";
 import { agentInputs } from "../src/agent/contracts.ts";
 import { createDocument } from "../src/document/commands/index.ts";
+import { dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { instanceInputs } from "../scripts/nodi-instances.ts";
 import { cameraScreenGeometry, focusCamera } from "../src/pages/editor/camera.ts";
-import { createDocumentSession, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
 import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 import { isDirty, redo, undo } from "../src/document/history.ts";
 
 test("MCP クライアントから編集と履歴の数値照会ができ、照会は履歴を変えない", { timeout: 20000 }, async () => {
   let selectedId = null;
-  const session = createDocumentSession();
+  const session = documentSession();
   const editor = agentEditor(createDocument(), {
     getSelectedId: () => selectedId,
     focus: (id) => {

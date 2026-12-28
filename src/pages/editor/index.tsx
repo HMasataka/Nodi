@@ -25,7 +25,6 @@ import { spacingTokenUsage } from "@/document/spacing.ts";
 import { Timeline } from "@/pages/editor/components/organisms/Timeline";
 import { useCanvasInteraction } from "@/pages/editor/hooks/useCanvasInteraction";
 import { useEditorActions } from "@/pages/editor/hooks/useEditorActions";
-import { useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { useEditorShortcuts } from "@/pages/editor/hooks/useEditorShortcuts";
 import { usePanelLayout } from "@/pages/editor/hooks/usePanelLayout";
 import { usePlayback } from "@/pages/editor/hooks/usePlayback";
@@ -33,6 +32,7 @@ import { usePreviewMode } from "@/pages/editor/hooks/usePreviewMode.ts";
 import { activeAnimationTriggers, applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
 import { definitionSlots, findVariant, variantDefinitionNode, variantUsage } from "@/document/instances.ts";
+import { type EditorSession, useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
 import { failedEmbeddedFontIds, loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { findNode, findParent, inheritedTheme } from "@/document/commands/index.ts";
 import { Inspector, type OverrideEditing } from "@/pages/editor/components/organisms/Inspector";
@@ -77,10 +77,10 @@ function EditorPage() {
   const session = useEditorDocument();
   const workspace = useWorkspaceState();
   // 選んだ点や開いている欄など、文書に属する画面の状態は DocumentEditor より下に置く。文書を切り替えると作り直すので、前の文書の状態は残らない。
-  return <DocumentEditor key={session.documentSession} session={session} workspace={workspace} />;
+  return <DocumentEditor key={session.state.documentSessionId} session={session} workspace={workspace} />;
 }
 
-type DocumentEditorProps = { session: ReturnType<typeof useEditorDocument>; workspace: ReturnType<typeof useWorkspaceState> };
+type DocumentEditorProps = { session: EditorSession; workspace: ReturnType<typeof useWorkspaceState> };
 
 function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const { panels, leftTab, setLeftTab, drawToolState, recentIcons, rememberIcon } = workspace;
@@ -97,8 +97,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const actions = useEditorActions(session, { playhead: playback.playhead, scrollProgress });
   const interactionState = { hoveredIds: new Set(hoveredId ? [hoveredId] : []), clickedIds };
   const resolveTriggers = (node: DocumentNode) => activeAnimationTriggers(node, interactionState);
-  const { design, selectedId, selectedIds, selected, error, setError, filePath, isBusy, isDirty,
-    confirmation, isDialogOpen, recoveryStatus, restoreRecovery, discardRecovery, openFile, saveFile } = session;
+  const { state: { design, selectedId, selectedIds, selected, error, filePath, isBusy, isDirty }, editor: { setError }, files, recovery, confirmation, isDialogOpen } = session;
   // 埋め込んだフォントを読み込み、終わったら文字を測り直す（読み込み前は代わりの書体の寸法になる）。
   const [fontsLoaded, setFontsLoaded] = useState(0);
   // 読み込めなかったフォントファイル。アセットのフォントファイルの行で示す。
@@ -184,8 +183,8 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
     return () => { viewport.removeEventListener("dragover", onDragOver); viewport.removeEventListener("drop", onDrop); };
   }, [viewportRef]);
   useEditorShortcuts({
-    save: () => { void saveFile(); },
-    open: () => { void openFile(); },
+    save: () => { void files.save(); },
+    open: () => { void files.open(); },
     undo: () => stepHistory("undo"),
     redo: () => stepHistory("redo"),
     tool: ({ tool }) => setDrawTool(tool),
@@ -268,7 +267,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             onImageError={(id) => setError(`画像を表示できません: ${id}`)} />
           <FileChip fileName={fileName} filePath={filePath} isDirty={isDirty} isBusy={isBusy} canUndo={canUndo} canRedo={canRedo}
             leftPanelOpen={panels.layout.left} onToggleLeftPanel={() => panels.toggle("left")}
-            onOpen={() => { void openFile(); }} onSave={() => { void saveFile(); }} onImportSvg={actions.importSvg}
+            onOpen={() => { void files.open(); }} onSave={() => { void files.save(); }} onImportSvg={actions.importSvg}
             onUndo={() => stepHistory("undo")} onRedo={() => stepHistory("redo")} />
           {/* 対象のフレームが替わったら作り直し、そのフレームの幅から始める。 */}
           {preview.frame && <PreviewStage key={preview.frame.id} frame={preview.frame} spacing={design.spacing} onClose={preview.close} closeOnEscape={!isDialogOpen} />}
@@ -318,8 +317,8 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       primary={{ label: confirmation.confirmLabel, onSelect: () => confirmation.resolve(true) }}>
       <p>{confirmation.body}</p>
     </Dialog>}
-    {recoveryStatus.kind !== "none" && <RecoveryDialog status={recoveryStatus} onRestore={restoreRecovery}
-      onDiscard={() => { void discardRecovery(); }} />}
+    {recovery.status.kind !== "none" && <RecoveryDialog status={recovery.status} onRestore={recovery.restore}
+      onDiscard={() => { void recovery.discard(); }} />}
     </main>
     </PaletteContext.Provider>
   </ColorResolverContext.Provider>;

@@ -11,17 +11,9 @@ export interface DocumentSessionInfo {
   ready: boolean;
 }
 
-// 文書を開き直したら同じファイルでも別セッション。保存やUndoではIDを変えない。
-export function createDocumentSession() {
-  let documentSessionId = crypto.randomUUID();
-  let filePath: string | null = null;
-  return {
-    replace(path: string | null) { documentSessionId = crypto.randomUUID(); filePath = path; },
-    saved(path: string) { filePath = path; },
-    info(ready = true): DocumentSessionInfo {
-      return { documentSessionId, filePath, ready, documentName: filePath?.split(/[\\/]/).pop() || "無題のドキュメント" };
-    },
-  };
+/** 開いている文書の情報。`ready` は、復元データの確認が終わり、操作を受け付けられるか。 */
+export function documentSessionInfo({ documentSessionId, filePath }: Pick<DocumentSessionInfo, "documentSessionId" | "filePath">, ready = true): DocumentSessionInfo {
+  return { documentSessionId, filePath, ready, documentName: filePath?.split(/[\\/]/).pop() || "無題のドキュメント" };
 }
 
 export interface SessionRequest { method: string; args: unknown; documentSessionId?: string }

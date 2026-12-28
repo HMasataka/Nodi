@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { documentSession } from "./support/documentSession.ts";
 import { test } from "vitest";
 
 import type { AgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { createDocumentSession, dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest } from "../src/agent/sessionBridge.ts";
+import { dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest } from "../src/agent/sessionBridge.ts";
 
-const session = createDocumentSession();
+const session = documentSession();
 const request = (method: string, args: unknown) => ({ method, args, documentSessionId: session.info().documentSessionId });
 const unused = () => assert.fail("入力が不正なら操作を呼ばない");
 const api = new Proxy({}, { get: unused }) as AgentApi;

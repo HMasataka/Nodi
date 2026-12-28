@@ -4,9 +4,9 @@ import { beforeEach, test, vi } from "vitest";
 import { renderHook } from "./support/renderHook.tsx";
 import { serializeDocument } from "../src/persistence/format.ts";
 import { useEditor } from "./support/editorDocument.ts";
-import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { useEditorShortcuts } from "../src/pages/editor/hooks/useEditorShortcuts.ts";
 import { document, failure, rectangle, success } from "./support/factories.ts";
+import { type EditorSession, useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 
 const PATH = "/designs/open.nodi";
 const disk = vi.hoisted(() => ({ files: new Map<string, string>(), notifyChange: () => {}, afterWrite: () => {}, unreadable: false }));
@@ -26,7 +26,7 @@ vi.mock("../src/ipc/documentFiles.ts", () => ({
 }));
 
 const contentsWith = (name: string) => success(serializeDocument(document(rectangle({ id: name, name }))));
-const names = (editor: { current: { session: ReturnType<typeof useEditorDocument> } }) => editor.current.session.design.children.map((node) => node.name);
+const names = (editor: { current: { session: EditorSession } }) => editor.current.session.state.design.children.map((node) => node.name);
 
 /** ファイルを開いて編集したあとに外部で書き換わり、確認のダイアログが出ている編集画面。 */
 async function confirmingEditor() {
@@ -35,12 +35,12 @@ async function confirmingEditor() {
   disk.files.set(PATH, contentsWith("元"));
   const editor = await renderHook(() => {
     const { session, actions } = useEditor();
-    useEditorShortcuts({ save: () => { void session.saveFile(); }, undo: () => session.stepHistory("undo"), delete: actions.edit.deleteSelected }, session.isDialogOpen);
+    useEditorShortcuts({ save: () => { void session.files.save(); }, undo: () => session.editor.stepHistory("undo"), delete: actions.edit.deleteSelected }, session.isDialogOpen);
     return { session };
   });
-  await editor.act(() => editor.current.session.openFile());
+  await editor.act(() => editor.current.session.files.open());
   await editor.act(() => success(editor.current.session.agentApi.add({ type: "rectangle", name: "未保存", x: 0, y: 0, width: 10, height: 10 })));
-  await editor.act(() => editor.current.session.setSelectedIds(["元"]));
+  await editor.act(() => editor.current.session.editor.setSelectedIds(["元"]));
   const press = (key: string, ctrlKey = false) => editor.act(() => {
     keyboard.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key, code: key, ctrlKey, metaKey: false, shiftKey: false, altKey: false }));
   });
@@ -71,11 +71,11 @@ test("ダイアログの表示中は保存・削除・元に戻すのショー�
 
 test("外部の変更を確認している間は保存を始めず、再読み込みでディスクと画面が一致する", async () => {
   const { editor, answer } = await confirmingEditor();
-  await editor.act(() => editor.current.session.saveFile());
+  await editor.act(() => editor.current.session.files.save());
   await answer(true);
   assert.equal(disk.files.get(PATH), contentsWith("外部1"));
   assert.deepEqual(names(editor), ["外部1"]);
-  assert.equal(editor.current.session.isDirty, false);
+  assert.equal(editor.current.session.state.isDirty, false);
 });
 
 test("確認している間にファイルがさらに変わったら、今のディスクの内容を読み込む", async () => {
@@ -90,13 +90,13 @@ test("確認している間に文書が編集されたら、その編集を残�
   await editor.act(() => success(editor.current.session.agentApi.add({ type: "rectangle", name: "確認中の編集", x: 0, y: 0, width: 10, height: 10 })));
   await answer(true);
   assert.deepEqual(names(editor), ["元", "未保存", "確認中の編集"]);
-  assert.match(editor.current.session.error ?? "", /現在のドキュメントを維持しました/);
+  assert.match(editor.current.session.state.error ?? "", /現在のドキュメントを維持しました/);
 });
 
 async function openedEditor() {
   disk.files.set(PATH, contentsWith("元"));
   const editor = await renderHook(useEditorDocument);
-  await editor.act(() => editor.current.openFile());
+  await editor.act(() => editor.current.files.open());
   const add = (name: string) => editor.act(() => success(editor.current.agentApi.add({ type: "rectangle", name, x: 0, y: 0, width: 10, height: 10 })));
   return { editor, add };
 }
@@ -106,9 +106,9 @@ test("画面から保存した直後に外部で書き換えられたら、そ�
   await add("編集1");
   const outside = contentsWith("外部");
   disk.afterWrite = () => { disk.afterWrite = () => {}; disk.files.set(PATH, outside); };
-  await editor.act(() => editor.current.saveFile());
+  await editor.act(() => editor.current.files.save());
   await add("編集2");
-  await editor.act(async () => { assert.match(failure(await editor.current.saveFromAgent()).message, /ほかで変更/); });
+  await editor.act(async () => { assert.match(failure(await editor.current.files.saveFromAgent()).message, /ほかで変更/); });
   assert.equal(disk.files.get(PATH), outside);
   await editor.act(() => disk.notifyChange());
   assert.ok(editor.current.confirmation);
@@ -118,17 +118,17 @@ test("画面から保存した直後にファイルを読めなくても、次�
   const { editor, add } = await openedEditor();
   await add("編集1");
   disk.unreadable = true;
-  await editor.act(() => editor.current.saveFile());
+  await editor.act(() => editor.current.files.save());
   disk.unreadable = false;
   await add("編集2");
-  await editor.act(async () => { success(await editor.current.saveFromAgent()); });
+  await editor.act(async () => { success(await editor.current.files.saveFromAgent()); });
   assert.match(disk.files.get(PATH)!, /編集2/);
 });
 
 test("外部の変更の読み込み中に始めたドラッグは再読み込みで終わり、そのあとも編集できる", async () => {
   const { editor, add } = await openedEditor();
   disk.files.set(PATH, contentsWith("外部"));
-  await editor.act(() => { disk.notifyChange(); editor.current.beginPreview(); });
+  await editor.act(() => { disk.notifyChange(); editor.current.editor.beginPreview(); });
   await add("編集");
-  assert.deepEqual(editor.current.design.children.map((node) => node.name), ["外部", "編集"]);
+  assert.deepEqual(editor.current.state.design.children.map((node) => node.name), ["外部", "編集"]);
 });

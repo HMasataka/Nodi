@@ -6,8 +6,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 
 import { createNodiRequest } from "../scripts/nodi-instances.ts";
 import { renderHookOnce } from "./support/renderHook.tsx";
-import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { dispatchFileRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
+import { type EditorSession, useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { failure, success } from "./support/factories.ts";
 import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 
@@ -20,26 +20,24 @@ vi.mock("../src/ipc/documentFiles.ts", () => ({
   },
 }));
 
-type Editor = ReturnType<typeof useEditorDocument>;
-
 const openEditor = () => renderHookOnce(useEditorDocument);
 
-const names = (editor: Editor) => editor.designRef.current.children.map((node) => node.name);
-const addBox = (editor: Editor, name: string) => success(editor.agentApi.add({ type: "rectangle", name, x: 0, y: 0, width: 10, height: 10 }));
+const names = (editor: EditorSession) => editor.editor.design().children.map((node) => node.name);
+const addBox = (editor: EditorSession, name: string) => success(editor.agentApi.add({ type: "rectangle", name, x: 0, y: 0, width: 10, height: 10 }));
 
 beforeEach(() => { disk.files.clear(); disk.beforeRead = () => {}; });
 
 test("保存した文書から新しい文書へ切り替え、前の文書を開き直せる", async () => {
   const editor = openEditor();
   addBox(editor, "案1");
-  success(await editor.saveFromAgent("/designs/one.nodi"));
-  success(editor.createFromAgent());
+  success(await editor.files.saveFromAgent("/designs/one.nodi"));
+  success(editor.files.createFromAgent());
   assert.deepEqual(names(editor), []);
-  assert.equal(editor.mcpSession.info().filePath, null);
-  assert.match(failure(await editor.saveFromAgent()).message, /保存先がありません/);
-  success(await editor.openFromAgent("/designs/one.nodi"));
+  assert.equal(editor.editor.sessionInfo().filePath, null);
+  assert.match(failure(await editor.files.saveFromAgent()).message, /保存先がありません/);
+  success(await editor.files.openFromAgent("/designs/one.nodi"));
   assert.deepEqual(names(editor), ["案1"]);
-  assert.equal(editor.mcpSession.info().filePath, "/designs/one.nodi");
+  assert.equal(editor.editor.sessionInfo().filePath, "/designs/one.nodi");
   assert.equal(success(editor.agentApi.listRevisions()).revisions.length, 1);
 });
 
@@ -47,39 +45,39 @@ test("未保存の変更があれば、新規作成も開くこともせず、�
   disk.files.set("/designs/other.nodi", '{"version":1,"children":[]}');
   const editor = openEditor();
   addBox(editor, "未保存");
-  const session = editor.mcpSession.info();
-  assert.match(failure(editor.createFromAgent()).message, /未保存/);
-  assert.match(failure(await editor.openFromAgent("/designs/other.nodi")).message, /未保存/);
+  const session = editor.editor.sessionInfo();
+  assert.match(failure(editor.files.createFromAgent()).message, /未保存/);
+  assert.match(failure(await editor.files.openFromAgent("/designs/other.nodi")).message, /未保存/);
   assert.deepEqual(names(editor), ["未保存"]);
-  assert.deepEqual(editor.mcpSession.info(), session);
+  assert.deepEqual(editor.editor.sessionInfo(), session);
 });
 
 test("読み込めないファイルと、読み込み中に編集された場合は、今の文書を変えない", async () => {
   disk.files.set("/designs/broken.nodi", '{"version":2,"children":[]}');
   disk.files.set("/designs/ok.nodi", '{"version":1,"children":[]}');
   const editor = openEditor();
-  const session = editor.mcpSession.info();
-  assert.match(failure(await editor.openFromAgent("/designs/missing.nodi")).message, /ファイルがありません/);
-  assert.match(failure(await editor.openFromAgent("/designs/broken.nodi")).message, /version/);
+  const session = editor.editor.sessionInfo();
+  assert.match(failure(await editor.files.openFromAgent("/designs/missing.nodi")).message, /ファイルがありません/);
+  assert.match(failure(await editor.files.openFromAgent("/designs/broken.nodi")).message, /version/);
   disk.beforeRead = () => { addBox(editor, "途中の編集"); };
-  assert.match(failure(await editor.openFromAgent("/designs/ok.nodi")).message, /未保存/);
+  assert.match(failure(await editor.files.openFromAgent("/designs/ok.nodi")).message, /未保存/);
   assert.deepEqual(names(editor), ["途中の編集"]);
-  assert.deepEqual(editor.mcpSession.info(), session);
+  assert.deepEqual(editor.editor.sessionInfo(), session);
 });
 
 test("自分で切り替えた文書は選び直さずに操作でき、ほかの接続は選び直しになる", async () => {
   const editor = openEditor();
   const directory = await mkdtemp(join(tmpdir(), "nodi-open-"));
-  const files = { save: editor.saveFromAgent, create: editor.createFromAgent, open: editor.openFromAgent };
+  const files = { save: editor.files.saveFromAgent, create: editor.files.createFromAgent, open: editor.files.openFromAgent };
   const server = await startInstanceServer(directory, (payload) => {
-    if (payload.method === "get_instance_info") return instanceInfo(editor.mcpSession.info(), payload.instanceId);
+    if (payload.method === "get_instance_info") return instanceInfo(editor.editor.sessionInfo(), payload.instanceId);
     return payload.method.endsWith("_document")
-      ? dispatchFileRequest(() => editor.mcpSession.info(), payload, files)
-      : dispatchSessionRequest(editor.agentApi, editor.mcpSession.info(), payload);
+      ? dispatchFileRequest(() => editor.editor.sessionInfo(), payload, files)
+      : dispatchSessionRequest(editor.agentApi, editor.editor.sessionInfo(), payload);
   });
   try {
     const [mine, other] = [createNodiRequest(directory), createNodiRequest(directory)];
-    const selection = { instanceId: server.instanceId, documentSessionId: editor.mcpSession.info().documentSessionId };
+    const selection = { instanceId: server.instanceId, documentSessionId: editor.editor.sessionInfo().documentSessionId };
     await mine("select_instance", selection);
     await other("select_instance", selection);
     const box = { type: "rectangle", name: "案", x: 0, y: 0, width: 10, height: 10 };
@@ -87,7 +85,7 @@ test("自分で切り替えた文書は選び直さずに操作でき、ほか�
     assert.equal((await mine("new_document")).ok, false);
     assert.equal((await mine("save_document", { path: "/designs/one.nodi" })).ok, true);
     const created = await mine("new_document");
-    assert.equal((created.data as { documentSessionId: string }).documentSessionId, editor.mcpSession.info().documentSessionId);
+    assert.equal((created.data as { documentSessionId: string }).documentSessionId, editor.editor.sessionInfo().documentSessionId);
     assert.equal((await mine("get_state")).ok, true);
     assert.equal((await mine("open_document", { path: "/designs/one.nodi" })).ok, true);
     assert.equal((await mine("add_element", box)).ok, true);

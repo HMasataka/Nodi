@@ -9,7 +9,11 @@
 | `src/pages/<page>/components/atoms/` | 単一の入力やアイコン、リサイズハンドル |
 | `src/pages/<page>/components/molecules/` | 入力を組み合わせた編集欄や描画ノード |
 | `src/pages/<page>/components/organisms/` | キャンバス、レイヤー一覧、プロパティなど画面領域 |
-| `src/pages/editor/hooks/useEditorDocument.ts` | ドキュメント・選択・履歴・保存状態、ファイル操作 |
+| `src/pages/editor/documentStore.ts` | 履歴・ドラッグ中の仮の文書・選択・開いているファイル・エラーを 1 つに持つ、編集中の文書の状態と、それを変える操作 |
+| `src/pages/editor/documentFileOperations.ts` | 文書を開く・保存する・読み直す操作。画面と MCP の両方の入口 |
+| `src/pages/editor/hooks/useEditorDocument.ts` | 文書の状態を画面で読み、ファイル操作・復元・確認ダイアログ・外部の変更の監視・MCP をつなぐ |
+| `src/pages/editor/hooks/useRecovery.ts`・`useConfirmation.ts`・`useExternalChanges.ts` | 復元データの読み書き、確認のダイアログ、開いているファイルの外部の変更の監視 |
+| `src/pages/editor/store.ts` | 画面の状態の置き場所。変えた直後の値を、描き直しを待たずに読める |
 | `src/pages/editor/creation.ts`・`hooks/useElementCreation.ts` | 要素の作成初期値と、要素の作成・画像の読み込み・SVG の取り込み |
 | `src/pages/editor/hooks/useEditorActions.ts` | 画面からの編集操作の入口。選択要素の編集・削除・複製・整列・書き出しのほか、パレット・変数・フォント・テーマ・余白・コンポーネントとインスタンス・タイムラインの操作を、`src/document/` の操作につなぐ |
 | `src/pages/editor/components/organisms/Timeline/` | 再生操作とキーフレーム・タイムラインの編集 |
@@ -57,7 +61,7 @@
 
 `src/pages/editor/index.tsx` では、文書に属さない画面の状態（パネルの開閉、選んだツールなど）を `EditorPage` に、文書に属する画面の状態（プレビュー中か、開いている上書き、選んだパスの点など）を `DocumentEditor` より下に置く。`DocumentEditor` は文書を切り替えるたびに作り直すので、前の文書の状態は残らない。
 
-画面からドキュメントを変更するときは `src/document/` の操作結果を `useEditorDocument` に渡す。MCP からの変更も同じ履歴を通る。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。
+画面からドキュメントを変更するときは `src/document/` の操作結果を `documentStore.ts` の `applyDocument`・`applyEdit` に渡す。MCP からの変更も同じ履歴を通る。描画には `useEditorDocument` の `state` を使い、イベントの処理や待ち時間のあとで今の値が要るときは `editor`（`editor.design()` など）から読む。`state` は次に描き直すまで変わらない。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。
 
 画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばない。キャンバスで押した位置と要素を突き合わせるとき（範囲選択、描き始め）は、さらに再生中のアニメーションを当てた、見えているとおりの文書を使う。どちらの座標も保存する値とは別のものなので、保存するときは元の文書の値を変える。
 

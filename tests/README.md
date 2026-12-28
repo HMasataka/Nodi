@@ -12,6 +12,7 @@
 - 部品に渡す何もしない操作は `handlers.ts` の `noOperation`、キャンバスの要素には `canvasInteraction`、`Inspector` には `inspectorHandlers` を使う。
 - MCP の操作（`createAgentApi`）を確かめるときは `agentEditor.ts` の `agentEditor` で文書と履歴を用意し、結果を `document` と `history` で読む。
 - MCP サーバーから起動中のアプリへの接続を確かめるときは `instanceServer.ts` の `startInstanceServer` を使う。
+- 開いている文書の情報（文書の ID とパス）だけが要る MCP のテストには `documentSession.ts` の `documentSession` を使う。
 - PNG の描画命令を確かめるときは `fakeCanvas.ts` の `fakeCanvas` に、記録したい命令だけを渡す。キャンバスを何枚も使う処理は、枚数や順序を確かめる形がテストごとに違うので、各ファイルに置く。
 - フレーム1つだけを PNG に描くときは `framePng.ts` の `renderSingleFramePng` を使う。親の並びやテーマを確かめるときは、文書を作って `renderFramePng` を呼ぶ。
 - 埋め込みフォントのデータは `fontFile.ts` の `testFontBytes`・`testFontSource`、範囲選択の結果は `marquee.ts` の `nodesInMarquee` で用意する。
