@@ -5,6 +5,7 @@ import { parseHexColor } from "@/rendering/shadowPixels.ts";
 import type { PathPointPart } from "@/document/pathEdit.ts";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
+import { TEXT_PADDING } from "@/document/textLayout.ts";
 import type { Border, Color, DocumentNode, IconNode, PathNode, Shadow, TextNode } from "@/document/types";
 import { borderPaths, boxShape, ellipseShape, pathToString, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
@@ -252,7 +253,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   if (node.type === "text") return (
     <button type="button" className={`canvas-text${selectedIds.includes(node.id) ? " is-selected" : ""}`}
       aria-label={node.name} aria-pressed={selectedIds.includes(node.id)}
-      style={textNodeStyle(node, resolve, shadowFilterId)}
+      style={{ ...textNodeStyle(node, resolve, shadowFilterId), padding: TEXT_PADDING }}
       onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
       {shadowDefs}
       {lines?.map((line, index) => <span key={index} className="canvas-text-line"
@@ -306,7 +307,7 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
         aria-label={noteLabel(node)} aria-pressed={selectedIds.includes(node.id)} style={noteNodeStyle(node, shadowFilterId)}
         onPointerDown={(event) => onNodePointerDown(event, node)} {...pointerEvents}>
         {shadowDefs}
-        <span className="canvas-text canvas-note-text" aria-hidden="true" style={textNodeStyle(body, resolve)}>
+        <span className="canvas-text canvas-note-text" aria-hidden="true" style={{ ...textNodeStyle(body, resolve), padding: TEXT_PADDING }}>
           {lines?.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(body)}>
             {line.fragments.map((fragment) => fragment.text).join("")}
           </span>)}

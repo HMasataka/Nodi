@@ -1,7 +1,6 @@
 import { absoluteGeometry } from "@/document/geometry.ts";
 import { blurPixels } from "@/document/blur.ts";
 import { errorMessage } from "@/document/errors.ts";
-import { graphemeSegments } from "@/document/textLayout.ts";
 import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
@@ -15,11 +14,12 @@ import { alphaChannel, innerShadowAlpha, opaqueBounds, outerShadowAlpha, tintAlp
 import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { type Border, type Color, type Document, type DocumentNode, type EmbeddedFont, type FrameNode, type IconNode, NOTE_STYLE, type Shadow } from "@/document/types.ts";
 import { borderPaths, boxShape, ellipseShape, roundedRectPath, type ShapePaths, tracePath, vectorShape } from "@/document/shapePath.ts";
+import { canvasFont, CODE_CORNER_RADIUS, createLayoutMeasure, layoutTextLines, textFragmentStyle, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import { createColorResolver, type ThemedColorResolver } from "@/document/colorRef.ts";
-import { createLayoutMeasure, layoutTextLines, textFragmentStyle } from "@/rendering/textLayout.ts";
 import { exportableNotes, noteText } from "@/document/notes.ts";
 import { filterPixels, hasImageFilters } from "@/document/imageFilters.ts";
 import { findNode, inheritedTheme } from "@/document/commands/index.ts";
+import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 import { maskGroups, maskPath } from "@/document/masks.ts";
 
 export interface PngRenderEnvironment {
@@ -275,13 +275,11 @@ async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, envi
       ctx.textAlign = node.style.textAlign;
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = resolve(node.style.color);
-      const x = node.style.textAlign === "center" ? node.width / 2 : node.style.textAlign === "right" ? node.width - 2 : 2;
+      const x = node.style.textAlign === "center" ? node.width / 2 : node.style.textAlign === "right" ? node.width - TEXT_PADDING : TEXT_PADDING;
       const lineHeight = node.style.fontSize * node.style.lineHeight;
-      const metrics = ctx.measureText("Mg");
-      const ascent = metrics.fontBoundingBoxAscent ?? node.style.fontSize;
-      const descent = metrics.fontBoundingBoxDescent ?? node.style.fontSize * 0.35;
-      // CSS の 2px padding と設定された行高に合わせて行ボックス内に文字を置く。
-      const baseline = 2 + (lineHeight - ascent - descent) / 2 + ascent;
+      const { ascent, descent } = textVerticalMetrics(ctx, node.style.fontSize);
+      // 編集画面と同じ余白と行高の行ボックスに文字を置く。
+      const baseline = TEXT_PADDING + (lineHeight - ascent - descent) / 2 + ascent;
       lines.forEach((line, index) => {
         const y = baseline + index * lineHeight;
         ctx.textAlign = node.style.textAlign;
@@ -293,17 +291,15 @@ async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, envi
           return;
         }
         let left = node.style.textAlign === "center" ? (node.width - line.width) / 2
-          : node.style.textAlign === "right" ? node.width - 2 - line.width : 2;
+          : node.style.textAlign === "right" ? node.width - TEXT_PADDING - line.width : TEXT_PADDING;
         for (const fragment of line.fragments) {
           const appearance = textFragmentStyle(node, fragment.mark);
-          ctx.font = `${appearance.fontWeight} ${node.style.fontSize}px ${appearance.fontFamily}`;
+          ctx.font = canvasFont(appearance, node.style.fontSize);
           ctx.textAlign = "left";
           if (appearance.code) {
-            const bounds = ctx.measureText("Mg");
-            const ascent = bounds.fontBoundingBoxAscent ?? node.style.fontSize;
-            const descent = bounds.fontBoundingBoxDescent ?? node.style.fontSize * 0.35;
+            const code = textVerticalMetrics(ctx, node.style.fontSize);
             ctx.beginPath();
-            ctx.roundRect(left, y - ascent, fragment.width, ascent + descent, 3);
+            ctx.roundRect(left, y - code.ascent, fragment.width, code.ascent + code.descent, CODE_CORNER_RADIUS);
             ctx.fillStyle = RENDER_COLORS.codeBackground;
             ctx.fill();
           }

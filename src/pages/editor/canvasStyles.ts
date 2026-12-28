@@ -7,7 +7,7 @@ import type { Point } from "@/pages/editor/geometry.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import type { SnapGuide } from "@/pages/editor/snapping.ts";
-import { textFragmentStyle } from "@/rendering/textLayout.ts";
+import { CODE_CORNER_RADIUS, textFragmentStyle } from "@/rendering/textLayout.ts";
 import { type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
 import { cssImageFilter, hasImageFilters } from "@/document/imageFilters.ts";
 import { type Orientation, type Transform, transformPoint } from "@/document/transform.ts";
@@ -140,7 +140,7 @@ export function textMarkStyle(node: TextNode, mark: TextMark, resolve: (color: C
     color: resolve(appearance.color),
     textDecorationLine: appearance.underline ? "underline" : undefined,
     backgroundColor: appearance.code ? RENDER_COLORS.codeBackground : undefined,
-    borderRadius: appearance.code ? 3 : undefined,
+    borderRadius: appearance.code ? CODE_CORNER_RADIUS : undefined,
   };
 }
 

@@ -1,6 +1,9 @@
 const words = new Intl.Segmenter(undefined, { granularity: "word" });
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+/** 文字の枠の内側に、上下左右に空ける幅。計測・編集画面・PNG で同じ値を使う。 */
+export const TEXT_PADDING = 2;
+
 export function graphemeSegments(text: string): string[] {
   return Array.from(graphemes.segment(text), ({ segment }) => segment);
 }
