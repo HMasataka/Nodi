@@ -14,6 +14,8 @@ import { browserCaptureEnvironment, type CanvasCaptureSource, createCanvasCaptur
 import { createAgentApi, type FocusedViewport } from "@/agent/api";
 import { createDocumentStore, isStateDirty, selectedIdOf, shownDocument } from "@/pages/editor/documentStore.ts";
 
+const unavailableCanvas = () => Result.fail(new Error("キャンバスを表示できません"));
+
 export type EditorSession = ReturnType<typeof useEditorDocument>;
 export type EditorSelection = Pick<EditorSession["state"], "selected" | "selectedId" | "selectedIds">;
 
@@ -26,10 +28,11 @@ export function useEditorDocument() {
   const { confirmation, confirm } = useConfirmation();
   const recovery = useRecovery(editor);
   const [files] = useState(() => createDocumentFileOperations(editor, confirm, recovery.sync));
-  const focusElementRef = useRef<(id: string) => Result.Result<FocusedViewport, Error>>(() => Result.fail(new Error("キャンバスを表示できません")));
-  const canvasCaptureRef = useRef<Pick<CanvasCaptureSource, "view" | "showFrame">>({ view: () => null, showFrame: () => Result.fail(new Error("キャンバスを表示できません")) });
+  // キャンバスを表示している間だけ、キャンバスが入れる。
+  const focusElementRef = useRef<((id: string) => Result.Result<FocusedViewport, Error>) | null>(null);
+  const canvasCaptureRef = useRef<Pick<CanvasCaptureSource, "view" | "showFrame"> | null>(null);
   const [captureCanvas] = useState(() => createCanvasCapture(
-    { view: () => canvasCaptureRef.current.view(), showFrame: (id) => canvasCaptureRef.current.showFrame(id), revisionId: () => editor.get().history.presentRevisionId },
+    { view: () => canvasCaptureRef.current?.view() ?? null, showFrame: (id) => canvasCaptureRef.current?.showFrame(id) ?? unavailableCanvas(), revisionId: () => editor.get().history.presentRevisionId },
     browserCaptureEnvironment(captureWebview)));
   const [agentApi] = useState(() => createAgentApi({
     getDocument: editor.design,
@@ -37,7 +40,7 @@ export function useEditorDocument() {
     getSelectedId: () => selectedIdOf(editor.get()),
     apply: editor.recordDocument,
     canEdit: editor.ensureEditable,
-    focus: (id) => focusElementRef.current(id),
+    focus: (id) => focusElementRef.current?.(id) ?? unavailableCanvas(),
     measure: measureNode,
   }));
 

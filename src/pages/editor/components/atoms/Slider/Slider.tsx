@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useEffectEvent, useId, useRef } from "react";
 
 export type SliderRange = { min: number; max: number; step: number };
 
@@ -61,10 +61,9 @@ export function Slider({ label, value, defaultValue, onChange, onPreview, onPrev
     drag.current = null;
     if (ended) onPreviewEnd(commit && ended.current !== ended.start);
   };
-  const latestEndDrag = useRef(endDrag);
-  latestEndDrag.current = endDrag;
+  const cancelDrag = useEffectEvent(() => endDrag(false));
   // ドラッグの途中で欄が消えたときは、仮の値を残さず元に戻す。
-  useEffect(() => () => latestEndDrag.current(false), []);
+  useEffect(() => () => cancelDrag(), []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const next = sliderKeyValue(event.key, value, range);

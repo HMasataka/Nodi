@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { Result } from "@praha/byethrow";
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { absoluteGeometry } from "@/pages/editor/geometry";
 import type { CanvasContext } from "@/pages/editor/interactions/context.ts";
@@ -14,11 +14,7 @@ import { cameraScreenGeometry, captureCamera, documentBounds, fitCamera, focusCa
 import { createStore, type Store, useStore } from "@/pages/editor/store.ts";
 import { locksCamera, penDraft } from "@/pages/editor/canvasOperation.ts";
 
-const UNAVAILABLE_CANVAS_CAPTURE = { view: () => null, showFrame: unavailableFocus };
-
-function unavailableFocus() {
-  return Result.fail(new Error("キャンバスを表示できません"));
-}
+const unavailableCanvas = () => Result.fail(new Error("キャンバスを表示できません"));
 
 export function useCanvasViewport(session: EditorSession, active: Store<CanvasOperation | null>, canStart: CanvasContext["canStart"]) {
   const { state: { documentSessionId }, editor, canvas: { focusElementRef, canvasCaptureRef } } = session;
@@ -64,7 +60,7 @@ export function useCanvasViewport(session: EditorSession, active: Store<CanvasOp
     if (isCameraLocked()) return Result.fail(new Error("操作中は表示位置を変更できません"));
     const absolute = absoluteGeometry(resolveForScreen(editor.design()), id);
     if (!absolute) return Result.fail(new Error(`要素が見つかりません: ${id}`));
-    if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableFocus();
+    if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableCanvas();
 
     const target = focusCamera(absolute, { width: viewport.clientWidth, height: viewport.clientHeight }, cameraStore.get().zoom);
     flushSync(() => { updateCamera(target); editor.setSelectedId(id); });
@@ -97,30 +93,23 @@ export function useCanvasViewport(session: EditorSession, active: Store<CanvasOp
     if (node.type !== "frame") return Result.fail(new Error(`フレームではありません: ${id}`));
     const bounds = absoluteGeometry(resolved, id);
     if (!bounds) return Result.fail(new Error(`要素が見つかりません: ${id}`));
-    if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableFocus();
+    if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableCanvas();
     const previous = cameraStore.get();
     flushSync(() => updateCamera(captureCamera(bounds, { width: viewport.clientWidth, height: viewport.clientHeight })));
     return Result.succeed({ bounds, restore: () => flushSync(() => updateCamera(previous)) });
   }
 
-  useEffect(() => {
-    canvasCaptureRef.current = {
-      view() {
-        const element = viewportRef.current;
-        if (!element || element.clientWidth === 0 || element.clientHeight === 0) return null;
-        const rect = element.getBoundingClientRect();
-        return { element, viewport: { x: rect.left + element.clientLeft, y: rect.top + element.clientTop, width: element.clientWidth, height: element.clientHeight },
-          camera: cameraStore.get(), windowWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio };
-      },
-      showFrame: showFrameForCapture,
-    };
-    return () => { canvasCaptureRef.current = UNAVAILABLE_CANVAS_CAPTURE; };
-  });
-
-  useEffect(() => {
-    focusElementRef.current = focusElement;
-    return () => { focusElementRef.current = unavailableFocus; };
-  }, [editor, focusElementRef, zoom]);
+  useImperativeHandle(canvasCaptureRef, () => ({
+    view() {
+      const element = viewportRef.current;
+      if (!element || element.clientWidth === 0 || element.clientHeight === 0) return null;
+      const rect = element.getBoundingClientRect();
+      return { element, viewport: { x: rect.left + element.clientLeft, y: rect.top + element.clientTop, width: element.clientWidth, height: element.clientHeight },
+        camera: cameraStore.get(), windowWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio };
+    },
+    showFrame: showFrameForCapture,
+  }));
+  useImperativeHandle(focusElementRef, () => focusElement);
 
   useEffect(() => {
     const viewport = viewportRef.current;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { useLayoutEffect } from "react";
 
 import type { DocumentNode } from "../src/document/types.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
@@ -47,4 +48,20 @@ test("別の要素を選んだときは入力欄を作り直し、前の要素�
 test("元に戻すなどで余白が辺ごとに違う値になったら、4辺の欄を出す", async () => {
   const { values } = await fieldsAcross(frame({ layoutMode: "vertical", padding: 10 }), frame({ layoutMode: "vertical", padding: { ...sides(10), top: 51 } }));
   assert.ok(values.includes("51"));
+});
+
+test("外から値が変わったとき、入力欄に前の値を一度も出さない", async () => {
+  let selected: DocumentNode = text({ content: "前", style: { color: "#111111" } });
+  const values = () => page?.all(isField).map((element) => element.props.value);
+  let shown: unknown[][] = [];
+  // 画面に反映されるたびに、そのときの欄の値を残す。
+  const Recorder = () => { useLayoutEffect(() => { shown.push(values() ?? []); }); return null; };
+  let page: Awaited<ReturnType<typeof mount>> | undefined;
+  page = await mount(() => <><Inspector {...handlers} selected={selected} /><Recorder /></>);
+  shown = [];
+  selected = text({ content: "後", style: { color: "#22222280" } });
+  await page.update();
+  assert.ok(shown.length > 0);
+  for (const shownValues of shown) assert.deepEqual(shownValues, values());
+  assert.ok(["後", "#222222", "128"].every((value) => values()!.includes(value)));
 });
