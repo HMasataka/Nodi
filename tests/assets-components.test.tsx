@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { frame } from "./support/factories.ts";
 import { noOperation } from "./support/handlers.ts";
-import { AssetsPanel, type AssetsPanelProps, componentMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { AssetsPanel, type AssetsPanelProps } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { besidePanel, rowMenuEntries } from "../src/pages/editor/components/molecules/AssetRow/AssetRow.tsx";
 
 const components = [
   { id: "card", name: "Project card", node: frame({ id: "card-root" }) },
@@ -43,15 +44,14 @@ test("コンポーネントがないときは件数 0 の見出しだけを出�
 
 test("「⋯」メニューにキャンバスに配置・名前を変更・複製・削除を並べ、それぞれの操作を呼ぶ", () => {
   const calls: string[] = [];
-  const entries = componentMenuEntries({ place: () => calls.push("place"), rename: () => calls.push("rename"),
+  const entries = rowMenuEntries({ place: () => calls.push("place"), rename: () => calls.push("rename"),
     duplicate: () => calls.push("duplicate"), remove: () => calls.push("remove") });
   assert.deepEqual(entries.map((entry) => entry.type === "item" ? entry.label : entry.type), ["キャンバスに配置", "名前を変更", "複製", "separator", "削除"]);
   for (const entry of entries) if (entry.type === "item") entry.onSelect();
   assert.deepEqual(calls, ["place", "rename", "duplicate", "remove"]);
 });
 
-test("行の「⋯」メニューはパネルの右隣 8px に、開いたボタンの高さで開く", async () => {
-  const { besidePanel } = await import("../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx");
+test("行の「⋯」メニューはパネルの右隣 8px に、開いたボタンの高さで開く", () => {
   const panel = { getBoundingClientRect: () => ({ right: 240 }) };
   const opener = { closest: (selector: string) => selector === "aside" ? panel : null, getBoundingClientRect: () => ({ top: 132, right: 220 }) };
   assert.deepEqual(besidePanel(opener as never), { top: 132, left: 248 });

@@ -1,2 +1,2 @@
-export { AssetHeader, AssetsPanel, besidePanel, colorMenuEntries, componentMenuEntries, fontFilesOf, nextSpacingName, parseAlphaInput, parseHexInput, spacingMenuEntries } from "@/pages/editor/components/organisms/AssetsPanel/AssetsPanel";
+export { AssetHeader, AssetsPanel, fontFilesOf, nextSpacingName, parseAlphaInput, parseHexInput } from "@/pages/editor/components/organisms/AssetsPanel/AssetsPanel";
 export type { AssetsPanelProps } from "@/pages/editor/components/organisms/AssetsPanel/AssetsPanel";

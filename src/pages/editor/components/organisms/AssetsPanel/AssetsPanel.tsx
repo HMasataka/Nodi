@@ -12,6 +12,7 @@ import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { variableValueLabel } from "@/pages/editor/components/molecules/VariableBinding";
 import { alphaByte, rgbColor, withAlphaByte, withRgbColor } from "@/document/color.ts";
+import { AssetRow, besidePanel, rowMenuEntries } from "@/pages/editor/components/molecules/AssetRow";
 import type { ComponentDefinition, DocumentNode, EmbeddedFont, PaletteColor, SpacingToken, Variable, VariableType } from "@/document/types";
 import { fontFamilyOptions, WEIGHT_OPTIONS } from "@/pages/editor/components/molecules/TextStyleEditor";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
@@ -88,23 +89,6 @@ export function AssetHeader({ title, count, actions }: { title: string; count: n
   </div>;
 }
 
-// 行の「⋯」メニューは、パネルの中の節を隠さないようパネルの右隣（8px 外）に、開いたボタンの高さで開く。
-export function besidePanel(opener: HTMLElement): { top: number; left: number } {
-  const panel = opener.closest("aside")?.getBoundingClientRect() ?? opener.getBoundingClientRect();
-  return { top: opener.getBoundingClientRect().top, left: panel.right + 8 };
-}
-
-// コンポーネントの行の「⋯」メニュー。
-export function componentMenuEntries(actions: { place(): void; rename(): void; duplicate(): void; remove(): void }): MenuEntry[] {
-  return [
-    { type: "item", label: "キャンバスに配置", onSelect: actions.place },
-    { type: "item", label: "名前を変更", onSelect: actions.rename },
-    { type: "item", label: "複製", onSelect: actions.duplicate },
-    { type: "separator" },
-    { type: "item", label: "削除", onSelect: actions.remove },
-  ];
-}
-
 // 左パネルのアセット。文書全体で共有する定義を、コンポーネント、テーマ、色、余白の順に並べる。
 export function AssetsPanel(props: AssetsPanelProps) {
   // ttf・otf のファイルをパネルへドロップすると、フォントファイルとして取り込む。
@@ -135,7 +119,6 @@ export function definitionFrames(node: DocumentNode, depth = 0): { node: Extract
 function ComponentsSection(props: AssetsPanelProps) {
   const { components, highlightedComponentId, onPlaceInstance, onRenameComponent, onDuplicateComponent, onRemoveComponent, onSetComponentSlot } = props;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
   const highlightedRef = useRef<HTMLDivElement | null>(null);
   const activeId = highlightedComponentId ?? props.selectedVariant?.componentId ?? selectedId;
 
@@ -147,22 +130,13 @@ function ComponentsSection(props: AssetsPanelProps) {
     <AssetHeader title="コンポーネント" count={components.length} />
     {components.map((component) => {
       const active = component.id === activeId;
-      return <Fragment key={component.id}><div ref={component.id === highlightedComponentId ? highlightedRef : undefined}
-        className={`asset-row component-row${active ? " is-active" : ""}`}>
-        <Icon name="component" />
-        {renamingId === component.id
-          ? <RenameInput value={component.name} label="コンポーネント名"
-            onDone={(name) => { setRenamingId(null); if (name !== null) onRenameComponent(component.id, name); }} />
-          : <button type="button" className="asset-row-name" aria-pressed={active} onClick={() => setSelectedId(component.id)}
-            onDoubleClick={() => setRenamingId(component.id)}>{component.name}</button>}
-        {active ? <div className="asset-row-actions">
-          <IconButton icon="plus" label={`${component.name}をキャンバスに配置`} onClick={() => onPlaceInstance(component.id)} />
-          <Menu label={`${component.name}の操作`} entries={componentMenuEntries({
-            place: () => onPlaceInstance(component.id), rename: () => setRenamingId(component.id),
-            duplicate: () => onDuplicateComponent(component.id), remove: () => onRemoveComponent(component.id),
-          })} fixedTo={besidePanel} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${component.name}の操作`} />} />
-        </div> : null}
-      </div>
+      return <Fragment key={component.id}>
+      <AssetRow ref={component.id === highlightedComponentId ? highlightedRef : undefined} className="component-row" name={component.name} active={active}
+        onSelect={() => setSelectedId(component.id)} rename={{ label: "コンポーネント名", onRename: (name) => onRenameComponent(component.id, name) }}
+        leading={<Icon name="component" />}
+        actions={<IconButton icon="plus" label={`${component.name}をキャンバスに配置`} onClick={() => onPlaceInstance(component.id)} />}
+        menu={(rename) => rowMenuEntries({ place: () => onPlaceInstance(component.id), rename,
+          duplicate: () => onDuplicateComponent(component.id), remove: () => onRemoveComponent(component.id) })} />
       {/* 選んだコンポーネントの行の下に定義の中のフレームを並べ、右端の切り換えで slot の印を付け外しする。 */}
       {active && onSetComponentSlot && definitionFrames(component.node).map(({ node, depth }) => <div key={node.id} className="asset-row definition-frame-row" style={{ paddingLeft: 8 + depth * 16 }}>
         <Icon name={node.slot ? "slot" : "frame"} />
@@ -194,7 +168,7 @@ export function variantMenuEntries(usage: number, variantCount: number, remove: 
 function ComponentVariants({ component, selectedVariant, onSelectVariant, variantUsage, onAddComponentProperty, onUpdateComponentProperty, onRemoveComponentProperty,
   onAddComponentVariant, onRemoveComponentVariant }: AssetsPanelProps & { component: ComponentDefinition }) {
   const [openProperty, setOpenProperty] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<{ property: string; value?: string } | null>(null);
+  const [renamingValue, setRenamingValue] = useState<{ property: string; value: string } | null>(null);
   const properties = component.properties ?? [];
   const variants = component.variants ?? [];
   const missing = allCombinations(properties).filter((values) => !variants.some((variant) => sameValues(variant.values, values)));
@@ -207,28 +181,18 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
     {properties.map((property) => {
       const open = openProperty === property.name;
       return <Fragment key={property.name}>
-        <div className={`asset-row property-row${open ? " is-active" : ""}`}>
-          {renaming?.property === property.name && renaming.value === undefined
-            ? <RenameInput value={property.name} label="属性名" onDone={(name) => {
-              setRenaming(null);
-              if (name !== null) { onUpdateComponentProperty?.(component.id, property.name, { name }); if (open) setOpenProperty(name); }
-            }} />
-            : <button type="button" className="asset-row-name" aria-pressed={open} onClick={() => setOpenProperty(open ? null : property.name)}
-              onDoubleClick={() => setRenaming({ property: property.name })}>{property.name}</button>}
+        <AssetRow className="property-row" name={property.name} active={open} showsActions onSelect={() => setOpenProperty(open ? null : property.name)}
+          rename={{ label: "属性名", onRename: (name) => { onUpdateComponentProperty?.(component.id, property.name, { name }); if (open) setOpenProperty(name); } }}
+          menu={(rename) => rowMenuEntries({ rename, remove: () => onRemoveComponentProperty?.(component.id, property.name) })}>
           <span className="asset-row-value property-values">{property.values.join(" · ")}</span>
-          <Menu label={`${property.name}の操作`} fixedTo={besidePanel} entries={[
-            { type: "item", label: "名前を変更", onSelect: () => setRenaming({ property: property.name }) },
-            { type: "separator" },
-            { type: "item", label: "削除", onSelect: () => onRemoveComponentProperty?.(component.id, property.name) },
-          ]} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${property.name}の操作`} />} />
-        </div>
+        </AssetRow>
         {open && <div className="property-value-chips">
-          {property.values.map((value) => renaming?.property === property.name && renaming.value === value
+          {property.values.map((value) => renamingValue?.property === property.name && renamingValue.value === value
             ? <RenameInput key={value} value={value} label="値の名前" onDone={(name) => {
-              setRenaming(null);
+              setRenamingValue(null);
               if (name !== null) onUpdateComponentProperty?.(component.id, property.name, { renames: { [value]: name } });
             }} />
-            : <button key={value} type="button" className="value-chip" onClick={() => setRenaming({ property: property.name, value })}>{value}</button>)}
+            : <button key={value} type="button" className="value-chip" onClick={() => setRenamingValue({ property: property.name, value })}>{value}</button>)}
           <IconButton icon="plus" label={`${property.name}に値を追加`}
             onClick={() => onUpdateComponentProperty?.(component.id, property.name, { values: [...property.values, numberedName("値", property.values)] })} />
         </div>}
@@ -244,49 +208,24 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
         const selected = selectedVariant?.componentId === component.id && sameValues(selectedVariant.values, variant.values);
         const usage = variantUsage?.(component.id, variant.values) ?? 0;
         const name = label(variant.values);
-        return <div key={name} className={`asset-row variant-row${selected ? " is-active" : ""}`}>
-          <button type="button" className="asset-row-name" aria-pressed={selected} onClick={() => onSelectVariant?.(component.id, variant.values)}>{name}</button>
+        return <AssetRow key={name} className="variant-row" name={name} active={selected} showsActions onSelect={() => onSelectVariant?.(component.id, variant.values)}
+          menu={() => variantMenuEntries(usage, variants.length, () => onRemoveComponentVariant?.(component.id, variant.values))}>
           {index === 0 && <span className="asset-tag">既定</span>}
-          <Menu label={`${name}の操作`} fixedTo={besidePanel} entries={variantMenuEntries(usage, variants.length, () => onRemoveComponentVariant?.(component.id, variant.values))} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${name}の操作`} />} />
-        </div>;
+        </AssetRow>;
       })}
     </>}
   </>;
 }
 
-// 色の行の「⋯」メニュー。
-export function colorMenuEntries(actions: { rename(): void; duplicate(): void; remove(): void }): MenuEntry[] {
-  return [
-    { type: "item", label: "名前を変更", onSelect: actions.rename },
-    { type: "item", label: "複製", onSelect: actions.duplicate },
-    { type: "separator" },
-    { type: "item", label: "削除", onSelect: actions.remove },
-  ];
-}
-
-// テーマの行の「⋯」メニュー。
-export function themeMenuEntries(actions: { rename(): void; remove(): void }): MenuEntry[] {
-  return [
-    { type: "item", label: "名前を変更", onSelect: actions.rename },
-    { type: "separator" },
-    { type: "item", label: "削除", onSelect: actions.remove },
-  ];
-}
-
 // テーマの節。名前を並べ、既定（最初）のテーマに札を付ける。テーマを持たない文書では見出しと「＋」だけを出す。
 function ThemesSection({ themes = [], onCreateTheme, onRenameTheme, onRemoveTheme }: AssetsPanelProps) {
-  const [renaming, setRenaming] = useState<string | null>(null);
   return <section className="asset-section" aria-label="テーマ">
     <AssetHeader title="テーマ" count={themes.length} actions={<IconButton icon="plus" label="テーマを追加" onClick={() => onCreateTheme?.()} />} />
-    {themes.map((theme, index) => <div key={theme} className="asset-row theme-row">
-      {renaming === theme
-        ? <RenameInput value={theme} label="テーマの名前"
-          onDone={(name) => { setRenaming(null); if (name !== null) onRenameTheme?.(theme, name); }} />
-        : <span className="asset-row-name" onDoubleClick={() => setRenaming(theme)}>{theme}</span>}
+    {themes.map((theme, index) => <AssetRow key={theme} className="theme-row" name={theme} showsActions
+      rename={{ label: "テーマの名前", onRename: (name) => onRenameTheme?.(theme, name) }}
+      menu={(rename) => rowMenuEntries({ rename, remove: () => onRemoveTheme?.(theme) })}>
       {index === 0 && <span className="asset-tag">既定</span>}
-      <Menu label={`${theme}の操作`} fixedTo={besidePanel} entries={themeMenuEntries({ rename: () => setRenaming(theme), remove: () => onRemoveTheme?.(theme) })}
-        trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${theme}の操作`} />} />
-    </div>)}
+    </AssetRow>)}
   </section>;
 }
 
@@ -309,7 +248,6 @@ export function parseAlphaInput(color: string, input: string): string | null {
 
 function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePalette, onRecolorPalette, onDuplicatePalette, onDeletePalette, themes = [], onSetPaletteThemeColor }: AssetsPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
   // 選んだ色の行で編集しているテーマ。テーマがなくなったら既定に戻す。
   const [editingTheme, setEditingTheme] = useState<string | null>(null);
   const theme = editingTheme !== null && themes.includes(editingTheme) ? editingTheme : themes[0];
@@ -330,23 +268,15 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
         else onSetPaletteThemeColor?.(color.id, theme!, next);
       };
       return <div key={color.id} className="asset-color">
-        <div className={`asset-row color-row${active ? " is-active" : ""}`}>
-          {themes.length > 0
+        <AssetRow className="color-row" name={color.name} active={active} onSelect={() => setSelectedId(active ? null : color.id)}
+          rename={{ label: "色の名前", onRename: (name) => onRenamePalette(color.id, name) }}
+          leading={themes.length > 0
             ? <span className="asset-swatches" aria-hidden="true">{themes.map((item) =>
               <span key={item} className="asset-swatch" style={{ background: themeColorValue(color, item, themes) }} />)}</span>
             : <span className="asset-swatch" style={{ background: color.color }} aria-hidden="true" />}
-          {renamingId === color.id
-            ? <RenameInput value={color.name} label="色の名前"
-              onDone={(name) => { setRenamingId(null); if (name !== null) onRenamePalette(color.id, name); }} />
-            : <button type="button" className="asset-row-name" aria-pressed={active}
-              onClick={() => setSelectedId(active ? null : color.id)} onDoubleClick={() => setRenamingId(color.id)}>{color.name}</button>}
+          menu={(rename) => rowMenuEntries({ rename, duplicate: () => onDuplicatePalette(color.id), remove: () => onDeletePalette(color.id) })}>
           <span className="asset-row-value">{rgbColor(color.color).toUpperCase()}</span>
-          {active ? <div className="asset-row-actions">
-            <Menu label={`${color.name}の操作`} fixedTo={besidePanel} entries={colorMenuEntries({
-              rename: () => setRenamingId(color.id), duplicate: () => onDuplicatePalette(color.id), remove: () => onDeletePalette(color.id),
-            })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${color.name}の操作`} />} />
-          </div> : null}
-        </div>
+        </AssetRow>
         {active ? <div className="asset-color-editing">
           {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme}
             options={themes.map((item) => ({ value: item, label: item }))} onChange={setEditingTheme} />}
@@ -368,18 +298,8 @@ export function nextSpacingName(tokens: readonly SpacingToken[]): string {
   return numberedName("余白", tokens.map((token) => token.name));
 }
 
-// 余白の行の「⋯」メニュー。参照されている余白を削除すると、参照先は削除前の px 値で固定される。
-export function spacingMenuEntries(actions: { rename(): void; remove(): void }): MenuEntry[] {
-  return [
-    { type: "item", label: "名前を変更", onSelect: actions.rename },
-    { type: "separator" },
-    { type: "item", label: "削除", onSelect: actions.remove },
-  ];
-}
-
 function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpacing, onSetSpacing, onRemoveSpacing }: AssetsPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [count, setCount] = useState(spacing.length);
   // 追加した余白をすぐ編集できるよう、増えたときは末尾の行を選ぶ。
   if (count !== spacing.length) {
@@ -393,19 +313,12 @@ function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpaci
       const active = token.id === selectedId;
       const usage = spacingUsages[token.id] ?? 0;
       return <div key={token.id} className="asset-spacing">
-        <div className={`asset-row spacing-row${active ? " is-active" : ""}`}>
-          {renamingId === token.id
-            ? <RenameInput value={token.name} label="余白の名前"
-              onDone={(name) => { setRenamingId(null); if (name !== null) onRenameSpacing(token.id, name); }} />
-            : <button type="button" className="asset-row-name" aria-pressed={active}
-              onClick={() => setSelectedId(active ? null : token.id)} onDoubleClick={() => setRenamingId(token.id)}>{token.name}</button>}
+        {/* 参照されている余白を削除すると、参照先は削除前の px 値で固定される。 */}
+        <AssetRow className="spacing-row" name={token.name} active={active} onSelect={() => setSelectedId(active ? null : token.id)}
+          rename={{ label: "余白の名前", onRename: (name) => onRenameSpacing(token.id, name) }}
+          menu={(rename) => rowMenuEntries({ rename, remove: () => onRemoveSpacing(token.id) })}>
           <span className="asset-row-value">{token.value}</span>
-          {active ? <div className="asset-row-actions">
-            <Menu label={`${token.name}の操作`} fixedTo={besidePanel} entries={spacingMenuEntries({
-              rename: () => setRenamingId(token.id), remove: () => onRemoveSpacing(token.id),
-            })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${token.name}の操作`} />} />
-          </div> : null}
-        </div>
+        </AssetRow>
         {active ? <div className="asset-spacing-editor">
           <NumberField label="px" type="text" inputMode="decimal" range={{ min: 0 }} value={token.value} onCommit={(value) => onSetSpacing(token.id, value)} />
           <span className="asset-spacing-usage">{usage} 箇所で使用</span>
@@ -413,16 +326,6 @@ function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpaci
       </div>;
     })}
   </section>;
-}
-
-// 変数の行の「⋯」メニュー。
-export function variableMenuEntriesOf(actions: { rename(): void; duplicate(): void; remove(): void }): MenuEntry[] {
-  return [
-    { type: "item", label: "名前を変更", onSelect: actions.rename },
-    { type: "item", label: "複製", onSelect: actions.duplicate },
-    { type: "separator" },
-    { type: "item", label: "削除", onSelect: actions.remove },
-  ];
 }
 
 /** テーマごとの数値の変数の値。既定のテーマと、値を持たないテーマでは `value` を使う。 */
@@ -439,7 +342,6 @@ const VARIABLE_SECTIONS: Record<VariableType, { title: string; add: string; clas
 function VariablesSection({ type, variables = [], themes = [], fontFamilies = [], onCreateVariable, onRenameVariable, onDuplicateVariable, onRemoveVariable,
   onSetNumberVariable, onSetNumberVariableTheme, onSetFontVariable }: AssetsPanelProps & { type: VariableType }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [editingTheme, setEditingTheme] = useState<string | null>(null);
   const items = variables.filter((variable) => variable.type === type);
   const [count, setCount] = useState(items.length);
@@ -455,19 +357,11 @@ function VariablesSection({ type, variables = [], themes = [], fontFamilies = []
     {items.map((variable) => {
       const active = variable.id === selectedId;
       return <div key={variable.id} className="asset-variable">
-        <div className={`asset-row ${section.className}${active ? " is-active" : ""}`}>
-          {renamingId === variable.id
-            ? <RenameInput value={variable.name} label="変数の名前"
-              onDone={(name) => { setRenamingId(null); if (name !== null) onRenameVariable?.(variable.id, name); }} />
-            : <button type="button" className="asset-row-name" aria-pressed={active}
-              onClick={() => setSelectedId(active ? null : variable.id)} onDoubleClick={() => setRenamingId(variable.id)}>{variable.name}</button>}
+        <AssetRow className={section.className} name={variable.name} active={active} onSelect={() => setSelectedId(active ? null : variable.id)}
+          rename={{ label: "変数の名前", onRename: (name) => onRenameVariable?.(variable.id, name) }}
+          menu={(rename) => rowMenuEntries({ rename, duplicate: () => onDuplicateVariable?.(variable.id), remove: () => onRemoveVariable?.(variable.id) })}>
           <span className="asset-row-value">{variableValueLabel(variable)}</span>
-          {active ? <div className="asset-row-actions">
-            <Menu label={`${variable.name}の操作`} fixedTo={besidePanel} entries={variableMenuEntriesOf({
-              rename: () => setRenamingId(variable.id), duplicate: () => onDuplicateVariable?.(variable.id), remove: () => onRemoveVariable?.(variable.id),
-            })} trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${variable.name}の操作`} />} />
-          </div> : null}
-        </div>
+        </AssetRow>
         {active && variable.type === "number" ? <NumberVariableEditor variable={variable} themes={themes} theme={theme} onTheme={setEditingTheme}
           onValue={(value) => onSetNumberVariable?.(variable.id, value)} onThemeValue={(name, value) => onSetNumberVariableTheme?.(variable.id, name, value)} /> : null}
         {active && variable.type === "font" ? <div className="asset-variable-editor">
@@ -559,15 +453,11 @@ function FontFilesSection({ fonts = [], failedFontIds = [], fontUsage, onImportF
         const active = font.id === selectedId;
         const failed = failedFontIds.includes(font.id);
         const usage = files.length === 1 ? fontUsage?.(family) ?? 0 : 0;
-        return <div key={font.id} className={`asset-row font-file-row${active ? " is-active" : ""}${failed ? " is-failed" : ""}`}>
-          {failed && <Icon name="alert" />}
-          <button type="button" className="asset-row-name" aria-pressed={active} onClick={() => setSelectedId(active ? null : font.id)}>{fontFileLabel(font)}</button>
+        return <AssetRow key={font.id} className={failed ? "font-file-row is-failed" : "font-file-row"} name={fontFileLabel(font)} menuName={`${family} ${fontFileLabel(font)}`}
+          active={active} onSelect={() => setSelectedId(active ? null : font.id)} leading={failed && <Icon name="alert" />}
+          menu={() => fontFileMenuEntries(usage, { remove: () => onRemoveFont?.(font.id) })}>
           {failed ? <span className="asset-tag">読み込み失敗</span> : <span className="asset-row-value">{fontFileSize(font.source)}</span>}
-          {active ? <div className="asset-row-actions">
-            <Menu label={`${family} ${fontFileLabel(font)}の操作`} fixedTo={besidePanel} entries={fontFileMenuEntries(usage, { remove: () => onRemoveFont?.(font.id) })}
-              trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${family} ${fontFileLabel(font)}の操作`} />} />
-          </div> : null}
-        </div>;
+        </AssetRow>;
       })}
     </Fragment>)}
   </section>;
