@@ -8,6 +8,8 @@
 import { fileURLToPath } from "node:url";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
+import { arcToCubics } from "../src/document/svgArc.ts";
+
 type Attributes = Record<string, string>;
 type Element = [tag: string, attributes: Attributes];
 type Point = [number, number];
@@ -19,53 +21,6 @@ const output = `${root}src/document/icons/lucide.json`;
 function format(value: number): string {
   const rounded = Number(value.toFixed(3));
   return String(Object.is(rounded, -0) ? 0 : rounded);
-}
-
-/** SVG の楕円弧を3次ベジェ曲線の列（各要素は制御点2つと終点）に変換する（SVG 仕様 B.2.4）。 */
-function arcToCubics(from: Point, rx: number, ry: number, rotationDegrees: number, largeArc: boolean, sweep: boolean, to: Point): Point[][] {
-  if (rx === 0 || ry === 0) return [[from, to, to]];
-  const phi = (rotationDegrees * Math.PI) / 180;
-  const cos = Math.cos(phi);
-  const sin = Math.sin(phi);
-  const dx = (from[0] - to[0]) / 2;
-  const dy = (from[1] - to[1]) / 2;
-  const x1 = cos * dx + sin * dy;
-  const y1 = -sin * dx + cos * dy;
-  rx = Math.abs(rx);
-  ry = Math.abs(ry);
-  const lambda = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
-  if (lambda > 1) {
-    rx *= Math.sqrt(lambda);
-    ry *= Math.sqrt(lambda);
-  }
-  const numerator = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1;
-  const denominator = rx * rx * y1 * y1 + ry * ry * x1 * x1;
-  const factor = (largeArc === sweep ? -1 : 1) * Math.sqrt(Math.max(0, numerator / denominator));
-  const cx1 = (factor * rx * y1) / ry;
-  const cy1 = (-factor * ry * x1) / rx;
-  const cx = cos * cx1 - sin * cy1 + (from[0] + to[0]) / 2;
-  const cy = sin * cx1 + cos * cy1 + (from[1] + to[1]) / 2;
-  const angle = (ux: number, uy: number, vx: number, vy: number) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-  const start = angle(1, 0, (x1 - cx1) / rx, (y1 - cy1) / ry);
-  let delta = angle((x1 - cx1) / rx, (y1 - cy1) / ry, (-x1 - cx1) / rx, (-y1 - cy1) / ry);
-  if (!sweep && delta > 0) delta -= 2 * Math.PI;
-  if (sweep && delta < 0) delta += 2 * Math.PI;
-  const segments = Math.max(1, Math.ceil(Math.abs(delta) / (Math.PI / 2)));
-  const step = delta / segments;
-  const handle = (4 / 3) * Math.tan(step / 4);
-  const point = (theta: number, scale = 1, offset = 0): Point => {
-    const ex = rx * (Math.cos(theta) - offset * Math.sin(theta) * scale);
-    const ey = ry * (Math.sin(theta) + offset * Math.cos(theta) * scale);
-    return [cos * ex - sin * ey + cx, sin * ex + cos * ey + cy];
-  };
-  const curves: Point[][] = [];
-  for (let index = 0; index < segments; index += 1) {
-    const a = start + step * index;
-    const b = a + step;
-    const end = index === segments - 1 ? to : point(b);
-    curves.push([point(a, handle, 1), point(b, -handle, 1), end]);
-  }
-  return curves;
 }
 
 /** SVG のパス文字列を、絶対座標の M / L / C / Z だけの文字列に直す。 */
@@ -139,12 +94,18 @@ function normalizePath(d: string): string {
         const largeArc = flag();
         const sweep = flag();
         const end = at(number(), number());
-        for (const [c1, c2, to] of arcToCubics(current, rx, ry, rotation, largeArc, sweep, end)) cubic(c1, c2, to);
+        // 終点が始点と同じ円弧は描かれず、半径が 0 の円弧は直線になる（SVG 仕様）。
+        if (end[0] === current[0] && end[1] === current[1]) break;
+        if (rx === 0 || ry === 0) { current = end; out.push(`L${format(current[0])} ${format(current[1])}`); break; }
+        const curves = arcToCubics({ x: current[0], y: current[1] }, { x: rx, y: ry }, rotation, largeArc, sweep, { x: end[0], y: end[1] });
+        for (const [c1, c2, to] of curves) cubic([c1.x, c1.y], [c2.x, c2.y], [to.x, to.y]);
         lastCubic = null;
         break;
       }
       case "Z": out.push("Z"); current = start; break;
-      default: return out.join("");
+      default:
+        console.error(`変換できないパス命令があります: ${command}（${d}）`);
+        process.exit(1);
     }
   }
   return out.join("");
