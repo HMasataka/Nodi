@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import type { FrameNode, SpacingToken } from "@/document/types.ts";
 
-import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { isComposingKey } from "@/pages/editor/composingKey.ts";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 
 import { CanvasNode, type NodeInteraction } from "@/pages/editor/components/molecules/CanvasNode";
@@ -20,12 +20,6 @@ export function resolvePreviewFrame(frame: FrameNode, width: number, spacing: Sp
 
 const PREVIEW_WIDTHS = [320, 390, 768, 1024, 1440] as const;
 const WIDTH_OPTIONS = PREVIEW_WIDTHS.map((width) => ({ value: String(width), label: String(width) }));
-
-// 幅の入力。正の数だけを受け付け、それ以外は今の幅のままにする。
-export function parsePreviewWidth(raw: string): number | null {
-  const value = Number(raw);
-  return raw.trim() !== "" && Number.isFinite(value) && value > 0 ? value : null;
-}
 
 type PreviewStageProps = {
   frame: FrameNode;
@@ -55,8 +49,7 @@ export function PreviewStage({ frame, spacing, onClose, closeOnEscape = true }: 
     {/* 幅の切り換えは上中央に浮かべ、プリセットか入力欄で描く幅を変える。プリセット以外の幅のときは、どれも選ばない。 */}
     <div className="canvas-chip preview-bar">
       <Segmented label="プレビューの幅" className="preview-widths" value={String(width)} options={WIDTH_OPTIONS} onChange={(value) => setWidth(Number(value))} />
-      <Field className="preview-width" label="幅" type="number" min="1" step="any" value={String(width)}
-        onCommit={(raw) => { const value = parsePreviewWidth(raw); if (value !== null) setWidth(value); }} />
+      <NumberField className="preview-width" label="幅" min="1" range={{ above: 0 }} value={width} onCommit={setWidth} />
       <span className="preview-bar-divider" aria-hidden="true" />
       <IconButton icon="close" label="プレビューを閉じる" onClick={onClose} />
     </div>

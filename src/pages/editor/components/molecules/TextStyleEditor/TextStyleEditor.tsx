@@ -1,7 +1,7 @@
 import { FONT_WEIGHTS, type TextAlign, type TextNode, type TextStyle } from "@/document/types";
 
-import { Field } from "@/pages/editor/components/atoms/Field";
 import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Overridable } from "@/pages/editor/components/atoms/Overridable";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
@@ -17,21 +17,18 @@ export const WEIGHT_OPTIONS = FONT_WEIGHTS.map((weight) => ({ value: String(weig
 const WEIGHTS = WEIGHT_OPTIONS;
 const ALIGNS: readonly { value: TextAlign; label: string }[] = [{ value: "left", label: "左" }, { value: "center", label: "中央" }, { value: "right", label: "右" }];
 
-const parse = (raw: string) => raw.trim() === "" ? NaN : Number(raw);
-
 // 書体の候補。組み込みの書体のあとに、文書に埋め込んだフォントのファミリ名を並べる。
 export function fontFamilyOptions(embedded: readonly string[]): { value: FontFamily; label: string }[] {
   return [...BUILTIN_FAMILIES, ...embedded.map((family) => ({ value: family, label: family }))];
 }
 
-// 書体、サイズと太さ、行高と字間、揃えを並べる。値の検証は確定する側に任せる。
+// 書体、サイズと太さ、行高と字間、揃えを並べる。
 // フォントの変数は書体と太さを一組で持つので、書体と太さの欄が同じ変数を指す。
 export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, binding }: { node: TextNode; fontFamilies?: readonly string[]; onChange(style: Partial<TextStyle>): void; binding?: VariableBindings }) {
   const bind = (target: "font" | "fontSize") => binding ? (id: string | null) => binding.onBind(target, id) : undefined;
   const size = <Overridable paths={["style.fontSize", "variableRefs.fontSize"]}>
     <VariableBinding label={OVERRIDE_LABELS["style.fontSize"]} type="number" variables={binding?.variables} boundId={binding?.refs?.fontSize} onBind={bind("fontSize")}>
-      <Field className="is-wider-label" label={OVERRIDE_LABELS["style.fontSize"]} type="number" min="1" step="any" value={String(style.fontSize)}
-        onCommit={(raw) => onChange({ fontSize: parse(raw) })} />
+      <NumberField className="is-wider-label" label={OVERRIDE_LABELS["style.fontSize"]} min="1" value={style.fontSize} onCommit={(fontSize) => onChange({ fontSize })} />
     </VariableBinding>
   </Overridable>;
   const weight = <Overridable paths={["style.fontWeight", "variableRefs.font"]}>
@@ -40,12 +37,10 @@ export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, 
     </VariableBinding>
   </Overridable>;
   const lineHeight = <Overridable paths={["style.lineHeight"]}>
-    <Field className="is-wide-label" label={OVERRIDE_LABELS["style.lineHeight"]} type="number" min="0.1" step="any" value={String(style.lineHeight)}
-      onCommit={(raw) => onChange({ lineHeight: parse(raw) })} />
+    <NumberField className="is-wide-label" label={OVERRIDE_LABELS["style.lineHeight"]} min="0.1" value={style.lineHeight} onCommit={(lineHeight) => onChange({ lineHeight })} />
   </Overridable>;
   const letterSpacing = <Overridable paths={["style.letterSpacing"]}>
-    <Field className="is-wide-label" label={OVERRIDE_LABELS["style.letterSpacing"]} type="number" step="any" value={String(style.letterSpacing)}
-      onCommit={(raw) => onChange({ letterSpacing: parse(raw) })} />
+    <NumberField className="is-wide-label" label={OVERRIDE_LABELS["style.letterSpacing"]} value={style.letterSpacing} onCommit={(letterSpacing) => onChange({ letterSpacing })} />
   </Overridable>;
   return <div className="text-style-fields">
     <Overridable paths={["style.fontFamily", "variableRefs.font"]}>

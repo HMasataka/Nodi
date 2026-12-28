@@ -7,10 +7,10 @@ import { useDraft } from "@/pages/editor/hooks/useDraft.ts";
 
 import { noteLabel } from "@/document/notes.ts";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
+import { readNumber } from "@/pages/editor/numberInput.ts";
 import { applyOverride, valueAt } from "@/document/overrides.ts";
 import { definitionSlots, findVariant, variantLabel } from "@/document/instances.ts";
 import { flipShortcutLabel, shortcutLabel } from "@/pages/editor/shortcuts.ts";
-import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 
 import { Button } from "@/pages/editor/components/atoms/Button";
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
@@ -23,6 +23,7 @@ import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { LayerIcon } from "@/pages/editor/components/atoms/LayerIcon";
 import { NameEditor } from "@/pages/editor/components/atoms/NameEditor";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { PathPointEditor } from "@/pages/editor/components/molecules/PathPointEditor";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
@@ -30,11 +31,11 @@ import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeCo
 import { TextAppearance } from "@/pages/editor/components/molecules/TextAppearance";
 import { TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader";
 
+import { blurOnEnter } from "@/pages/editor/components/atoms/Field";
 import { IconPickerField } from "@/pages/editor/components/molecules/IconPicker";
 import type { PopoverPlacement } from "@/pages/editor/hooks/usePopover.ts";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { ANNOTATION_EDITOR_ID, AnnotationEditor } from "@/pages/editor/components/molecules/AnnotationEditor";
-import { blurOnEnter, Field } from "@/pages/editor/components/atoms/Field";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
 import { EffectsEditor, nextEffect } from "@/pages/editor/components/molecules/EffectsEditor";
 import { ImageAdjustments, ImageStyleEditor } from "@/pages/editor/components/molecules/ImageStyleEditor";
@@ -265,8 +266,8 @@ function Section({ id, title, action, resetPaths, children }: { id: string; titl
 
 function SpacingInput({ value, onCommit }: { value: string; onCommit(spacing: number): void }) {
   const draft = useDraft(value, (raw) => {
-    const spacing = Number(raw);
-    if (raw.trim() !== "" && Number.isFinite(spacing) && spacing >= 0) onCommit(spacing);
+    const spacing = readNumber(raw, { min: 0 });
+    if (spacing !== null) onCommit(spacing);
   });
   return <input className="text-input" type="number" min="0" step="any" placeholder="px" {...draft} onKeyDown={blurOnEnter} />;
 }
@@ -464,12 +465,10 @@ export function Inspector(props: InspectorProps) {
           </Overridable>}
           <div className="field-pair">
             <Overridable paths={["rotation"]}>
-              <Field className="is-wide-label" label={OVERRIDE_LABELS.rotation} type="number" step="any" value={String(node.rotation)}
-                onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value !== node.rotation) onRotation(value); }} />
+              <NumberField className="is-wide-label" label={OVERRIDE_LABELS.rotation} value={node.rotation} onCommit={onRotation} />
             </Overridable>
             <Overridable paths={["opacity"]}>
-              <Field className="is-wider-label" label={OVERRIDE_LABELS.opacity} type="number" min="0" max="100" step="any" value={formatPercent(node.opacity)}
-                onCommit={(raw) => { const value = parsePercent(raw); if (value >= 0 && value <= 1 && value !== node.opacity) onOpacity(value); }} />
+              <NumberField className="is-wider-label" label={OVERRIDE_LABELS.opacity} percent range={{ min: 0, max: 100 }} value={node.opacity} onCommit={onOpacity} />
             </Overridable>
           </div>
           {props.onFlip && <div className="field-pair">
@@ -501,8 +500,8 @@ export function Inspector(props: InspectorProps) {
             <IconPickerField icon={node.icon} recent={props.recentIcons} onPick={(icon) => { props.onUseIcon?.(icon); props.onIcon?.({ icon }); }} />
           </Overridable>
           <Overridable paths={["style.strokeWidth"]}>
-            <Field className="is-wider-label" label={OVERRIDE_LABELS["style.strokeWidth"]} type="number" min="0" step="any" value={String(node.style.strokeWidth)}
-              onCommit={(raw) => { const value = Number(raw); if (raw.trim() !== "" && Number.isFinite(value) && value > 0 && value !== node.style.strokeWidth) props.onIcon?.({ strokeWidth: value }); }} />
+            <NumberField className="is-wider-label" label={OVERRIDE_LABELS["style.strokeWidth"]} range={{ above: 0 }} value={node.style.strokeWidth}
+              onCommit={(strokeWidth) => props.onIcon?.({ strokeWidth })} />
           </Overridable>
         </Section>}
         {node.type === "icon" && <Section id="iconcolor" title="色">

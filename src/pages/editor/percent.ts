@@ -3,7 +3,7 @@ export function formatPercent(ratio: number): string {
   return String(Number((ratio * 100).toFixed(2)));
 }
 
-// 百分率の欄の入力を割合に直す。空欄や数でない入力は NaN。formatPercent で出した値は、元の割合にそのまま戻る。
-export function parsePercent(raw: string): number {
-  return raw.trim() === "" ? NaN : Number((Number(raw) / 100).toPrecision(15));
+// 百分率を割合に直す。formatPercent で出した値は、元の割合にそのまま戻る。
+export function percentToRatio(percent: number): number {
+  return Number((percent / 100).toPrecision(15));
 }

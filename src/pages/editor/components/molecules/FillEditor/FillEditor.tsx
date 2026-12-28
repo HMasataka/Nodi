@@ -1,13 +1,13 @@
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
+import { formatPercent } from "@/pages/editor/percent.ts";
 import type { Color, Fill, FillStop, LinearFill, RadialFill } from "@/document/types.ts";
 import { DEFAULT_LINEAR_FILL, DEFAULT_RADIAL_FILL } from "@/document/fill.ts";
-import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { commitEditingField } from "@/pages/editor/editingField.ts";
-import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { useColorResolver } from "@/pages/editor/colorContext.ts";
 
@@ -52,11 +52,8 @@ function cssGradient(gradient: Gradient, resolve: (color: Color) => string): str
 
 function PointFields({ label, point, onChange }: { label: string; point: { x: number; y: number }; onChange(point: { x: number; y: number }): void }) {
   return <div className="field-pair">
-    {(["x", "y"] as const).map((axis) => <Field key={axis} className="is-wider-label" label={`${label} ${axis.toUpperCase()}`} type="number" min="0" max="100" step="any"
-      value={formatPercent(point[axis])} onCommit={(raw) => {
-        const value = parsePercent(raw);
-        if (value >= 0 && value <= 1) onChange({ ...point, [axis]: value });
-      }} />)}
+    {(["x", "y"] as const).map((axis) => <NumberField key={axis} className="is-wider-label" label={`${label} ${axis.toUpperCase()}`} percent range={{ min: 0, max: 100 }}
+      value={point[axis]} onCommit={(value) => onChange({ ...point, [axis]: value })} />)}
   </div>;
 }
 
@@ -123,11 +120,8 @@ export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onCh
     {gradient && stop && <>
       <GradientStops gradient={gradient} selected={current} onSelect={setSelected} onChange={updateStops} />
       <div className="gradient-stop-row">
-        <Field className="is-wide-label" label="位置" type="number" min="0" max="100" step="any" value={formatPercent(stop.position)}
-          onCommit={(raw) => {
-            const value = parsePercent(raw);
-            if (value >= 0 && value <= 1) { const moved = moveStop(gradient.stops, current, value); updateStops(moved.stops, moved.index); }
-          }} />
+        <NumberField className="is-wide-label" label="位置" percent range={{ min: 0, max: 100 }} value={stop.position}
+          onCommit={(value) => { const moved = moveStop(gradient.stops, current, value); updateStops(moved.stops, moved.index); }} />
         <ColorField label="色" value={stop.color} fallback="#ffffff"
           onChange={(color) => update({ stops: gradient.stops.map((item, offset) => offset === current ? { ...item, color } : item) })} />
         <IconButton icon="trash" label="色の位置を削除" disabled={gradient.stops.length <= 2}
@@ -138,8 +132,7 @@ export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onCh
         <PointFields label="終点" point={gradient.end} onChange={(end) => update({ end })} />
       </> : <>
         <PointFields label="中心" point={gradient.center} onChange={(center) => update({ center })} />
-        <Field className="is-wide-label" label="半径" type="number" min="0" max="100" step="any" value={formatPercent(gradient.radius)}
-          onCommit={(raw) => { const value = parsePercent(raw); if (value > 0 && value <= 1) update({ radius: value }); }} />
+        <NumberField className="is-wide-label" label="半径" percent range={{ above: 0, max: 100 }} value={gradient.radius} onCommit={(radius) => update({ radius })} />
       </>}
     </>}
   </div>;
