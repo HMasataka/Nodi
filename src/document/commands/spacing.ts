@@ -1,10 +1,10 @@
 import { Result } from "@praha/byethrow";
 
-import { mapChildGroups } from "@/document/childGroups.ts";
+import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { mapDocumentOverrides } from "@/document/overrides.ts";
 import { uniformPadding } from "@/document/padding.ts";
 import { validateName } from "@/document/commands/validation.ts";
-import type { Document, DocumentNode, InstanceOverride, SpacingToken } from "@/document/types.ts";
+import type { Document, SpacingToken } from "@/document/types.ts";
 
 function validValue(value: number) { return typeof value === "number" && Number.isFinite(value) && value >= 0; }
 
@@ -38,20 +38,13 @@ export function removeSpacingToken(document: Document, id: string): Result.Resul
   const token = document.spacing.find((item) => item.id === id);
   if (!token) return Result.fail(new Error(`余白値が見つかりません: ${id}`));
   const value = token.value;
-  function detach(node: DocumentNode): DocumentNode {
-    if (node.type !== "frame") return mapChildGroups(node, (nodes) => nodes.map(detach));
-    const { paddingRef, gapRef, ...rest } = node;
-    return { ...rest, padding: paddingRef === id ? uniformPadding(value) : node.padding, gap: gapRef === id ? value : node.gap,
-      ...(paddingRef && paddingRef !== id ? { paddingRef } : {}), ...(gapRef && gapRef !== id ? { gapRef } : {}),
-      children: node.children.map(detach) };
-  }
-  // インスタンスの上書きと組み合わせの差分での参照も、外す前の値の直接指定に置き換える。
-  const detachOverride = (override: InstanceOverride): InstanceOverride => {
-    if (override.paddingRef !== id && override.gapRef !== id) return override;
-    const { paddingRef, gapRef, ...rest } = override;
+  // 参照を、外す前の値の直接指定に置き換える。
+  const detach = <T extends { paddingRef?: unknown; gapRef?: unknown }>(item: T): T => {
+    if (item.paddingRef !== id && item.gapRef !== id) return item;
+    const { paddingRef, gapRef, ...rest } = item;
     return { ...rest, ...(paddingRef === id ? { padding: uniformPadding(value) } : paddingRef === undefined ? {} : { paddingRef }),
-      ...(gapRef === id ? { gap: value } : gapRef === undefined ? {} : { gapRef }) };
+      ...(gapRef === id ? { gap: value } : gapRef === undefined ? {} : { gapRef }) } as T;
   };
-  return Result.succeed(mapDocumentOverrides({ ...document, spacing: document.spacing.filter((item) => item.id !== id),
-    children: document.children.map(detach), components: document.components.map((component) => ({ ...component, node: detach(component.node) })) }, detachOverride));
+  const detached = mapDocumentOverrides(mapDocumentNodes(document, (node) => node.type === "frame" ? detach(node) : node), detach);
+  return Result.succeed({ ...detached, spacing: document.spacing.filter((item) => item.id !== id) });
 }

@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 
-import { mapChildGroups } from "@/document/childGroups.ts";
+import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { findVariant, overriddenVariant, variantUsage } from "@/document/instances.ts";
@@ -42,15 +42,12 @@ function mapVariantSelections(document: Document, componentId: string, update: (
     const variant = update(values);
     return (variant ? { ...rest, variant } : rest) as T;
   };
-  const visit = (node: DocumentNode): DocumentNode => {
-    const mapped = mapChildGroups(node, (nodes) => nodes.map(visit));
-    return mapped.type === "instance" && mapped.componentRef === componentId && mapped.variant ? select(mapped, mapped.variant) : mapped;
-  };
-  return mapDocumentOverrides({ ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node) })) },
-    (override, place) => {
-      const values = overriddenVariant(document, componentId, override, place);
-      return values ? select(override, values) : override;
-    });
+  const selected = mapDocumentNodes(document, (node) =>
+    node.type === "instance" && node.componentRef === componentId && node.variant ? select(node, node.variant) : node);
+  return mapDocumentOverrides(selected, (override, place) => {
+    const values = overriddenVariant(document, componentId, override, place);
+    return values ? select(override, values) : override;
+  });
 }
 
 function variantOf(component: ComponentDefinition, values: Values): Result.Result<ComponentVariant, Error> {

@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { knownFontFamily } from "@/document/fonts.ts";
-import { mapChildGroups } from "@/document/childGroups.ts";
+import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, type Document, type DocumentNode, type FontVariable, type InstanceOverride, type NumberVariable, type Variable, type VariableTarget, type VariableType } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
@@ -129,16 +129,11 @@ export function duplicateVariable(document: Document, id: string): Result.Result
   return Result.succeed({ document: withVariables(document, [...variables.slice(0, index + 1), variable, ...variables.slice(index + 1)]), variable });
 }
 
-function mapAllNodes(document: Document, map: (node: DocumentNode) => DocumentNode): Document {
-  const visit = (node: DocumentNode): DocumentNode => mapChildGroups(map(node), (nodes) => nodes.map(visit));
-  return { ...document, children: document.children.map(visit), components: document.components.map((component) => ({ ...component, node: visit(component.node) })) };
-}
-
 /** 変数を外す。参照していた属性は、外す前の値（既定のテーマの値）のまま固定する。 */
 export function removeVariable(document: Document, id: string): Result.Result<Document, Error> {
   const variables = document.variables ?? [];
   if (!variables.some((item) => item.id === id)) return Result.fail(new Error(`変数が見つかりません: ${id}`));
-  const detached = mapDocumentOverrides(mapAllNodes(syncVariableValues(document), (node) => withoutVariableRefs(node,
+  const detached = mapDocumentOverrides(mapDocumentNodes(syncVariableValues(document), (node) => withoutVariableRefs(node,
     Object.entries(node.variableRefs ?? {}).flatMap(([target, ref]) => ref === id ? [target as VariableTarget] : []))),
   // インスタンスの上書きと組み合わせの差分での参照も外す。上書きした値があればその値、なければ定義の値で描く。
   (override) => {

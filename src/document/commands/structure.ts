@@ -1,9 +1,10 @@
+import { collectNodes } from "@/document/documentNodes.ts";
 import { listLocatedNodes } from "@/document/geometry.ts";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { Result } from "@praha/byethrow";
-import { collectNodes, findNode, findParent } from "@/document/commands/tree.ts";
 import { composeTransform, IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformPoint } from "@/document/transform.ts";
+import { copyTree, findNode, findParent } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode } from "@/document/types.ts";
 import { type LayoutMeasure, resolveDocumentLayout } from "@/document/layout.ts";
 
@@ -146,19 +147,7 @@ export function duplicateNode(
   let number = 2;
   while (names.has(name)) name = `${source.name} のコピー ${number++}`;
 
-  function copy(node: DocumentNode, root = false): DocumentNode {
-    let nextId: string;
-    do {
-      nextId = `nd_${crypto.randomUUID()}`;
-    } while (ids.has(nextId));
-    ids.add(nextId);
-    const geometry = root ? { x: node.x + 24, y: node.y + 24 } : {};
-    const copiedName = root ? name : node.name;
-    // フレームの子も、インスタンスの slot に差し替えた中身も、新しい ID で写す。
-    return mapChildGroups({ ...node, ...geometry, id: nextId, name: copiedName }, (nodes) => nodes.map((child) => copy(child)));
-  }
-
-  const duplicated = copy(source, true);
+  const duplicated: DocumentNode = { ...copyTree(source, ids), x: source.x + 24, y: source.y + 24, name };
   function insert(nodes: DocumentNode[]): DocumentNode[] {
     return nodes.flatMap((node) => {
       if (node.id === id) return [node, duplicated];

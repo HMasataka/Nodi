@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
+import { collectNodes } from "../src/document/documentNodes.ts";
 import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { findNode } from "../src/document/commands/tree.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
-import { collectNodes, findNode } from "../src/document/commands/tree.ts";
 import { component, document, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import { deleteNode, duplicateNode, fillSlot, renameNode, resetSlot, setComponentSlot } from "../src/document/commands/index.ts";
 import type { Document, DocumentNode, FrameNode } from "../src/document/types.ts";

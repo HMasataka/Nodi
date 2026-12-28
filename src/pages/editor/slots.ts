@@ -1,5 +1,5 @@
 import { childNodes } from "@/document/childGroups.ts";
-import { collectNodes } from "@/document/commands/tree.ts";
+import { collectNodes } from "@/document/documentNodes.ts";
 import { definitionSlots } from "@/document/instances.ts";
 import { instanceChildGeometry } from "@/document/geometry.ts";
 import type { Document, DocumentNode, Geometry } from "@/document/types";

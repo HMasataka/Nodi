@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 
-import { collectNodes } from "@/document/commands/tree.ts";
+import { documentNodes } from "@/document/documentNodes.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { overriddenNodes } from "@/document/overrides.ts";
 import { type Document, type Geometry, ICON_LIBRARIES, type IconLibrary } from "@/document/types.ts";
@@ -40,7 +40,7 @@ export function iconStyleIssue(document: Document, color: unknown, strokeWidth: 
  * 上書きと組み合わせの差分は、定義の要素に重ねた結果で確かめる。
  */
 export function numberVariableIssue(document: Document, variableId: string, value: number): string | null {
-  const nodes = [...collectNodes([...document.children, ...document.components.map((component) => component.node)]), ...overriddenNodes(document)];
+  const nodes = [...documentNodes(document), ...overriddenNodes(document)];
   for (const node of nodes) {
     if (value === 0 && node.variableRefs?.fontSize === variableId) return "文字サイズから参照されている変数は 0 にできません";
     if (value !== 0 && node.variableRefs?.cornerRadius === variableId && (node.type === "frame" || node.type === "rectangle") && Object.keys(node.style.border).length > 0) {

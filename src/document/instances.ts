@@ -1,4 +1,4 @@
-import { childNodes } from "@/document/childGroups.ts";
+import { documentNodes } from "@/document/documentNodes.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { applyOverride, documentOverrides, mergeOverrides, type OverridePlace } from "@/document/overrides.ts";
@@ -47,18 +47,13 @@ export function variantUsage(document: Document, componentId: string, values: Re
   const definition = document.components.find((component) => component.id === componentId);
   const target = findVariant(definition?.variants, values);
   if (!definition || !target) return 0;
-  let count = 0;
-  const visit = (node: DocumentNode) => {
-    if (node.type === "instance" && node.componentRef === componentId && findVariant(definition.variants, node.variant) === target) count += 1;
-    childNodes(node).forEach(visit);
-  };
-  document.children.forEach(visit);
-  document.components.forEach((component) => visit(component.node));
-  for (const { override, ...place } of documentOverrides(document)) {
+  const instances = documentNodes(document).filter((node) =>
+    node.type === "instance" && node.componentRef === componentId && findVariant(definition.variants, node.variant) === target);
+  const selections = documentOverrides(document).filter(({ override, ...place }) => {
     const selected = overriddenVariant(document, componentId, override, place);
-    if (selected && findVariant(definition.variants, selected) === target) count += 1;
-  }
-  return count;
+    return selected && findVariant(definition.variants, selected) === target;
+  });
+  return instances.length + selections.length;
 }
 
 // 組み合わせの差分にインスタンスの上書きを重ねる（同じ子の同じ属性はインスタンスを優先する）。

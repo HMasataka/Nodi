@@ -3,7 +3,8 @@ import { Result } from "@praha/byethrow";
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { toPadding } from "@/document/padding.ts";
 import { validateName } from "@/document/commands/validation.ts";
-import { collectNodes, findNode, updateNode } from "@/document/commands/tree.ts";
+import { collectNodes, mapDocumentNodes, mapTree } from "@/document/documentNodes.ts";
+import { copyTree, findNode, updateNode } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
 import { findVariant, resolveInstanceNode } from "@/document/instances.ts";
 import { mergeOverrides, overrideDiff, type OverrideValidator, removeOverridePath } from "@/document/overrides.ts";
@@ -177,16 +178,11 @@ export function resetInstanceOverride(document: Document, instanceId: string, ch
   return updateNode(document, instanceId, (node) => node.type === "instance" ? { ...node, overrides: overrides.value } : node);
 }
 
-function copyTree(node: DocumentNode, used: Set<string>): DocumentNode {
-  let id: string;
-  do {
-    id = `nd_${crypto.randomUUID()}`;
-  } while (used.has(id));
-  used.add(id);
-  if (node.type !== "frame") return { ...node, id };
-  // slot は定義の中だけの印なので、文書に置く要素には残さない。
+// slot は定義の中だけの印なので、文書に置く要素には残さない。
+function withoutSlot(node: DocumentNode): DocumentNode {
+  if (node.type !== "frame" || !node.slot) return node;
   const { slot: _removed, ...frame } = node;
-  return { ...frame, id, children: node.children.map((child) => copyTree(child, used)) };
+  return frame;
 }
 
 export function detachInstance(document: Document, instanceId: string): Result.Result<{ document: Document; node: DocumentNode }, Error> {
@@ -195,7 +191,7 @@ export function detachInstance(document: Document, instanceId: string): Result.R
   const resolved = resolveInstanceNode(instance, document);
   if (resolved.type === "instance") return Result.fail(new Error("インスタンスを解決できません"));
   const used = new Set(collectNodes(document.children).map((node) => node.id));
-  const detached = copyTree(resolved, used);
+  const detached = copyTree(mapTree(resolved, withoutSlot), used);
   const updated = updateNode(document, instanceId, () => detached);
   if (Result.isFailure(updated)) return updated;
   return Result.succeed({ document: updated.value, node: detached });
@@ -204,19 +200,17 @@ export function detachInstance(document: Document, instanceId: string): Result.R
 // slot でなくなったフレームを指す差し替えを、文書と定義のすべてのインスタンスから外す（取り残さない）。
 function pruneSlots(document: Document): Document {
   const definitionOf = (ref: string) => document.components.find((component) => component.id === ref)?.node;
-  const prune = (node: DocumentNode): DocumentNode => {
-    const pruned = mapChildGroups(node, (nodes) => nodes.map(prune));
-    if (pruned.type !== "instance" || !pruned.slots) return pruned;
-    const definition = definitionOf(pruned.componentRef);
-    const entries = Object.entries(pruned.slots).filter(([key]) => {
+  return mapDocumentNodes(document, (node) => {
+    if (node.type !== "instance" || !node.slots) return node;
+    const definition = definitionOf(node.componentRef);
+    const entries = Object.entries(node.slots).filter(([key]) => {
       const target = definition ? overrideTarget(definition, key, definitionOf) : undefined;
       return target?.type === "frame" && target.slot === true;
     });
-    if (entries.length === Object.keys(pruned.slots).length) return pruned;
-    const { slots: _removed, ...rest } = pruned;
+    if (entries.length === Object.keys(node.slots).length) return node;
+    const { slots: _removed, ...rest } = node;
     return entries.length === 0 ? rest : { ...rest, slots: Object.fromEntries(entries) };
-  };
-  return { ...document, children: document.children.map(prune), components: document.components.map((component) => ({ ...component, node: prune(component.node) })) };
+  });
 }
 
 /**

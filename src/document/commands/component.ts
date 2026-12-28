@@ -1,25 +1,10 @@
 import { Result } from "@praha/byethrow";
 
-import { mapChildGroups } from "@/document/childGroups.ts";
 import { OVERRIDE_PATH_SEPARATOR } from "@/document/overridePath.ts";
 import { validateName } from "@/document/commands/validation.ts";
-import { collectNodes, findNode } from "@/document/commands/tree.ts";
-import { type ComponentDefinition, type ComponentVariant, type Document, type DocumentNode } from "@/document/types.ts";
-
-function uniqueId(prefix: string, used: Set<string>): string {
-  let id: string;
-  do {
-    id = `${prefix}${crypto.randomUUID()}`;
-  } while (used.has(id));
-  used.add(id);
-  return id;
-}
-
-function copyTree(node: DocumentNode, used: Set<string>, copied = new Map<string, string>()): DocumentNode {
-  const id = uniqueId("nd_", used);
-  copied.set(node.id, id);
-  return mapChildGroups({ ...node, id }, (nodes) => nodes.map((child) => copyTree(child, used, copied)));
-}
+import { collectNodes, documentNodes } from "@/document/documentNodes.ts";
+import { type ComponentDefinition, type ComponentVariant, type Document } from "@/document/types.ts";
+import { copyTree, findNode, uniqueId } from "@/document/commands/tree.ts";
 
 // 組み合わせの差分のキーの先頭の段（定義の中の要素）を、複製した要素の ID に付け替える。入れ子の先は別の定義なので変えない。
 function copyVariants(variants: ComponentVariant[], copied: Map<string, string>): ComponentVariant[] {
@@ -60,8 +45,7 @@ export function removeComponent(document: Document, id: string): Result.Result<D
 }
 
 function componentInUse(document: Document, componentId: string): boolean {
-  return collectNodes([...document.children, ...document.components.map((component) => component.node)])
-    .some((node) => node.type === "instance" && node.componentRef === componentId);
+  return documentNodes(document).some((node) => node.type === "instance" && node.componentRef === componentId);
 }
 
 export function duplicateComponent(document: Document, id: string): Result.Result<{ document: Document; component: ComponentDefinition }, Error> {
