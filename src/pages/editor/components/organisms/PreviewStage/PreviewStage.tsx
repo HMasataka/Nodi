@@ -18,7 +18,7 @@ export function resolvePreviewFrame(frame: FrameNode, width: number, spacing: Sp
   return resolveForScreen({ version: 1, children: [{ ...frame, x: 0, y: 0, rotation: 0, width }], palette: [], spacing, components: [] }).children[0] as FrameNode;
 }
 
-export const PREVIEW_WIDTHS = [320, 390, 768, 1024, 1440] as const;
+const PREVIEW_WIDTHS = [320, 390, 768, 1024, 1440] as const;
 const WIDTH_OPTIONS = PREVIEW_WIDTHS.map((width) => ({ value: String(width), label: String(width) }));
 
 // 幅の入力。正の数だけを受け付け、それ以外は今の幅のままにする。

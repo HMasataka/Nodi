@@ -7,7 +7,7 @@ import type { DocumentNode } from "../src/document/types.ts";
 import { usePreviewMode } from "../src/pages/editor/hooks/usePreviewMode.ts";
 
 import { frame, rectangle } from "./support/factories.ts";
-import { parsePreviewWidth, PREVIEW_WIDTHS, PreviewStage, resolvePreviewFrame } from "../src/pages/editor/components/organisms/PreviewStage/PreviewStage.tsx";
+import { parsePreviewWidth, PreviewStage, resolvePreviewFrame } from "../src/pages/editor/components/organisms/PreviewStage/PreviewStage.tsx";
 
 test("選択中のフレームを左上の原点に置き直し、指定の幅で自動レイアウトを解いて描く", () => {
   const card = frame({ id: "card", name: "Card", x: 300, y: 80, width: 300, height: 200, layoutMode: "vertical", padding: 10,
@@ -55,7 +55,6 @@ test("フレームから選択が外れたらプレビューを終え、もう�
 });
 
 test("上中央に 320・390・768・1024・1440 の切り換えと幅の入力欄を置き、今の幅を選ぶ", () => {
-  assert.deepEqual([...PREVIEW_WIDTHS], [320, 390, 768, 1024, 1440]);
   assert.equal(parsePreviewWidth("390"), 390);
   assert.equal(parsePreviewWidth("0"), null);
   assert.equal(parsePreviewWidth(""), null);

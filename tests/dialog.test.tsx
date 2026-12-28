@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { createElement } from "react";
-import { readFile } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { RecoveryDialog } from "../src/pages/editor/components/organisms/RecoveryDialog/RecoveryDialog.tsx";
 import { Dialog, nextDialogFocus } from "../src/pages/editor/components/molecules/Dialog/Dialog.tsx";
+import { fakeEvent, mount } from "./support/mount.ts";
 
 const noop = () => {};
 
@@ -31,8 +31,12 @@ test("Tab はダイアログの中の操作だけを回り込む", () => {
 });
 
 test("Esc で取り消しの操作を選ぶ", async () => {
-  const source = await readFile(new URL("../src/pages/editor/components/molecules/Dialog/Dialog.tsx", import.meta.url), "utf8");
-  assert.match(source, /if \(event\.key === "Escape"\) \{[^}]*cancel\?\.onSelect\(\);/);
+  const selected: string[] = [];
+  const page = await mount(() => <Dialog title="確認" cancel={{ label: "取り消す", onSelect: () => selected.push("cancel") }}
+    primary={{ label: "進める", onSelect: () => selected.push("primary") }}>本文</Dialog>);
+  const [dialog] = page.all((element) => element.props.role === "dialog");
+  await page.act(() => dialog.props.onKeyDown(fakeEvent(dialog, { key: "Escape" })));
+  assert.deepEqual(selected, ["cancel"]);
 });
 
 test("復元と破棄、読み取れないとき、確認中のダイアログを共通部品で出す", () => {
