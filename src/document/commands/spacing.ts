@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { mapDocumentOverrides } from "@/document/overrides.ts";
+import { newItemId } from "@/document/commands/naming.ts";
 import { uniformPadding } from "@/document/padding.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import type { Document, SpacingToken } from "@/document/types.ts";
@@ -12,10 +13,7 @@ export function addSpacingToken(document: Document, name: string, value: number)
   const validated = validateName(name);
   if (Result.isFailure(validated)) return validated;
   if (!validValue(value)) return Result.fail(new Error("余白値は0以上の有限なpx値で指定してください"));
-  const ids = new Set(document.spacing.map((token) => token.id));
-  let id = `sp_${crypto.randomUUID()}`;
-  while (ids.has(id)) id = `sp_${crypto.randomUUID()}`;
-  const token = { id, name, value };
+  const token = { id: newItemId("sp_", document.spacing), name, value };
   return Result.succeed({ document: { ...document, spacing: [...document.spacing, token] }, token });
 }
 

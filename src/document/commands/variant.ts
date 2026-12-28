@@ -3,7 +3,7 @@ import { Result } from "@praha/byethrow";
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
-import { findVariant, overriddenVariant, variantUsage } from "@/document/instances.ts";
+import { findVariant, overriddenVariant, variantSize, variantUsage } from "@/document/instances.ts";
 import { type InstanceOverridePatch, overridePatch, overridePatchFromEdit, withoutOverride } from "@/document/commands/instance.ts";
 import { mapDocumentOverrides, type OverrideValidator } from "@/document/overrides.ts";
 
@@ -215,12 +215,6 @@ export function resetComponentVariantOverride(document: Document, componentId: s
   const overrides = withoutOverride(document, component.value.node, variant.value.overrides, childId, validate, paths, { allowRoot: true });
   if (Result.isFailure(overrides)) return overrides;
   return Result.succeed(updateVariant(document, component.value, variant.value, overrides.value));
-}
-
-/** 組み合わせで描いたときの定義のルートの寸法（差分がルートの幅・高さを変えていればその値）。 */
-export function variantSize(component: ComponentDefinition, variant: ComponentVariant | undefined): { width: number; height: number } {
-  const root = variant?.overrides[component.node.id];
-  return { width: typeof root?.width === "number" ? root.width : component.node.width, height: typeof root?.height === "number" ? root.height : component.node.height };
 }
 
 /**

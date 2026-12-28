@@ -4,6 +4,7 @@ import { embeddedFontCssName } from "@/document/fonts.ts";
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { numberedName } from "@/document/commands/naming.ts";
 import { RenameInput } from "@/pages/editor/components/atoms/RenameInput";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
@@ -178,12 +179,6 @@ export function allCombinations(properties: readonly { name: string; values: rea
     combinations.flatMap((combination) => property.values.map((value) => ({ ...combination, [property.name]: value }))), [{}]);
 }
 
-function nextName(prefix: string, used: readonly string[]): string {
-  let number = 1;
-  while (used.includes(`${prefix} ${number}`)) number += 1;
-  return `${prefix} ${number}`;
-}
-
 const sameValues = (a: Record<string, string>, b: Record<string, string>) =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value);
 
@@ -205,7 +200,7 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
   return <>
     <div className="asset-row variant-subheader">
       <span className="asset-row-name">属性</span>
-      <IconButton icon="plus" label="属性を追加" onClick={() => onAddComponentProperty?.(component.id, nextName("属性", properties.map((property) => property.name)), ["値 1"])} />
+      <IconButton icon="plus" label="属性を追加" onClick={() => onAddComponentProperty?.(component.id, numberedName("属性", properties.map((property) => property.name)), ["値 1"])} />
     </div>
     {properties.map((property) => {
       const open = openProperty === property.name;
@@ -233,7 +228,7 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
             }} />
             : <button key={value} type="button" className="value-chip" onClick={() => setRenaming({ property: property.name, value })}>{value}</button>)}
           <IconButton icon="plus" label={`${property.name}に値を追加`}
-            onClick={() => onUpdateComponentProperty?.(component.id, property.name, { values: [...property.values, nextName("値", property.values)] })} />
+            onClick={() => onUpdateComponentProperty?.(component.id, property.name, { values: [...property.values, numberedName("値", property.values)] })} />
         </div>}
       </Fragment>;
     })}
@@ -369,10 +364,7 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
 
 // 追加する余白の名前。「余白 1」から順に、使われていない番号を選ぶ。
 export function nextSpacingName(tokens: readonly SpacingToken[]): string {
-  const names = new Set(tokens.map((token) => token.name));
-  let number = 1;
-  while (names.has(`余白 ${number}`)) number++;
-  return `余白 ${number}`;
+  return numberedName("余白", tokens.map((token) => token.name));
 }
 
 // px 欄の入力。0 以上の有限の数だけを受け付ける。

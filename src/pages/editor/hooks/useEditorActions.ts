@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { documentFiles } from "@/ipc/documentFiles";
+import { numberedName } from "@/document/commands/naming.ts";
 import { openDocumentFile } from "@/persistence/documentFile.ts";
 import { pngFiles } from "@/ipc/pngFiles";
 import { renderFramePng } from "@/export/framePng";
@@ -226,10 +227,7 @@ export function useEditorActions(session: ReturnType<typeof useEditorDocument>, 
   }
 
   function createPaletteColor() {
-    const names = new Set(designRef.current.palette.map((item) => item.name));
-    let number = 1;
-    while (names.has(`色 ${number}`)) number++;
-    const result = addPaletteColor(designRef.current, { name: `色 ${number}`, color: "#000000" });
+    const result = addPaletteColor(designRef.current, { name: numberedName("色", designRef.current.palette.map((item) => item.name)), color: "#000000" });
     if (Result.isFailure(result)) { setError(result.error.message); return; }
     recordDocument(result.value.document);
   }

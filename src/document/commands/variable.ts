@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
+import { copyName, newItemId, numberedName } from "@/document/commands/naming.ts";
 import { DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, type Document, type DocumentNode, type FontVariable, type InstanceOverride, type NumberVariable, type Variable, type VariableTarget, type VariableType } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
@@ -12,10 +13,7 @@ const BASE_NAMES: Record<VariableType, string> = { number: "数値", font: "フ�
 
 /** 追加する変数の名前。種類ごとに「数値 1」「フォント 1」から順に、使われていない番号を選ぶ。 */
 export function nextVariableName(document: Document, type: VariableType): string {
-  const names = new Set((document.variables ?? []).map((item) => item.name));
-  let number = 1;
-  while (names.has(`${BASE_NAMES[type]} ${number}`)) number++;
-  return `${BASE_NAMES[type]} ${number}`;
+  return numberedName(BASE_NAMES[type], (document.variables ?? []).map((item) => item.name));
 }
 
 function numberIssue(value: unknown): string | null {
@@ -33,13 +31,6 @@ function withVariables(document: Document, variables: Variable[]): Document {
   return syncVariableValues(variables.length === 0 ? rest : { ...rest, variables });
 }
 
-function newId(document: Document): string {
-  const used = new Set((document.variables ?? []).map((item) => item.id));
-  let id: string;
-  do id = `vr_${crypto.randomUUID()}`; while (used.has(id));
-  return id;
-}
-
 export type AddVariableInput = { name?: string } & ({ type: "number"; value?: number } | { type: "font"; family?: string; weight?: number });
 
 /** 変数を末尾に足す。数値の既定は 0、フォントの既定は標準の書体の 400。 */
@@ -47,18 +38,19 @@ export function addVariable(document: Document, input: AddVariableInput): Result
   const name = input.name ?? nextVariableName(document, input.type);
   const named = validateName(name);
   if (Result.isFailure(named)) return named;
+  const id = newItemId("vr_", document.variables ?? []);
   let variable: Variable;
   if (input.type === "number") {
     const value = input.value ?? DEFAULT_NUMBER_VARIABLE_VALUE;
     const issue = numberIssue(value);
     if (issue) return Result.fail(new Error(issue));
-    variable = { id: newId(document), name, type: "number", value };
+    variable = { id, name, type: "number", value };
   } else if (input.type === "font") {
     const family = input.family ?? DEFAULT_TEXT_FONT_FAMILY;
     const weight = input.weight ?? DEFAULT_TEXT_FONT_WEIGHT;
     const issue = fontIssue(document, family, weight);
     if (issue) return Result.fail(new Error(issue));
-    variable = { id: newId(document), name, type: "font", family, weight };
+    variable = { id, name, type: "font", family, weight };
   } else return Result.fail(new Error("変数の種類は number か font で指定してください"));
   return Result.succeed({ document: withVariables(document, [...(document.variables ?? []), variable]), variable });
 }
@@ -122,10 +114,7 @@ export function duplicateVariable(document: Document, id: string): Result.Result
   const variables = document.variables ?? [];
   const index = variables.findIndex((item) => item.id === id);
   if (index < 0) return Result.fail(new Error(`変数が見つかりません: ${id}`));
-  const names = new Set(variables.map((item) => item.name));
-  let name = `${variables[index].name} のコピー`;
-  for (let number = 2; names.has(name); number++) name = `${variables[index].name} のコピー ${number}`;
-  const variable = { ...structuredClone(variables[index]), id: newId(document), name };
+  const variable = { ...structuredClone(variables[index]), id: newItemId("vr_", variables), name: copyName(variables[index].name, variables) };
   return Result.succeed({ document: withVariables(document, [...variables.slice(0, index + 1), variable, ...variables.slice(index + 1)]), variable });
 }
 

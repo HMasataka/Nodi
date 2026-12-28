@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { newItemId } from "@/document/commands/naming.ts";
 import { decodeFontSource, encodeFontSource, readFontFile } from "@/document/fontFile.ts";
 import { type Document, type EmbeddedFont, FONT_SOURCE_PATTERN, MAX_FONT_SOURCE_LENGTH } from "@/document/types.ts";
 import { fontFamilyNameIssue, fontFamilyUsage, fontVariableUsage } from "@/document/fonts.ts";
@@ -21,12 +22,7 @@ export function addFont(document: Document, file: Uint8Array | string): Result.R
   const fonts = document.fonts ?? [];
   const duplicate = fonts.find((font) => font.family === family && font.style === style && font.weight[0] === weight[0] && font.weight[1] === weight[1]);
   if (duplicate) return Result.fail(new Error(`同じフォントがすでに埋め込まれています: ${family}（${duplicate.id}）`));
-  const ids = new Set(fonts.map((font) => font.id));
-  let id: string;
-  do {
-    id = `ft_${crypto.randomUUID()}`;
-  } while (ids.has(id));
-  const font: EmbeddedFont = { id, family, style, weight, source };
+  const font: EmbeddedFont = { id: newItemId("ft_", fonts), family, style, weight, source };
   return Result.succeed({ document: { ...document, fonts: [...fonts, font] }, font });
 }
 

@@ -1,10 +1,10 @@
 import { Result } from "@praha/byethrow";
 
+import { childNodes } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameValue } from "@/document/sameValue.ts";
-import { childNodes, mapChildGroups } from "@/document/childGroups.ts";
 import { type Document, type DocumentNode, type Geometry, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
-import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { findNode, placeNodes, updateNode } from "@/document/commands/tree.ts";
 import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
 import { listLocatedNodes, locateSelection } from "@/document/geometry.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
@@ -36,16 +36,7 @@ export function moveNodes(document: Document, ids: string[], dx: number, dy: num
     return [node.id, { x: node.x + delta.x, y: node.y + delta.y }] as const;
   }));
   if ([...positions.values()].some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))) return Result.fail(new Error("移動後の座標が不正です"));
-  function move(nodes: DocumentNode[]): DocumentNode[] {
-    const moved = nodes.map((node) => {
-      const position = positions.get(node.id);
-      if (!position) return mapChildGroups(node, move);
-      return node.x === position.x && node.y === position.y ? node : { ...node, ...position };
-    });
-    return moved.every((node, index) => node === nodes[index]) ? nodes : moved;
-  }
-  const children = move(document.children);
-  return Result.succeed(children === document.children ? document : { ...document, children });
+  return Result.succeed(placeNodes(document, positions));
 }
 
 export function renameNode(document: Document, id: string, name: string): Result.Result<Document, Error> {

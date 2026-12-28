@@ -6,9 +6,10 @@ import { validateName } from "@/document/commands/validation.ts";
 import { collectNodes, mapDocumentNodes, mapTree } from "@/document/documentNodes.ts";
 import { copyTree, findNode, updateNode } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
-import { findVariant, resolveInstanceNode } from "@/document/instances.ts";
+import { findVariant, resolveInstanceNode, variantSize } from "@/document/instances.ts";
 import { mergeOverrides, overrideDiff, type OverrideValidator, removeOverridePath } from "@/document/overrides.ts";
 import { overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
+import { uniqueId, usedNodeIds } from "@/document/commands/naming.ts";
 
 export interface CreateInstanceInput {
   componentRef: string;
@@ -32,10 +33,9 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
   if (input.variant !== undefined && !definition.variants) return Result.fail(new Error(`組み合わせを持たないコンポーネントです: ${definition.id}`));
   const variant = findVariant(definition.variants, input.variant);
   if (input.variant !== undefined && !variant) return Result.fail(new Error(`組み合わせが見つかりません: ${Object.entries(input.variant).map(([key, value]) => `${key}=${value}`).join(", ")}`));
-  // 寸法を省くと、選んだ組み合わせで描いたときの定義のルートの寸法を使う。
-  const root = variant?.overrides[definition.node.id];
-  const width = input.width ?? (typeof root?.width === "number" ? root.width : definition.node.width);
-  const height = input.height ?? (typeof root?.height === "number" ? root.height : definition.node.height);
+  const size = variantSize(definition, variant);
+  const width = input.width ?? size.width;
+  const height = input.height ?? size.height;
   if (![input.x, input.y, width, height].every(Number.isFinite)) {
     return Result.fail(new Error("座標とサイズは有限の数値で指定してください"));
   }
@@ -45,14 +45,8 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
   const nameResult = validateName(name);
   if (Result.isFailure(nameResult)) return nameResult;
 
-  const ids = new Set(collectNodes(document.children).map((node) => node.id));
-  let id: string;
-  do {
-    id = `nd_${crypto.randomUUID()}`;
-  } while (ids.has(id));
-
   const node: InstanceNode = {
-    id, name, type: "instance", componentRef: input.componentRef, overrides: {}, ...(input.variant === undefined ? {} : { variant: { ...variant!.values } }),
+    id: uniqueId("nd_", usedNodeIds(document)), name, type: "instance", componentRef: input.componentRef, overrides: {}, ...(input.variant === undefined ? {} : { variant: { ...variant!.values } }),
     x: input.x, y: input.y, width, height, rotation: 0, visible: true, opacity: 1, shadows: [], blur: 0,
     widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" }, animations: [],
   };
@@ -190,8 +184,7 @@ export function detachInstance(document: Document, instanceId: string): Result.R
   if (!instance || instance.type !== "instance") return Result.fail(new Error(`インスタンスが見つかりません: ${instanceId}`));
   const resolved = resolveInstanceNode(instance, document);
   if (resolved.type === "instance") return Result.fail(new Error("インスタンスを解決できません"));
-  const used = new Set(collectNodes(document.children).map((node) => node.id));
-  const detached = copyTree(mapTree(resolved, withoutSlot), used);
+  const detached = copyTree(mapTree(resolved, withoutSlot), usedNodeIds(document));
   const updated = updateNode(document, instanceId, () => detached);
   if (Result.isFailure(updated)) return updated;
   return Result.succeed({ document: updated.value, node: detached });

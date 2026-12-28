@@ -35,6 +35,12 @@ export function variantDefinitionNode(definition: ComponentDefinition, selection
   return visit(definition.node);
 }
 
+/** 組み合わせで描いたときの定義のルートの寸法（差分がルートの幅・高さを変えていればその値）。 */
+export function variantSize(component: ComponentDefinition, variant: ComponentVariant | undefined): { width: number; height: number } {
+  const root = variant?.overrides[component.node.id];
+  return { width: typeof root?.width === "number" ? root.width : component.node.width, height: typeof root?.height === "number" ? root.height : component.node.height };
+}
+
 /** 上書きが、コンポーネント `componentId` の入れ子のインスタンスに選んだ組み合わせ。選んでいなければ undefined。 */
 export function overriddenVariant(document: Document, componentId: string, override: InstanceOverride, { definition, key }: OverridePlace): Record<string, string> | undefined {
   if (override.variant === undefined || !definition) return undefined;

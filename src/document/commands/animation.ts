@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { newItemId } from "@/document/commands/naming.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { ANIMATABLE_PROPERTIES, type AnimatableProperty, type Animation, ANIMATION_TRIGGERS, type AnimationTrigger, type Document, type Easing, EASINGS, type Keyframe } from "@/document/types.ts";
@@ -28,11 +29,8 @@ export function addAnimation(document: Document, nodeId: string, input: { name: 
   if (!ANIMATION_TRIGGERS.includes(input.trigger)) return Result.fail(new Error("トリガーが不正です"));
   const nameResult = validateName(input.name);
   if (Result.isFailure(nameResult)) return nameResult;
-  const existing = new Set(node.animations.map((animation) => animation.id));
-  let id = `an_${crypto.randomUUID()}`;
-  while (existing.has(id)) id = `an_${crypto.randomUUID()}`;
   const animation: Animation = {
-    id, name: input.name, trigger: input.trigger, duration: 1000, delay: 0, repeat: 1,
+    id: newItemId("an_", node.animations), name: input.name, trigger: input.trigger, duration: 1000, delay: 0, repeat: 1,
     tracks: [{ property: "opacity", keyframes: [
       { time: 0, value: node.opacity, easing: "linear" }, { time: 1000, value: node.opacity, easing: "linear" },
     ] }],
