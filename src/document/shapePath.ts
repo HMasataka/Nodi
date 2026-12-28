@@ -186,7 +186,7 @@ function format(value: number): string {
 }
 
 export function pathToString(commands: PathCommand[]): string {
-  return commands.map((command) => {
+  return commands.map((command): string => {
     switch (command.kind) {
       case "move": return `M ${format(command.x)} ${format(command.y)}`;
       case "line": return `L ${format(command.x)} ${format(command.y)}`;
@@ -215,6 +215,7 @@ export function tracePath(ctx: CanvasRenderingContext2D, commands: PathCommand[]
       case "cubic": ctx.bezierCurveTo(command.x1, command.y1, command.x2, command.y2, command.x, command.y); break;
       case "arc": ctx.ellipse(command.cx, command.cy, command.rx, command.ry, command.rotation ?? 0, command.startAngle, command.endAngle, command.counterclockwise); break;
       case "close": ctx.closePath(); break;
+      default: command satisfies never;
     }
   }
 }

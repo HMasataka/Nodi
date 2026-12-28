@@ -16,7 +16,7 @@ import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, MIN_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
-import { TARGET_VARIABLE_TYPE, variableTargetsOf } from "@/document/variables.ts";
+import { VARIABLE_TARGET_RULES, variableTargetsOf } from "@/document/variables.ts";
 
 const id = z.string().refine((value) => value.trim().length > 0, "ID は空にできません");
 // 要素の ID は、入れ子のインスタンスを指すオーバーライドのパスの区切りと紛れないよう `/` を含められない。
@@ -428,7 +428,7 @@ function checkVariables(document: CheckedDocument, context: Issues) {
       const found = variables.find((item) => item.id === ref);
       if (!allowed.includes(target as VariableTarget)) context.addIssue({ code: "custom", path: at, message: `${node.type} は ${target} に変数を参照できません` });
       else if (!found) context.addIssue({ code: "custom", path: at, message: `変数が見つかりません: ${ref}` });
-      else if (found.type !== TARGET_VARIABLE_TYPE[target as VariableTarget]) context.addIssue({ code: "custom", path: at, message: `${target} には${TARGET_VARIABLE_TYPE[target as VariableTarget] === "number" ? "数値" : "フォント"}の変数を参照してください: ${found.name}` });
+      else if (found.type !== VARIABLE_TARGET_RULES[target as VariableTarget].variableType) context.addIssue({ code: "custom", path: at, message: `${target} には${VARIABLE_TARGET_RULES[target as VariableTarget].variableType === "number" ? "数値" : "フォント"}の変数を参照してください: ${found.name}` });
       else if (target === "fontSize" && found.type === "number" && [found.value, ...Object.values(found.themes ?? {})].some((value) => value <= 0)) context.addIssue({ code: "custom", path: at, message: `文字サイズには正の値の変数を参照してください: ${found.name}` });
     }
   } });

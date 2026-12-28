@@ -21,10 +21,10 @@ export type TriggerResolver = (node: DocumentNode) => ReadonlySet<AnimationTrigg
 
 function ease(easing: Easing, progress: number): number {
   switch (easing) {
+    case "linear": return progress;
     case "ease-in": return progress * progress;
     case "ease-out": return 1 - (1 - progress) * (1 - progress);
     case "ease-in-out": return progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-    default: return progress;
   }
 }
 

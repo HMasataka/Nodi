@@ -1,9 +1,9 @@
 import { Result } from "@praha/byethrow";
 
 import { sameValue } from "@/document/sameValue.ts";
-import { withoutVariableRefs } from "@/document/variables.ts";
 import { collectNodes, mapDocumentNodes, mapPreserving } from "@/document/documentNodes.ts";
-import type { Document, DocumentNode, InstanceOverride, VariableTarget } from "@/document/types.ts";
+import type { Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
+import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
 /** `null` で外す、省略可能な指定の属性パス。 */
@@ -72,9 +72,15 @@ function hasPath(override: InstanceOverride, path: string): boolean {
   return true;
 }
 
-/** 上書きの属性パスの値。上書きしていなければ undefined。 */
-export function overrideValueAt(override: InstanceOverride | undefined, path: string): unknown {
-  let current: unknown = override;
+/** 上書きが属性パスの値を決めるか。途中のオブジェクトを `null` で外したとき（線をなくすなど）も含む。 */
+function replacesPath(override: InstanceOverride, path: string): boolean {
+  const keys = path.split(".");
+  return hasPath(override, path) || keys.some((_, index) => index > 0 && valueAt(override, keys.slice(0, index).join(".")) === null);
+}
+
+/** 要素や上書きの、属性パス（`.` 区切り）の値。なければ undefined。 */
+export function valueAt(source: unknown, path: string): unknown {
+  let current: unknown = source;
   for (const key of path.split(".")) {
     if (!isPlainObject(current) || !(key in current)) return undefined;
     current = current[key];
@@ -93,14 +99,7 @@ export function applyOverride(node: DocumentNode, override: InstanceOverride | u
   if ("content" in override && !("marks" in override)) delete result.marks;
   if ("padding" in override && !("paddingRef" in override)) delete result.paddingRef;
   if ("gap" in override && !("gapRef" in override)) delete result.gapRef;
-  const stroke = overrideValueAt(override, "style.stroke");
-  const valued: [VariableTarget, boolean][] = [
-    ["cornerRadius", hasPath(override, "style.cornerRadii")],
-    ["strokeWidth", stroke === null || hasPath(override, "style.stroke.width")],
-    ["fontSize", hasPath(override, "style.fontSize")],
-    ["font", hasPath(override, "style.fontFamily") || hasPath(override, "style.fontWeight")],
-  ];
-  const detached = valued.flatMap(([target, overridden]) => overridden && !hasPath(override, `variableRefs.${target}`) ? [target] : []);
+  const detached = editedVariableTargets((path) => replacesPath(override, path)).filter((target) => !hasPath(override, `variableRefs.${target}`));
   return withoutVariableRefs(result as unknown as DocumentNode, detached);
 }
 

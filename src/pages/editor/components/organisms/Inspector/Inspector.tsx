@@ -7,7 +7,7 @@ import { useDraft } from "@/pages/editor/hooks/useDraft.ts";
 
 import { noteLabel } from "@/document/notes.ts";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
-import { applyOverride, overrideValueAt } from "@/document/overrides.ts";
+import { applyOverride, valueAt } from "@/document/overrides.ts";
 import { definitionSlots, findVariant, variantLabel } from "@/document/instances.ts";
 import { flipShortcutLabel, shortcutLabel } from "@/pages/editor/shortcuts.ts";
 import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
@@ -394,7 +394,7 @@ export function Inspector(props: InspectorProps) {
   const editing = props.override;
   const node = editing?.node ?? selected;
   const scope: OverrideScope | null = editing ? {
-    overriddenPaths: (paths) => paths.filter((path) => overrideValueAt(editing.override, path) !== undefined),
+    overriddenPaths: (paths) => paths.filter((path) => valueAt(editing.override, path) !== undefined),
     reset: editing.onReset,
   } : null;
   // 内容に合わせる向きは、格納値ではなく解決後の大きさを出す。上書きの状態では定義の値を出す。

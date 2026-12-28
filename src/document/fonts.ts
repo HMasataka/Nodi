@@ -1,6 +1,6 @@
 import { documentNodes } from "@/document/documentNodes.ts";
 import { type BuiltinFontFamily, type Document, type EmbeddedFont, FONT_WEIGHTS, TEXT_FONT_FAMILIES } from "@/document/types.ts";
-import { documentOverrides, overrideValueAt } from "@/document/overrides.ts";
+import { documentOverrides, valueAt } from "@/document/overrides.ts";
 
 /** 文字の太さが指定できる値でないときの説明。 */
 export const FONT_WEIGHT_ISSUE = "文字の太さは 100 から 900 までの 100 刻みで指定してください";
@@ -49,6 +49,6 @@ export function fontVariableUsage(document: Document, family: string): number {
 /** その書体を使っている箇所の数。テキスト（コンポーネントの定義・組み合わせの差分とインスタンスの上書きを含む）と、フォントの変数を数える。 */
 export function fontFamilyUsage(document: Document, family: string): number {
   const texts = documentNodes(document).filter((node) => node.type === "text" && node.style.fontFamily === family);
-  const overrides = documentOverrides(document).filter(({ override }) => overrideValueAt(override, "style.fontFamily") === family);
+  const overrides = documentOverrides(document).filter(({ override }) => valueAt(override, "style.fontFamily") === family);
   return texts.length + overrides.length + fontVariableUsage(document, family);
 }

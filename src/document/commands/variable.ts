@@ -7,7 +7,7 @@ import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 import { numberVariableIssue, validateName } from "@/document/commands/validation.ts";
-import { syncVariableValues, TARGET_VARIABLE_TYPE, variableTargetsOf, withoutVariableRefs } from "@/document/variables.ts";
+import { syncVariableValues, VARIABLE_TARGET_RULES, variableTargetsOf, withoutVariableRefs } from "@/document/variables.ts";
 
 const BASE_NAMES: Record<VariableType, string> = { number: "数値", font: "フォント" };
 
@@ -146,7 +146,7 @@ export function bindVariable(document: Document, nodeId: string, target: Variabl
   }
   const variable = (document.variables ?? []).find((item) => item.id === variableId);
   if (!variable) return Result.fail(new Error(`変数が見つかりません: ${variableId}`));
-  if (variable.type !== TARGET_VARIABLE_TYPE[target]) return Result.fail(new Error(`${target} には${TARGET_VARIABLE_TYPE[target] === "number" ? "数値" : "フォント"}の変数を参照してください`));
+  if (variable.type !== VARIABLE_TARGET_RULES[target].variableType) return Result.fail(new Error(`${target} には${VARIABLE_TARGET_RULES[target].variableType === "number" ? "数値" : "フォント"}の変数を参照してください`));
   if (target === "fontSize" && variable.type === "number" && [variable.value, ...Object.values(variable.themes ?? {})].some((value) => value <= 0)) return Result.fail(new Error("文字サイズには正の値の変数を参照してください"));
   if (target === "cornerRadius" && "style" in node && "border" in node.style && Object.keys(node.style.border).length > 0) return Result.fail(new Error("辺線と角丸は併用できません"));
   if (node.variableRefs?.[target] === variableId) return Result.succeed(document);
