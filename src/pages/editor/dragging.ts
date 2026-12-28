@@ -3,11 +3,11 @@ import { Result } from "@praha/byethrow";
 import { locateSelection } from "@/document/geometry.ts";
 import type { SlotArea } from "@/pages/editor/slots.ts";
 import type { Document, Geometry, PathNode, VectorPathCommand } from "@/document/types.ts";
-import { fillSlot, findNode, moveNode, setNodeGeometry } from "@/document/commands/index.ts";
+import { fillSlot, findNode, moveNode, moveNodes, setNodeGeometry } from "@/document/commands/index.ts";
+import type { GroupDragState, ScreenDocuments, SingleDragState } from "@/pages/editor/types.ts";
 import { invertTransform, type Transform, transformPoint, transformVector } from "@/document/transform.ts";
 import { movePathPoint, type PathPointPart } from "@/document/pathEdit.ts";
 import { type Point, resizeFromWorldDelta } from "@/pages/editor/geometry.ts";
-import type { ScreenDocuments, SingleDragState } from "@/pages/editor/types.ts";
 import { type SnapGuide, snapMove, snapResize } from "@/pages/editor/snapping.ts";
 
 /**
@@ -45,6 +45,12 @@ export function dragNode(active: SingleDragState, delta: Point): { document: Res
   const next = { ...geometry, x: shift(stored.x, base.x, geometry.x), y: shift(stored.y, base.y, geometry.y) };
   // つまみを掴んだときの大きさ（内容に合わせた解決後の値）を基準に、変えた向きだけを反映する。
   return { document: setNodeGeometry(original, id, next, base), guides };
+}
+
+/** 選んだ複数の要素を文書の座標で `delta` だけ動かした文書とガイド。 */
+export function dragGroup({ original, resolved, ids, zoom }: GroupDragState, delta: Point): { document: Result.Result<Document, Error>; guides: SnapGuide[] } {
+  const { dx, dy, guides } = snapMove(resolved, ids, delta.x, delta.y, zoom);
+  return { document: moveNodes(original, ids, dx, dy), guides };
 }
 
 /** パスの点かハンドルを、文書の座標の `pointer` へ動かした命令。`world` は画面に出ているパスの座標から文書の座標への変換。 */

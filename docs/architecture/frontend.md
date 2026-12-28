@@ -27,9 +27,11 @@
 | `src/pages/editor/fontFamilyLabel.ts` | 書体の表示名 |
 | `src/pages/editor/composingKey.ts` | 日本語などの変換中に押したキーかの判定 |
 | `src/pages/editor/editingField.ts` | 選択を変える前に、編集中の入力欄を確定する |
-| `src/pages/editor/hooks/useCanvasInteraction.ts` | 要素のドラッグ・範囲選択・描画ツールと Undo / Redo |
-| `src/pages/editor/dragging.ts` | ドラッグの移動量から、要素の形とスナップのガイド、slot へ落としたあとの文書を求める計算 |
-| `src/pages/editor/hooks/useCanvasViewport.ts` | パン・ズーム、Space キー操作、MCP からの表示位置調整 |
+| `src/pages/editor/hooks/useCanvasInteraction.ts` | キャンバスで進んでいる操作（`types.ts` の `CanvasOperation`）を 1 つだけ持ち、ポインタとキーの入力を操作ごとの処理へ振り分ける。Undo / Redo の可否もここで決める |
+| `src/pages/editor/canvasOperation.ts` | 操作を始めてよい条件と、操作の途中で止めるものの判定 |
+| `src/pages/editor/interactions/` | 操作ごとの処理（要素のドラッグ・パスの点・図形の描画・ペン・範囲選択） |
+| `src/pages/editor/dragging.ts` | ドラッグの移動量から、要素やパスの点の新しい形とスナップのガイド、slot へ落としたあとの文書を求める計算 |
+| `src/pages/editor/hooks/useCanvasViewport.ts`・`useSpacePressed.ts` | パン・ズーム、Space キー操作、MCP からの表示位置調整 |
 | `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す。編集画面の撮影・画像の追加・ファイル操作（保存・新規作成・開く）は、撮影や読み込みを待って非同期に応答する。開いている文書の情報は変わるたびにアプリ側へ知らせ、アプリの存在の確認（`get_instance_info`）には Rust 側が画面を待たずに答える |
 | `src/pages/editor/canvasCapture.ts` | MCP の編集画面の撮影。選択枠などを隠して WebView を撮り、キャンバスの範囲を切り出して照合用の数値を付ける |
 | `src/pages/editor/shortcuts.ts`・`hooks/useEditorShortcuts.ts` | キーボードショートカットの判定と実行。割り当ては `docs/shortcuts.md` |
@@ -61,7 +63,7 @@
 
 `src/pages/editor/index.tsx` では、文書に属さない画面の状態（パネルの開閉、選んだツールなど）を `EditorPage` に、文書に属する画面の状態（プレビュー中か、開いている上書き、選んだパスの点など）を `DocumentEditor` より下に置く。`DocumentEditor` は文書を切り替えるたびに作り直すので、前の文書の状態は残らない。
 
-画面からドキュメントを変更するときは `src/document/` の操作結果を `documentStore.ts` の `applyDocument`・`applyEdit` に渡す。MCP からの変更も同じ履歴を通る。描画には `useEditorDocument` の `state` を使い、イベントの処理や待ち時間のあとで今の値が要るときは `editor`（`editor.design()` など）から読む。`state` は次に描き直すまで変わらない。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。
+画面からドキュメントを変更するときは `src/document/` の操作結果を `documentStore.ts` の `applyDocument`・`applyEdit` に渡す。MCP からの変更も同じ履歴を通る。描画には `useEditorDocument` の `state` を使い、イベントの処理や待ち時間のあとで今の値が要るときは `editor`（`editor.design()` など）から読む。`state` は次に描き直すまで変わらない。描画要素が増えたときは `CanvasNode`、レイヤーの表示が増えたときは `LayersPanel`、編集項目が増えたときは対応する編集欄と `Inspector` を更新する。`Canvas` は表示、`useCanvasInteraction` はその操作を担当する。キャンバスの操作を増やすときは、`CanvasOperation` に種類を足し、始めてよい条件を `canvasOperation.ts` に書く。
 
 画面に出す座標や大きさは、`src/rendering/resolveForScreen.ts` で解決した文書から求める。画面側から `resolveDocumentInstances`・`resolveDocumentLayout` を直接呼ばない。キャンバスで押した位置と要素を突き合わせるとき（範囲選択、描き始め）は、さらに再生中のアニメーションを当てた、見えているとおりの文書を使う。どちらの座標も保存する値とは別のものなので、保存するときは元の文書の値を変える。
 
