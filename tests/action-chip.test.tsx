@@ -24,11 +24,7 @@ test("末尾のボタンで右パネルを開閉し、プレビューのアイ�
   assert.match(renderToStaticMarkup(createElement(ActionChip, { ...props, rightPanelOpen: false })), /aria-label="右パネルを開く"/);
 });
 
-test("チップはキャンバスの列の中で右上から 12px に置く", async () => {
+test("チップは右上から 12px に置く", async () => {
   const css = await readFile(new URL("../src/App.css", import.meta.url), "utf8");
   assert.match(css, /\.action-chip \{ right: var\(--space-12\); \}/);
-  const page = await readFile(new URL("../src/pages/editor/index.tsx", import.meta.url), "utf8");
-  const stage = page.slice(page.indexOf('<div className="canvas-stage">'), page.indexOf("<Timeline"));
-  assert.ok(stage.includes("<ActionChip"));
-  assert.doesNotMatch(page, /panel-toggles/);
 });

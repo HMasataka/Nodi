@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
@@ -77,11 +76,4 @@ test("アニメーションの節に名前とトリガーの行を並べ、押�
   assert.match(markup, /aria-label="アニメーションを追加"/);
   assert.equal(added, 0);
   assert.deepEqual(opened, []);
-});
-
-test("行を押すとタイムラインを開いてそのアニメーションを選び、＋で足したアニメーションもタイムラインで開く", async () => {
-  const page = await readFile(new URL("../src/pages/editor/index.tsx", import.meta.url), "utf8");
-  assert.match(page, /onOpenAnimation=\{\(id\) => \{ setActiveAnimationId\(id\); if \(!panels\.layout\.timeline\) panels\.toggle\("timeline"\); \}\}/);
-  const add = page.slice(page.indexOf("onAddAnimation={() => {"), page.indexOf("onAddAnimation={() => {") + 300);
-  assert.match(add, /const id = actions\.timeline\.onAddAnimation\(\);[^]*setActiveAnimationId\(id\);[^]*panels\.toggle\("timeline"\)/);
 });

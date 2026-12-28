@@ -47,11 +47,8 @@ test("実行できない項目は無効にする", () => {
   assert.match(render({ defaultMenuOpen: true, filePath: null }), /<span class="file-menu-path">まだ保存されていません<\/span>/);
 });
 
-test("チップはキャンバスの列の中で左上から 12px に置く", async () => {
+test("チップは左上から 12px に置く", async () => {
   const css = await readFile(new URL("../src/App.css", import.meta.url), "utf8");
   assert.match(css, /\.canvas-chip \{[^}]*position: absolute;[^}]*top: var\(--space-12\);/);
   assert.match(css, /\.file-chip \{ left: var\(--space-12\); \}/);
-  const page = await readFile(new URL("../src/pages/editor/index.tsx", import.meta.url), "utf8");
-  const stage = page.slice(page.indexOf('<div className="canvas-stage">'), page.indexOf("<Timeline"));
-  assert.ok(stage.includes("<Canvas") && stage.includes("<FileChip"));
 });

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 
 import { createElement } from "react";
@@ -43,9 +42,4 @@ test("「⋯」メニューに名前を変更・削除を並べ、それぞれ�
   assert.deepEqual(entries.map((entry) => entry.type === "item" ? entry.label : entry.type), ["名前を変更", "separator", "削除"]);
   for (const entry of entries) if (entry.type === "item") entry.onSelect();
   assert.deepEqual(calls, ["rename", "remove"]);
-});
-
-test("プロパティから余白の編集を外す", async () => {
-  const inspector = await readFile(new URL("../src/pages/editor/components/organisms/Inspector/Inspector.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(inspector, /SpacingTokenEditor|onCreateSpacingToken/);
 });

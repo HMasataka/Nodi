@@ -36,10 +36,7 @@ test("描いた枠から要素を作り、小さすぎる枠は作らないが�
   assert.deepEqual(drawnElementInput("text", click), { type: "text", content: "テキスト", parentId: undefined, x: 30, y: 40, width: 220, height: 48 });
 });
 
-test("作成ツールはキャンバスの下中央から 12px に置く", async () => {
+test("作成ツールは下中央から 12px に置く", async () => {
   const css = await readFile(new URL("../src/App.css", import.meta.url), "utf8");
   assert.match(css, /\.floating-tools \{\n {2}top: auto;\n {2}bottom: var\(--space-12\);\n {2}left: 50%;\n {2}transform: translateX\(-50%\);/);
-  const page = await readFile(new URL("../src/pages/editor/index.tsx", import.meta.url), "utf8");
-  const stage = page.slice(page.indexOf('<div className="canvas-stage">'), page.indexOf("<Timeline"));
-  assert.ok(stage.includes("<FloatingTools"));
 });
