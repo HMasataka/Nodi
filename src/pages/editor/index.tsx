@@ -99,6 +99,8 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const shownGeometry = resolvedSelected ? { x: resolvedSelected.x, y: resolvedSelected.y, width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
   const selectedParent = selectedId ? findParent(design, selectedId) : undefined;
   const inAutoLayout = selectedParent?.type === "frame" && selectedParent.layoutMode !== "none";
+  const themes = design.themes ?? [];
+  const fontFamilies = embeddedFontFamilies(design.fonts);
   const colorResolver = useMemo(() => createColorResolver(design.palette), [design.palette]);
   const spacingUsages = Object.fromEntries(design.spacing.map((token) => [token.id, spacingTokenUsage(design, token.id)]));
   const fileName = filePath?.split(/[\\/]/).pop() ?? "無題のドキュメント";
@@ -152,29 +154,15 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             onSelect={actions.selectLayer} onReorder={actions.reorderLayer} onToggleVisible={actions.toggleLayerVisible}
             slotsOf={(node) => { const definition = node.type === "instance" ? design.components.find((component) => component.id === node.componentRef) : undefined; return definition ? definitionSlots(definition.node) : []; }}
             onFillSlot={actions.components.onFillSlot} />
-          : <AssetsPanel components={design.components} highlightedComponentId={selected?.type === "instance" ? selected.componentRef : null}
-            onPlaceInstance={actions.components.onPlaceInstance} onRenameComponent={actions.components.onRename}
-            onDuplicateComponent={actions.components.onDuplicate} onRemoveComponent={actions.components.onRemove} onSetComponentSlot={actions.components.onSetSlot}
-            onAddComponentProperty={actions.components.onAddProperty} onUpdateComponentProperty={actions.components.onUpdateProperty}
-            onRemoveComponentProperty={actions.components.onRemoveProperty} onAddComponentVariant={actions.components.onAddVariant}
-            onRemoveComponentVariant={actions.components.onRemoveVariant}
-            selectedVariant={editingVariant ? selectedVariant : null}
-            onSelectVariant={(componentId, values) => selectVariant({ componentId, values })}
-            variantUsage={(componentId, values) => variantUsage(design, componentId, values)}
-            palette={design.palette} onCreatePalette={actions.palette.onCreate} onImportPalette={actions.palette.onImport}
-            onRenamePalette={actions.palette.onRename} onRecolorPalette={actions.palette.onRecolor}
-            onDuplicatePalette={actions.palette.onDuplicate} onDeletePalette={actions.palette.onDelete}
-            themes={design.themes ?? []} onCreateTheme={actions.themes.onCreate} onRenameTheme={actions.themes.onRename} onRemoveTheme={actions.themes.onRemove}
-            onSetPaletteThemeColor={actions.palette.onSetThemeColor}
-            variables={design.variables ?? []} fontFamilies={embeddedFontFamilies(design.fonts)}
-            onCreateVariable={actions.variables.onCreate} onRenameVariable={actions.variables.onRename} onDuplicateVariable={actions.variables.onDuplicate}
-            onRemoveVariable={actions.variables.onRemove} onSetNumberVariable={actions.variables.onSetNumber}
-            onSetNumberVariableTheme={actions.variables.onSetNumberTheme} onSetFontVariable={actions.variables.onSetFont}
-            fonts={design.fonts ?? []} failedFontIds={failedFontIds} fontUsage={(family) => fontFamilyUsage(design, family)}
-            onImportFonts={actions.fonts.onImport} onRemoveFont={actions.fonts.onRemove}
-            spacing={design.spacing} spacingUsages={spacingUsages}
-            onCreateSpacing={actions.spacingTokens.onCreate} onRenameSpacing={actions.spacingTokens.onRename}
-            onSetSpacing={actions.spacingTokens.onValue} onRemoveSpacing={actions.spacingTokens.onRemove} />}
+          : <AssetsPanel
+            components={{ ...actions.components, components: design.components, highlightedId: selected?.type === "instance" ? selected.componentRef : null,
+              selectedVariant: editingVariant ? selectedVariant : null, onSelectVariant: (componentId, values) => selectVariant({ componentId, values }),
+              variantUsage: (componentId, values) => variantUsage(design, componentId, values) }}
+            themes={{ ...actions.themes, themes }}
+            colors={{ ...actions.palette, palette: design.palette, themes }}
+            spacing={{ ...actions.spacingTokens, tokens: design.spacing, usages: spacingUsages }}
+            variables={{ ...actions.variables, variables: design.variables ?? [], themes, fontFamilies }}
+            fonts={{ ...actions.fonts, fonts: design.fonts ?? [], failedIds: failedFontIds, usage: (family) => fontFamilyUsage(design, family) }} />}
       </div>}
       <div className="editor-center">
         <div className="canvas-stage">
@@ -201,11 +189,11 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
         {panels.layout.timeline && <Timeline node={selected} playback={playback} scrollProgress={scrollProgress} onScrollProgress={setScrollProgress} {...actions.timeline}
           activeAnimationId={activeAnimationId} onSelectAnimation={setActiveAnimationId} onClose={() => panels.toggle("timeline")} />}
       </div>
-      {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
+      {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={fontFamilies} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         {...overrideEditing}
         variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
-        themes={design.themes ?? []} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
+        themes={themes} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={source?.definition.name} componentNode={source?.node} components={design.components}
         componentDefinition={source?.definition.variants ? source.definition : undefined}
         onSelectVariant={(values) => { if (selectedId) actions.components.onSetInstanceVariant(selectedId, values); }}

@@ -4,20 +4,16 @@ import { test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { noOperation } from "./support/handlers.ts";
+import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { assetsPanelProps } from "./support/handlers.ts";
+import { nextSpacingName } from "../src/pages/editor/components/organisms/AssetsPanel/SpacingSection.tsx";
 import { readNumber } from "../src/pages/editor/numberInput.ts";
 import { rowMenuEntries } from "../src/pages/editor/components/molecules/AssetRow/AssetRow.tsx";
-import { AssetsPanel, type AssetsPanelProps, nextSpacingName } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 
-const props: AssetsPanelProps = {
-  components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
-  palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
-  spacing: [{ id: "inset", name: "Card / Inset", value: 24 }, { id: "gap", name: "Card / Gap", value: 16 }],
-  spacingUsages: { inset: 3 }, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
-};
+const spacing = { ...assetsPanelProps.spacing, tokens: [{ id: "inset", name: "Card / Inset", value: 24 }, { id: "gap", name: "Card / Gap", value: 16 }], usages: { inset: 3 } };
 
 test("見出しに名前・件数・追加を置き、行に名前と px 値を並べる", () => {
-  const markup = renderToStaticMarkup(createElement(AssetsPanel, props));
+  const markup = renderToStaticMarkup(createElement(AssetsPanel, { ...assetsPanelProps, spacing }));
   const section = markup.slice(markup.indexOf('aria-label="余白"'));
   assert.match(section, /<h2 class="asset-header-title">余白<span class="asset-header-count">2<\/span><\/h2><div class="asset-header-actions"><button[^>]*aria-label="余白を追加"/);
   assert.match(section, /aria-pressed="false">Card \/ Inset<\/button><span class="asset-row-value">24<\/span>/);

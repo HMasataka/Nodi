@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import type { EmbeddedFont } from "../src/document/types.ts";
-import { noOperation } from "./support/handlers.ts";
-import { AssetsPanel, fontFamiliesOf, fontFileLabel, fontFileMenuEntries, fontFileSize, fontFilesOf } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { fontFamiliesOf } from "../src/document/fonts.ts";
+import { assetsPanelProps, noOperation } from "./support/handlers.ts";
+import { fontFileLabel, fontFileMenuEntries, fontFileSize, fontFilesOf } from "../src/pages/editor/components/organisms/AssetsPanel/FontFilesSection.tsx";
 
 const font = (id: string, family: string, weight: [number, number], style: "normal" | "italic" = "normal", base64Length = 1368): EmbeddedFont =>
   ({ id, family, style, weight, source: `data:font/ttf;base64,${"A".repeat(base64Length)}` });
@@ -29,10 +31,7 @@ test("フォントファイルはファミリごとにまとめ、ファミリ�
 
 test("アセットにフォントファイルの節を置き、ファミリの行と字下げしたファイルの行、読み込めなかったファイルの札を出す", () => {
   const fonts = [font("a", "Inter", [400, 400]), font("b", "Display", [400, 400])];
-  const markup = renderToStaticMarkup(<AssetsPanel components={[]} onPlaceInstance={noOperation} onRenameComponent={noOperation} onDuplicateComponent={noOperation} onRemoveComponent={noOperation}
-    palette={[]} onCreatePalette={noOperation} onImportPalette={noOperation} onRenamePalette={noOperation} onRecolorPalette={noOperation} onDuplicatePalette={noOperation} onDeletePalette={noOperation}
-    spacing={[]} spacingUsages={{}} onCreateSpacing={noOperation} onRenameSpacing={noOperation} onSetSpacing={noOperation} onRemoveSpacing={noOperation}
-    fonts={fonts} failedFontIds={["b"]} fontUsage={() => 0} onImportFonts={noOperation} onRemoveFont={noOperation} />);
+  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} fonts={{ fonts, failedIds: ["b"], usage: () => 0, onImport: noOperation, onRemove: noOperation }} />);
   assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label).slice(-1), ["フォントファイル"]);
   assert.match(markup, /aria-label="フォントファイルを取り込む"/);
   assert.match(markup, /<input class="image-file-input" type="file" accept=".ttf,.otf,font\/ttf,font\/otf" multiple=""/);

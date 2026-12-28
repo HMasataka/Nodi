@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
-import { noOperation } from "./support/handlers.ts";
-import { allCombinations, AssetsPanel, type AssetsPanelProps, variantMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { variantMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/ComponentVariants.tsx";
+import { allCombinations, variantDefinitionNode, variantUsage } from "../src/document/instances.ts";
+import { assetsPanelProps, noOperation } from "./support/handlers.ts";
 import { component, document, frame, instance, text } from "./support/factories.ts";
 import type { ComponentDefinition, Document, FrameNode, TextNode } from "../src/document/types.ts";
-import { variantDefinitionNode, variantUsage } from "../src/document/instances.ts";
 
 // tone（Light / Dark）× size（Regular / Compact）。Dark × Compact は定義していない。
 const card: ComponentDefinition = component({
@@ -61,19 +62,16 @@ test("アセットで選んだ組み合わせは、要素を選んでいない�
   assert.deepEqual(rows, [["Project card", "塗り"], ["Title", "文字色"]]);
 });
 
-const assetsProps: AssetsPanelProps = { components: [card], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
-  palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
-  spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
-  onAddComponentProperty: noOperation, onUpdateComponentProperty: noOperation, onRemoveComponentProperty: noOperation, onAddComponentVariant: noOperation, onRemoveComponentVariant: noOperation,
-  onSelectVariant: noOperation, variantUsage: (componentId, values) => variantUsage(design, componentId, values) };
+const components = { ...assetsPanelProps.components, components: [card], variantUsage: (componentId: string, values: Record<string, string>) => variantUsage(design, componentId, values) };
 
 test("アセットで選んだコンポーネントの下に属性と組み合わせを並べ、最初の組み合わせに「既定」の札を付ける", () => {
-  const markup = renderToStaticMarkup(<AssetsPanel {...assetsProps} highlightedComponentId="cp_card" selectedVariant={{ componentId: "cp_card", values: { tone: "Dark", size: "Regular" } }} />);
+  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps}
+    components={{ ...components, highlightedId: "cp_card", selectedVariant: { componentId: "cp_card", values: { tone: "Dark", size: "Regular" } } }} />);
   const properties = [...markup.matchAll(/class="asset-row property-row[^"]*">[^]*?>([^<]+)<\/button><span class="asset-row-value property-values">([^<]+)</g)].map(([, name, values]) => [name, values]);
   assert.deepEqual(properties, [["tone", "Light · Dark"], ["size", "Regular · Compact"]]);
   const variants = [...markup.matchAll(/class="asset-row variant-row( is-active)?"><button[^>]*>([^<]+)<\/button>(<span class="asset-tag">既定<\/span>)?/g)].map(([, active, name, tag]) => [name, Boolean(active), Boolean(tag)]);
   assert.deepEqual(variants, [["Light / Regular", false, true], ["Dark / Regular", true, false], ["Light / Compact", false, false]]);
-  assert.doesNotMatch(renderToStaticMarkup(<AssetsPanel {...assetsProps} />), /variant-row/);
+  assert.doesNotMatch(renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} components={components} />), /variant-row/);
 });
 
 test("組み合わせを足す選択肢には定義していない組み合わせを並べ、使っている組み合わせは数を添えて消せなくする", () => {

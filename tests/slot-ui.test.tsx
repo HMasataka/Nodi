@@ -8,9 +8,9 @@ import type { Document } from "../src/document/types.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPanel/LayersPanel.tsx";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
+import { assetsPanelProps, inspectorHandlers, noOperation } from "./support/handlers.ts";
 import { component, document, frame, instance, rectangle, text } from "./support/factories.ts";
 import { definitionSlots, resolveDocumentInstances } from "../src/document/instances.ts";
-import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 import { slotAreas, slotDropTarget } from "../src/pages/editor/slots.ts";
 
 const card = component({ id: "cp", name: "Card", node: frame({ id: "root", name: "Card", width: 300, height: 200, slot: true, children: [
@@ -40,9 +40,7 @@ test("レイヤーではインスタンスの下に slot の行を出し、差�
 });
 
 test("アセットでコンポーネントを選ぶと定義の中のフレームを並べ、slot の印を切り換えられる", () => {
-  const markup = renderToStaticMarkup(<AssetsPanel components={[card]} highlightedComponentId="cp" onPlaceInstance={noOperation} onRenameComponent={noOperation} onDuplicateComponent={noOperation}
-    onRemoveComponent={noOperation} onSetComponentSlot={noOperation} palette={[]} onCreatePalette={noOperation} onImportPalette={noOperation} onRenamePalette={noOperation} onRecolorPalette={noOperation}
-    onDuplicatePalette={noOperation} onDeletePalette={noOperation} spacing={[]} spacingUsages={{}} onCreateSpacing={noOperation} onRenameSpacing={noOperation} onSetSpacing={noOperation} onRemoveSpacing={noOperation} />);
+  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} components={{ ...assetsPanelProps.components, components: [card], highlightedId: "cp" }} />);
   const rows = [...markup.matchAll(/class="asset-row definition-frame-row"[^>]*>.*?<span class="asset-row-name">([^<]+)<\/span>.*?aria-pressed="(true|false)"/g)].map(([, name, pressed]) => [name, pressed]);
   assert.deepEqual(rows, [["Body", "true"], ["Footer", "true"]]);
 });

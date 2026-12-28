@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
 import type { Document } from "../src/document/types.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
+import { themeColorValue } from "../src/document/colorRef.ts";
 import { addTheme, inheritedTheme, removeTheme, setFrameTheme } from "../src/document/commands/index.ts";
-import { AssetsPanel, themeColorValue } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { assetsPanelProps, inspectorHandlers, noOperation } from "./support/handlers.ts";
 import { document, failure, frame, paletteColor, success } from "./support/factories.ts";
-import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
 function themed(): Document {
   return { ...document(frame({ id: "page", theme: "Dark", children: [frame({ id: "card" })] }), frame({ id: "other" })),
@@ -48,17 +49,15 @@ test("アセットにテーマの節を置き、既定に札を付け、色の�
   const design = themed();
   assert.equal(themeColorValue(design.palette[0], "Dark", design.themes!), "#eeeeee");
   assert.equal(themeColorValue(design.palette[1], "Dark", design.themes!), "#cccccc");
-  const markup = renderToStaticMarkup(<AssetsPanel components={[]} onPlaceInstance={noOperation} onRenameComponent={noOperation} onDuplicateComponent={noOperation} onRemoveComponent={noOperation}
-    palette={design.palette} onCreatePalette={noOperation} onImportPalette={noOperation} onRenamePalette={noOperation} onRecolorPalette={noOperation} onDuplicatePalette={noOperation} onDeletePalette={noOperation}
-    themes={design.themes} spacing={[]} spacingUsages={{}} onCreateSpacing={noOperation} onRenameSpacing={noOperation} onSetSpacing={noOperation} onRemoveSpacing={noOperation} />);
+  const themes = design.themes!;
+  const colors = { ...assetsPanelProps.colors, palette: design.palette };
+  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} themes={{ ...assetsPanelProps.themes, themes }} colors={{ ...colors, themes }} />);
   assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label), ["コンポーネント", "テーマ", "色", "余白", "数値", "フォント"]);
   assert.match(markup, /<span class="asset-row-name">Light<\/span><span class="asset-tag">既定<\/span>/);
   assert.doesNotMatch(markup, /Dark<\/span><span class="asset-tag">/);
   assert.match(markup, /<span class="asset-swatches" aria-hidden="true"><span class="asset-swatch" style="background:#111111"><\/span><span class="asset-swatch" style="background:#eeeeee"><\/span><\/span>/);
 
-  const plain = renderToStaticMarkup(<AssetsPanel components={[]} onPlaceInstance={noOperation} onRenameComponent={noOperation} onDuplicateComponent={noOperation} onRemoveComponent={noOperation}
-    palette={design.palette} onCreatePalette={noOperation} onImportPalette={noOperation} onRenamePalette={noOperation} onRecolorPalette={noOperation} onDuplicatePalette={noOperation} onDeletePalette={noOperation}
-    spacing={[]} spacingUsages={{}} onCreateSpacing={noOperation} onRenameSpacing={noOperation} onSetSpacing={noOperation} onRemoveSpacing={noOperation} />);
+  const plain = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} colors={colors} />);
   assert.doesNotMatch(plain, /asset-swatches|theme-row/, "テーマを持たない文書では見本1つ、テーマの行なし");
   assert.match(plain, /aria-label="テーマを追加"/);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { noOperation } from "./support/handlers.ts";
+import { assetsPanelProps } from "./support/handlers.ts";
 import { AssetsPanel, type AssetsPanelProps } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { component, frame, paletteColor } from "./support/factories.ts";
 import { fakeEvent, mount } from "./support/mount.ts";
@@ -10,13 +10,13 @@ async function mountPanel() {
   const calls: unknown[][] = [];
   const record = (name: string) => (...values: unknown[]) => { calls.push([name, ...values]); };
   const props: AssetsPanelProps = {
-    components: [component({ id: "card", name: "Card", node: frame(), properties: [{ name: "tone", values: ["Light"] }], variants: [{ values: { tone: "Light" }, overrides: {} }] })],
-    onPlaceInstance: noOperation, onRenameComponent: record("component"), onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
-    onAddComponentProperty: noOperation, onUpdateComponentProperty: record("property"),
-    palette: [paletteColor({ id: "ink", name: "Ink" })], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: record("color"), onRecolorPalette: noOperation,
-    onDuplicatePalette: noOperation, onDeletePalette: noOperation, themes: ["Day"], onRenameTheme: record("theme"),
-    variables: [{ id: "radius", name: "Radius", type: "number", value: 4 }, { id: "heading", name: "Heading", type: "font", family: "serif", weight: 600 }], onRenameVariable: record("variable"),
-    spacing: [{ id: "gap", name: "Gap", value: 8 }], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: record("spacing"), onSetSpacing: noOperation, onRemoveSpacing: noOperation,
+    components: { ...assetsPanelProps.components, onRename: record("component"), onUpdateProperty: record("property"),
+      components: [component({ id: "card", name: "Card", node: frame(), properties: [{ name: "tone", values: ["Light"] }], variants: [{ values: { tone: "Light" }, overrides: {} }] })] },
+    themes: { ...assetsPanelProps.themes, themes: ["Day"], onRename: record("theme") },
+    colors: { ...assetsPanelProps.colors, themes: ["Day"], palette: [paletteColor({ id: "ink", name: "Ink" })], onRename: record("color") },
+    spacing: { ...assetsPanelProps.spacing, tokens: [{ id: "gap", name: "Gap", value: 8 }], onRename: record("spacing") },
+    variables: { ...assetsPanelProps.variables, themes: ["Day"], onRename: record("variable"),
+      variables: [{ id: "radius", name: "Radius", type: "number", value: 4 }, { id: "heading", name: "Heading", type: "font", family: "serif", weight: 600 }] },
   };
   const page = await mount(() => <AssetsPanel {...props} />);
   const nameOf = (name: string) => {

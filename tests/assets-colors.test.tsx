@@ -4,20 +4,16 @@ import { test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { noOperation } from "./support/handlers.ts";
+import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { assetsPanelProps } from "./support/handlers.ts";
 import { paletteColor } from "./support/factories.ts";
 import { rowMenuEntries } from "../src/pages/editor/components/molecules/AssetRow/AssetRow.tsx";
-import { AssetsPanel, type AssetsPanelProps, parseAlphaInput, parseHexInput } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { parseAlphaInput, parseHexInput } from "../src/pages/editor/components/organisms/AssetsPanel/ColorsSection.tsx";
 
-const props: AssetsPanelProps = {
-  components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
-  palette: [paletteColor({ id: "ink", name: "Ink", color: "#171717" }), paletteColor({ id: "veil", name: "Veil", color: "#ffffff80" })],
-  onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
-  spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
-};
+const colors = { ...assetsPanelProps.colors, palette: [paletteColor({ id: "ink", name: "Ink", color: "#171717" }), paletteColor({ id: "veil", name: "Veil", color: "#ffffff80" })] };
 
 test("見出しに名前・件数・取り込み・追加を置き、行に見本・名前・HEX を並べる", () => {
-  const markup = renderToStaticMarkup(createElement(AssetsPanel, props));
+  const markup = renderToStaticMarkup(createElement(AssetsPanel, { ...assetsPanelProps, colors }));
   const section = markup.slice(markup.indexOf('aria-label="色"'));
   assert.match(section, /<h2 class="asset-header-title">色<span class="asset-header-count">2<\/span><\/h2><div class="asset-header-actions"><button[^>]*aria-label="色を取り込む"[^]*?aria-label="色を追加"/);
   assert.match(section, /<span class="asset-swatch" style="background:#171717" aria-hidden="true"><\/span><button type="button" class="asset-row-name" aria-pressed="false">Ink<\/button><span class="asset-row-value">#171717<\/span>/);
@@ -26,7 +22,7 @@ test("見出しに名前・件数・取り込み・追加を置き、行に見�
 });
 
 test("色がないときは件数 0 の見出しと追加・取り込みだけを出す", () => {
-  const markup = renderToStaticMarkup(createElement(AssetsPanel, { ...props, palette: [] }));
+  const markup = renderToStaticMarkup(createElement(AssetsPanel, assetsPanelProps));
   assert.match(markup, /<h2 class="asset-header-title">色<span class="asset-header-count">0<\/span><\/h2>/);
   assert.match(markup, /aria-label="色を追加"/);
   assert.doesNotMatch(markup, /asset-empty|color-row/);
