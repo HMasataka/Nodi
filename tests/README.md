@@ -18,7 +18,7 @@
 - 埋め込みフォントのデータは `fontFile.ts` の `testFontBytes`・`testFontSource`、範囲選択の結果は `marquee.ts` の `nodesInMarquee` で用意する。
 - 状態の更新や effect まで確かめるフックのテストは `renderHook.tsx` の `renderHook` で動かす（DOM は描かない）。effect を動かさず、1 回描画した結果だけを確かめるときは `renderHookOnce` を使う。編集画面の文書と操作は `editorDocument.ts` の `useEditor` を渡す。
 - 開閉や入力の途中の状態を確かめるときは、`mount.ts` の `mount` で部品を描画し、`aria-label` で要素を探してイベントの処理を呼ぶ。位置・フォーカスの移動・イベントの伝わり方は再現しないので、それらはブラウザで確かめる。
-- 編集画面のどこに何を置くか、領域どうしのつながりを確かめるときは、`editorPage.tsx` の `openEditorPage` で画面全体を描画する。左右のパネルやキャンバスなどの各領域は、受け取った値を記録する部品に置き換えてある。
+- 編集画面のどこに何を置くか、領域どうしのつながりを確かめるときは、`editorPage.tsx` の `openEditorPage` で画面全体を描画する。左右のパネルやキャンバスなどの各領域は、受け取った値を記録する部品に置き換えてある。起動時の復元データは 2 つ目の引数で渡し、ショートカットは `press`、MCP の要求は `request` で送る。
 - `mount` で描いた要素どうしが同じかは `assert.ok(a === b)` で確かめる。`assert.equal` は、失敗したときに要素の中身をすべて文字にして出す。
 
 ## 画面のソースを文字列で調べない
