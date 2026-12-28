@@ -4,13 +4,15 @@ import { readFile } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { FileChip } from "../src/pages/editor/components/molecules/FileChip/FileChip.tsx";
 import { FloatingTools } from "../src/pages/editor/components/molecules/FloatingTools/FloatingTools.tsx";
 import { importSvgIcon } from "../src/document/commands/svgImport.ts";
 import { importSvgPaths } from "../src/document/svgPath.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
+import { canvasInteraction, noOperation } from "./support/handlers.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, frame, success } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -62,15 +64,13 @@ test("SVGの複数パスを一つの透明フレームとして取り込み、Un
   const history = commit(createHistory(original), imported.document);
   assert.deepEqual(undo(history).present, original);
   assert.deepEqual(redo(undo(history)).present, imported.document);
-  const noOp = () => {};
   const markup = renderToStaticMarkup(<CanvasNode node={imported.node} selectedId={null}
-    interaction={{ onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp }} />);
+    interaction={canvasInteraction} />);
   assert.ok(markup.indexOf('fill="#d9e8e1"') < markup.indexOf('stroke="#24383a"'));
-  let current = original;
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null,
-    apply(next) { current = next; } });
+  const editor = agentEditor(original);
+  const { api } = editor;
   assert.equal(api.importSvg({ icon, name: "別のアイコン", x: 24, y: 50, parentId: "frame" }).type, "Success");
-  assert.equal(current.children[0].type === "frame" && current.children[0].children.length, 1);
+  assert.equal(editor.document.children[0].type === "frame" && editor.document.children[0].children.length, 1);
 });
 
 test("円弧の命令を3次ベジェにして取り込み、viewBoxで正規化する", () => {
@@ -97,24 +97,19 @@ test("未対応要素・属性・色を欠けたアイコンにせず拒否す�
 });
 
 test("取り込みUIが画像取り込みと並存し、PNGは複数パスを背面から描く", async () => {
-  const noOp = () => {};
   const menu = renderToStaticMarkup(<FileChip fileName="画面.nodi" filePath={null} isDirty={false} isBusy={false} canUndo={false} canRedo={false}
-    leftPanelOpen onToggleLeftPanel={noOp} onOpen={noOp} onSave={noOp} onImportSvg={async () => {}} onUndo={noOp} onRedo={noOp} defaultMenuOpen />);
+    leftPanelOpen onToggleLeftPanel={noOperation} onOpen={noOperation} onSave={noOperation} onImportSvg={async () => {}} onUndo={noOperation} onRedo={noOperation} defaultMenuOpen />);
   assert.match(menu, /SVG パスを取り込む…/);
   assert.match(menu, /aria-label="編集可能なSVGパスファイル"/);
-  const tools = renderToStaticMarkup(<FloatingTools drawTool="select" onDrawToolChange={noOp} onImportImage={async () => {}} timelineOpen={false} onToggleTimeline={noOp} />);
+  const tools = renderToStaticMarkup(<FloatingTools drawTool="select" onDrawToolChange={noOperation} onImportImage={async () => {}} timelineOpen={false} onToggleTimeline={noOperation} />);
   assert.match(tools, /aria-label="画像ファイル"/);
   const icon = success(importSvgPaths(svg('<path d="M10 20 L50 20 L30 40z" fill="#e8b487"/>' +
     '<path d="M20 25 L40 25 L30 35z" fill="none" stroke="#24383a" stroke-width="3"/>'), parse));
   const imported = success(importSvgIcon(document(), { icon, name: "ロゴ", x: 0, y: 0 }));
   if (imported.node.type !== "frame") assert.fail("フレームへ取り込めません");
   const calls: [string, string][] = [];
-  const ctx = { save() {}, restore() {}, translate() {}, beginPath() {}, rect() {}, clip() {},
-    moveTo() {}, lineTo() {}, closePath() {}, fillStyle: "", strokeStyle: "",
-    fill() { calls.push(["fill", this.fillStyle]); }, stroke() { calls.push(["stroke", this.strokeStyle]); } };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderSingleFramePng(imported.node, { createCanvas: () => canvas as unknown as HTMLCanvasElement,
-    loadImage: async () => ({}) as HTMLImageElement }));
+  const { environment } = fakeCanvas({ fill() { calls.push(["fill", this.fillStyle]); }, stroke() { calls.push(["stroke", this.strokeStyle]); } });
+  success(await renderSingleFramePng(imported.node, environment));
   assert.deepEqual(calls, [["fill", "#e8b487"], ["stroke", "#24383a"]]);
 });
 

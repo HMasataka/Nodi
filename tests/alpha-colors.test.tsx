@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorField } from "../src/pages/editor/components/molecules/ColorField/ColorField.tsx";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { HEX_COLOR_PATTERN } from "../src/document/types.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { textMarkStyle } from "../src/pages/editor/canvasStyles.ts";
@@ -56,21 +58,18 @@ test("SVGとPNGは同じ8桁色を塗り・線・文字へ渡す", async () => {
   const label = text({ id: "label", content: "Hi", style: { color: "#778899aa" }, marks: [{ start: 0, end: 1, color: "#aabbcc55" }] });
   const masked = frame({ children: [rectangle({ id: "underlay", style: { fill: "#ffffff" } }),
     rectangle({ id: "mask", isMask: true }), shape, label] });
-  const noOp = () => {};
   const markup = renderToStaticMarkup(<CanvasNode node={masked} selectedId={null}
-    interaction={{ onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp }} />);
+    interaction={canvasInteraction} />);
   assert.match(markup, /fill="#11223380"/);
   assert.match(markup, /stroke="#44556640"/);
   assert.equal(textMarkStyle(label, label.marks![0], resolveHex).color, "#aabbcc55");
   assert.match(markup, /canvas-mask-group/);
   const calls: string[] = [];
-  const ctx = { save() {}, restore() {}, translate() {}, beginPath() {}, rect() {}, clip() { calls.push("clip"); }, moveTo() {}, lineTo() {}, ellipse() {}, closePath() {},
-    fillStyle: "", strokeStyle: "", fill() { calls.push(this.fillStyle); }, stroke() { calls.push(this.strokeStyle); },
+  const { environment } = fakeCanvas({
+    clip() { calls.push("clip"); }, fill() { calls.push(this.fillStyle); }, stroke() { calls.push(this.strokeStyle); },
     measureText: () => ({ width: 12, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 4 }),
-    fillText() { calls.push(this.fillStyle); } };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderSingleFramePng(masked, { createCanvas: () => canvas as unknown as HTMLCanvasElement,
-    loadImage: async () => ({}) as HTMLImageElement }));
+    fillText() { calls.push(this.fillStyle); } });
+  success(await renderSingleFramePng(masked, environment));
   assert.ok(calls.indexOf("#ffffff") < calls.indexOf("#11223380"));
   assert.ok(calls.filter((call) => call === "clip").length >= 2);
   assert.ok(calls.includes("#11223380"));

@@ -1,17 +1,23 @@
 # テスト
 
-`pnpm test` で Vitest により `tests/**/*.test.ts` を実行する。
+`pnpm test` で Vitest により `tests/**/*.test.ts` と `tests/**/*.test.tsx` を実行する。
 
 ## 共通ヘルパー
 
-- 成功・失敗の検証は `tests/support/factories.ts` の `success` / `failure` を使う。
-- 文書を直接組み立てるときは `document`、要素は `frame`・`rectangle`・`ellipse`・`text`・`image` を使い、変えたい値だけ上書きする。
+2 つ以上のテストが同じ形で使う準備は `tests/support/` に置く。1 つのテストだけが使うものは、そのファイルに置く。
+
+- 成功・失敗の検証は `factories.ts` の `success` / `failure` を使う。
+- 文書を直接組み立てるときは `factories.ts` の `document`、要素は `frame`・`rectangle`・`ellipse`・`path`・`text`・`image`・`icon`・`note`・`instance`、コンポーネントとパレットの色は `component`・`paletteColor` を使い、変えたい値だけ上書きする。要素に共通の項目は、アプリ本体の `newNodeAttributes` から入る。
 - 複数の兄弟要素を作るときは `id` を明示する。
-- フレーム1つだけを PNG に描くときは `tests/support/framePng.ts` の `renderSingleFramePng` を使う。親の並びやテーマを確かめるときは、文書を作って `renderFramePng` を呼ぶ。
-- PNG 用の fake canvas やファイルアクセスのように、そのテストだけが使うヘルパーは各ファイルに置く。
-- 状態の更新や effect まで確かめるフックのテストは `tests/support/renderHook.tsx` の `renderHook` で動かす（DOM は描かない）。
-- 開閉や入力の途中の状態を確かめるときは、`tests/support/mount.ts` の `mount` で部品を描画し、`aria-label` で要素を探してイベントの処理を呼ぶ。位置・フォーカスの移動・イベントの伝わり方は再現しないので、それらはブラウザで確かめる。
-- 編集画面のどこに何を置くか、領域どうしのつながりを確かめるときは、`tests/support/editorPage.tsx` の `openEditorPage` で画面全体を描画する。左右のパネルやキャンバスなどの各領域は、受け取った値を記録する部品に置き換えてある。
+- 部品に渡す何もしない操作は `handlers.ts` の `noOperation`、キャンバスの要素には `canvasInteraction`、`Inspector` には `inspectorHandlers` を使う。
+- MCP の操作（`createAgentApi`）を確かめるときは `agentEditor.ts` の `agentEditor` で文書と履歴を用意し、結果を `document` と `history` で読む。
+- MCP サーバーから起動中のアプリへの接続を確かめるときは `instanceServer.ts` の `startInstanceServer` を使う。
+- PNG の描画命令を確かめるときは `fakeCanvas.ts` の `fakeCanvas` に、記録したい命令だけを渡す。キャンバスを何枚も使う処理は、枚数や順序を確かめる形がテストごとに違うので、各ファイルに置く。
+- フレーム1つだけを PNG に描くときは `framePng.ts` の `renderSingleFramePng` を使う。親の並びやテーマを確かめるときは、文書を作って `renderFramePng` を呼ぶ。
+- 埋め込みフォントのデータは `fontFile.ts` の `testFontBytes`・`testFontSource`、範囲選択の結果は `marquee.ts` の `nodesInMarquee` で用意する。
+- 状態の更新や effect まで確かめるフックのテストは `renderHook.tsx` の `renderHook` で動かす（DOM は描かない）。effect を動かさず、1 回描画した結果だけを確かめるときは `renderHookOnce` を使う。編集画面の文書と操作は `editorDocument.ts` の `useEditor` を渡す。
+- 開閉や入力の途中の状態を確かめるときは、`mount.ts` の `mount` で部品を描画し、`aria-label` で要素を探してイベントの処理を呼ぶ。位置・フォーカスの移動・イベントの伝わり方は再現しないので、それらはブラウザで確かめる。
+- 編集画面のどこに何を置くか、領域どうしのつながりを確かめるときは、`editorPage.tsx` の `openEditorPage` で画面全体を描画する。左右のパネルやキャンバスなどの各領域は、受け取った値を記録する部品に置き換えてある。
 - `mount` で描いた要素どうしが同じかは `assert.ok(a === b)` で確かめる。`assert.equal` は、失敗したときに要素の中身をすべて文字にして出す。
 
 ## 画面のソースを文字列で調べない

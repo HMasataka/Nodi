@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorResolverContext } from "../src/pages/editor/colorContext.ts";
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import type { Document } from "../src/document/types.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { createColorResolver, resolveColor } from "../src/document/colorRef.ts";
 import { document, failure, frame, paletteColor, rectangle, success } from "./support/factories.ts";
@@ -15,7 +16,6 @@ import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { renameTheme, setFrameTheme, setPaletteThemeColor, setThemes } from "../src/document/commands/index.ts";
 
 const ref = { type: "palette" as const, id: "pc_bg" };
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 function themed(): Document {
   return {
@@ -71,19 +71,14 @@ test("色参照はテーマの値があればそれを、なければ最初の�
 test("編集画面と PNG は、フレームのテーマを自身と子孫に効かせ、入れ子のフレームのテーマで上書きする", async () => {
   const design = themed();
   const markup = renderToStaticMarkup(<ColorResolverContext.Provider value={createColorResolver(design.palette)}>
-    {design.children.map((node) => <CanvasNode key={node.id} node={node} selectedId={null} interaction={interaction} />)}
+    {design.children.map((node) => <CanvasNode key={node.id} node={node} selectedId={null} interaction={canvasInteraction} />)}
   </ColorResolverContext.Provider>);
   // 明るい画面のカード、暗い画面の背景・カード・入れ子のカード、明るい島のカードの順に並ぶ。
   assert.deepEqual([...markup.matchAll(/fill="(#ffffff|#111111)"/g)].map(([, color]) => color),
     ["#ffffff", "#111111", "#111111", "#111111", "#ffffff"]);
 
   const fills: string[] = [];
-  const ctx = new Proxy({ measureText: () => ({ width: 0 }), letterSpacing: "0px" } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key] : key === "fill" ? () => fills.push(String(target.fillStyle)) : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
-  });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
+  const { environment } = fakeCanvas({ fill() { fills.push(this.fillStyle); } });
   success(await renderFramePng(design, "dark-screen", environment));
   assert.deepEqual(fills.filter((color) => color === "#ffffff" || color === "#111111"), ["#111111", "#111111", "#111111", "#ffffff"]);
 });
@@ -126,15 +121,15 @@ test("パレット色のテーマ別の値は最初以外のテーマだけに�
 });
 
 test("MCP からテーマの一覧・色の値・フレームのテーマを編集できる", () => {
-  let current: Document = { ...document(frame({ id: "screen" })), palette: [paletteColor({ id: "pc_bg", color: "#ffffff" })] };
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor({ ...document(frame({ id: "screen" })), palette: [paletteColor({ id: "pc_bg", color: "#ffffff" })] });
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_themes", { themes: ["light", "dark"] }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_palette_theme_color", { id: "pc_bg", theme: "dark", color: "#000000" }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_frame_theme", { id: "screen", theme: "dark" }).ok, true);
   assert.equal(success(api.getElement("screen")).theme, "dark");
   assert.deepEqual(success(api.listThemes()), { themes: ["light", "dark"] });
   assert.equal(dispatchAgentRequest(api, "rename_theme", { from: "dark", to: "night" }).ok, true);
-  assert.deepEqual(current.palette[0].themes, { night: "#000000" });
+  assert.deepEqual(editor.document.palette[0].themes, { night: "#000000" });
   assert.equal(dispatchAgentRequest(api, "set_frame_theme", { id: "screen", theme: null }).ok, true);
   assert.equal(Object.hasOwn(success(api.getElement("screen")), "theme"), false);
   assert.equal(dispatchAgentRequest(api, "set_palette_theme_color", { id: "pc_bg", theme: "light", color: "#000000" }).ok, false);

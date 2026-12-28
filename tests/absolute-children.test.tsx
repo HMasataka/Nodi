@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { setLayoutPositioning } from "../src/document/commands/index.ts";
 import { document, frame, rectangle, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode, FrameNode } from "../src/document/types.ts";
+import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 import { type LayoutMeasure, resolveDocumentLayout } from "../src/document/layout.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
@@ -59,19 +59,15 @@ test("絶対位置にするときは並びで決まっていた位置と大き�
 });
 
 test("プロパティは自動レイアウトの子にだけ絶対位置の切り替えを出す", () => {
-  const noOp = () => {};
-  const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadow: noOp, onBlur: noOp, onMask: noOp,
-    onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
-    onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp, onLayoutPositioning: noOp };
+  const handlers = { ...inspectorHandlers, onLayoutPositioning: noOperation };
   const badge = rectangle({ id: "badge", layoutPositioning: "absolute" });
   assert.match(renderToStaticMarkup(<Inspector {...handlers} selected={badge} inAutoLayout />), /<input type="checkbox" checked=""\/>.*絶対位置（並びから外す）/);
   assert.doesNotMatch(renderToStaticMarkup(<Inspector {...handlers} selected={badge} />), /絶対位置/);
 });
 
 test("MCP で絶対位置を切り替え、要素の情報に返す", () => {
-  let current = design({});
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; }, measure });
+  const editor = agentEditor(design({}), { measure });
+  const { api } = editor;
   const result = dispatchAgentRequest(api, "set_layout_positioning", { id: "badge", positioning: "absolute" });
   assert.equal(result.ok, true);
   assert.deepEqual([result.data.layoutPositioning, result.data.x], ["absolute", 10 + 16 + 8 + 50 + 8]);

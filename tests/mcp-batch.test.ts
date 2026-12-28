@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import type { Document } from "../src/document/types.ts";
-import { commit, createHistory, undo } from "../src/document/history.ts";
+import { createHistory, undo } from "../src/document/history.ts";
 import { document, frame, rectangle } from "./support/factories.ts";
 
 function editor(initial: Document) {
-  let history = createHistory(initial);
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null, apply: (next) => { history = commit(history, next); } });
-  return { api, history: () => history };
+  const editor = agentEditor(initial);
+  const { api } = editor;
+  return { api, history: () => editor.history };
 }
 
 test("まとめて実行は前の結果の ID を参照でき、全部を一度に反映して Undo の1回で戻る", () => {

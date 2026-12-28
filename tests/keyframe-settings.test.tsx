@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { KeyframeSettings } from "../src/pages/editor/components/molecules/KeyframeSettings/KeyframeSettings.tsx";
+import { noOperation } from "./support/handlers.ts";
 
-const noOp = () => {};
-const handlers = { onTime: noOp, onValue: noOp, onEasing: noOp, onAdd: noOp, onRemove: noOp };
+const handlers = { onTime: noOperation, onValue: noOperation, onEasing: noOperation, onAdd: noOperation, onRemove: noOperation };
 
 test("選んだキーフレームの時刻・値・イージングと、追加・削除を1行に並べる", () => {
   const markup = renderToStaticMarkup(<KeyframeSettings {...handlers} canAdd keyframe={{ time: 400, value: 1, easing: "ease-out" }} />);

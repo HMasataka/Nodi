@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { maskGroups } from "../src/document/masks.ts";
 import { nodesInMarquee } from "./support/marquee.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
@@ -14,8 +15,6 @@ import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, document, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setInstanceOverride, setVisible } from "../src/document/commands/index.ts";
-
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 test("表示は既定で true とし、隠したときだけ visible: false を保存する", () => {
   const shown = document(rectangle());
@@ -44,19 +43,15 @@ test("隠した要素はキャンバス・範囲選択・PNG に出さず、レ�
     rectangle({ id: "shown", name: "見える矩形", x: 0, y: 0, width: 40, height: 40 }),
     text({ id: "secret", name: "隠したテキスト", x: 50, y: 0, content: "隠した文字", visible: false }),
   ] });
-  const markup = renderToStaticMarkup(<CanvasNodes nodes={[root]} selectedId={null} interaction={interaction} />);
+  const markup = renderToStaticMarkup(<CanvasNodes nodes={[root]} selectedId={null} interaction={canvasInteraction} />);
   assert.match(markup, /aria-label="見える矩形"/);
   assert.doesNotMatch(markup, /隠したテキスト|隠した文字/);
   assert.deepEqual(nodesInMarquee(document(root), { x: 0, y: 0, width: 200, height: 100 }), ["root", "shown"]);
   assert.equal(root.children.length, 2);
 
   const texts: string[] = [];
-  const ctx = new Proxy({ measureText: (value: string) => ({ width: value.length * 8 }), letterSpacing: "0px" } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key] : key === "fillText" ? (value: string) => texts.push(value) : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
-  });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement }));
+  const { environment } = fakeCanvas({ fillText: (value: string) => { texts.push(value); } });
+  success(await renderSingleFramePng(root, environment));
   assert.deepEqual(texts, []);
 });
 
@@ -92,13 +87,13 @@ test("コンポーネントで隠した子をインスタンスのオーバー�
 
 test("MCP から表示を切り替え、要素の参照に visible を返す", () => {
   const definition = component({ node: frame({ id: "button", children: [rectangle({ id: "arrow", visible: false })] }) });
-  let current = { ...document(rectangle(), instance({ id: "use" })), components: [definition] };
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor({ ...document(rectangle(), instance({ id: "use" })), components: [definition] });
+  const { api } = editor;
   assert.equal(success(api.getElement("rectangle")).visible, true);
   assert.equal(dispatchAgentRequest(api, "set_visible", { id: "rectangle", visible: false }).ok, true);
   assert.equal(success(api.getElement("rectangle")).visible, false);
   assert.equal(dispatchAgentRequest(api, "set_visible", { id: "rectangle", visible: "false" }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "arrow", override: { visible: true } }).ok, true);
-  const use = current.children[1];
+  const use = editor.document.children[1];
   assert.equal(use.type === "instance" ? use.overrides.arrow?.visible : undefined, true);
 });

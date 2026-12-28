@@ -5,6 +5,7 @@ import { test } from "vitest";
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
 import { movePathPoint } from "../src/document/pathEdit.ts";
 import { nodesInMarquee } from "./support/marquee.ts";
+import { noOperation } from "./support/handlers.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { snapMove } from "../src/pages/editor/snapping.ts";
 import { cameraScreenGeometry, cameraWorldPoint, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "../src/pages/editor/camera.ts";
@@ -79,13 +80,12 @@ test("パン・ズーム後の選択、描画、パス編集、移動量、リ�
 });
 
 test("キャンバスは固定の表示領域に仮想原点を適用し、レイアウト解決後の位置へフォーカスできる", () => {
-  const noOp = () => {};
   const camera = { zoom: 0.5, scrollLeft: -10000, scrollTop: 8000 };
   const design = document(frame({ x: -300, y: -200 }));
   const markup = renderToStaticMarkup(<Canvas design={design} selectedId={null} zoom={camera.zoom} camera={camera}
-    onZoom={noOp} drawTool="select" drawing={null} pen={null} onPanPointerDown={noOp} onPanPointerMove={noOp} onPanPointerUp={noOp}
-    onWorldPointerDown={noOp} onWorldDoubleClick={noOp} onWorldPointerMove={noOp} onWorldPointerUp={noOp} onWorldPointerCancel={noOp}
-    onNodePointerDown={noOp} onResizePointerDown={noOp} onNodePointerMove={noOp} onNodePointerUp={noOp} onImageError={noOp} />);
+    onZoom={noOperation} drawTool="select" drawing={null} pen={null} onPanPointerDown={noOperation} onPanPointerMove={noOperation} onPanPointerUp={noOperation}
+    onWorldPointerDown={noOperation} onWorldDoubleClick={noOperation} onWorldPointerMove={noOperation} onWorldPointerUp={noOperation} onWorldPointerCancel={noOperation}
+    onNodePointerDown={noOperation} onResizePointerDown={noOperation} onNodePointerMove={noOperation} onNodePointerUp={noOperation} onImageError={noOperation} />);
   assert.match(markup, /translate\(10000px, -8000px\) scale\(0.5\)/);
   assert.match(markup, /background-position:9999px -8001px/);
   assert.doesNotMatch(markup, /max\(100%/);

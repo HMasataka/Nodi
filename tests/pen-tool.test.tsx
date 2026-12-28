@@ -5,6 +5,7 @@ import { test } from "vitest";
 import { addNode } from "../src/document/commands/create.ts";
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
 import { FloatingTools } from "../src/pages/editor/components/molecules/FloatingTools/FloatingTools.tsx";
+import { noOperation } from "./support/handlers.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { document, frame, success } from "./support/factories.ts";
 import { extendPen, finishPenInput, penLocalPoint } from "../src/pages/editor/pen.ts";
@@ -53,12 +54,11 @@ test("開路・閉路は一度の作成で保存でき、Undo/Redoできる", ()
 test("描画ツールと作画中の線・アンカーのプレビューを表示する", () => {
   const toolbar = renderToStaticMarkup(<FloatingTools drawTool="path" onDrawToolChange={() => {}} onImportImage={async () => {}} timelineOpen={false} onToggleTimeline={() => {}} />);
   assert.match(toolbar, /aria-label="ペン" title="ペン" aria-pressed="true"/);
-  const noOp = () => {};
-  const markup = renderToStaticMarkup(<Canvas design={document(frame())} selectedId={null} zoom={2} onZoom={noOp}
+  const markup = renderToStaticMarkup(<Canvas design={document(frame())} selectedId={null} zoom={2} onZoom={noOperation}
     drawTool="path" drawing={null} pen={{ ...initial, cursor: { x: 60, y: 80 } }}
-    onPanPointerDown={noOp} onPanPointerMove={noOp} onPanPointerUp={noOp} onWorldPointerDown={noOp}
-    onWorldDoubleClick={noOp} onWorldPointerMove={noOp} onWorldPointerUp={noOp} onWorldPointerCancel={noOp}
-    onNodePointerDown={noOp} onNodePointerMove={noOp} onNodePointerUp={noOp} onResizePointerDown={noOp} onImageError={noOp} />);
+    onPanPointerDown={noOperation} onPanPointerMove={noOperation} onPanPointerUp={noOperation} onWorldPointerDown={noOperation}
+    onWorldDoubleClick={noOperation} onWorldPointerMove={noOperation} onWorldPointerUp={noOperation} onWorldPointerCancel={noOperation}
+    onNodePointerDown={noOperation} onNodePointerMove={noOperation} onNodePointerUp={noOperation} onResizePointerDown={noOperation} onImageError={noOperation} />);
   assert.match(markup, /class="pen-preview"/);
   assert.match(markup, /class="pen-path" points="80,60"/);
   assert.match(markup, /class="pen-next-segment" x1="80" y1="60" x2="20" y2="110"/);

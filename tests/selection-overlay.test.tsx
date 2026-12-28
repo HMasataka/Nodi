@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Canvas } from "../src/pages/editor/components/organisms/Canvas/Canvas.tsx";
+import { noOperation } from "./support/handlers.ts";
 import { selectionBounds } from "../src/pages/editor/camera.ts";
 import { sizeLabel } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { document, rectangle } from "./support/factories.ts";
@@ -48,10 +49,9 @@ test("寸法の札は整数の幅 × 高さで出す", () => {
 });
 
 test("1つだけ選ぶと四隅のつまみと寸法を出し、複数を選ぶとまとめた範囲に枠・つまみ・寸法を出す", () => {
-  const noop = () => {};
-  const props = { zoom: 2, drawTool: "select" as const, drawing: null, onNodePointerDown: noop, onResizePointerDown: noop, onNodePointerMove: noop,
-    onNodePointerUp: noop, onImageError: noop, onPanPointerDown: noop, onPanPointerMove: noop, onPanPointerUp: noop, onWorldPointerDown: noop,
-    onWorldDoubleClick: noop, onWorldPointerMove: noop, onWorldPointerUp: noop, onWorldPointerCancel: noop };
+  const props = { zoom: 2, drawTool: "select" as const, drawing: null, onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation,
+    onNodePointerUp: noOperation, onImageError: noOperation, onPanPointerDown: noOperation, onPanPointerMove: noOperation, onPanPointerUp: noOperation, onWorldPointerDown: noOperation,
+    onWorldDoubleClick: noOperation, onWorldPointerMove: noOperation, onWorldPointerUp: noOperation, onWorldPointerCancel: noOperation };
   const design = document(rectangle({ id: "a", x: 0, y: 0, width: 40, height: 20 }), rectangle({ id: "b", x: 100, y: 60, width: 20, height: 20 }));
   const single = renderToStaticMarkup(createElement(Canvas, { ...props, design, selectedId: "a", selectedIds: ["a"] }));
   assert.deepEqual([...single.matchAll(/class="resize-handle (is-[a-z-]+)"/g)].map(([, corner]) => corner), ["is-top-left", "is-top-right", "is-bottom-left", "is-bottom-right"]);

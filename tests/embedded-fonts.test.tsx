@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { fontChoices } from "../src/pages/editor/components/molecules/FontPicker/FontPicker.tsx";
 import { readFontFile } from "../src/document/fontFile.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
@@ -16,8 +17,6 @@ import { component, document, failure, frame, instance, success, text } from "./
 import type { Document, EmbeddedFont } from "../src/document/types.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { testFontBytes, testFontSource } from "./support/fontFile.ts";
-
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 function withFonts(doc: Document, ...files: Parameters<typeof testFontSource>[0][]): Document {
   return files.reduce((current, file) => success(addFont(current, testFontSource(file))).document, doc);
@@ -113,17 +112,16 @@ test("編集画面と PNG は埋め込んだフォントを登録した名前で
   assert.match(resolvedTextFont({ fontFamily: "Inter", fontWeight: 600 }).fontFamily, /^"Nodi Embedded Inter", "Avenir Next"/);
   assert.equal(resolvedTextFont({ fontFamily: "serif", fontWeight: 400 }).fontFamily, 'Georgia, "Times New Roman", serif');
   const label = text({ id: "label", name: "見出し", content: "Hello", style: { fontFamily: "Inter" } });
-  assert.match(renderToStaticMarkup(<CanvasNodes nodes={[label]} selectedId={null} interaction={interaction} />), /font-family:&quot;Nodi Embedded Inter&quot;/);
+  assert.match(renderToStaticMarkup(<CanvasNodes nodes={[label]} selectedId={null} interaction={canvasInteraction} />), /font-family:&quot;Nodi Embedded Inter&quot;/);
 
   const events: string[] = [];
-  const ctx = new Proxy({ letterSpacing: "0px", measureText: (value: string) => { events.push("measure"); return { width: value.length * 8 }; } } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key] : key === "fillText" ? () => events.push(`fill ${String(target.font)}`) : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
+  const { environment: canvasEnvironment } = fakeCanvas({
+    measureText: (value: string) => { events.push("measure"); return { width: value.length * 8 }; },
+    fillText() { events.push(`fill ${this.font}`); },
   });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
   const fonts = withFonts(document(), { family: "Inter" }).fonts!;
   const environment = {
-    createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement,
+    ...canvasEnvironment,
     loadFonts: async (loading: readonly EmbeddedFont[]) => { events.push(`load ${loading.map((font) => font.family).join(",")}`); return { type: "Success" as const, value: undefined }; },
   };
   success(await renderSingleFramePng(frame({ id: "screen", children: [{ ...label, widthConstraint: { mode: "hug" } }] }), environment, { fonts }));
@@ -142,8 +140,8 @@ test("プロパティの書体の候補に、組み込みの書体と埋め込�
 });
 
 test("MCP でフォントを埋め込み・一覧し・書体に使い・外す。get_state はフォントのデータを返さない", () => {
-  let current: Document = document(text({ id: "label" }));
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(document(text({ id: "label" })));
+  const { api } = editor;
   const added = dispatchAgentRequest(api, "add_font", { source: testFontSource({ family: "Inter", weightAxis: [100, 900] }) });
   assert.equal(added.ok, true);
   assert.deepEqual([added.data.family, added.data.weight, typeof added.data.bytes, "source" in added.data], ["Inter", [100, 900], "number", false]);
@@ -158,5 +156,5 @@ test("MCP でフォントを埋め込み・一覧し・書体に使い・外す�
   assert.equal(dispatchAgentRequest(api, "remove_font", { id: added.data.id }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_text_style", { id: "label", fontFamily: "default" }).ok, true);
   assert.equal(dispatchAgentRequest(api, "remove_font", { id: added.data.id }).data.deleted, true);
-  assert.equal(current.fonts, undefined);
+  assert.equal(editor.document.fonts, undefined);
 });

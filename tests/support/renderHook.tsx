@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { act, type ComponentType, Fragment, type ReactNode, StrictMode } from "react";
 
 /**
@@ -22,4 +23,12 @@ export async function renderHook<T>(useHook: () => T, { strict = false }: { stri
     act: async (action: () => unknown) => { await act(async () => { await action(); }); },
     unmount: async () => { await act(async () => { root.unmount(); }); },
   };
+}
+
+/** フックを 1 回だけ描画して結果を返す。effect は動かず、状態を更新しても描き直さない。ref に書かれる値だけを確かめるときに使う。 */
+export function renderHookOnce<T>(useHook: () => T): T {
+  let current!: T;
+  function Harness(): ReactNode { current = useHook(); return null; }
+  renderToStaticMarkup(<Harness />);
+  return current;
 }

@@ -3,12 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
+import { noOperation } from "./support/handlers.ts";
 import { allCombinations, AssetsPanel, type AssetsPanelProps, variantMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { component, document, frame, instance, text } from "./support/factories.ts";
 import type { ComponentDefinition, Document, FrameNode, TextNode } from "../src/document/types.ts";
 import { variantDefinitionNode, variantUsage } from "../src/document/instances.ts";
 
-const noOp = () => {};
 // tone（Light / Dark）× size（Regular / Compact）。Dark × Compact は定義していない。
 const card: ComponentDefinition = component({
   id: "cp_card", name: "Project card",
@@ -23,10 +23,10 @@ const card: ComponentDefinition = component({
 const design: Document = { ...document(instance({ id: "dark", componentRef: "cp_card", variant: { tone: "Dark", size: "Regular" } }), instance({ id: "plain", componentRef: "cp_card" })), components: [card] };
 
 const inspectorProps = {
-  onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadows: noOp, onBlur: noOp, onMask: noOp, onTextContent: noOp,
-  onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp, onSizeConstraint: noOp,
-  onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp, onCopyId: noOp, isExporting: false,
-  onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onResetOverride: noOp, onDetach: noOp, onOpenAnimation: noOp, onAddAnimation: noOp,
+  onRename: noOperation, onGeometry: noOperation, onRotation: noOperation, onOpacity: noOperation, onShadows: noOperation, onBlur: noOperation, onMask: noOperation, onTextContent: noOperation,
+  onTextStyle: noOperation, onTextMarkRange: noOperation, onShapeStyle: noOperation, onFrameStyle: noOperation, onFrameLayout: noOperation, onSizeConstraint: noOperation,
+  onImageStyle: noOperation, onPath: noOperation, onDuplicate: noOperation, onDelete: noOperation, onReorder: noOperation, onExportFrame: noOperation, onCopyId: noOperation, isExporting: false,
+  onCreateComponent: noOperation, onGoToDefinition: noOperation, onSetOverride: noOperation, onResetOverride: noOperation, onDetach: noOperation, onOpenAnimation: noOperation, onAddAnimation: noOperation,
 };
 
 test("インスタンスの「組み合わせ」の節に属性ごとの選ぶ欄を並べ、定義の無い組み合わせになる値は選べなくする", () => {
@@ -55,17 +55,17 @@ test("上書きの欄には、インスタンスが選んだ組み合わせの�
 
 test("アセットで選んだ組み合わせは、要素を選んでいないプロパティで定義の要素（ルートを含む）ごとの差分の行を並べる", () => {
   const markup = renderToStaticMarkup(<Inspector {...inspectorProps} components={[card]}
-    editingVariant={{ component: card, variant: card.variants![1], components: [card], overrideActions: () => ({ onResetAll: noOp, onReset: noOp }) }} />);
+    editingVariant={{ component: card, variant: card.variants![1], components: [card], overrideActions: () => ({ onResetAll: noOperation, onReset: noOperation }) }} />);
   assert.match(markup, /組み合わせ<\/span><span class="inspector-note-title">Dark \/ Regular<\/span>/);
   const rows = [...markup.matchAll(/<span class="override-row-name" title="([^"]+)">[^<]*<\/span><span class="override-row-summary">([^<]*)</g)].map(([, name, summary]) => [name, summary]);
   assert.deepEqual(rows, [["Project card", "塗り"], ["Title", "文字色"]]);
 });
 
-const assetsProps: AssetsPanelProps = { components: [card], onPlaceInstance: noOp, onRenameComponent: noOp, onDuplicateComponent: noOp, onRemoveComponent: noOp,
-  palette: [], onCreatePalette: noOp, onImportPalette: noOp, onRenamePalette: noOp, onRecolorPalette: noOp, onDuplicatePalette: noOp, onDeletePalette: noOp,
-  spacing: [], spacingUsages: {}, onCreateSpacing: noOp, onRenameSpacing: noOp, onSetSpacing: noOp, onRemoveSpacing: noOp,
-  onAddComponentProperty: noOp, onUpdateComponentProperty: noOp, onRemoveComponentProperty: noOp, onAddComponentVariant: noOp, onRemoveComponentVariant: noOp,
-  onSelectVariant: noOp, variantUsage: (componentId, values) => variantUsage(design, componentId, values) };
+const assetsProps: AssetsPanelProps = { components: [card], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
+  palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
+  spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
+  onAddComponentProperty: noOperation, onUpdateComponentProperty: noOperation, onRemoveComponentProperty: noOperation, onAddComponentVariant: noOperation, onRemoveComponentVariant: noOperation,
+  onSelectVariant: noOperation, variantUsage: (componentId, values) => variantUsage(design, componentId, values) };
 
 test("アセットで選んだコンポーネントの下に属性と組み合わせを並べ、最初の組み合わせに「既定」の札を付ける", () => {
   const markup = renderToStaticMarkup(<AssetsPanel {...assetsProps} highlightedComponentId="cp_card" selectedVariant={{ componentId: "cp_card", values: { tone: "Dark", size: "Regular" } }} />);
@@ -83,7 +83,7 @@ test("組み合わせを足す選択肢には定義していない組み合わ�
   assert.equal(variantUsage(design, "cp_card", { tone: "Light", size: "Regular" }), 1);
   assert.equal(variantUsage(design, "cp_card", { tone: "Dark", size: "Regular" }), 1);
   assert.equal(variantUsage(design, "cp_card", { tone: "Light", size: "Compact" }), 0);
-  assert.deepEqual(variantMenuEntries(2, 3, noOp)[0], { type: "item", label: "削除", disabled: true, detail: "2 箇所で使用", onSelect: noOp });
-  assert.equal((variantMenuEntries(0, 3, noOp)[0] as { disabled: boolean }).disabled, false);
-  assert.equal((variantMenuEntries(0, 1, noOp)[0] as { disabled: boolean }).disabled, true);
+  assert.deepEqual(variantMenuEntries(2, 3, noOperation)[0], { type: "item", label: "削除", disabled: true, detail: "2 箇所で使用", onSelect: noOperation });
+  assert.equal((variantMenuEntries(0, 3, noOperation)[0] as { disabled: boolean }).disabled, false);
+  assert.equal((variantMenuEntries(0, 1, noOperation)[0] as { disabled: boolean }).disabled, true);
 });

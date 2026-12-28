@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { applyOverride } from "../src/document/overrides.ts";
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { InstanceOverrides } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
@@ -125,14 +124,14 @@ test("編集と MCP で差分を重ね、属性のパスで一部だけを戻す
   assert.equal(setInstanceOverride(design(), "use", "tabs-root", { opacity: 0.5 }, overrideValueIssues).type, "Failure", "定義のルートは指せない");
   assert.equal(setInstanceOverride(design(), "use", "tab-a", { isMask: true }, overrideValueIssues).type, "Failure");
 
-  let current = design();
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(design());
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "tabs-list", override: { layoutMode: "horizontal", gap: 8, padding: 6 } }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "tab-a", override: { opacity: 0.3, style: { cornerRadii: corners(2) } } }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "tab-a", override: { x: 10, layoutPositioning: "absolute" } }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "use", childId: "tab-a", override: { style: { fontWeight: 700 } } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "use", childId: "tab-a", paths: ["x", "layoutPositioning"] }).ok, true);
-  const use = current.children[0];
+  const use = editor.document.children[0];
   assert.deepEqual(use.type === "instance" ? use.overrides : undefined,
     { "tabs-list": { layoutMode: "horizontal", gap: 8, padding: sides(6) }, "tab-a": { opacity: 0.3, style: { cornerRadii: corners(2) } } });
 });

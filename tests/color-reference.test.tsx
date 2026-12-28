@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorResolverContext } from "../src/pages/editor/colorContext.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { removePaletteColor } from "../src/document/commands/index.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { createColorResolver, resolveColor } from "../src/document/colorRef.ts";
@@ -77,18 +79,15 @@ test("編集画面と PNG は同じ解決色を使う", async () => {
   const palette = [paletteColor({ id: "pc1", color: "#123456" })];
   const box = rectangle({ id: "box", style: { fill: ref } });
   const root = frame({ id: "root", width: 100, height: 50, style: { fill: null }, children: [box] });
-  const noOp = () => {};
   const markup = renderToStaticMarkup(
     <ColorResolverContext.Provider value={createColorResolver(palette)}>
       <CanvasNode node={root} selectedId={null}
-        interaction={{ onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp }} />
+        interaction={canvasInteraction} />
     </ColorResolverContext.Provider>,
   );
   assert.match(markup, /fill="#123456"/);
 
-  const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, rect() {}, clip() {}, moveTo() {}, lineTo() {}, ellipse() {}, closePath() {},
-    fillStyle: "", strokeStyle: "", fill() {}, stroke() {}, setTransform() {}, drawImage() {}, measureText: () => ({ width: 0 }) };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderSingleFramePng(root, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }, { palette }));
-  assert.equal(ctx.fillStyle, "#123456");
+  const { context, environment } = fakeCanvas({ measureText: () => ({ width: 0 }) });
+  success(await renderSingleFramePng(root, environment, { palette }));
+  assert.equal(context.fillStyle, "#123456");
 });

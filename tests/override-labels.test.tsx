@@ -9,6 +9,7 @@ import { VARIABLE_TARGETS } from "../src/document/types.ts";
 import type { DocumentNode, InstanceOverride } from "../src/document/types.ts";
 import { ellipse, frame, icon, image, instance, path, rectangle, text } from "./support/factories.ts";
 import { Inspector, type OverrideEditing } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
+import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
 const NODES = [frame({ layoutMode: "vertical" }), rectangle({ style: { stroke: { color: "#000000", width: 1 } } }), ellipse(), path(), text(), image(), icon(), instance()];
 
@@ -34,12 +35,7 @@ test("上書きできるすべての属性に、内部の名前ではない表�
   }
 });
 
-const noOp = () => {};
-const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadows: noOp, onBlur: noOp, onMask: noOp,
-  onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
-  onSizeConstraint: noOp, onImageStyle: noOp, onImageStylePreview: noOp, onPreviewEnd: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-  onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp,
-  onLayoutPositioning: noOp, onFlip: noOp, onAnnotation: noOp, onFrameTheme: noOp, themes: ["ライト"] };
+const handlers = { ...inspectorHandlers, onLayoutPositioning: noOperation, onFlip: noOperation, onAnnotation: noOperation, onFrameTheme: noOperation, themes: ["ライト"] };
 const visibleText = (markup: string) => [...markup.matchAll(/(?:>|aria-label="|placeholder=")([^<>"]+)/g)].map(([, value]) => value);
 
 test("上書きの一覧の名前は、上書きの状態のプロパティに出る名前と一致する", () => {
@@ -47,7 +43,7 @@ test("上書きの一覧の名前は、上書きの状態のプロパティに�
   const withoutField = ["name", "visible", "library", "variant", "content", "marks"];
   for (const plain of NODES) {
     const node = { ...plain, blur: 2, shadows: [{ kind: "outer", color: "#000000", offsetX: 0, offsetY: 0, blur: 1, spread: 0 }] } as DocumentNode;
-    const editing: OverrideEditing = { instanceName: "Inst", node, override: {}, inAutoLayout: true, onBack: noOp, onResetAll: noOp, onReset: noOp };
+    const editing: OverrideEditing = { instanceName: "Inst", node, override: {}, inAutoLayout: true, onBack: noOperation, onResetAll: noOperation, onReset: noOperation };
     const shown = visibleText(renderToStaticMarkup(<Inspector {...handlers} selected={instance()} override={editing} />));
     for (const [attribute, override] of singleOverrides(node)) {
       if (withoutField.includes(attribute) || attribute.startsWith("variableRefs.")) continue;

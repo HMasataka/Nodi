@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { agentInputs } from "../src/agent/contracts.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { FillEditor } from "../src/pages/editor/components/molecules/FillEditor/FillEditor.tsx";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
@@ -40,23 +42,20 @@ test("SVGとPNGは短辺基準の円形半径と同じ色ストップを使う",
   const node = frame({ width: 200, height: 100, rotation: 35, style: { fill: gradient }, children: [
     rectangle({ id: "mask", isMask: true }), ellipse({ id: "front", style: { fill: gradient } }),
   ] });
-  const noOp = () => {};
   const markup = renderToStaticMarkup(<CanvasNode node={node} selectedId={null}
-    interaction={{ onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp }} />);
+    interaction={canvasInteraction} />);
   assert.match(markup, /<radialGradient[^>]*cx="50" cy="75" r="40" gradientUnits="userSpaceOnUse"/);
   assert.match(markup, /offset="0.5" stop-color="#112233"/);
   assert.match(markup, /stop-color="#ff000080"/);
   assert.match(markup, /canvas-mask-group/);
   const gradients: { points: number[]; stops: [number, string][] }[] = [];
-  const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, rect() {}, clip() {}, moveTo() {}, lineTo() {}, ellipse() {}, closePath() {},
-    fillStyle: "", strokeStyle: "", fill() {}, stroke() {},
+  const { environment } = fakeCanvas({
     createRadialGradient(...points: number[]) {
       const record = { points, stops: [] as [number, string][] };
       gradients.push(record);
       return { addColorStop(position: number, color: string) { record.stops.push([position, color]); } };
-    } };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
-  success(await renderSingleFramePng(node, { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+    } });
+  success(await renderSingleFramePng(node, environment));
   assert.deepEqual(gradients[0], { points: [50, 75, 0, 50, 75, 40], stops: [[0, "#ff000080"], [0.5, "#112233"], [1, "#0000ff"]] });
   assert.deepEqual(gradients[1].points, [25, 75, 0, 25, 75, 40]);
   assert.match(renderToStaticMarkup(<FillEditor fill={gradient} onChange={() => {}} />), />半径<\/label>/);

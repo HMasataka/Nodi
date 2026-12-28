@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
 import { DEFAULT_IMAGE_FILTERS } from "../src/document/types.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPanel/LayersPanel.tsx";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
@@ -43,14 +45,13 @@ test("回転・角丸した矩形と楕円のマスクパスを同じコマン�
 });
 
 test("未選択のマスクは描かず、選択時だけ輪郭とレイヤー上の表示を出す", () => {
-  const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
   const nodes = [mask, first, secondMask, second];
-  const hidden = renderToStaticMarkup(<CanvasNodes nodes={nodes} selectedId={null} interaction={interaction} />);
+  const hidden = renderToStaticMarkup(<CanvasNodes nodes={nodes} selectedId={null} interaction={canvasInteraction} />);
   assert.equal((hidden.match(/class="canvas-mask-group"/g) ?? []).length, 2);
   assert.doesNotMatch(hidden, /aria-label="mask"/);
   assert.doesNotMatch(hidden, /fill="#ff0000"/);
   assert.ok(hidden.indexOf('aria-label="first"') < hidden.indexOf('aria-label="second"'));
-  const selected = renderToStaticMarkup(<CanvasNodes nodes={nodes} selectedId="mask" interaction={interaction} />);
+  const selected = renderToStaticMarkup(<CanvasNodes nodes={nodes} selectedId="mask" interaction={canvasInteraction} />);
   assert.match(selected, /class="canvas-node canvas-mask is-selected"/);
   assert.doesNotMatch(selected, /stroke-dasharray/);
   assert.equal((selected.match(/class="canvas-mask-outside" aria-hidden="true" inert=""/g) ?? []).length, 1);
@@ -62,12 +63,9 @@ test("未選択のマスクは描かず、選択時だけ輪郭とレイヤー�
 
 test("PNGはマスクを塗らず、兄弟ごとにクリップを解除して次のマスクへ進む", async () => {
   const calls: unknown[][] = [];
-  const ctx = { save: () => calls.push(["save"]), restore: () => calls.push(["restore"]), translate() {}, rotate() {},
-    beginPath() {}, rect() {}, clip: () => calls.push(["clip"]), moveTo() {}, lineTo() {}, ellipse() {}, closePath() {},
-    fillStyle: "", fill() { calls.push(["fill", this.fillStyle]); }, stroke() {} };
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"])) };
+  const { environment } = fakeCanvas({ save: () => calls.push(["save"]), restore: () => calls.push(["restore"]), clip: () => calls.push(["clip"]), fill() { calls.push(["fill", this.fillStyle]); } });
   success(await renderSingleFramePng(frame({ children: [first, mask, second, secondMask, rectangle({ id: "last", style: { fill: "#778899" } })] }),
-    { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+    environment));
   assert.deepEqual(calls.filter(([kind]) => kind === "fill").map(([, color]) => color), ["#ffffff", "#112233", "#445566", "#778899"]);
   assert.equal(calls.filter(([kind]) => kind === "clip").length, 4);
   assert.equal(calls.filter(([kind]) => kind === "save").length, calls.filter(([kind]) => kind === "restore").length);
@@ -119,8 +117,8 @@ test("Wireではマスクだけtrueを保存し、MCPで設定と解除ができ
   assert.equal(parseDocument(JSON.stringify({ version: 1, children: [{ ...JSON.parse(json).children[0], isMask: false }] })).type, "Failure");
   assert.equal(setMask(original, "missing", true).type, "Failure");
   assert.equal(setMask(document(frame()), "frame", true).type, "Failure");
-  let current = original;
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(original);
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_mask", { id: "rectangle", isMask: true }).ok, true);
   assert.equal(success(api.getElement("rectangle")).isMask, true);
   assert.equal(dispatchAgentRequest(api, "set_mask", { id: "rectangle", isMask: false }).ok, true);

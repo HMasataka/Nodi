@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { setInstanceOverride } from "../src/document/commands/index.ts";
@@ -59,12 +58,12 @@ test("編集と MCP で、パスのオーバーライドを設定し、存在し
   assert.deepEqual(node.type === "instance" ? node.overrides : undefined, { "legend-use/legend-label": { content: "外側" } });
   assert.match((setInstanceOverride(design(), "card", "legend-use/missing", { content: "x" }, overrideValueIssues) as { error: Error }).error.message, /legend-use\/missing/);
 
-  let current = design();
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const editor = agentEditor(design());
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "card", childId: "legend-use/legend-label", override: { content: "MCP" } }).ok, true);
   assert.equal(dispatchAgentRequest(api, "set_instance_override", { id: "card", childId: "legend-use/nope", override: { content: "MCP" } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "reset_instance_override", { id: "card", childId: "legend-use/legend-label" }).ok, true);
-  const reset = current.children[0];
+  const reset = editor.document.children[0];
   assert.deepEqual(reset.type === "instance" ? reset.overrides : undefined, {});
 });
 

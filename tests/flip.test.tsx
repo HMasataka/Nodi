@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { listLocatedNodes } from "../src/document/geometry.ts";
 import { matchShortcut } from "../src/pages/editor/shortcuts.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
-import { commit, createHistory, undo } from "../src/document/history.ts";
+import { undo } from "../src/document/history.ts";
+import { canvasInteraction, inspectorHandlers, noOperation } from "./support/handlers.ts";
 import { component, document, failure, frame, instance, note, rectangle, resolveHex, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode } from "../src/document/types.ts";
 import { Inspector, moreMenuEntries } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
@@ -109,33 +111,22 @@ test("編集画面は回転の後ろに反転の scale を並べ、反転した�
   assert.equal(shapeNodeStyle(rectangle({ rotation: 30, flipX: true })).transform, "rotate(30deg) scale(-1, 1)");
   assert.equal(textNodeStyle(text({ flipY: true }), resolveHex).transform, "scale(1, -1)");
   assert.equal(shapeNodeStyle(rectangle()).transform, undefined);
-  const interaction = { onNodePointerDown: () => {}, onResizePointerDown: () => {}, onNodePointerMove: () => {}, onNodePointerUp: () => {}, onImageError: () => {} };
   const markup = renderToStaticMarkup(<CanvasNode node={frame({ id: "outer", flipX: true, children: [rectangle({ id: "inner", flipX: true }), rectangle({ id: "plain" })] })}
-    selectedId="plain" interaction={interaction} />);
+    selectedId="plain" interaction={canvasInteraction} />);
   const label = /<span class="canvas-size-label"[^>]*>/.exec(markup)?.[0] ?? "";
   assert.match(label, /--canvas-label-flip-x:\s*-1/);
   const nested = renderToStaticMarkup(<CanvasNode node={frame({ id: "outer", flipX: true, children: [rectangle({ id: "inner", flipX: true })] })}
-    selectedId="inner" interaction={interaction} />);
+    selectedId="inner" interaction={canvasInteraction} />);
   assert.doesNotMatch(/<span class="canvas-size-label"[^>]*>/.exec(nested)?.[0] ?? "", /--canvas-label-flip/, "二重に裏返した要素の札は戻さない");
 });
 
 test("PNG は中心へ移してから回転し、反転の scale を掛ける", async () => {
   const calls: unknown[][] = [];
-  const ctx = new Proxy({} as Record<string, unknown>, {
-    get(target, key: string) {
-      if (key in target) return target[key];
-      if (key === "measureText") return (value: string) => ({ width: value.length * 8 });
-      if (key === "getTransform") return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
-      if (key === "getImageData") return (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4), width, height });
-      if (key === "createLinearGradient" || key === "createRadialGradient") return () => ({ addColorStop: () => {} });
-      return (...args: unknown[]) => { calls.push([key, ...args]); };
-    },
-    set(target, key: string, value) { target[key] = value; return true; },
+  const { environment } = fakeCanvas({
+    translate(...args: number[]) { calls.push(["translate", ...args]); }, rotate(...args: number[]) { calls.push(["rotate", ...args]); }, scale(...args: number[]) { calls.push(["scale", ...args]); },
   });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  ctx.canvas = canvas;
   const child = rectangle({ x: 10, y: 20, width: 40, height: 20, rotation: 90, flipX: true });
-  success(await renderSingleFramePng(frame({ children: [child] }), { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement }));
+  success(await renderSingleFramePng(frame({ children: [child] }), environment));
   const transforms = calls.filter(([method]) => ["translate", "rotate", "scale"].includes(method as string));
   assert.deepEqual(transforms.slice(1), [["translate", 10, 20], ["translate", 20, 10], ["rotate", Math.PI / 2], ["scale", -1, 1], ["translate", -20, -10]]);
 });
@@ -158,25 +149,20 @@ test("⇧H・⇧V で反転し、「⋯」メニューとプロパティの切�
   const noteItems = moreMenuEntries(note(), 1, false, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
   assert.equal(noteItems.find((item) => item.label === "左右に反転")?.disabled, true);
 
-  const noOp = () => {};
-  const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadows: noOp, onBlur: noOp, onMask: noOp,
-    onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
-    onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp };
-  const markup = renderToStaticMarkup(<Inspector {...handlers} selected={rectangle({ flipX: true })} onFlip={noOp} />);
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={rectangle({ flipX: true })} onFlip={noOperation} />);
   const toggles = [...markup.matchAll(/<button type="button" class="flip-toggle" aria-pressed="(true|false)">.*?<\/svg>([^<]+)<\/button>/g)].map(([, pressed, label]) => [label, pressed]);
   assert.deepEqual(toggles, [["左右に反転", "true"], ["上下に反転", "false"]]);
 });
 
 test("MCP の set_flip は反転を変えて要素の情報に出し、Undo で戻る", () => {
-  let history = createHistory(document(rectangle()), true);
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null, apply: (next) => { history = commit(history, next); } });
+  const editor = agentEditor(document(rectangle()));
+  const { api } = editor;
   assert.equal(Object.hasOwn(success(api.getElement("rectangle")), "flipX"), false);
   assert.equal(dispatchAgentRequest(api, "set_flip", { id: "rectangle", flipX: true }).ok, true);
   const element = success(api.getElement("rectangle"));
   assert.deepEqual([element.flipX, Object.hasOwn(element, "flipY")], [true, false]);
   assert.equal(dispatchAgentRequest(api, "set_flip", { id: "rectangle", flipX: "yes" }).ok, false);
   assert.equal(dispatchAgentRequest(api, "set_flip", { id: "rectangle" }).ok, false);
-  history = undo(history);
+  editor.history = undo(editor.history);
   assert.equal(Object.hasOwn(success(api.getElement("rectangle")), "flipX"), false);
 });

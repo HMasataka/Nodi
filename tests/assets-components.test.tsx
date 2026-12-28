@@ -5,16 +5,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { frame } from "./support/factories.ts";
+import { noOperation } from "./support/handlers.ts";
 import { AssetsPanel, type AssetsPanelProps, componentMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 
-const noop = () => {};
 const components = [
   { id: "card", name: "Project card", node: frame({ id: "card-root" }) },
   { id: "nav", name: "Nav link", node: frame({ id: "nav-root" }) },
 ];
-const props: AssetsPanelProps = { components, onPlaceInstance: noop, onRenameComponent: noop, onDuplicateComponent: noop, onRemoveComponent: noop,
-  palette: [], onCreatePalette: noop, onImportPalette: noop, onRenamePalette: noop, onRecolorPalette: noop, onDuplicatePalette: noop, onDeletePalette: noop,
-  spacing: [], spacingUsages: {}, onCreateSpacing: noop, onRenameSpacing: noop, onSetSpacing: noop, onRemoveSpacing: noop,
+const props: AssetsPanelProps = { components, onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
+  palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
+  spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
 };
 const render = (overrides: Partial<AssetsPanelProps> = {}) => renderToStaticMarkup(createElement(AssetsPanel, { ...props, ...overrides }));
 

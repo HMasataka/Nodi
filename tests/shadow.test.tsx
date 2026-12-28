@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { agentEditor } from "./support/agentEditor.ts";
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { createAgentApi } from "../src/agent/api.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { setShadows } from "../src/document/commands/index.ts";
@@ -16,8 +17,6 @@ import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 const drop: Shadow = { kind: "outer", color: "#11223380", offsetX: 4, offsetY: -3, blur: 8, spread: 0 };
 const glow: Shadow = { kind: "outer", color: "#ff000066", offsetX: 0, offsetY: 0, blur: 0, spread: 2 };
 const inset: Shadow = { kind: "inner", color: "#000000", offsetX: 0, offsetY: 2, blur: 4, spread: 1 };
-const noOp = () => {};
-const interaction = { onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp };
 
 test("影を複数・内側・広がりつきで保存し、外側と広がり 0 は書かない。不正な影は編集でも読み込みでも断る", () => {
   const original = document(frame({ children: [rectangle(), ellipse(), image(), text()] }));
@@ -44,13 +43,13 @@ test("影を複数・内側・広がりつきで保存し、外側と広がり 0
 });
 
 test("MCP で影をまとめて置き換え、kind と spread は省略できる", () => {
-  let current = document(frame());
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply(next) { current = next; } });
+  const editor = agentEditor(document(frame()));
+  const { api } = editor;
   const result = dispatchAgentRequest(api, "set_shadows", { id: "frame", shadows: [{ color: "#00000080", offsetX: 0, offsetY: 4, blur: 8 }, { kind: "inner", color: "#ffffff", offsetX: 0, offsetY: 1, blur: 0, spread: 1 }] });
   assert.equal(result.ok, true);
   assert.deepEqual(result.data.shadows, [{ kind: "outer", color: "#00000080", offsetX: 0, offsetY: 4, blur: 8, spread: 0 }, { kind: "inner", color: "#ffffff", offsetX: 0, offsetY: 1, blur: 0, spread: 1 }]);
   assert.equal(dispatchAgentRequest(api, "set_shadows", { id: "frame", shadows: [] }).ok, true);
-  assert.deepEqual(current.children[0].shadows, []);
+  assert.deepEqual(editor.document.children[0].shadows, []);
   assert.equal(dispatchAgentRequest(api, "set_shadows", { id: "frame", shadows: [{ color: "#000000", offsetX: 0, offsetY: 0, blur: -1 }] }).ok, false);
 });
 
@@ -80,7 +79,7 @@ test("PNG の影の形：外側は広げてからぼかし、内側は形の中�
 
 test("編集画面は影を SVG のフィルターで描き、外側を下・内側を上に、前の影ほど上に重ねる", () => {
   const node = rectangle({ id: "card", blur: 2, opacity: 0.5, shadows: [drop, glow, inset] });
-  const markup = renderToStaticMarkup(<CanvasNode node={node} selectedId={null} interaction={interaction} />);
+  const markup = renderToStaticMarkup(<CanvasNode node={node} selectedId={null} interaction={canvasInteraction} />);
   const id = /<filter id="([^"]+)"/.exec(markup)?.[1];
   assert.ok(id);
   assert.match(markup, new RegExp(`filter:blur\\(2px\\) url\\(#${id}\\)`));
@@ -92,7 +91,7 @@ test("編集画面は影を SVG のフィルターで描き、外側を下・内
   assert.match(markup, /<feFlood flood-color="rgb\(17, 34, 51\)" flood-opacity="0.50196/);
   const merge = [...markup.matchAll(/<feMergeNode in="([^"]+)"/g)].map(([, value]) => value.replace(id, ""));
   assert.deepEqual(merge, ["-1", "-0", "SourceGraphic", "-2"]);
-  assert.doesNotMatch(renderToStaticMarkup(<CanvasNode node={rectangle()} selectedId={null} interaction={interaction} />), /<filter/);
+  assert.doesNotMatch(renderToStaticMarkup(<CanvasNode node={rectangle()} selectedId={null} interaction={canvasInteraction} />), /<filter/);
 });
 
 test("PNG は影を要素とは別に作り、外側の影・要素・内側の影の順に重ねてから不透明度を一度だけ掛ける", async () => {

@@ -4,7 +4,7 @@ import { beforeEach, test, vi } from "vitest";
 import { readRecoveryDraft } from "../src/persistence/recovery.ts";
 import { renderHook } from "./support/renderHook.tsx";
 import { serializeDocument } from "../src/persistence/format.ts";
-import { useEditorActions } from "../src/pages/editor/hooks/useEditorActions.ts";
+import { useEditor } from "./support/editorDocument.ts";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { component, document, failure, frame, instance, rectangle, success } from "./support/factories.ts";
 
@@ -72,10 +72,7 @@ test("パレットの取り込み中は、ほかのファイル操作を始め�
   disk.openPath = "/designs/valid.nodi";
   let choose = () => {};
   disk.beforeOpen = () => new Promise((resolve) => { choose = resolve; });
-  const editor = await renderHook(() => {
-    const session = useEditorDocument();
-    return { session, actions: useEditorActions(session, { playhead: 0, scrollProgress: 0 }) };
-  });
+  const editor = await renderHook(useEditor);
   await editor.act(() => editor.current.actions.palette.onImport());
   assert.equal(editor.current.session.isBusy, true);
   await editor.act(() => editor.current.session.saveFile());

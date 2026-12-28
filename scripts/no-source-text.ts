@@ -1,7 +1,7 @@
 interface Node {
   type: string;
   value?: unknown;
-  callee?: { type: string; object?: { name?: string }; property?: { name?: string } };
+  callee?: { type: string; object?: { name?: string } };
   arguments?: Node[];
   parent?: Node;
 }
@@ -13,13 +13,12 @@ interface RuleContext {
 const SOURCE_PATH = /^(?:\.{0,2}\/)*src(?:\/|$)/;
 const MESSAGE = "テストで画面のソースを文字列として読まないでください。描画や操作の結果を確かめます（tests/README.md）";
 
-/** `import`・`vi.mock`・`ssrLoadModule` のように、パスをモジュールとして読み込む場所か。 */
+/** `import` や `vi.mock` のように、パスをモジュールとして読み込む場所か。 */
 function loadsModule(literal: Node): boolean {
   const { parent } = literal;
   if (!parent) return false;
   if (/^(?:Import|Export|TSImport|TSLiteralType)/.test(parent.type)) return true;
-  if (parent.type !== "CallExpression" || parent.arguments?.[0] !== literal) return false;
-  return parent.callee?.object?.name === "vi" || parent.callee?.property?.name === "ssrLoadModule";
+  return parent.type === "CallExpression" && parent.arguments?.[0] === literal && parent.callee?.object?.name === "vi";
 }
 
 /** ソースのファイルやフォルダを指すパスを、モジュールの読み込み以外で書いたら止める。読み方（readFile・URL・join など）は問わない。 */

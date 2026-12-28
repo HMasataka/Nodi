@@ -2,16 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { renderHook } from "./support/renderHook.tsx";
+import { useEditor } from "./support/editorDocument.ts";
 import { useEditorActions } from "../src/pages/editor/hooks/useEditorActions.ts";
-import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { component, document, frame, instance, rectangle } from "./support/factories.ts";
 
 /** 矩形とインスタンスのある文書で `selectedIds` を選び、ドラッグを始めた状態の編集画面。 */
 async function draggingEditor(...selectedIds: string[]) {
-  const editor = await renderHook(() => {
-    const session = useEditorDocument();
-    return { session, actions: useEditorActions(session, { playhead: 0, scrollProgress: 0 }) };
-  });
+  const editor = await renderHook(useEditor);
   await editor.act(() => {
     editor.current.session.recordDocument({ ...document(rectangle(), instance()), components: [component({ node: frame({ id: "root" }) })] });
     editor.current.session.setSelectedIds(selectedIds);

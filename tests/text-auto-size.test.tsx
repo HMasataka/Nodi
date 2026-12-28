@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
+import { inspectorHandlers } from "./support/handlers.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { document, frame, icon, success, text } from "./support/factories.ts";
 import type { Document, DocumentNode, FrameNode, SizeConstraint, TextNode } from "../src/document/types.ts";
@@ -86,16 +87,7 @@ test("内容に合わせる親の中の伸縮の子は、伸ばす先がない�
 test("PNG は編集画面と同じ計測で内容に合わせた大きさに描く", async () => {
   const filled: [number, number][][] = [];
   let lineTos: [number, number][] = [];
-  const ctx = new Proxy({ measureText: (value: string) => ({ width: value.length * 8 }), letterSpacing: "0px" } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key]
-      : key === "beginPath" ? () => { lineTos = []; }
-        : key === "lineTo" ? (x: number, y: number) => lineTos.push([x, y])
-          : key === "fill" ? () => filled.push(lineTos)
-            : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
-  });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement };
+  const { environment } = fakeCanvas({ beginPath() { lineTos = []; }, lineTo(x: number, y: number) { lineTos.push([x, y]); }, fill() { filled.push(lineTos); } });
   const screen = frame({ id: "screen", width: 300, height: 100, style: { fill: null }, children: [button("Continue", { style: { fill: "#ff0000" } })] });
   success(await renderSingleFramePng(screen, environment));
   // 背景の矩形の右端（最初に塗った図形の最大 x）が、文字幅 8×8+4 に余白・アイコン・間隔を足した幅になる。
@@ -117,20 +109,15 @@ test("内容に合わせた向きの大きさを手で変えると固定に切�
 });
 
 test("プロパティの位置とサイズには、内容に合わせる向きだけ解決後の大きさを出す", () => {
-  const noOp = () => {};
-  const handlers = { onRename: noOp, onGeometry: noOp, onRotation: noOp, onOpacity: noOp, onShadow: noOp, onBlur: noOp, onMask: noOp,
-    onTextContent: noOp, onTextStyle: noOp, onTextMarkRange: noOp, onShapeStyle: noOp, onFrameStyle: noOp, onFrameLayout: noOp,
-    onSizeConstraint: noOp, onImageStyle: noOp, onPath: noOp, onDuplicate: noOp, onDelete: noOp, onReorder: noOp, onExportFrame: noOp,
-    onCopyId: noOp, onOpenAnimation: noOp, onAddAnimation: noOp, isExporting: false, onCreateComponent: noOp, onGoToDefinition: noOp, onSetOverride: noOp, onDetach: noOp };
   const selected = text({ width: 30, height: 99, heightConstraint: hug });
-  const markup = renderToStaticMarkup(<Inspector {...handlers} selected={selected} shownGeometry={{ x: 0, y: 0, width: 80, height: 60 }} />);
+  const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={selected} shownGeometry={{ x: 0, y: 0, width: 80, height: 60 }} />);
   assert.match(markup, />W<\/label><input[^>]*value="30"/);
   assert.match(markup, />H<\/label><input[^>]*value="60"/);
 });
 
 test("MCP でサイズモードを変え、要素の情報にサイズモードと解決後の大きさを返す", () => {
-  let current: Document = document(text({ id: "label", width: 30, height: 99, content: "Continue" }));
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; }, measure });
+  const editor = agentEditor(document(text({ id: "label", width: 30, height: 99, content: "Continue" })), { measure });
+  const { api } = editor;
   assert.equal(dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "width", mode: "hug", max: 200 }).ok, true);
   const element = dispatchAgentRequest(api, "set_size_constraint", { id: "label", axis: "height", mode: "hug" });
   assert.deepEqual([element.data.widthConstraint, element.data.heightConstraint, element.data.resolved],

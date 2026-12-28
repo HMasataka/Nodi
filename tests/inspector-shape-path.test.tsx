@@ -5,14 +5,10 @@ import { test } from "vitest";
 import type { DocumentNode } from "../src/document/types.ts";
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 
+import { inspectorHandlers } from "./support/handlers.ts";
 import { ellipse, path, rectangle } from "./support/factories.ts";
 
-const noOp = () => {};
-const inspect = (selected: DocumentNode) => renderToStaticMarkup(<Inspector selected={selected} onShapeStyle={noOp} onFrameStyle={noOp} onRename={noOp}
-  onGeometry={noOp} onRotation={noOp} onOpacity={noOp} onShadow={noOp} onBlur={noOp} onMask={noOp} onTextContent={noOp} onTextStyle={noOp}
-  onTextMarkRange={noOp} onFrameLayout={noOp} onSizeConstraint={noOp} onImageStyle={noOp} onPath={noOp} onDuplicate={noOp} onDelete={noOp}
-  onReorder={noOp} onExportFrame={noOp} onCopyId={noOp} onOpenAnimation={noOp} onAddAnimation={noOp} isExporting={false} onCreateComponent={noOp} onGoToDefinition={noOp}
-  onSetOverride={noOp} onDetach={noOp} />);
+const inspect = (selected: DocumentNode) => renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={selected} />);
 
 test("矩形と楕円はマスクの節に「マスクとして使う」のチェックボックスを置く", () => {
   assert.match(inspect(rectangle({ isMask: true })), /<label class="checkbox"><input type="checkbox" checked=""[^>]*\/>.*?マスクとして使う/);

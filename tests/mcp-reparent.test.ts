@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { listLocatedNodes } from "../src/document/geometry.ts";
 import { reparentNode } from "../src/document/commands/index.ts";
 import { transformedCorners } from "../src/document/transform.ts";
-import { commit, createHistory, undo } from "../src/document/history.ts";
+import { undo } from "../src/document/history.ts";
 import { component, document, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import type { Document, FrameNode } from "../src/document/types.ts";
 
@@ -73,15 +73,15 @@ test("slot の中身を外へ出せ、自分や子孫・フレームでない要
 
 test("MCP で親を付け替え・重なり順を変え、Undo の1回で戻る", () => {
   const initial = design();
-  let history = createHistory(initial);
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null, apply: (next) => { history = commit(history, next); } });
+  const editor = agentEditor(initial);
+  const { api } = editor;
   const moved = dispatchAgentRequest(api, "reparent_element", { id: "box", parentId: "panel", index: 0 });
   assert.equal(moved.ok, true);
   assert.equal(moved.ok && (moved.data as { parentId: string }).parentId, "panel");
-  assert.deepEqual(undo(history).present, initial);
+  assert.deepEqual(undo(editor.history).present, initial);
   assert.equal(dispatchAgentRequest(api, "reparent_element", { id: "panel", parentId: "inside" }).ok, false);
   const reordered = dispatchAgentRequest(api, "reorder_element", { id: "inside", direction: "front" });
   assert.equal(reordered.ok, true);
-  assert.deepEqual((history.present.children[0] as FrameNode).children.map((child) => child.id), ["box", "inside"]);
+  assert.deepEqual((editor.document.children[0] as FrameNode).children.map((child) => child.id), ["box", "inside"]);
   assert.equal(dispatchAgentRequest(api, "reorder_element", { id: "inside", direction: "up" }).ok, false);
 });

@@ -3,7 +3,7 @@ import { beforeEach, test, vi } from "vitest";
 
 import { renderHook } from "./support/renderHook.tsx";
 import { serializeDocument } from "../src/persistence/format.ts";
-import { useEditorActions } from "../src/pages/editor/hooks/useEditorActions.ts";
+import { useEditor } from "./support/editorDocument.ts";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { useEditorShortcuts } from "../src/pages/editor/hooks/useEditorShortcuts.ts";
 import { document, failure, rectangle, success } from "./support/factories.ts";
@@ -34,8 +34,7 @@ async function confirmingEditor() {
   vi.stubGlobal("window", keyboard);
   disk.files.set(PATH, contentsWith("元"));
   const editor = await renderHook(() => {
-    const session = useEditorDocument();
-    const actions = useEditorActions(session, { playhead: 0, scrollProgress: 0 });
+    const { session, actions } = useEditor();
     useEditorShortcuts({ save: () => { void session.saveFile(); }, undo: () => session.stepHistory("undo"), delete: actions.edit.deleteSelected }, session.isDialogOpen);
     return { session };
   });

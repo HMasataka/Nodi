@@ -1,22 +1,21 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
 import { test } from "vitest";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 
 import { Client } from "@modelcontextprotocol/client";
 import { Result } from "@praha/byethrow";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-import { createAgentApi } from "../src/agent/api.ts";
+import { agentEditor } from "./support/agentEditor.ts";
+import { isDirty } from "../src/document/history.ts";
 import { MAX_CAPTURE_EDGE } from "../src/agent/contracts.ts";
 import { type CanvasCamera, captureCamera } from "../src/pages/editor/camera.ts";
 import { type CanvasCaptureSource, type CanvasView, type CaptureEnvironment, captureLayout, createCanvasCapture } from "../src/pages/editor/canvasCapture.ts";
-import { commit, createHistory, isDirty } from "../src/document/history.ts";
 import { createDocumentSession, dispatchCaptureRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
-import { document, instanceInfo, rectangle } from "./support/factories.ts";
+import { document, rectangle } from "./support/factories.ts";
+import { instanceInfo, startInstanceServer } from "./support/instanceServer.ts";
 
 const element = {} as HTMLElement;
 
@@ -176,36 +175,28 @@ test("キャンバスが無いときと、撮影中に重ねて呼んだとき�
 });
 
 test("MCP の capture_canvas は画像と照合用の数値を返し、文書・履歴・未保存状態を変えない", { timeout: 20000 }, async () => {
-  const instanceId = randomUUID();
-  const token = randomUUID();
   const session = createDocumentSession();
-  let history = createHistory(document(rectangle({ name: "カード" })), true);
-  const api = createAgentApi({ getDocument: () => history.present, getHistory: () => history, getSelectedId: () => null,
-    apply(next) { history = commit(history, next); } });
+  const editor = agentEditor(document(rectangle({ name: "カード" })));
+  const { api } = editor;
   const { environment } = fakeEnvironment();
   let captures = 0;
   let afterCapture = () => {};
-  const capture = createCanvasCapture(fakeSource([], () => history.presentRevisionId).source, environment);
-  const http = createServer(async (request, response) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const payload = JSON.parse(Buffer.concat(chunks).toString());
-    const answer = () => payload.method === "capture_canvas"
+  const capture = createCanvasCapture(fakeSource([], () => editor.history.presentRevisionId).source, environment);
+  const directory = await mkdtemp(join(tmpdir(), "nodi-capture-"));
+  const server = await startInstanceServer(directory, (payload) => {
+    if (payload.method === "get_instance_info") return instanceInfo(session.info(), payload.instanceId);
+    return payload.method === "capture_canvas"
       ? dispatchCaptureRequest(() => session.info(), payload, async (options) => { captures += 1; const result = await capture(options); afterCapture(); return result; })
       : dispatchSessionRequest(api, session.info(), payload);
-    response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify(payload.method === "get_instance_info" ? instanceInfo(session.info(), instanceId) : await answer()));
   });
-  await new Promise<void>((done) => http.listen(0, "127.0.0.1", done));
-  const directory = await mkdtemp(join(tmpdir(), "nodi-capture-"));
-  await writeFile(join(directory, `${instanceId}.json`), JSON.stringify({ instanceId, pid: process.pid, port: (http.address() as { port: number }).port, token }));
+  const { instanceId } = server;
   const client = new Client({ name: "nodi-test", version: "0.1.0" });
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [resolve("scripts/mcp-server.ts")],
       env: { ...process.env, NODI_INSTANCES_DIR: directory }, stderr: "pipe" }));
     const documentSessionId = session.info().documentSessionId;
     await client.callTool({ name: "select_instance", arguments: { instanceId, documentSessionId } });
-    const before = history;
+    const before = editor.history;
 
     const captured = await client.callTool({ name: "capture_canvas", arguments: {} });
     assert.equal(captured.isError, false);
@@ -215,8 +206,8 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
       revisionId: before.presentRevisionId, region: { x: 50, y: 25, width: 400, height: 300 }, zoom: 2, devicePixelRatio: 2,
       width: MAX_CAPTURE_EDGE, height: 1176, scale: MAX_CAPTURE_EDGE / 400, downscale: MAX_CAPTURE_EDGE / 1600,
     });
-    assert.equal(history, before);
-    assert.equal(isDirty(history, history.present), false);
+    assert.equal(editor.history, before);
+    assert.equal(isDirty(editor.history, editor.document), false);
 
     const frame = await client.callTool({ name: "capture_canvas", arguments: { frameId: "nd_card" } });
     assert.equal(frame.isError, false);
@@ -249,7 +240,7 @@ test("MCP の capture_canvas は画像と照合用の数値を返し、文書・
     assert.equal(captures, 5);
   } finally {
     await client.close();
-    await new Promise((done) => http.close(done));
+    await server.stop();
     await rm(directory, { recursive: true, force: true });
   }
 });

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
-import { createAgentApi } from "../src/agent/api.ts";
-import { createHistory } from "../src/document/history.ts";
+import { agentEditor } from "./support/agentEditor.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { noOperation } from "./support/handlers.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { VariableBinding } from "../src/pages/editor/components/molecules/VariableBinding/VariableBinding.tsx";
@@ -118,9 +118,9 @@ test("テーマの名前を変えたり外したりすると、数値の変数�
 });
 
 test("MCP で変数を一覧・追加・変更・削除し、要素から参照する", () => {
-  let current = document(rectangle({ id: "box" }));
-  current = { ...current, themes: ["Light", "Dark"] };
-  const api = createAgentApi({ getDocument: () => current, getHistory: () => createHistory(current), getSelectedId: () => null, apply: (next) => { current = next; } });
+  const initial = document(rectangle({ id: "box" }));
+  const editor = agentEditor({ ...initial, themes: ["Light", "Dark"] });
+  const { api } = editor;
   const added = dispatchAgentRequest(api, "add_variable", { type: "number", name: "Radius", value: 6 });
   assert.equal(added.ok, true);
   const updated = dispatchAgentRequest(api, "update_variable", { id: added.data.id, value: 10, themes: { Dark: 2 } });
@@ -131,25 +131,23 @@ test("MCP で変数を一覧・追加・変更・削除し、要素から参照�
   assert.equal(dispatchAgentRequest(api, "list_variables", {}).data.variables.length, 1);
   assert.equal(dispatchAgentRequest(api, "update_variable", { id: added.data.id, themes: { Sepia: 1 } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "remove_variable", { id: added.data.id }).ok, true);
-  assert.deepEqual([current.variables, current.children[0].variableRefs], [undefined, undefined]);
+  assert.deepEqual([editor.document.variables, editor.document.children[0].variableRefs], [undefined, undefined]);
 });
 
 test("参照している欄は値の代わりに変数の札を出し、参照していない欄には選択肢を開くボタンを重ねる", () => {
-  const noop = () => {};
-  const bound = renderToStaticMarkup(<VariableBinding label="角丸" type="number" variables={[radius, heading]} boundId="vr_radius" onBind={noop}><input /></VariableBinding>);
+  const bound = renderToStaticMarkup(<VariableBinding label="角丸" type="number" variables={[radius, heading]} boundId="vr_radius" onBind={noOperation}><input /></VariableBinding>);
   assert.match(bound, /class="field variable-field"><span class="field-label-text">角丸<\/span>/);
   assert.match(bound, /class="variable-chip"[^>]*>.*?<span class="variable-chip-name">Radius \/ Card<\/span>/);
   assert.doesNotMatch(bound, /<input/);
-  const unbound = renderToStaticMarkup(<VariableBinding label="角丸" type="number" variables={[radius]} onBind={noop}><input /></VariableBinding>);
+  const unbound = renderToStaticMarkup(<VariableBinding label="角丸" type="number" variables={[radius]} onBind={noOperation}><input /></VariableBinding>);
   assert.match(unbound, /<div class="variable-binding"><input\/>.*aria-label="角丸に変数を使う"/);
-  assert.equal(renderToStaticMarkup(<VariableBinding label="角丸" type="number" variables={[heading]} onBind={noop}><input /></VariableBinding>), "<input/>", "合う変数がなければ入力欄だけ");
+  assert.equal(renderToStaticMarkup(<VariableBinding label="角丸" type="number" variables={[heading]} onBind={noOperation}><input /></VariableBinding>), "<input/>", "合う変数がなければ入力欄だけ");
 });
 
 test("アセットの余白の後ろに、数値とフォントの変数の節を分けて並べる", () => {
-  const noop = () => {};
-  const props: AssetsPanelProps = { components: [], onPlaceInstance: noop, onRenameComponent: noop, onDuplicateComponent: noop, onRemoveComponent: noop,
-    palette: [], onCreatePalette: noop, onImportPalette: noop, onRenamePalette: noop, onRecolorPalette: noop, onDuplicatePalette: noop, onDeletePalette: noop,
-    spacing: [], spacingUsages: {}, onCreateSpacing: noop, onRenameSpacing: noop, onSetSpacing: noop, onRemoveSpacing: noop, variables: [radius, title, heading] };
+  const props: AssetsPanelProps = { components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
+    palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
+    spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation, variables: [radius, title, heading] };
   const markup = renderToStaticMarkup(<AssetsPanel {...props} />);
   assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label).slice(-3), ["余白", "数値", "フォント"]);
   assert.match(markup, /Radius \/ Card<\/button><span class="asset-row-value">12<\/span>/);

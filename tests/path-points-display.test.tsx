@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
+import { noOperation } from "./support/handlers.ts";
 import { path } from "./support/factories.ts";
 
-const noOp = () => {};
-const interaction = { onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp,
-  onImageError: noOp, onPathPointPointerDown: noOp };
+const interaction = { onNodePointerDown: noOperation, onResizePointerDown: noOperation, onNodePointerMove: noOperation, onNodePointerUp: noOperation,
+  onImageError: noOperation, onPathPointPointerDown: noOperation };
 const node = path({ width: 100, height: 100, commands: [{ kind: "move", x: 0, y: 0 },
   { kind: "cubic", x1: 0.2, y1: 0, x2: 0.5, y2: 0.3, x: 0.5, y: 0.5 },
   { kind: "cubic", x1: 0.5, y1: 0.7, x2: 0.8, y2: 1, x: 1, y: 1 }] });

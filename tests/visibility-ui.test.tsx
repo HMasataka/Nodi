@@ -3,14 +3,13 @@ import { overrideValueIssues } from "../src/persistence/format.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
+import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { LayersPanel } from "../src/pages/editor/components/organisms/LayersPanel/LayersPanel.tsx";
 import { matchShortcut } from "../src/pages/editor/shortcuts.ts";
 import { component, document, failure, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import { nextVisibility, VisibilityOverrides, visibilityTargets } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { resetInstanceOverride, setInstanceOverride, toggleVisibility } from "../src/document/commands/index.ts";
-
-const interaction = { onNodePointerDown() {}, onResizePointerDown() {}, onNodePointerMove() {}, onNodePointerUp() {}, onImageError() {} };
 
 test("選んだ要素の表示をまとめて切り換える。1つでも表示中なら全部を隠し、全部隠れていれば全部を表示する", () => {
   const design = document(rectangle({ id: "a" }), rectangle({ id: "b", visible: false }));
@@ -42,10 +41,10 @@ test("レイヤーの行の右端に目のボタンを置き、隠した行は�
 
 test("隠した要素を選ぶと、格納している位置に薄い枠と「非表示」の札だけを出し、つまみは出さない", () => {
   const node = rectangle({ id: "ghost", x: 10, y: 20, width: 100, height: 40, visible: false });
-  const selected = renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId="ghost" interaction={interaction} />);
+  const selected = renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId="ghost" interaction={canvasInteraction} />);
   assert.match(selected, /class="canvas-hidden-selection" aria-hidden="true" style="left:10px;top:20px;width:100px;height:40px"><span class="canvas-size-label">非表示<\/span>/);
   assert.doesNotMatch(selected, /resize-handle/);
-  assert.equal(renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId={null} interaction={interaction} />), "");
+  assert.equal(renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId={null} interaction={canvasInteraction} />), "");
 });
 
 test("インスタンスの要素の表示を並べ、参照元と同じ値に戻す切り換えは上書きを外す", () => {

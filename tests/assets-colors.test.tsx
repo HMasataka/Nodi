@@ -4,15 +4,15 @@ import { test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { noOperation } from "./support/handlers.ts";
 import { paletteColor } from "./support/factories.ts";
 import { AssetsPanel, type AssetsPanelProps, colorMenuEntries, parseAlphaInput, parseHexInput } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 
-const noop = () => {};
 const props: AssetsPanelProps = {
-  components: [], onPlaceInstance: noop, onRenameComponent: noop, onDuplicateComponent: noop, onRemoveComponent: noop,
+  components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
   palette: [paletteColor({ id: "ink", name: "Ink", color: "#171717" }), paletteColor({ id: "veil", name: "Veil", color: "#ffffff80" })],
-  onCreatePalette: noop, onImportPalette: noop, onRenamePalette: noop, onRecolorPalette: noop, onDuplicatePalette: noop, onDeletePalette: noop,
-  spacing: [], spacingUsages: {}, onCreateSpacing: noop, onRenameSpacing: noop, onSetSpacing: noop, onRemoveSpacing: noop,
+  onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
+  spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
 };
 
 test("見出しに名前・件数・取り込み・追加を置き、行に見本・名前・HEX を並べる", () => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import type { Document } from "../src/document/types.ts";
+import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { document, failure, frame, paletteColor, rectangle, success, text } from "./support/factories.ts";
 
@@ -9,15 +10,7 @@ import { document, failure, frame, paletteColor, rectangle, success, text } from
 function recorder() {
   const fonts: string[] = [];
   const fills: string[] = [];
-  const ctx = new Proxy({ letterSpacing: "0px", measureText: (value: string) => ({ width: value.length * 8 }) } as Record<string | symbol, unknown>, {
-    get: (target, key) => key in target ? target[key]
-      : key === "fill" ? () => { fills.push(String(target.fillStyle)); }
-        : key === "fillText" ? () => { fonts.push(String(target.font)); }
-          : () => ({ addColorStop() {} }),
-    set: (target, key, value) => { target[key] = value; return true; },
-  });
-  const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["png"], { type: "image/png" })) };
-  const environment = { createCanvas: () => canvas as unknown as HTMLCanvasElement, loadImage: async () => ({}) as HTMLImageElement };
+  const { canvas, environment } = fakeCanvas({ fill() { fills.push(this.fillStyle); }, fillText() { fonts.push(this.font); } });
   return { canvas, environment, fills, fonts };
 }
 
