@@ -16,7 +16,7 @@ test("常にある節は記号を出さない", () => {
 
 test("未設定の節と複数持てる節は＋、設定済みの節は−を、操作名の aria-label 付きで出す", () => {
   const add = renderToStaticMarkup(createElement(SectionHeader, { title: "効果", action: { kind: "add", label: "効果を追加", onClick: () => {} } }));
-  assert.match(add, /<button type="button" class="icon-button section-header-action" aria-label="効果を追加" title="効果を追加">/);
+  assert.match(add, /<button type="button" class="icon-button is-small section-header-action" aria-label="効果を追加" title="効果を追加">/);
   assert.ok(add.includes(pathOf("plus")));
   const remove = renderToStaticMarkup(createElement(SectionHeader, { title: "線", action: { kind: "remove", label: "線を削除", onClick: () => {} } }));
   assert.match(remove, /aria-label="線を削除"/);

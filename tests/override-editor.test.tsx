@@ -69,7 +69,7 @@ test("入れ子のインスタンスから受けた値を、定義の値とし�
 
 test("影やアニメーションのように並びを丸ごと上書きした節は、節の見出しの右端に戻すを置く", () => {
   const markup = renderOverride("cover", { shadows: [{ kind: "outer", color: "#00000029", offsetX: 0, offsetY: 8, blur: 24, spread: 0 }] });
-  assert.match(markup, /<h3 id="inspector-effects" class="section-header-title">効果<\/h3><button type="button" class="icon-button section-header-action" aria-label="効果の上書きを戻す"/);
+  assert.match(markup, /<h3 id="inspector-effects" class="section-header-title">効果<\/h3><button type="button" class="icon-button is-small section-header-action" aria-label="効果の上書きを戻す"/);
   assert.doesNotMatch(renderOverride("cover"), /効果の上書きを戻す/);
 });
 

@@ -2,16 +2,15 @@ import type { ReactNode } from "react";
 
 import type { PopoverPlacement } from "@/pages/editor/hooks/usePopover.ts";
 
+import { fontFamilyLabel } from "@/pages/editor/fontFamilyLabel.ts";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
 import type { Variable, VariableRefs, VariableTarget, VariableType } from "@/document/types";
 
-const BUILTIN_LABELS: Record<string, string> = { default: "標準", system: "システム", serif: "セリフ", monospace: "等幅" };
-
 /** 変数の値の表記。数値は既定のテーマの値、フォントは書体と太さ。 */
 export function variableValueLabel(variable: Variable): string {
-  return variable.type === "number" ? String(variable.value) : `${BUILTIN_LABELS[variable.family] ?? variable.family} ${variable.weight}`;
+  return variable.type === "number" ? String(variable.value) : `${fontFamilyLabel(variable.family)} ${variable.weight}`;
 }
 
 /** 変数の選択肢。種類に合う変数を値とともに並べ、参照中の変数に印を付ける。参照しているときは末尾で参照を外せる。 */
@@ -65,6 +64,6 @@ export function VariableBinding({ label, type, variables = [], boundId, onBind, 
   return <div className="variable-binding">
     {children}
     <Menu label={`${label}の変数`} fixedTo={belowField} entries={entries}
-      trigger={(trigger) => <IconButton {...trigger} icon="variable" label={`${label}に変数を使う`} className="variable-button" />} />
+      trigger={(trigger) => <IconButton size="small" {...trigger} icon="variable" label={`${label}に変数を使う`} className="variable-button" />} />
   </div>;
 }

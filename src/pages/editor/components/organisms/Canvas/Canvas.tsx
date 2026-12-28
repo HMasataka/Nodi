@@ -13,6 +13,19 @@ import { canvasSurfaceStyle, canvasWorldStyle, distanceStyle, drawPreviewStyle, 
 import { drawingGeometry, marqueeTargets, RESIZE_CORNERS } from "@/pages/editor/geometry";
 import type { DrawingState, DrawTool, PenState } from "@/pages/editor/types";
 
+// 範囲の四隅のつまみと寸法の札。表示だけで、つまみは動かせない。
+function BoundsMarks({ size }: { size: { width: number; height: number } }) {
+  return <>
+    {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
+    <span className="canvas-size-label" aria-hidden="true">{sizeLabel(size.width, size.height)}</span>
+  </>;
+}
+
+function SelectionBounds({ bounds }: { bounds: Geometry }) {
+  return <div className="selection-bounds" style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }}>
+    <BoundsMarks size={bounds} />
+  </div>;
+}
 
 interface CanvasProps extends NodeInteraction {
   design: Document;
@@ -98,14 +111,8 @@ export function Canvas(props: CanvasProps) {
               style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }} />)}
             {props.slotDropBounds && <div className="slot-outline is-drop-target" aria-hidden="true"
               style={{ left: props.slotDropBounds.x, top: props.slotDropBounds.y, width: props.slotDropBounds.width, height: props.slotDropBounds.height }} />}
-            {props.focusBounds && <div className="selection-bounds" style={{ left: props.focusBounds.x, top: props.focusBounds.y, width: props.focusBounds.width, height: props.focusBounds.height }}>
-              {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
-              <span className="canvas-size-label" aria-hidden="true">{sizeLabel(props.focusBounds.width, props.focusBounds.height)}</span>
-            </div>}
-            {groupBounds && <div className="selection-bounds" style={{ left: groupBounds.x, top: groupBounds.y, width: groupBounds.width, height: groupBounds.height }}>
-              {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
-              <span className="canvas-size-label" aria-hidden="true">{sizeLabel(groupBounds.width, groupBounds.height)}</span>
-            </div>}
+            {props.focusBounds && <SelectionBounds bounds={props.focusBounds} />}
+            {groupBounds && <SelectionBounds bounds={groupBounds} />}
             {marqueeHits.map((hit) => <div key={hit.id} className="marquee-hit"
               style={{ left: hit.bounds.x, top: hit.bounds.y, width: hit.bounds.width, height: hit.bounds.height }} />)}
             {selection && <div className="selection-preview" style={selectionPreviewStyle(selection)} />}
@@ -138,8 +145,7 @@ export function Canvas(props: CanvasProps) {
             </svg>}
             {drawing && preview && <div className="draw-preview" style={drawPreviewStyle(preview, drawing.parentTransform)}>
               <span className={`draw-preview-shape${drawing.tool === "ellipse" ? " is-ellipse" : ""}`} />
-              {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner} onPointerDown={() => {}} />)}
-              <span className="canvas-size-label" aria-hidden="true">{sizeLabel(preview.width, preview.height)}</span>
+              <BoundsMarks size={preview} />
             </div>}
             {/* ペンで描いている途中は、置いた点と線を出し、最後の点からポインタまでの次の線分を薄く出す。 */}
             {pen && <svg className="pen-preview" aria-hidden="true">

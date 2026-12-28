@@ -105,8 +105,8 @@ export function VisibilityOverrides({ node, overrides, components = [], onSetOve
   return <div className="override-rows">
     {targets.map((item) => <div key={item.key} className={`visibility-row${!item.base && !item.visible ? " is-hidden-in-component" : ""}${item.overridden ? " is-overridden" : ""}`}>
       <span className="visibility-row-name" title={item.label}>{item.label}</span>
-      {item.overridden && <IconButton icon="reset" label={`${item.label}の表示を元に戻す`} onClick={() => onResetVisibility(item.key)} />}
-      <IconButton icon={item.visible ? "eye" : "eyeOff"} label={item.visible ? `${item.label}を隠す` : `${item.label}を表示する`}
+      {item.overridden && <IconButton size="small" icon="reset" label={`${item.label}の表示を元に戻す`} onClick={() => onResetVisibility(item.key)} />}
+      <IconButton size="small" icon={item.visible ? "eye" : "eyeOff"} label={item.visible ? `${item.label}を隠す` : `${item.label}を表示する`}
         onClick={() => { const next = nextVisibility(item); if (next === "reset") onResetVisibility(item.key); else onSetOverride(item.key, next); }} />
     </div>)}
   </div>;

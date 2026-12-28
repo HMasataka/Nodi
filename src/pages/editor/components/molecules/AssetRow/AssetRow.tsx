@@ -59,7 +59,7 @@ export function AssetRow({ ref, className, name, active = false, onSelect, renam
     {showsActions && <div className="asset-row-actions">
       {actions}
       <Menu label={`${menuName}の操作`} fixedTo={besidePanel} entries={menu(startRename)}
-        trigger={(trigger) => <IconButton {...trigger} icon="more" label={`${menuName}の操作`} />} />
+        trigger={(trigger) => <IconButton size="small" {...trigger} icon="more" label={`${menuName}の操作`} />} />
     </div>}
   </div>;
 }

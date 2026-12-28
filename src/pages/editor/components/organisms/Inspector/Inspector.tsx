@@ -28,6 +28,7 @@ import { PathPointEditor } from "@/pages/editor/components/molecules/PathPointEd
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeConstraintEditor";
+import { SubScreen } from "@/pages/editor/components/molecules/SubScreen";
 import { TextAppearance } from "@/pages/editor/components/molecules/TextAppearance";
 import { TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader";
 
@@ -221,17 +222,6 @@ function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | Rect
 
 const FILL_RULES: readonly { value: PathFillRule; label: string }[] = [{ value: "nonzero", label: "非ゼロ" }, { value: "evenodd", label: "偶奇" }];
 
-// プロパティの見出しの下を置き換えて開く下位の画面。見出しの左で戻る。
-function SubScreen({ title, onBack, action, children }: { title: string; onBack(): void; action?: ReactNode; children: ReactNode }) {
-  return <div className="sub-screen">
-    <div className="sub-screen-heading">
-      <button type="button" className="sub-screen-back" onClick={onBack}><Icon name="chevronLeft" /><span>{title}</span></button>
-      {action}
-    </div>
-    {children}
-  </div>;
-}
-
 // アニメーションの一覧。名前とトリガーの行を並べ、押すとタイムラインでそのアニメーションを開く。設定はタイムラインで行う。
 function AnimationList({ animations, onOpen }: { animations: readonly Animation[]; onOpen?(id: string): void }) {
   if (animations.length === 0) return null;
@@ -369,7 +359,7 @@ function OverrideHeading({ node, editing }: { node: DocumentNode; editing: Overr
         <span className="inspector-kind"><LayerIcon type={node.type} icon={node.type === "icon" ? node.icon : undefined} />{kind}</span>
         <span className="override-heading-node">{node.name}</span>
       </div>
-      <IconButton icon="reset" label={`${node.name}の上書きをすべて戻す`} disabled={!editing.override || Object.keys(editing.override).length === 0} onClick={editing.onResetAll} />
+      <IconButton size="small" icon="reset" label={`${node.name}の上書きをすべて戻す`} disabled={!editing.override || Object.keys(editing.override).length === 0} onClick={editing.onResetAll} />
     </div>
   </div>;
 }
@@ -554,7 +544,7 @@ export function Inspector(props: InspectorProps) {
               {definitionSlots(componentNode).map(({ key, name }) => <div key={key} className="slot-state-row">
                 <Icon name="slot" />
                 <span className="slot-state-name">{name}</span>
-                {node.slots?.[key] ? <IconButton icon="reset" label={`${name}を既定の中身に戻す`} onClick={() => props.onResetSlot?.(key)} />
+                {node.slots?.[key] ? <IconButton size="small" icon="reset" label={`${name}を既定の中身に戻す`} onClick={() => props.onResetSlot?.(key)} />
                   : <span className="asset-tag">既定</span>}
               </div>)}
             </div>

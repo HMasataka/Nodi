@@ -134,14 +134,14 @@ function ComponentsSection(props: AssetsPanelProps) {
       <AssetRow ref={component.id === highlightedComponentId ? highlightedRef : undefined} className="component-row" name={component.name} active={active}
         onSelect={() => setSelectedId(component.id)} rename={{ label: "コンポーネント名", onRename: (name) => onRenameComponent(component.id, name) }}
         leading={<Icon name="component" />}
-        actions={<IconButton icon="plus" label={`${component.name}をキャンバスに配置`} onClick={() => onPlaceInstance(component.id)} />}
+        actions={<IconButton size="small" icon="plus" label={`${component.name}をキャンバスに配置`} onClick={() => onPlaceInstance(component.id)} />}
         menu={(rename) => rowMenuEntries({ place: () => onPlaceInstance(component.id), rename,
           duplicate: () => onDuplicateComponent(component.id), remove: () => onRemoveComponent(component.id) })} />
       {/* 選んだコンポーネントの行の下に定義の中のフレームを並べ、右端の切り換えで slot の印を付け外しする。 */}
       {active && onSetComponentSlot && definitionFrames(component.node).map(({ node, depth }) => <div key={node.id} className="asset-row definition-frame-row" style={{ paddingLeft: 8 + depth * 16 }}>
         <Icon name={node.slot ? "slot" : "frame"} />
         <span className="asset-row-name">{node.name}</span>
-        <IconButton icon="slot" label={`${node.name}を slot にする`} pressed={node.slot === true} onClick={() => onSetComponentSlot(component.id, node.id, !node.slot)} />
+        <IconButton size="small" icon="slot" label={`${node.name}を slot にする`} pressed={node.slot === true} onClick={() => onSetComponentSlot(component.id, node.id, !node.slot)} />
       </div>)}
       {active && props.onAddComponentProperty && <ComponentVariants {...props} component={component} />}
       </Fragment>;
@@ -176,7 +176,7 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
   return <>
     <div className="asset-row variant-subheader">
       <span className="asset-row-name">属性</span>
-      <IconButton icon="plus" label="属性を追加" onClick={() => onAddComponentProperty?.(component.id, numberedName("属性", properties.map((property) => property.name)), ["値 1"])} />
+      <IconButton size="small" icon="plus" label="属性を追加" onClick={() => onAddComponentProperty?.(component.id, numberedName("属性", properties.map((property) => property.name)), ["値 1"])} />
     </div>
     {properties.map((property) => {
       const open = openProperty === property.name;
@@ -193,7 +193,7 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
               if (name !== null) onUpdateComponentProperty?.(component.id, property.name, { renames: { [value]: name } });
             }} />
             : <button key={value} type="button" className="value-chip" onClick={() => setRenamingValue({ property: property.name, value })}>{value}</button>)}
-          <IconButton icon="plus" label={`${property.name}に値を追加`}
+          <IconButton size="small" icon="plus" label={`${property.name}に値を追加`}
             onClick={() => onUpdateComponentProperty?.(component.id, property.name, { values: [...property.values, numberedName("値", property.values)] })} />
         </div>}
       </Fragment>;
@@ -202,7 +202,7 @@ function ComponentVariants({ component, selectedVariant, onSelectVariant, varian
       <div className="asset-row variant-subheader">
         <span className="asset-row-name">組み合わせ</span>
         <Menu label="組み合わせを追加" fixedTo={besidePanel} entries={missing.map((values) => ({ type: "item" as const, label: label(values), onSelect: () => onAddComponentVariant?.(component.id, values) }))}
-          trigger={(trigger) => <IconButton {...trigger} icon="plus" label="組み合わせを追加" disabled={missing.length === 0} />} />
+          trigger={(trigger) => <IconButton size="small" {...trigger} icon="plus" label="組み合わせを追加" disabled={missing.length === 0} />} />
       </div>
       {variants.map((variant, index) => {
         const selected = selectedVariant?.componentId === component.id && sameValues(selectedVariant.values, variant.values);
@@ -285,7 +285,7 @@ function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePale
               onCommit={(input) => recolor(parseHexInput(value, input))} />
             <Field key={`alpha:${theme}`} label="A" className="asset-color-alpha" inputMode="numeric" value={String(alphaByte(value))}
               onCommit={(input) => recolor(parseAlphaInput(value, input))} />
-            {ownValue && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onSetPaletteThemeColor?.(color.id, theme!, null)} />}
+            {ownValue && <IconButton size="small" icon="reset" label={`${theme}の値を外す`} onClick={() => onSetPaletteThemeColor?.(color.id, theme!, null)} />}
           </div>
         </div> : null}
       </div>;
@@ -387,7 +387,7 @@ function NumberVariableEditor({ variable, themes, theme, onTheme, onValue, onThe
     <div className="asset-variable-value">
       <NumberField key={theme} label="値" className="is-wide-label" type="text" inputMode="decimal" range={{ min: 0 }} value={value}
         onCommit={(next) => { if (isDefault) onValue(next); else onThemeValue(theme!, next); }} />
-      {own && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onThemeValue(theme!, null)} />}
+      {own && <IconButton size="small" icon="reset" label={`${theme}の値を外す`} onClick={() => onThemeValue(theme!, null)} />}
     </div>
   </div>;
 }

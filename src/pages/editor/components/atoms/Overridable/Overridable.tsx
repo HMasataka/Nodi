@@ -29,6 +29,6 @@ export function Overridable({ paths, label = OVERRIDE_LABELS[paths[0]], children
   const overridden = state.overridden.length > 0;
   return <div className={`override-field${overridden ? " is-overridden" : " is-definition"}`}>
     <div className="override-control">{children}</div>
-    {overridden && <IconButton icon="reset" label={`${label}の上書きを戻す`} onClick={() => state.reset(state.overridden)} />}
+    {overridden && <IconButton size="small" icon="reset" label={`${label}の上書きを戻す`} onClick={() => state.reset(state.overridden)} />}
   </div>;
 }

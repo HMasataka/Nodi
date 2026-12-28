@@ -6,6 +6,7 @@ import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { Slider } from "@/pages/editor/components/atoms/Slider";
+import { SubScreen } from "@/pages/editor/components/molecules/SubScreen";
 
 const FITS: readonly { value: ImageFit; label: string }[] = [{ value: "cover", label: "切り抜き" }, { value: "contain", label: "収める" }, { value: "fill", label: "伸ばす" }];
 
@@ -47,14 +48,11 @@ export function ImageStyleEditor({ node: { style }, onChange, onOpenAdjustments 
 export function ImageAdjustments({ filters, onChange, onPreview, onPreviewEnd, onBack }: {
   filters: ImageFilters; onChange(filters: ImageFilters): void; onPreview(filters: ImageFilters): void; onPreviewEnd(commit: boolean): void; onBack(): void;
 }) {
-  return <div className="image-adjustments">
-    <div className="image-adjustments-heading">
-      <button type="button" className="image-adjustments-back" onClick={onBack}><Icon name="chevronLeft" /><span>{OVERRIDE_LABELS["style.filters"]}</span></button>
-      <IconButton icon="reset" label="既定値に戻す" disabled={!filtersChanged(filters)} onClick={() => onChange({ ...DEFAULT_IMAGE_FILTERS })} />
-    </div>
+  return <SubScreen title={OVERRIDE_LABELS["style.filters"]} onBack={onBack}
+    action={<IconButton size="small" icon="reset" label="既定値に戻す" disabled={!filtersChanged(filters)} onClick={() => onChange({ ...DEFAULT_IMAGE_FILTERS })} />}>
     {FILTER_SLIDERS.map(({ key, label, min, max, unit }) => <Slider key={key} label={label} min={min} max={max}
       value={toSlider(key, filters[key])} defaultValue={toSlider(key, DEFAULT_IMAGE_FILTERS[key])} format={(value) => `${value}${unit}`}
       onChange={(value) => onChange({ ...filters, [key]: fromSlider(key, value) })}
       onPreview={(value) => onPreview({ ...filters, [key]: fromSlider(key, value) })} onPreviewEnd={onPreviewEnd} />)}
-  </div>;
+  </SubScreen>;
 }
