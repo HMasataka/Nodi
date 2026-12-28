@@ -42,7 +42,7 @@ export function useEditorDocument() {
   }));
 
   const current = useStore(editor);
-  const { history, selectedIds, isBusy, error, documentSessionId } = current;
+  const { history, selectedIds, selectedVariant, isBusy, error, documentSessionId } = current;
   const design = shownDocument(current);
   const selectedId = selectedIdOf(current);
   const selected = selectedId ? findNode(design, selectedId) : undefined;
@@ -53,7 +53,7 @@ export function useEditorDocument() {
     { save: files.saveFromAgent, create: files.createFromAgent, open: files.openFromAgent });
 
   return {
-    state: { history, design, selectedId, selectedIds, selected, filePath, isBusy, isDirty: isStateDirty(current), error, documentSessionId },
+    state: { history, design, selectedId, selectedIds, selected, selectedVariant, filePath, isBusy, isDirty: isStateDirty(current), error, documentSessionId },
     editor, files, agentApi, recovery, confirmation,
     isDialogOpen: confirmation !== null || recovery.status.kind !== "none",
     canvas: { focusElementRef, canvasCaptureRef },

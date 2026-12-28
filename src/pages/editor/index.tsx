@@ -1,42 +1,37 @@
-import { Result } from "@praha/byethrow";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { applyOverride } from "@/document/overrides.ts";
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
-import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { createColorResolver } from "@/document/colorRef.ts";
-import type { DocumentNode } from "@/document/types.ts";
 import { embeddedFontFamilies } from "@/document/fonts.ts";
 import { ErrorToast } from "@/pages/editor/components/molecules/ErrorToast";
 import { fontFamilyUsage } from "@/document/fonts.ts";
-import { fontFilesOf } from "@/pages/editor/components/organisms/AssetsPanel";
-import { hasIcon } from "@/document/iconLibrary.ts";
 import { instanceChildGeometry } from "@/document/geometry.ts";
 import { LayersPanel } from "@/pages/editor/components/organisms/LayersPanel";
-import { overrideTargetOf } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { PreviewStage } from "@/pages/editor/components/organisms/PreviewStage";
-import { pushRecentIcon } from "@/pages/editor/components/molecules/IconPicker";
 import { RecoveryDialog } from "@/pages/editor/components/organisms/RecoveryDialog";
 import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import { selectableIds } from "@/pages/editor/selection";
 import { slotAreas } from "@/pages/editor/slots.ts";
 import { spacingTokenUsage } from "@/document/spacing.ts";
 import { Timeline } from "@/pages/editor/components/organisms/Timeline";
+import { useAnimationTriggers } from "@/pages/editor/hooks/useAnimationTriggers.ts";
 import { useCanvasInteraction } from "@/pages/editor/hooks/useCanvasInteraction";
 import { useEditorActions } from "@/pages/editor/hooks/useEditorActions";
 import { useEditorShortcuts } from "@/pages/editor/hooks/useEditorShortcuts";
+import { useEmbeddedFonts } from "@/pages/editor/hooks/useEmbeddedFonts.ts";
+import { useFontFileDrop } from "@/pages/editor/hooks/useFontFileDrop.ts";
 import { usePanelLayout } from "@/pages/editor/hooks/usePanelLayout";
 import { usePlayback } from "@/pages/editor/hooks/usePlayback";
 import { usePreviewMode } from "@/pages/editor/hooks/usePreviewMode.ts";
-import { activeAnimationTriggers, applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
+import { useRecentIcons } from "@/pages/editor/hooks/useRecentIcons.ts";
+import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts";
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
-import { definitionSlots, findVariant, variantDefinitionNode, variantUsage } from "@/document/instances.ts";
+import { definitionSlots, findVariant, variantUsage } from "@/document/instances.ts";
 import { type EditorSession, useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
-import { failedEmbeddedFontIds, loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { findNode, findParent, inheritedTheme } from "@/document/commands/index.ts";
 import { Inspector, type OverrideEditing } from "@/pages/editor/components/organisms/Inspector";
-import { measureSelectionSpacing, measureTextIconAlignment } from "@/document/commands/index.ts";
+import { instanceSource, overriddenElement, selectionSpacing, selectionTextIcon } from "@/pages/editor/selectionDetails.ts";
 import "@/App.css";
 
 import { ActionChip } from "@/pages/editor/components/molecules/ActionChip";
@@ -49,7 +44,6 @@ import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { workspaceColumns } from "@/pages/editor/panelLayout.ts";
 
 type LeftPanelTab = "layers" | "assets";
-const RECENT_ICONS_KEY = "nodi.recentIcons";
 const LEFT_PANEL_TABS: { value: LeftPanelTab; label: string }[] = [{ value: "layers", label: "レイヤー" }, { value: "assets", label: "アセット" }];
 
 // 拡大・縮小のショートカット1回分の倍率。
@@ -60,16 +54,7 @@ function useWorkspaceState() {
   const panels = usePanelLayout();
   const [leftTab, setLeftTab] = useState<LeftPanelTab>("layers");
   const drawToolState = useState<DrawTool>("select");
-  // 最近使ったアイコン。見る人ごとの便利な記録なので、ブラウザに残す（読めなければ空から始める）。
-  const [recentIcons, setRecentIcons] = useState<string[]>(() => {
-    try { const saved = JSON.parse(window.localStorage.getItem(RECENT_ICONS_KEY) ?? "[]"); return Array.isArray(saved) ? saved.filter((name) => typeof name === "string" && hasIcon("lucide", name)) : []; }
-    catch { return []; }
-  });
-  const rememberIcon = (name: string) => setRecentIcons((current) => {
-    const next = pushRecentIcon(current, name);
-    try { window.localStorage.setItem(RECENT_ICONS_KEY, JSON.stringify(next)); } catch { /* 残せなくても使える */ }
-    return next;
-  });
+  const { recentIcons, rememberIcon } = useRecentIcons();
   return { panels, leftTab, setLeftTab, drawToolState, recentIcons, rememberIcon };
 }
 
@@ -80,43 +65,31 @@ function EditorPage() {
   return <DocumentEditor key={session.state.documentSessionId} session={session} workspace={workspace} />;
 }
 
+type EditorActions = ReturnType<typeof useEditorActions>;
+
+/** 上書きの状態で開いている要素を、ふだんのプロパティで編集するために Inspector に渡す値。 */
+function overrideEditingProps(instanceName: string, element: Pick<OverrideEditing, "node" | "override" | "inAutoLayout">,
+  { onResetAll, onReset, ...handlers }: ReturnType<EditorActions["components"]["overrideInspector"]>, onBack: () => void) {
+  return { ...handlers, override: { ...element, instanceName, onBack, onResetAll, onReset } };
+}
+
 type DocumentEditorProps = { session: EditorSession; workspace: ReturnType<typeof useWorkspaceState> };
 
 function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const { panels, leftTab, setLeftTab, drawToolState, recentIcons, rememberIcon } = workspace;
   const playback = usePlayback();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [clickedIds, setClickedIds] = useState<ReadonlySet<string>>(new Set());
+  const triggers = useAnimationTriggers();
   const [scrollProgress, setScrollProgress] = useState(0);
   // タイムラインで開いているアニメーション。プロパティのアニメーションの行からも切り換える。
   const [activeAnimationId, setActiveAnimationId] = useState<string | null>(null);
   // 上書きの状態で開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
   const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
-  // アセットで選んだ組み合わせ。選んでいるあいだはキャンバスの要素を選ばず、右のプロパティでその組み合わせの差分を編集する。
-  const [selectedVariant, setSelectedVariant] = useState<{ componentId: string; values: Record<string, string> } | null>(null);
   const actions = useEditorActions(session, { playhead: playback.playhead, scrollProgress });
-  const interactionState = { hoveredIds: new Set(hoveredId ? [hoveredId] : []), clickedIds };
-  const resolveTriggers = (node: DocumentNode) => activeAnimationTriggers(node, interactionState);
-  const { state: { design, selectedId, selectedIds, selected, error, filePath, isBusy, isDirty }, editor: { setError }, files, recovery, confirmation, isDialogOpen } = session;
-  // 埋め込んだフォントを読み込み、終わったら文字を測り直す（読み込み前は代わりの書体の寸法になる）。
-  const [fontsLoaded, setFontsLoaded] = useState(0);
-  // 読み込めなかったフォントファイル。アセットのフォントファイルの行で示す。
-  const [failedFontIds, setFailedFontIds] = useState<string[]>([]);
-  useEffect(() => {
-    let active = true;
-    void loadEmbeddedFonts(design.fonts).then(async (result) => {
-      if (!active) return;
-      if (Result.isFailure(result)) setError(result.error.message);
-      const failed = await failedEmbeddedFontIds(design.fonts);
-      if (!active) return;
-      setFailedFontIds(failed);
-      setFontsLoaded((count) => count + 1);
-    });
-    return () => { active = false; };
-  }, [design.fonts, setError]);
-  // fontsLoaded は読み込み後に測り直すための依存。
-  const resolvedDesign = useMemo(() => resolveForScreen(design), [design, fontsLoaded]);
-  const shownDesign = applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, resolveTriggers), scrollProgress);
+  const { state: { design, selectedId, selectedIds, selected, selectedVariant, error, filePath, isBusy, isDirty }, editor: { setError, selectVariant }, files, recovery, confirmation, isDialogOpen } = session;
+  const { loadedCount, failedIds: failedFontIds } = useEmbeddedFonts(design.fonts, setError);
+  // loadedCount は読み込み後に測り直すための依存。
+  const resolvedDesign = useMemo(() => resolveForScreen(design), [design, loadedCount]);
+  const shownDesign = applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, triggers.triggersOf), scrollProgress);
   const interaction = useCanvasInteraction(session, drawToolState, { resolved: resolvedDesign, shown: shownDesign });
   const selectable = useMemo(() => selectableIds(design), [design]);
   const overrideKey = overrideTarget && selected?.type === "instance" && overrideTarget.instanceId === selected.id ? overrideTarget.key : null;
@@ -130,54 +103,16 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const spacingUsages = Object.fromEntries(design.spacing.map((token) => [token.id, spacingTokenUsage(design, token.id)]));
   const fileName = filePath?.split(/[\\/]/).pop() ?? "無題のドキュメント";
   const preview = usePreviewMode(selected);
-  const selectedComponentName = selected?.type === "instance" ? design.components.find((component) => component.id === selected.componentRef)?.name : undefined;
-  const selectedDefinition = selected?.type === "instance" ? design.components.find((component) => component.id === selected.componentRef) : undefined;
-  // 上書きの欄には、インスタンスが選んだ組み合わせの差分を当てた定義の値を出す。
-  const selectedComponentNode = selected?.type === "instance" && selectedDefinition ? variantDefinitionNode(selectedDefinition, selected.variant) : undefined;
+  const source = selected?.type === "instance" ? instanceSource(design.components, selected) : undefined;
   const variantComponent = selectedVariant ? design.components.find((component) => component.id === selectedVariant.componentId) : undefined;
   const editingVariant = variantComponent && selectedVariant ? findVariant(variantComponent.variants, selectedVariant.values) : undefined;
-  // キャンバスで要素を選んだら、組み合わせの編集を終える。
-  useEffect(() => { if (selectedId) setSelectedVariant(null); }, [selectedId]);
-  // 上書きの状態で開いている要素。定義の要素に、入れ子のインスタンスから受けた値とこのインスタンスの上書きを重ねた値を欄に出す。
-  const overrideEditing = (() => {
-    if (!overrideKey || selected?.type !== "instance" || !selectedComponentNode) return undefined;
-    const target = overrideTargetOf(selectedComponentNode, design.components, overrideKey);
-    if (!target) return undefined;
-    const override = selected.overrides[overrideKey];
-    const node = applyOverride(applyOverride(target.node, target.inner), override);
-    const instanceId = selected.id;
-    const { onResetAll, onReset, ...handlers } = actions.components.overrideInspector(instanceId, overrideKey, node);
-    const editing: OverrideEditing = { instanceName: selected.name, node, override, inAutoLayout: target.inAutoLayout,
-      onBack: () => setOverrideTarget(null), onResetAll, onReset };
-    return { editing, handlers };
-  })();
-  const spacingX = selectedIds.length >= 3 ? measureSelectionSpacing(design, selectedIds, "x") : null;
-  const spacingY = selectedIds.length >= 3 ? measureSelectionSpacing(design, selectedIds, "y") : null;
-  const spacing = spacingX && spacingY ? Result.isFailure(spacingX) ? { error: spacingX.error.message }
-    : Result.isFailure(spacingY) ? { error: spacingY.error.message }
-      : { x: spacingX.value, y: spacingY.value } : undefined;
-  const textIconResult = selectedIds.length === 2 && selectedIds.some((id) => findNode(design, id)?.type === "text")
-    ? measureTextIconAlignment(design, selectedIds, countRenderedTextLines) : null;
-  const textIcon = textIconResult ? Result.isFailure(textIconResult) ? { error: textIconResult.error.message }
-    : { measurement: textIconResult.value } : undefined;
+  const overridden = overrideKey && selected?.type === "instance" && source ? overriddenElement(design.components, selected, source.node, overrideKey) : undefined;
+  const overrideEditing = overridden && selected && overrideKey ? overrideEditingProps(selected.name, overridden,
+    actions.components.overrideInspector(selected.id, overrideKey, overridden.node), () => setOverrideTarget(null)) : undefined;
+  const spacing = selectionSpacing(design, selectedIds);
+  const textIcon = selectionTextIcon(design, selectedIds);
   const { drawTool, setDrawTool, stepHistory, canUndo, canRedo, viewport: { camera, zoom, zoomBy, zoomTo, fitAll, viewportRef } } = interaction;
-  // ttf・otf のファイルをキャンバスへドロップすると、フォントファイルとして取り込む。
-  const importFontsRef = useRef<(files: File[]) => void>(() => {});
-  importFontsRef.current = actions.fonts.onImport;
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-    const onDragOver = (event: DragEvent) => { if (event.dataTransfer?.types.includes("Files")) event.preventDefault(); };
-    const onDrop = (event: DragEvent) => {
-      const files = event.dataTransfer ? fontFilesOf(event.dataTransfer.files) : [];
-      if (files.length === 0) return;
-      event.preventDefault();
-      importFontsRef.current(files);
-    };
-    viewport.addEventListener("dragover", onDragOver);
-    viewport.addEventListener("drop", onDrop);
-    return () => { viewport.removeEventListener("dragover", onDragOver); viewport.removeEventListener("drop", onDrop); };
-  }, [viewportRef]);
+  useFontFileDrop(viewportRef, actions.fonts.onImport);
   useEditorShortcuts({
     save: () => { void files.save(); },
     open: () => { void files.open(); },
@@ -224,7 +159,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             onRemoveComponentProperty={actions.components.onRemoveProperty} onAddComponentVariant={actions.components.onAddVariant}
             onRemoveComponentVariant={actions.components.onRemoveVariant}
             selectedVariant={editingVariant ? selectedVariant : null}
-            onSelectVariant={(componentId, values) => { actions.edit.clearSelection(); setSelectedVariant({ componentId, values }); }}
+            onSelectVariant={(componentId, values) => selectVariant({ componentId, values })}
             variantUsage={(componentId, values) => variantUsage(design, componentId, values)}
             palette={design.palette} onCreatePalette={actions.palette.onCreate} onImportPalette={actions.palette.onImport}
             onRenamePalette={actions.palette.onRename} onRecolorPalette={actions.palette.onRecolor}
@@ -244,14 +179,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       <div className="editor-center">
         <div className="canvas-stage">
           <Canvas design={shownDesign} slotOutlines={slotOutlines} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
-            drawTool={drawTool} selectable={selectable} camera={camera} {...interaction.preview} {...interaction.handlers}
-            onNodeEnter={(id) => setHoveredId(id)}
-            onNodeLeave={(id) => setHoveredId((current) => current === id ? null : current)}
-            onNodeClick={(id) => setClickedIds((current) => {
-              const next = new Set(current);
-              if (next.has(id)) next.delete(id); else next.add(id);
-              return next;
-            })}
+            drawTool={drawTool} selectable={selectable} camera={camera} {...interaction.preview} {...interaction.handlers} {...triggers.handlers}
             onImageError={(id) => setError(`画像を表示できません: ${id}`)} />
           <FileChip fileName={fileName} filePath={filePath} isDirty={isDirty} isBusy={isBusy} canUndo={canUndo} canRedo={canRedo}
             leftPanelOpen={panels.layout.left} onToggleLeftPanel={() => panels.toggle("left")}
@@ -275,12 +203,11 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       </div>
       {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} fontFamilies={embeddedFontFamilies(design.fonts)} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
-        {...overrideEditing?.handlers}
-        override={overrideEditing?.editing}
+        {...overrideEditing}
         variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
         themes={design.themes ?? []} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
-        componentName={selectedComponentName} componentNode={selectedComponentNode} components={design.components}
-        componentDefinition={selectedDefinition?.variants ? selectedDefinition : undefined}
+        componentName={source?.definition.name} componentNode={source?.node} components={design.components}
+        componentDefinition={source?.definition.variants ? source.definition : undefined}
         onSelectVariant={(values) => { if (selectedId) actions.components.onSetInstanceVariant(selectedId, values); }}
         editingVariant={variantComponent && editingVariant && selectedVariant ? { component: variantComponent, variant: editingVariant, components: design.components,
           overrideActions: (key, base) => actions.components.variantOverrideInspector(variantComponent.id, selectedVariant.values, key, base) } : undefined}
