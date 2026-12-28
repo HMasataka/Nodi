@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import type { DocumentNode } from "../src/document/types.ts";
+import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { inspectorHandlers } from "./support/handlers.ts";
+import { moreMenuEntries } from "../src/pages/editor/components/organisms/Inspector/InspectorHeading.tsx";
 import { ellipse, frame, image, instance, path, rectangle, text } from "./support/factories.ts";
-import { Inspector, moreMenuEntries } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 
 function sections(selected: DocumentNode, extra: Record<string, unknown> = {}): string[] {
   const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={selected} {...extra} />);

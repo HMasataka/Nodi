@@ -6,6 +6,8 @@ import { agentEditor } from "./support/agentEditor.ts";
 import { applyOverride } from "../src/document/overrides.ts";
 import { CanvasNode } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
+import { moreMenuEntries } from "../src/pages/editor/components/organisms/Inspector/InspectorHeading.tsx";
 import { overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/index.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { undo } from "../src/document/history.ts";
@@ -13,7 +15,6 @@ import { canvasInteraction, inspectorHandlers, noOperation } from "./support/han
 import { component, document, failure, frame, instance, note, rectangle, success, text } from "./support/factories.ts";
 import { detachInstance, duplicateNode, setAnnotation } from "../src/document/commands/index.ts";
 import type { Document, DocumentNode, FrameNode } from "../src/document/types.ts";
-import { Inspector, moreMenuEntries } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 const intent = "基準未取得の静的サンプル。\n未取得値はゼロにせず「—」を表示する。";

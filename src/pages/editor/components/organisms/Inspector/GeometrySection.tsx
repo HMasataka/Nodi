@@ -1,0 +1,43 @@
+import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
+import { GeometryEditor } from "@/pages/editor/components/molecules/GeometryEditor";
+import { Icon } from "@/pages/editor/components/atoms/Icon";
+import type { InspectorProps } from "@/pages/editor/components/organisms/Inspector/inspectorProps.ts";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
+import { Overridable } from "@/pages/editor/components/atoms/Overridable";
+import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
+import { Section } from "@/pages/editor/components/organisms/Inspector/Section.tsx";
+import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeConstraintEditor";
+import type { DocumentNode, Geometry } from "@/document/types";
+
+// 位置と大きさ、並びから外すか、回転・不透明度・反転の節。
+export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props }: Pick<InspectorProps, "onGeometry" | "onSizeConstraint" | "onLayoutPositioning" | "onRotation" | "onOpacity" | "onFlip">
+  & { node: DocumentNode; shown: Geometry; shownSize?: Geometry; inAutoLayout?: boolean }) {
+  return <Section id="geometry" title="位置とサイズ">
+    <GeometryEditor node={{ ...node, ...shown }} onChange={(geometry) => props.onGeometry(geometry, shown)} />
+    <SizeConstraintEditor node={node} onChange={(axis, patch) => props.onSizeConstraint(axis, patch, shownSize)} />
+    {inAutoLayout && props.onLayoutPositioning && <Overridable paths={["layoutPositioning"]}>
+      <Checkbox label={`${OVERRIDE_LABELS.layoutPositioning}（並びから外す）`} checked={node.layoutPositioning === "absolute"}
+        onChange={(checked) => props.onLayoutPositioning?.(checked ? "absolute" : "auto", shownSize)} />
+    </Overridable>}
+    <div className="field-pair">
+      <Overridable paths={["rotation"]}>
+        <NumberField className="is-wide-label" label={OVERRIDE_LABELS.rotation} value={node.rotation} onCommit={props.onRotation} />
+      </Overridable>
+      <Overridable paths={["opacity"]}>
+        <NumberField className="is-wider-label" label={OVERRIDE_LABELS.opacity} percent range={{ min: 0, max: 100 }} value={node.opacity} onCommit={props.onOpacity} />
+      </Overridable>
+    </div>
+    {props.onFlip && <div className="field-pair">
+      <Overridable paths={["flipX"]}>
+        <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipX)} onClick={() => props.onFlip?.("x")}>
+          <Icon name="flipHorizontal" />{OVERRIDE_LABELS.flipX}
+        </button>
+      </Overridable>
+      <Overridable paths={["flipY"]}>
+        <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipY)} onClick={() => props.onFlip?.("y")}>
+          <Icon name="flipVertical" />{OVERRIDE_LABELS.flipY}
+        </button>
+      </Overridable>
+    </div>}
+  </Section>;
+}
