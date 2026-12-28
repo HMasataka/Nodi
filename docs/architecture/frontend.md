@@ -61,7 +61,7 @@
 
 依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。文書全体の要素を数える・変えるときは `documentNodes.ts` の `documentNodes`・`mapDocumentNodes` と、`overrides.ts` の `documentOverrides`・`mapDocumentOverrides` を組で使う。自分で `document.children` と `document.components` をたどると、slot の中身や組み合わせの差分を見落としやすい。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts`・`validation.ts` と、ID・連番・複製の名前を作る `naming.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。
 
-MCP の公開ツールとアプリ側の要求検証は `src/agent/contracts.ts` の入力スキーマを共有する。`scripts/mcp-server.ts` はツール説明と接続、`src/agent/sessionBridge.ts` は対象の文書の確認と非同期の操作、`src/agent/bridge.ts` は残りの操作の入力の検証と振り分けを担う。ドキュメント編集の制約はコマンド側で維持する。
+MCP の公開ツールとアプリ側の要求検証は `src/agent/contracts.ts` の入力スキーマを共有する。`scripts/mcp-server.ts` はツール説明と接続、`src/agent/sessionBridge.ts` は対象の文書の確認と非同期の操作、`src/agent/bridge.ts` は残りの操作の入力の検証と振り分けを担う。操作を足すときは、`contracts.ts` に入力スキーマを足すと、処理と説明を書いていない場所が型エラーになる。非同期に応答する操作は `ASYNC_METHODS` にも足す。ドキュメント編集の制約はコマンド側で維持する。
 
 文書の値の選択肢（並べ方・画像のフィット・文字揃えなど）は `src/document/types.ts` の定数に書き、型、`src/persistence/format.ts`、`src/agent/contracts.ts` はその定数から作る。`contracts.ts` と `types.ts` は `scripts/mcp-server.ts` が Node で直接読むので、値の import に `@/` を使えない。`contracts.ts` だけは相対パスで import し、lint でもこのファイルの `@/` を禁止している。
 
