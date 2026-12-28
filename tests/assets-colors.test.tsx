@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { noOperation } from "./support/handlers.ts";
 import { paletteColor } from "./support/factories.ts";
-import { AssetsPanel, type AssetsPanelProps, colorMenuEntries, parseAlphaInput, parseHexInput } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { rowMenuEntries } from "../src/pages/editor/components/molecules/AssetRow/AssetRow.tsx";
+import { AssetsPanel, type AssetsPanelProps, parseAlphaInput, parseHexInput } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 
 const props: AssetsPanelProps = {
   components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
@@ -49,7 +50,7 @@ test("アルファは 0〜255 の整数だけを受け付け、255 は不透明�
 
 test("色の「⋯」メニューに名前を変更・複製・削除を並べ、それぞれの操作を呼ぶ", () => {
   const calls: string[] = [];
-  const entries = colorMenuEntries({ rename: () => calls.push("rename"), duplicate: () => calls.push("duplicate"), remove: () => calls.push("remove") });
+  const entries = rowMenuEntries({ rename: () => calls.push("rename"), duplicate: () => calls.push("duplicate"), remove: () => calls.push("remove") });
   assert.deepEqual(entries.map((entry) => entry.type === "item" ? entry.label : entry.type), ["名前を変更", "複製", "separator", "削除"]);
   for (const entry of entries) if (entry.type === "item") entry.onSelect();
   assert.deepEqual(calls, ["rename", "duplicate", "remove"]);

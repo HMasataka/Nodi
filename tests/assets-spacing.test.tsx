@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { noOperation } from "./support/handlers.ts";
 import { readNumber } from "../src/pages/editor/numberInput.ts";
-import { AssetsPanel, type AssetsPanelProps, nextSpacingName, spacingMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { rowMenuEntries } from "../src/pages/editor/components/molecules/AssetRow/AssetRow.tsx";
+import { AssetsPanel, type AssetsPanelProps, nextSpacingName } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 
 const props: AssetsPanelProps = {
   components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
@@ -39,7 +40,7 @@ test("px 値は 0 以上の数だけを受け付ける", () => {
 
 test("「⋯」メニューに名前を変更・削除を並べ、それぞれの操作を呼ぶ", () => {
   const calls: string[] = [];
-  const entries = spacingMenuEntries({ rename: () => calls.push("rename"), remove: () => calls.push("remove") });
+  const entries = rowMenuEntries({ rename: () => calls.push("rename"), remove: () => calls.push("remove") });
   assert.deepEqual(entries.map((entry) => entry.type === "item" ? entry.label : entry.type), ["名前を変更", "separator", "削除"]);
   for (const entry of entries) if (entry.type === "item") entry.onSelect();
   assert.deepEqual(calls, ["rename", "remove"]);
