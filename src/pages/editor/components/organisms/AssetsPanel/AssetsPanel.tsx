@@ -5,6 +5,8 @@ import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { numberedName } from "@/document/commands/naming.ts";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
+import { readNumber } from "@/pages/editor/numberInput.ts";
 import { RenameInput } from "@/pages/editor/components/atoms/RenameInput";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
@@ -301,9 +303,8 @@ export function parseHexInput(color: string, input: string): string | null {
 
 // アルファ欄の入力を色に当てる。0〜255 の整数だけを受け付ける。
 export function parseAlphaInput(color: string, input: string): string | null {
-  const raw = input.trim();
-  const value = Number(raw);
-  return /^\d+$/.test(raw) && value <= 255 ? withAlphaByte(color, value) : null;
+  const alpha = readNumber(input, { min: 0, max: 255, integer: true });
+  return alpha === null ? null : withAlphaByte(color, alpha);
 }
 
 function ColorsSection({ palette, onCreatePalette, onImportPalette, onRenamePalette, onRecolorPalette, onDuplicatePalette, onDeletePalette, themes = [], onSetPaletteThemeColor }: AssetsPanelProps) {
@@ -367,13 +368,6 @@ export function nextSpacingName(tokens: readonly SpacingToken[]): string {
   return numberedName("余白", tokens.map((token) => token.name));
 }
 
-// px 欄の入力。0 以上の有限の数だけを受け付ける。
-export function parseSpacingInput(input: string): number | null {
-  const raw = input.trim();
-  const value = Number(raw);
-  return raw !== "" && Number.isFinite(value) && value >= 0 ? value : null;
-}
-
 // 余白の行の「⋯」メニュー。参照されている余白を削除すると、参照先は削除前の px 値で固定される。
 export function spacingMenuEntries(actions: { rename(): void; remove(): void }): MenuEntry[] {
   return [
@@ -413,10 +407,7 @@ function SpacingSection({ spacing, spacingUsages, onCreateSpacing, onRenameSpaci
           </div> : null}
         </div>
         {active ? <div className="asset-spacing-editor">
-          <Field label="px" inputMode="decimal" value={String(token.value)} onCommit={(value) => {
-            const next = parseSpacingInput(value);
-            if (next !== null && next !== token.value) onSetSpacing(token.id, next);
-          }} />
+          <NumberField label="px" type="text" inputMode="decimal" range={{ min: 0 }} value={token.value} onCommit={(value) => onSetSpacing(token.id, value)} />
           <span className="asset-spacing-usage">{usage} 箇所で使用</span>
         </div> : null}
       </div>;
@@ -500,12 +491,8 @@ function NumberVariableEditor({ variable, themes, theme, onTheme, onValue, onThe
   return <div className="asset-variable-editor">
     {themes.length > 0 && theme !== undefined && <Segmented<string> label="編集するテーマ" value={theme} options={themes.map((item) => ({ value: item, label: item }))} onChange={onTheme} />}
     <div className="asset-variable-value">
-      <Field key={theme} label="値" className="is-wide-label" inputMode="decimal" value={String(value)} onCommit={(input) => {
-        const next = parseSpacingInput(input);
-        if (next === null || next === value) return;
-        if (isDefault) onValue(next);
-        else onThemeValue(theme!, next);
-      }} />
+      <NumberField key={theme} label="値" className="is-wide-label" type="text" inputMode="decimal" range={{ min: 0 }} value={value}
+        onCommit={(next) => { if (isDefault) onValue(next); else onThemeValue(theme!, next); }} />
       {own && <IconButton icon="reset" label={`${theme}の値を外す`} onClick={() => onThemeValue(theme!, null)} />}
     </div>
   </div>;

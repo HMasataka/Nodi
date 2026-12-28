@@ -5,7 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { noOperation } from "./support/handlers.ts";
-import { AssetsPanel, type AssetsPanelProps, nextSpacingName, parseSpacingInput, spacingMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { readNumber } from "../src/pages/editor/numberInput.ts";
+import { AssetsPanel, type AssetsPanelProps, nextSpacingName, spacingMenuEntries } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 
 const props: AssetsPanelProps = {
   components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
@@ -28,12 +29,12 @@ test("追加する余白の名前は使われていない番号を選ぶ", () =>
 });
 
 test("px 値は 0 以上の数だけを受け付ける", () => {
-  assert.equal(parseSpacingInput("12"), 12);
-  assert.equal(parseSpacingInput(" 4.5 "), 4.5);
-  assert.equal(parseSpacingInput("0"), 0);
-  assert.equal(parseSpacingInput("-1"), null);
-  assert.equal(parseSpacingInput(""), null);
-  assert.equal(parseSpacingInput("abc"), null);
+  assert.equal(readNumber("12", { min: 0 }), 12);
+  assert.equal(readNumber(" 4.5 ", { min: 0 }), 4.5);
+  assert.equal(readNumber("0", { min: 0 }), 0);
+  assert.equal(readNumber("-1", { min: 0 }), null);
+  assert.equal(readNumber("", { min: 0 }), null);
+  assert.equal(readNumber("abc", { min: 0 }), null);
 });
 
 test("「⋯」メニューに名前を変更・削除を並べ、それぞれの操作を呼ぶ", () => {

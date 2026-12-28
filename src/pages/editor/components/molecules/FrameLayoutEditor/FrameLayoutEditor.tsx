@@ -5,8 +5,8 @@ import type { FrameNode, LayoutAlignment, LayoutJustify, LayoutMode, Padding, Sp
 import { uniformPadding, uniformPaddingValue } from "@/document/padding.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
-import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
@@ -16,11 +16,6 @@ const ALIGNMENTS: readonly { value: LayoutAlignment; label: string }[] = [{ valu
 const JUSTIFY: readonly { value: LayoutJustify; label: string }[] = [...ALIGNMENTS, { value: "space-between", label: "均等" }];
 // 4辺は上の行に上・下、下の行に左・右を並べ、縦と横の余白を行で見分けられるようにする。
 const SIDE_ROWS = [[["top", "上"], ["bottom", "下"]], [["left", "左"], ["right", "右"]]] as const;
-
-function parseSpacing(raw: string, current: number | null): number | null {
-  const value = Number(raw);
-  return raw.trim() !== "" && Number.isFinite(value) && value >= 0 && value !== current ? value : null;
-}
 
 type SpacingKey = "gap" | "padding";
 
@@ -39,15 +34,13 @@ export function PaddingFields({ padding, token, onChange }: { padding: Padding; 
   const sides = token ? uniformPadding(token.value) : padding;
   return <div className="padding-fields">
     <div className="padding-row">
-      <Field className="is-wide-label" label={OVERRIDE_LABELS.padding} type="number" min="0" step="any" disabled={separate || !!token}
-        value={uniform === null ? "" : String(uniform)} placeholder={uniform === null ? "混在" : undefined}
-        onCommit={(raw) => { const value = parseSpacing(raw, uniform); if (value !== null) onChange(value); }} />
+      <NumberField className="is-wide-label" label={OVERRIDE_LABELS.padding} range={{ min: 0 }} disabled={separate || !!token}
+        value={uniform} placeholder={uniform === null ? "混在" : undefined} onCommit={onChange} />
       <IconButton icon="padding" label="4辺を別々に入力" pressed={separate} onClick={() => setSeparate(!separate)} />
     </div>
     {separate && SIDE_ROWS.map((row) => <div key={row[0][0]} className="field-pair">
-      {row.map(([side, label]) => <Field key={side} className="is-wide-label" label={label} aria-label={`${label}の余白`} type="number" min="0" step="any"
-        value={String(sides[side])}
-        onCommit={(raw) => { const value = parseSpacing(raw, token ? null : sides[side]); if (value !== null) onChange({ ...sides, [side]: value }); }} />)}
+      {row.map(([side, label]) => <NumberField key={side} className="is-wide-label" label={label} aria-label={`${label}の余白`} range={{ min: 0 }}
+        value={sides[side]} onCommit={(value) => onChange({ ...sides, [side]: value })} />)}
     </div>)}
   </div>;
 }
@@ -59,9 +52,8 @@ function SpacingFields({ node, tokens, onChange }: { node: FrameNode; tokens: Sp
   const tokenOf = (key: SpacingKey) => tokens.find((token) => token.id === refOf(key));
   const options = [{ value: "", label: "直接指定" }, ...tokens.map((token) => ({ value: token.id, label: `${token.name} · ${token.value}px` }))];
   return <>
-    <Field className="is-wide-label" label={OVERRIDE_LABELS.gap} type="number" min="0" step="any"
-      value={String(tokenOf("gap")?.value ?? node.gap)} disabled={!!node.gapRef}
-      onCommit={(raw) => { const value = parseSpacing(raw, node.gap); if (value !== null) onChange({ gap: value }); }} />
+    <NumberField className="is-wide-label" label={OVERRIDE_LABELS.gap} range={{ min: 0 }}
+      value={tokenOf("gap")?.value ?? node.gap} disabled={!!node.gapRef} onCommit={(gap) => onChange({ gap })} />
     <PaddingFields padding={node.padding} token={tokenOf("padding")} onChange={(padding) => onChange({ padding })} />
     {tokens.length > 0 && <div className="field-pair">
       {fields.map(([key, label]) => <SelectField key={key} className="is-wide-label" label={label} aria-label={`${label}の共通値`} value={refOf(key) ?? ""}

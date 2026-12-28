@@ -1,8 +1,8 @@
 import { DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, type Shadow, type ShadowKind } from "@/document/types.ts";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
-import { Field } from "@/pages/editor/components/atoms/Field";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 
@@ -20,11 +20,6 @@ export function nextEffect(effects: Effects): Partial<Effects> {
   return { shadows: [...effects.shadows, { ...DEFAULT_SHADOW }] };
 }
 
-function parseNumber(raw: string, min?: number): number | null {
-  const value = Number(raw);
-  return raw.trim() !== "" && Number.isFinite(value) && (min === undefined || value >= min) ? value : null;
-}
-
 function EffectHeading({ title, onRemove }: { title: string; onRemove(): void }) {
   return <div className="effect-heading">
     <span>{title}</span>
@@ -34,9 +29,8 @@ function EffectHeading({ title, onRemove }: { title: string; onRemove(): void })
 
 // 1つの影の欄。外側・内側、色、位置、ぼかしと広がり。
 function ShadowFields({ shadow, onChange }: { shadow: Shadow; onChange(shadow: Shadow): void }) {
-  const number = (key: "offsetX" | "offsetY" | "blur" | "spread", label: string, min?: number, className?: string) => <Field key={key} className={className} label={label}
-    type="number" step="any" {...(min === undefined ? {} : { min: String(min) })} value={String(shadow[key])}
-    onCommit={(raw) => { const value = parseNumber(raw, min); if (value !== null) onChange({ ...shadow, [key]: value }); }} />;
+  const number = (key: "offsetX" | "offsetY" | "blur" | "spread", label: string, min?: number, className?: string) => <NumberField key={key} className={className} label={label}
+    range={{ min }} value={shadow[key]} onCommit={(value) => onChange({ ...shadow, [key]: value })} />;
   return <>
     <Segmented<ShadowKind> label="種類" value={shadow.kind} options={KINDS} onChange={(kind) => onChange({ ...shadow, kind })} />
     <ColorField label="色" value={shadow.color} fallback={DEFAULT_SHADOW.color} onChange={(color) => onChange({ ...shadow, color })} />
@@ -55,8 +49,7 @@ export function EffectsEditor({ shadows, blur, onShadows, onBlur }: Effects & { 
     </div>)}
     {blur > 0 && <div className="effect">
       <EffectHeading title={OVERRIDE_LABELS.blur} onRemove={() => onBlur(0)} />
-      <Field className="is-wider-label" label="ぼかし" type="number" min="0" step="any" value={String(blur)}
-        onCommit={(raw) => { const value = parseNumber(raw, 0); if (value !== null) onBlur(value); }} />
+      <NumberField className="is-wider-label" label="ぼかし" range={{ min: 0 }} value={blur} onCommit={onBlur} />
     </div>}
   </div>;
 }

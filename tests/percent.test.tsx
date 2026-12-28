@@ -6,7 +6,7 @@ import { rectangle } from "./support/factories.ts";
 
 import { Inspector } from "../src/pages/editor/components/organisms/Inspector/Inspector.tsx";
 import { inspectorHandlers } from "./support/handlers.ts";
-import { formatPercent, parsePercent } from "../src/pages/editor/percent.ts";
+import { formatPercent, percentToRatio } from "../src/pages/editor/percent.ts";
 
 test("不透明度の欄は 0.01 刻みのどの値でも端数を出さない", () => {
   for (let percent = 0; percent <= 100; percent += 1) {
@@ -18,8 +18,6 @@ test("不透明度の欄は 0.01 刻みのどの値でも端数を出さない",
 test("欄に出した百分率を読み取ると、元の割合に戻る", () => {
   for (let step = 0; step <= 10_000; step += 1) {
     const ratio = Number((step / 10_000).toFixed(4));
-    assert.equal(parsePercent(formatPercent(ratio)), ratio);
+    assert.equal(percentToRatio(Number(formatPercent(ratio))), ratio);
   }
-  assert.ok(Number.isNaN(parsePercent(" ")));
-  assert.ok(Number.isNaN(parsePercent("abc")));
 });

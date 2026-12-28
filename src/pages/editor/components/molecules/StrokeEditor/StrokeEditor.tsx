@@ -5,7 +5,7 @@ import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
-import { Field } from "@/pages/editor/components/atoms/Field";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { VariableBinding, type VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 
@@ -42,10 +42,6 @@ export function hasStroke(style: ShapeStyle | BoxStyle): boolean {
   return style.stroke !== null || ("border" in style && Object.keys(style.border).length > 0);
 }
 
-function parseWidth(raw: string): number {
-  return raw.trim() === "" ? NaN : Number(raw);
-}
-
 // 線の色と太さ。矩形とフレームは、全辺・上・右・下・左を切り換えて辺ごとの線を編集する。辺ごとの線は角丸が 0 のときだけ使える。
 // パスは閉じた内側線ではないので、端と角の形も選べる。
 export function StrokeEditor({ style, onChange, binding, shape = false }: { style: ShapeStyle | BoxStyle; onChange(patch: StrokePatch): void; binding?: VariableBindings; shape?: boolean }) {
@@ -71,8 +67,7 @@ export function StrokeEditor({ style, onChange, binding, shape = false }: { styl
     {/* 変数から参照できるのは全辺の線の太さだけ。 */}
     <VariableBinding label="太さ" type="number" variables={binding?.variables} boundId={active === "all" ? binding?.refs?.strokeWidth : undefined}
       onBind={binding && active === "all" ? (id) => binding.onBind("strokeWidth", id) : undefined}>
-      <Field className="is-wide-label" label="太さ" type="number" min="0" step="any" value={String(current.width)}
-        onCommit={(raw) => update({ ...current, width: parseWidth(raw) })} />
+      <NumberField className="is-wide-label" label="太さ" min="0" value={current.width} onCommit={(width) => update({ ...current, width })} />
     </VariableBinding>
     {active === "all" && <StrokeDashFields stroke={current} onChange={update} />}
     {shape && <StrokeShapeFields stroke={current} onChange={update} />}
@@ -90,10 +85,8 @@ export function StrokeDashFields({ stroke, onChange }: { stroke: Stroke; onChang
     <Segmented<DashMode> label="線の種類" value={dash ? "dashed" : "solid"} options={DASH_MODES}
       onChange={(mode) => onChange(mode === "dashed" ? { ...solid, dash: [...DEFAULT_STROKE_DASH] } : solid)} />
     {dash && <div className="field-pair">
-      <Field className="is-wide-label" label="線" type="number" min="0" step="any" value={String(line)}
-        onCommit={(raw) => onChange({ ...solid, dash: [parseWidth(raw), gap] })} />
-      <Field className="is-wide-label" label="隙間" type="number" min="0" step="any" value={String(gap)}
-        onCommit={(raw) => onChange({ ...solid, dash: [line, parseWidth(raw)] })} />
+      <NumberField className="is-wide-label" label="線" min="0" value={line} onCommit={(next) => onChange({ ...solid, dash: [next, gap] })} />
+      <NumberField className="is-wide-label" label="隙間" min="0" value={gap} onCommit={(next) => onChange({ ...solid, dash: [line, next] })} />
     </div>}
   </>;
 }

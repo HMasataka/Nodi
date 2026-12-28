@@ -1,9 +1,8 @@
 import { DEFAULT_IMAGE_FILTERS, type ImageFilters, type ImageFit, type ImageNode, type ImageStyle } from "@/document/types";
-import { formatPercent, parsePercent } from "@/pages/editor/percent.ts";
 
-import { Field } from "@/pages/editor/components/atoms/Field";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { Slider } from "@/pages/editor/components/atoms/Slider";
@@ -32,9 +31,8 @@ export function ImageStyleEditor({ node: { style }, onChange, onOpenAdjustments 
   return <div className="image-style-fields">
     <Segmented<ImageFit> label={OVERRIDE_LABELS["style.fit"]} value={style.fit} options={FITS} onChange={(fit) => onChange({ fit })} />
     <div className="field-pair">
-      {(["x", "y"] as const).map((axis) => <Field key={axis} className="is-wider-label" label={`${OVERRIDE_LABELS["style.focalPoint"]} ${axis.toUpperCase()}`} type="number" min="0" max="100" step="any"
-        value={formatPercent(style.focalPoint[axis])}
-        onCommit={(raw) => onChange({ focalPoint: { ...style.focalPoint, [axis]: parsePercent(raw) } })} />)}
+      {(["x", "y"] as const).map((axis) => <NumberField key={axis} className="is-wider-label" label={`${OVERRIDE_LABELS["style.focalPoint"]} ${axis.toUpperCase()}`} percent min="0" max="100"
+        value={style.focalPoint[axis]} onCommit={(value) => onChange({ focalPoint: { ...style.focalPoint, [axis]: value } })} />)}
     </div>
     <button type="button" className="link-row" onClick={onOpenAdjustments}>
       <span>{OVERRIDE_LABELS["style.filters"]}</span>

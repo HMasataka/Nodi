@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { Color } from "@/document/types.ts";
+import { readNumber } from "@/pages/editor/numberInput.ts";
 import { alphaByte, rgbColor, withAlphaByte, withRgbColor } from "@/document/color.ts";
 import { useColorResolver, usePalette } from "@/pages/editor/colorContext.ts";
 
@@ -18,8 +19,8 @@ export function ColorField({ label, value, fallback, disabled = false, onChange 
     setAlpha(String(alphaByte(current)));
   }, [current]);
   const commitAlpha = () => {
-    const next = Number(alpha);
-    if (!/^\d+$/.test(alpha) || !Number.isInteger(next) || next < 0 || next > 255) {
+    const next = readNumber(alpha, { min: 0, max: 255, integer: true });
+    if (next === null) {
       setAlpha(String(alphaByte(current)));
       return;
     }
