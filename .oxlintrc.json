@@ -1,5 +1,5 @@
 {
-  "jsPlugins": ["./scripts/no-throw.ts"],
+  "jsPlugins": ["./scripts/no-throw.ts", "./scripts/no-source-text.ts"],
   "rules": {
     "nodi/no-throw": "error",
     "sort-imports": ["error", {
@@ -9,6 +9,14 @@
     }]
   },
   "overrides": [
+    {
+      "files": ["tests/**/*.{ts,tsx}"],
+      "rules": { "nodi-tests/no-source-text": "error" }
+    },
+    {
+      "files": ["tests/document-boundaries.test.ts", "tests/editor-boundaries.test.ts", "tests/tauri-contract.test.ts"],
+      "rules": { "nodi-tests/no-source-text": "off" }
+    },
     {
       "files": ["src/**/*.{ts,tsx}"],
       "rules": {
