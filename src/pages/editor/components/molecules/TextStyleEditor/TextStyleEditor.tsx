@@ -1,4 +1,4 @@
-import type { TextNode, TextStyle } from "@/document/types";
+import { FONT_WEIGHTS, type TextAlign, type TextNode, type TextStyle } from "@/document/types";
 
 import { Field } from "@/pages/editor/components/atoms/Field";
 import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
@@ -9,12 +9,11 @@ import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { VariableBinding, type VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 
 type FontFamily = TextStyle["fontFamily"];
-type TextAlign = TextStyle["textAlign"];
 
 const BUILTIN_FAMILIES: readonly { value: FontFamily; label: string }[] = [
   { value: "default", label: "標準" }, { value: "system", label: "システム" }, { value: "serif", label: "セリフ" }, { value: "monospace", label: "等幅" },
 ];
-export const WEIGHT_OPTIONS = [100, 200, 300, 400, 500, 600, 700, 800, 900].map((weight) => ({ value: String(weight), label: String(weight) }));
+export const WEIGHT_OPTIONS = FONT_WEIGHTS.map((weight) => ({ value: String(weight), label: String(weight) }));
 const WEIGHTS = WEIGHT_OPTIONS;
 const ALIGNS: readonly { value: TextAlign; label: string }[] = [{ value: "left", label: "左" }, { value: "center", label: "中央" }, { value: "right", label: "右" }];
 

@@ -1,4 +1,4 @@
-import type { Border, BoxStyle, Color, CornerRadii, Fill, PathNode, ShapeStyle, StrokeCap, StrokeJoin } from "@/document/types.ts";
+import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type PathFillRule, type PathNode, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -102,7 +102,7 @@ export interface ShapePaths {
   strokeJoin: StrokeJoin;
   /** 線と隙間の長さ（px）。null なら実線。編集画面と PNG で同じ並びを使い、破線は線の始点から数える。 */
   strokeDash: number[] | null;
-  fillRule?: "nonzero" | "evenodd";
+  fillRule?: PathFillRule;
 }
 
 export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths {
@@ -134,7 +134,7 @@ export function borderPaths(width: number, height: number, border: Border, resol
     bottom: [[width, height], [0, height], [innerLeft, innerBottom], [innerRight, innerBottom]],
     left: [[0, height], [0, 0], [innerLeft, innerTop], [innerLeft, innerBottom]],
   };
-  return (["top", "right", "bottom", "left"] as const).flatMap((side) => {
+  return SIDES.flatMap((side) => {
     const edge = border[side];
     if (!edge || edge.width === 0) return [];
     const [first, ...rest] = corners[side];

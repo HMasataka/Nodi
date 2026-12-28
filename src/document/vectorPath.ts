@@ -1,9 +1,9 @@
-import type { VectorPathCommand } from "@/document/types.ts";
+import { PATH_FILL_RULES, type VectorPathCommand } from "@/document/types.ts";
 
 export const MAX_PATH_COMMANDS = 2048;
 
 export function vectorPathIssue(commands: unknown, fillRule: unknown): string | null {
-  if (fillRule !== "nonzero" && fillRule !== "evenodd") return "塗り規則が不正です";
+  if (!(PATH_FILL_RULES as readonly unknown[]).includes(fillRule)) return "塗り規則が不正です";
   if (!Array.isArray(commands) || commands.length < 2 || commands.length > MAX_PATH_COMMANDS) return "パス命令は2〜2048個で指定してください";
   let segments = 0;
   let closed = false;

@@ -19,6 +19,17 @@
           }]
         }]
       }
+    },
+    {
+      "files": ["src/agent/contracts.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [{
+            "regex": "^@/",
+            "message": "MCP サーバーが Node で直接読むファイルなので、@/ ではなく相対パスで指定してください"
+          }]
+        }]
+      }
     }
   ]
 }

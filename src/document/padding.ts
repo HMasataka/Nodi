@@ -1,22 +1,22 @@
-import { type Padding, PADDING_SIDES } from "@/document/types.ts";
+import { bySide, type Padding, SIDES } from "@/document/types.ts";
 
 export function uniformPadding(value: number): Padding {
-  return { top: value, right: value, bottom: value, left: value };
+  return bySide(value);
 }
 
 /** 4辺が同じ値ならその値、辺ごとに違うなら null。 */
 export function uniformPaddingValue(padding: Padding): number | null {
-  return PADDING_SIDES.every((side) => padding[side] === padding.top) ? padding.top : null;
+  return SIDES.every((side) => padding[side] === padding.top) ? padding.top : null;
 }
 
 export function samePadding(first: Padding, second: Padding): boolean {
-  return PADDING_SIDES.every((side) => first[side] === second[side]);
+  return SIDES.every((side) => first[side] === second[side]);
 }
 
 export function isValidPadding(value: unknown): value is Padding {
   if (typeof value !== "object" || value === null) return false;
   const keys = Object.keys(value);
-  return keys.length === PADDING_SIDES.length && PADDING_SIDES.every((side) => {
+  return keys.length === SIDES.length && SIDES.every((side) => {
     const sideValue = (value as Record<string, unknown>)[side];
     return typeof sideValue === "number" && Number.isFinite(sideValue) && sideValue >= 0;
   });

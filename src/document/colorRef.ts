@@ -1,6 +1,6 @@
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { mapDocumentOverrides } from "@/document/overrides.ts";
-import { type Border, type BoxStyle, type Color, type Document, type DocumentNode, type Fill, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Shadow, type ShapeStyle, type Stroke, type TextMark, type TextStyle } from "@/document/types.ts";
+import { type Border, type BoxStyle, type Color, type Document, type DocumentNode, type Fill, HEX_COLOR_PATTERN, type InstanceOverride, type PaletteColor, type Shadow, type ShapeStyle, SIDES, type Stroke, type TextMark, type TextStyle } from "@/document/types.ts";
 
 /** 直接の 6/8桁 HEX かパレット参照かを判定する。 */
 export function validColor(value: unknown): value is Color {
@@ -83,7 +83,7 @@ function mapShadows(shadows: Shadow[], map: (color: Color) => Color): Shadow[] {
 function mapBorder(border: Border, map: (color: Color) => Color): Border {
   let changed = false;
   const result: Border = {};
-  for (const side of ["top", "right", "bottom", "left"] as const) {
+  for (const side of SIDES) {
     const edge = border[side];
     if (!edge) continue;
     const color = map(edge.color);

@@ -1,9 +1,9 @@
 import { Result } from "@praha/byethrow";
 
-import { knownFontFamily } from "@/document/fonts.ts";
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, type Document, type DocumentNode, type FontVariable, type InstanceOverride, type NumberVariable, type Variable, type VariableTarget, type VariableType } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
+import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 import { numberVariableIssue, validateName } from "@/document/commands/validation.ts";
 import { syncVariableValues, TARGET_VARIABLE_TYPE, variableTargetsOf, withoutVariableRefs } from "@/document/variables.ts";
@@ -24,7 +24,7 @@ function numberIssue(value: unknown): string | null {
 
 function fontIssue(document: Document, family: unknown, weight: unknown): string | null {
   if (typeof family !== "string" || !knownFontFamily(document.fonts, family)) return `書体が見つかりません: ${String(family)}`;
-  if (typeof weight !== "number" || !Number.isInteger(weight) || weight < 100 || weight > 900 || weight % 100 !== 0) return "文字の太さは 100 から 900 までの 100 刻みで指定してください";
+  if (!isFontWeight(weight)) return FONT_WEIGHT_ISSUE;
   return null;
 }
 

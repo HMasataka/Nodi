@@ -35,7 +35,7 @@
 | `src/pages/editor/canvasStyles.ts`・`colorContext.ts` | キャンバスに描く要素の CSS と、文書の色参照を画面の部品で解決するための React コンテキスト |
 | `src/pages/editor/snapping.ts` | 移動・リサイズ中の吸着とガイドの計算 |
 | `src/pages/editor/geometry.ts`・`viewport.ts`・`camera.ts` | 仮想カメラ、画面座標・ズームからドキュメント座標への変換 |
-| `src/document/types.ts` | ドキュメントの型・既定値 |
+| `src/document/types.ts` | ドキュメントの型・既定値と、型・保存形式・MCP が共有する選択肢の一覧 |
 | `src/document/geometry.ts` | 親フレームのアフィン変換を含む絶対座標・AABB走査と、マスク／クリップを加味した表示領域AABBの問い合わせ |
 | `src/document/documentNodes.ts` | 文書のすべての要素（slot の中身とコンポーネントの定義の中を含む）をたどる・変える関数 |
 | `src/document/commands/` | 作成・更新・スタイル・構造変更。`index.ts` が公開操作の入口 |
@@ -62,6 +62,8 @@
 依存方向はドキュメントの型・編集操作・履歴 → ファイル/MCP/画面側のアダプター。文書全体の要素を数える・変えるときは `documentNodes.ts` の `documentNodes`・`mapDocumentNodes` と、`overrides.ts` の `documentOverrides`・`mapDocumentOverrides` を組で使う。自分で `document.children` と `document.components` をたどると、slot の中身や組み合わせの差分を見落としやすい。`src/document/` から React、Tauri、ファイル選択や MCP の都合を参照しない。編集コマンド内では `tree.ts` と `validation.ts` を共有する。ほかの操作ファイルを使うのは、既存の操作を組み合わせる場合（`svgImport.ts` は `create.ts` と `style.ts`）と、同じ規則を使う場合（`variant.ts` は上書きの規則を持つ `instance.ts`）に限り、互いに参照し合わない。
 
 MCP の公開ツールとアプリ側の要求検証は `src/agent/contracts.ts` の入力スキーマを共有する。`scripts/mcp-server.ts` はツール説明と接続、`src/agent/sessionBridge.ts` は対象の文書の確認と非同期の操作、`src/agent/bridge.ts` は残りの操作の入力の検証と振り分けを担う。ドキュメント編集の制約はコマンド側で維持する。
+
+文書の値の選択肢（並べ方・画像のフィット・文字揃えなど）は `src/document/types.ts` の定数に書き、型、`src/persistence/format.ts`、`src/agent/contracts.ts` はその定数から作る。`contracts.ts` と `types.ts` は `scripts/mcp-server.ts` が Node で直接読むので、値の import に `@/` を使えない。`contracts.ts` だけは相対パスで import し、lint でもこのファイルの `@/` を禁止している。
 
 ## 色
 
