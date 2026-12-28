@@ -180,8 +180,6 @@ export type WireNode = WireCommonFields & (
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
 );
 export interface WireComponentDefinition { id: string; name: string; node: WireNode; properties?: z.infer<typeof componentProperty>[]; variants?: z.infer<typeof wireComponentVariant>[] }
-export type WireEmbeddedFont = z.infer<typeof wireEmbeddedFont>;
-export interface WireDocument { version: 1; children: WireNode[]; palette?: PaletteColor[]; spacing?: SpacingToken[]; components?: WireComponentDefinition[]; themes?: string[]; fonts?: WireEmbeddedFont[]; variables?: Variable[] }
 
 const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
   z.discriminatedUnion("type", [

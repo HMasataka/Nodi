@@ -9,7 +9,7 @@ import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { setInstanceOverride } from "../src/document/commands/index.ts";
 import { component, document, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, InstanceNode } from "../src/document/types.ts";
-import { InstanceOverrides, overrideTexts } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
+import { InstanceOverrides, overrideTargetOf } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 // 「凡例」を中に置いた「カード」。凡例のインスタンスは自身のオーバーライドで文言を「内側」にしている。
@@ -69,9 +69,9 @@ test("編集と MCP で、パスのオーバーライドを設定し、存在し
 });
 
 test("上書きの行に入れ子のインスタンスの中のテキストも並べ、名前をたどった順に出す", () => {
-  assert.deepEqual(overrideTexts(card.node, [legend, card]).map(({ key, label, base }) => [key, label, base]),
-    [["card-title", "見出し", "Card"], ["legend-use/legend-label", "Legend › ラベル", "内側"]]);
+  assert.deepEqual(overrideTargetOf(card.node, [legend, card], "legend-use/legend-label")?.inner, { content: "内側" });
   const markup = renderToStaticMarkup(<InstanceOverrides node={card.node} components={[legend, card]}
     overrides={{ "legend-use/legend-label": { content: "外側" } }} onOpen={() => {}} />);
+  assert.deepEqual([...markup.matchAll(/ title="([^"]+)"/g)].map(([, label]) => label), ["見出し", "Legend", "Legend › 画面", "Legend › ラベル"]);
   assert.match(markup, /class="override-row is-overridden"><span class="override-row-name" title="Legend › ラベル">Legend › ラベル<\/span><span class="override-row-summary">文言<\/span>/);
 });

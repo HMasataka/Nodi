@@ -48,11 +48,6 @@ export function removePaletteColor(document: Document, id: string): Result.Resul
   return Result.succeed({ ...detached, palette: detached.palette.filter((item) => item.id !== id) });
 }
 
-export function detachPaletteColor(document: Document, id: string): Result.Result<Document, Error> {
-  if (!document.palette.some((item) => item.id === id)) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
-  return Result.succeed(detachPaletteReferences(document, id));
-}
-
 export function duplicatePaletteColor(document: Document, id: string): Result.Result<{ document: Document; color: PaletteColor }, Error> {
   const source = document.palette.find((item) => item.id === id);
   if (!source) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));

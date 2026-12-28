@@ -1,5 +1,5 @@
 import { mergeOverrides } from "@/document/overrides.ts";
-import type { ComponentDefinition, DocumentNode, InstanceOverride, TextNode } from "@/document/types";
+import type { ComponentDefinition, DocumentNode, InstanceOverride } from "@/document/types";
 import { OVERRIDE_PATH_SEPARATOR, scopedOverrides } from "@/document/overridePath.ts";
 
 import { Icon } from "@/pages/editor/components/atoms/Icon";
@@ -8,11 +8,10 @@ import { overrideLabel, type OverridePath } from "@/pages/editor/overrideLabels.
 
 /** 上書きできる要素。`inner` は入れ子のインスタンスから受けた上書き、`inAutoLayout` は定義の中で親が自動レイアウトのフレームか。 */
 export interface OverrideTarget { key: string; label: string; node: DocumentNode; inner?: InstanceOverride; inAutoLayout: boolean }
-interface OverrideText { key: string; label: string; text: TextNode; base: string }
 
 // 上書きできる要素を集める。入れ子のインスタンスの中は `インスタンスID/子のID` のキーで指し、名前を「Legend › ラベル」のように出す。
 // 入れ子のインスタンス自身の上書きは、その中の要素の既定値（inner）として扱う。
-export function overrideTargets(node: DocumentNode, components: readonly ComponentDefinition[], prefix = "", labels: string[] = [],
+function overrideTargets(node: DocumentNode, components: readonly ComponentDefinition[], prefix = "", labels: string[] = [],
   inner: Record<string, InstanceOverride> = {}, stack: ReadonlySet<string> = new Set(), inAutoLayout = false): OverrideTarget[] {
   const self: OverrideTarget = { key: prefix + node.id, label: [...labels, node.name].join(" › "), node, inner: inner[node.id], inAutoLayout };
   if (node.type === "frame") {
@@ -27,12 +26,6 @@ export function overrideTargets(node: DocumentNode, components: readonly Compone
   return [self, ...overrideTargets(definition.node, components, prefix + node.id + OVERRIDE_PATH_SEPARATOR, [...labels, node.name], merged, new Set([...stack, node.componentRef]))];
 }
 
-/** 文言を上書きできるテキストの一覧。 */
-export function overrideTexts(node: DocumentNode, components: readonly ComponentDefinition[]): OverrideText[] {
-  return overrideTargets(node, components).flatMap(({ key, label, node: target, inner }) =>
-    target.type === "text" ? [{ key, label, text: target, base: typeof inner?.content === "string" ? inner.content : target.content }] : []);
-}
-
 /** 上書きしている属性パスの一覧（`style` と `variableRefs` の中は1段下まで）。 */
 export function overriddenPaths(override: InstanceOverride | undefined): OverridePath[] {
   return Object.entries(override ?? {}).flatMap(([key, value]) =>
@@ -42,17 +35,6 @@ export function overriddenPaths(override: InstanceOverride | undefined): Overrid
 /** 属性の表示名の一覧。値と参照のように、同じ欄を指す属性は1つにまとめる。 */
 function labelsOf(paths: OverridePath[], type: DocumentNode["type"]): string[] {
   return [...new Set(paths.map((path) => overrideLabel(path, type)))];
-}
-
-/** 文言以外に上書きしている属性の一覧。キーごとに、名前と属性名を返す。 */
-export function overriddenAttributes(node: DocumentNode, components: readonly ComponentDefinition[], overrides: Record<string, InstanceOverride>) {
-  const targets = new Map(overrideTargets(node, components).map((target) => [target.key, target]));
-  return Object.entries(overrides).flatMap(([key, override]) => {
-    const target = targets.get(key);
-    // 文言と表示は専用の行で扱うので、ここには並べない。
-    const names = labelsOf(overriddenPaths(override).filter((path) => path !== "content" && path !== "visible"), target?.node.type ?? node.type);
-    return names.length === 0 ? [] : [{ key, label: target?.label ?? key, names }];
-  });
 }
 
 interface InstanceOverridesProps {

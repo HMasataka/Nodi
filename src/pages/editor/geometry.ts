@@ -7,16 +7,7 @@ export { absoluteGeometry } from "@/document/geometry.ts";
 
 export interface Point { x: number; y: number }
 
-export function pointOnCanvas(clientX: number, clientY: number, bounds: { left: number; top: number }, zoom: number): Point {
-  return { x: (clientX - bounds.left) / zoom, y: (clientY - bounds.top) / zoom };
-}
-
-export function frameOrigin(document: Document, id: string): Point | null {
-  const transform = frameTransform(document, id);
-  return transform ? transformPoint(transform, { x: 0, y: 0 }) : null;
-}
-
-export function frameTransform(document: Document, id: string): Transform | null {
+function frameTransform(document: Document, id: string): Transform | null {
   return listLocatedNodes(document).find(({ node }) => node.id === id && node.type === "frame")?.world ?? null;
 }
 
@@ -52,9 +43,10 @@ export function marqueeTargets(shown: Document, selection: { start: Point; end: 
   return hits;
 }
 
-export function drawingGeometry(start: Point, end: Point, parent: Point | Transform = IDENTITY_TRANSFORM): Geometry {
-  const localStart = "a" in parent ? transformPoint(invertTransform(parent), start) : { x: start.x - parent.x, y: start.y - parent.y };
-  const localEnd = "a" in parent ? transformPoint(invertTransform(parent), end) : { x: end.x - parent.x, y: end.y - parent.y };
+export function drawingGeometry(start: Point, end: Point, parent: Transform = IDENTITY_TRANSFORM): Geometry {
+  const toLocal = invertTransform(parent);
+  const localStart = transformPoint(toLocal, start);
+  const localEnd = transformPoint(toLocal, end);
   return {
     x: Math.min(localStart.x, localEnd.x),
     y: Math.min(localStart.y, localEnd.y),

@@ -156,7 +156,6 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   setTextMarks: [["label", []], ...colors.map((color): ArgumentsOf<"setTextMarks"> => ["label", [{ start: 0, end: 2, color }]])],
   setTextStyle: combinations(ids, [{ fontFamily: "unused" }, { fontFamily: "missing" }, { fontSize: 20, fontWeight: 700 }, ...colors.map((color) => ({ color }))]),
   addPaletteColor: [[{ name: "色", color: "#12345678" }]],
-  detachPaletteColor: single(paletteIds),
   duplicatePaletteColor: single(paletteIds),
   importPalette: [[[{ name: "色", color: "#123456" }, { name: "色", color: "#123456" }]]],
   removePaletteColor: single(paletteIds),

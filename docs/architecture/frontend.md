@@ -47,7 +47,7 @@
 | `src/persistence/` | 保存形式の検証・JSON 変換、ファイル選択・読み書き、復元データの検証 |
 | `src/rendering/` | 編集画面と PNG 書き出しが使う描画処理（文字の折り返しと計測・埋め込みフォントの読み込み・影の画素計算・描画色） |
 | `src/agent/` | ドキュメント操作を MCP 用の参照・要求・応答へ変換 |
-| `src/export/` | フレームの PNG 描画と保存処理、アニメーションの CSS への変換 |
+| `src/export/` | フレームの PNG 描画と保存処理 |
 | `src/ipc/` | Tauri のダイアログ・コマンド・イベントとブラウザの画像読み込みを扱う境界。MCP の要求の受け取りと応答だけは `useMcpBridge.ts` が直接 Tauri につなぐ |
 
 依存方向は `atoms ← molecules ← organisms ← page`。下位のコンポーネントから上位のコンポーネントを import しない。各コンポーネントは専用フォルダに実装と re-export 専用の `index.ts` を置き、層全体のバレルは作らない。ページ固有の部品はまずそのページの `components/` に置く。

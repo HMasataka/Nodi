@@ -6,11 +6,11 @@ import { applyOverride } from "../src/document/overrides.ts";
 import { createAgentApi } from "../src/agent/api.ts";
 import { createHistory } from "../src/document/history.ts";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
+import { InstanceOverrides } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, corners, document, frame, image, instance, path, rectangle, sides, success, text } from "./support/factories.ts";
 import type { Document, FrameNode, InstanceNode } from "../src/document/types.ts";
-import { InstanceOverrides, overriddenAttributes } from "../src/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides.tsx";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { removePaletteColor, removeSpacingToken, removeTheme, removeVariable, renameTheme, resetInstanceOverride, setInstanceOverride, setThemes } from "../src/document/commands/index.ts";
 
@@ -139,7 +139,6 @@ test("編集と MCP で差分を重ね、属性のパスで一部だけを戻す
 
 test("プロパティの上書きに定義の要素を並べ、上書きしている属性の名前を添える", () => {
   const overrides = { "tabs-list": { layoutMode: "horizontal" as const, gap: 8, x: 4 }, "tab-label": { content: "Top" } };
-  assert.deepEqual(overriddenAttributes(tabs.node, [tabs], overrides), [{ key: "tabs-list", label: "一覧", names: ["並べ方", "間隔", "X"] }]);
   const markup = renderToStaticMarkup(<InstanceOverrides node={tabs.node} components={[tabs]} overrides={overrides} onOpen={() => {}} />);
   assert.match(markup, /title="一覧">一覧<\/span><span class="override-row-summary">並べ方・間隔・X<\/span>/);
   assert.match(markup, /<span class="override-row-summary">文言<\/span>/);
