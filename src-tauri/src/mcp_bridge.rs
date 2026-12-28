@@ -10,6 +10,9 @@ use tiny_http::{Method, Request, Response, Server, StatusCode};
 /// MCP からのリクエスト本文の上限。埋め込むフォント（data URI で 16,000,000 文字まで）を送れるよう余裕を持たせる。
 const MAX_REQUEST_BYTES: usize = 20_000_000;
 
+/// エディタの応答を待つ時間。MCP サーバーが応答を待つ時間より短くして、失敗の理由を返せるようにする。
+const EDITOR_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// 起動中のアプリの存在と、開いている文書を確かめる要求。エディタの応答を待たずに答える。
 const INSTANCE_INFO_METHOD: &str = "get_instance_info";
 
@@ -173,7 +176,7 @@ impl BridgeState {
                 .map(|mut pending| pending.remove(&id));
             return failure(503, TARGET_UNAVAILABLE, "エディタに接続できません");
         }
-        match receiver.recv_timeout(Duration::from_secs(15)) {
+        match receiver.recv_timeout(EDITOR_TIMEOUT) {
             Ok(response) => (200, response),
             Err(_) => {
                 self.pending

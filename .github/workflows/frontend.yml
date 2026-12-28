@@ -8,6 +8,8 @@ on:
       - 'tests/**'
       - 'scripts/**'
       - 'samples/**'
+      - 'src-tauri/src/**'
+      - 'src-tauri/tauri.conf.json'
       - 'designs/**'
       - 'docs/shortcuts.md'
       - 'index.html'

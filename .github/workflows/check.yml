@@ -4,6 +4,7 @@ on:
   pull_request:
     paths: &rust-paths
       - 'src-tauri/**'
+      - 'tests/fixtures/instance-registration.json'
       - '.github/workflows/check.yml'
   push:
     branches: [main]

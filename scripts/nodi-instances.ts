@@ -3,10 +3,12 @@ import { join } from "node:path";
 import { z } from "zod";
 import { readdir, readFile } from "node:fs/promises";
 
+/** アプリの識別子（src-tauri/tauri.conf.json の identifier）。設定フォルダの名前になる。 */
+export const APP_IDENTIFIER = "com.hmasataka.nodi";
 const configDir = process.platform === "darwin" ? join(homedir(), "Library", "Application Support")
   : process.platform === "win32" ? process.env.APPDATA ?? join(homedir(), "AppData", "Roaming")
     : process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
-const defaultDirectory = process.env.NODI_INSTANCES_DIR ?? join(configDir, "com.hmasataka.nodi", "instances");
+const defaultDirectory = process.env.NODI_INSTANCES_DIR ?? join(configDir, APP_IDENTIFIER, "instances");
 
 export const instanceInputs = {
   list_instances: z.strictObject({}),
@@ -25,10 +27,12 @@ export type NodiRequest = (method: string, args?: Record<string, unknown>) => Pr
 const switchedSchema = z.object({ documentSessionId: z.string().min(1) });
 const SWITCHING_METHODS = ["new_document", "open_document"];
 /** 要求の本文の上限（バイト）。アプリ側の上限（src-tauri/src/mcp_bridge.rs の MAX_REQUEST_BYTES）と同じ値。 */
-const MAX_REQUEST_BYTES = 20_000_000;
+export const MAX_REQUEST_BYTES = 20_000_000;
+/** 応答を待つ時間（ミリ秒）。アプリが画面の応答を待つ時間より長くして、失敗の理由を受け取れるようにする。 */
+export const REQUEST_TIMEOUT_MS = 16_000;
 interface Selection { registration: Registration; documentSessionId: string }
 
-async function send(registration: Registration, method: string, args: Record<string, unknown>, documentSessionId?: string, timeout = 16_000): Promise<NodiBridgeResponse> {
+async function send(registration: Registration, method: string, args: Record<string, unknown>, documentSessionId?: string, timeout = REQUEST_TIMEOUT_MS): Promise<NodiBridgeResponse> {
   const body = JSON.stringify({ instanceId: registration.instanceId, documentSessionId, method, args });
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) {
     return { ok: false, code: "request_too_large", error: `リクエストが大きすぎます（${MAX_REQUEST_BYTES.toLocaleString("ja-JP")} バイトまで）` };

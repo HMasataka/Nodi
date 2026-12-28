@@ -21,3 +21,7 @@
 ## 編集コマンドを増やすとき
 
 `command-save.test.ts` は、`src/document/commands/index.ts` が公開するすべての編集コマンドを見本の文書に対して動かし、成功したら必ず保存できることを確かめる。コマンドを増やしたら `attempts` に引数を足す（足さないと失敗する）。文書に新しい種類の項目や参照を増やしたら、使う場所（要素・定義・上書き・組み合わせの差分・slot の中身）ごとに見本へ足す。
+
+## アプリ本体との共通の値
+
+コマンド名・イベント名・待ち時間・大きさの上限など、Rust と TypeScript の両方に書く値は `tauri-contract.test.ts` で一致を確かめる。両方に書く値を増やしたら、ここに検査を足す。登録ファイルの見本 `fixtures/instance-registration.json` は、`src-tauri/src/mcp_registry.rs` のテストも読む。

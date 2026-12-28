@@ -73,4 +73,27 @@ mod tests {
         restarted.remove().unwrap();
         fs::remove_dir_all(directory).unwrap();
     }
+
+    // 見本は、MCP サーバーの読み取りのテスト（tests/tauri-contract.test.ts）と共用する。
+    #[test]
+    fn registration_has_the_same_fields_as_the_shared_sample() {
+        let sample: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/instance-registration.json"
+        ))
+        .unwrap();
+        let directory =
+            std::env::temp_dir().join(format!("nodi-instances-{}", uuid::Uuid::new_v4()));
+        let token = sample["token"].as_str().unwrap();
+        let port = u16::try_from(sample["port"].as_u64().unwrap()).unwrap();
+        let registration = Registration::create(&directory, port, token).unwrap();
+        let mut written: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&registration.path).unwrap()).unwrap();
+        assert_eq!(written["instanceId"], registration.instance_id.as_str());
+        assert_eq!(written["pid"], std::process::id());
+        // 起動ごとに変わる値は、形だけが同じになる。
+        written["instanceId"] = sample["instanceId"].clone();
+        written["pid"] = sample["pid"].clone();
+        assert_eq!(written, sample);
+        fs::remove_dir_all(directory).unwrap();
+    }
 }
