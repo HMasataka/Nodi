@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
 import { agentEditor } from "./support/agentEditor.ts";
+import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { dispatchAgentRequest } from "../src/agent/bridge.ts";
-import { noOperation } from "./support/handlers.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { VariableBinding } from "../src/pages/editor/components/molecules/VariableBinding/VariableBinding.tsx";
 import { addVariable, bindVariable, duplicateVariable, removeTheme, removeVariable, renameTheme, setFontVariable, setInstanceOverride, setNodeStyle, setNumberVariable, setNumberVariableTheme, setTextStyle } from "../src/document/commands/index.ts";
-import { AssetsPanel, type AssetsPanelProps } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { assetsPanelProps, noOperation } from "./support/handlers.ts";
 import { component, document, failure, frame, instance, rectangle, success, text } from "./support/factories.ts";
 import type { Document, TextNode, Variable } from "../src/document/types.ts";
 import { overrideValueIssues, parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -145,10 +145,7 @@ test("参照している欄は値の代わりに変数の札を出し、参照�
 });
 
 test("アセットの余白の後ろに、数値とフォントの変数の節を分けて並べる", () => {
-  const props: AssetsPanelProps = { components: [], onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
-    palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
-    spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation, variables: [radius, title, heading] };
-  const markup = renderToStaticMarkup(<AssetsPanel {...props} />);
+  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} variables={{ ...assetsPanelProps.variables, variables: [radius, title, heading] }} />);
   assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label).slice(-3), ["余白", "数値", "フォント"]);
   assert.match(markup, /Radius \/ Card<\/button><span class="asset-row-value">12<\/span>/);
   assert.match(markup, /Heading<\/button><span class="asset-row-value">セリフ 600<\/span>/);

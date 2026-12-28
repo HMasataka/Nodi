@@ -23,6 +23,7 @@
 | `src/pages/editor/components/organisms/PreviewStage/` | 選択中のフレームを指定した幅で描くプレビュー（幅の切り換え・入力、× と Esc で編集に戻る） |
 | `src/pages/editor/components/molecules/FloatingTools/` | キャンバス下中央の作成ツール（描くツール・画像の取り込み・アイコン・メモ・タイムラインの開閉） |
 | `src/pages/editor/panelLayout.ts`・`hooks/usePanelLayout.ts` | 左右のパネルとタイムラインの開閉状態と列の幅 |
+| `src/pages/editor/components/organisms/AssetsPanel/` | 左パネルのアセット。コンポーネント・テーマ・色・余白・変数・フォントファイルの節を 1 ファイルずつに分け、`AssetsPanel` に節ごとの項目と操作を渡す |
 | `src/pages/editor/components/molecules/TextAppearance/` | テキストの本文・選択範囲の装飾・文字の見た目の編集欄 |
 | `src/pages/editor/overrideLabels.ts` | 上書きできる属性の表示名。プロパティの欄と上書きの一覧で使う |
 | `src/pages/editor/fontFamilyLabel.ts` | 書体の表示名 |

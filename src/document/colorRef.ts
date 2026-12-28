@@ -41,6 +41,11 @@ export function resolveColor(color: Color, palette: readonly PaletteColor[], the
   return (theme === undefined ? undefined : item.themes?.[theme]) ?? item.color;
 }
 
+/** テーマでの色の値。既定（最初）のテーマと、値を持たないテーマでは色そのものの値を使う。 */
+export function themeColorValue(color: PaletteColor, theme: string | undefined, themes: readonly string[]): string {
+  return theme === undefined || theme === themes[0] ? color.color : color.themes?.[theme] ?? color.color;
+}
+
 /** テーマに沿って色参照を解決する関数。`withTheme` で、テーマを指定したフレームとその子孫に使う解決関数を作る。 */
 export interface ThemedColorResolver {
   (color: Color): string;

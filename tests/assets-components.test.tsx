@@ -4,20 +4,18 @@ import { test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { AssetsPanel } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
+import { assetsPanelProps } from "./support/handlers.ts";
+import type { ComponentsSectionProps } from "../src/pages/editor/components/organisms/AssetsPanel/ComponentsSection.tsx";
 import { frame } from "./support/factories.ts";
-import { noOperation } from "./support/handlers.ts";
-import { AssetsPanel, type AssetsPanelProps } from "../src/pages/editor/components/organisms/AssetsPanel/AssetsPanel.tsx";
 import { besidePanel, rowMenuEntries } from "../src/pages/editor/components/molecules/AssetRow/AssetRow.tsx";
 
 const components = [
   { id: "card", name: "Project card", node: frame({ id: "card-root" }) },
   { id: "nav", name: "Nav link", node: frame({ id: "nav-root" }) },
 ];
-const props: AssetsPanelProps = { components, onPlaceInstance: noOperation, onRenameComponent: noOperation, onDuplicateComponent: noOperation, onRemoveComponent: noOperation,
-  palette: [], onCreatePalette: noOperation, onImportPalette: noOperation, onRenamePalette: noOperation, onRecolorPalette: noOperation, onDuplicatePalette: noOperation, onDeletePalette: noOperation,
-  spacing: [], spacingUsages: {}, onCreateSpacing: noOperation, onRenameSpacing: noOperation, onSetSpacing: noOperation, onRemoveSpacing: noOperation,
-};
-const render = (overrides: Partial<AssetsPanelProps> = {}) => renderToStaticMarkup(createElement(AssetsPanel, { ...props, ...overrides }));
+const render = (overrides: Partial<ComponentsSectionProps> = {}) =>
+  renderToStaticMarkup(createElement(AssetsPanel, { ...assetsPanelProps, components: { ...assetsPanelProps.components, components, ...overrides } }));
 
 test("見出しに名前と件数を置き、コンポーネントを行に並べる", () => {
   const markup = render();
@@ -29,7 +27,7 @@ test("見出しに名前と件数を置き、コンポーネントを行に並�
 });
 
 test("インスタンスの参照元の行を強調し、配置のボタンと「⋯」を出す", () => {
-  const markup = render({ highlightedComponentId: "nav" });
+  const markup = render({ highlightedId: "nav" });
   assert.match(markup, /class="asset-row component-row is-active"><svg[^]*?aria-pressed="true">Nav link<\/button><div class="asset-row-actions">/);
   assert.match(markup, /aria-label="Nav linkをキャンバスに配置"/);
   assert.match(markup, /aria-haspopup="menu"[^>]*aria-label="Nav linkの操作"/);

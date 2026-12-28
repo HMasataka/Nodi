@@ -9,7 +9,7 @@
 - 成功・失敗の検証は `factories.ts` の `success` / `failure` を使う。
 - 文書を直接組み立てるときは `factories.ts` の `document`、要素は `frame`・`rectangle`・`ellipse`・`path`・`text`・`image`・`icon`・`note`・`instance`、コンポーネントとパレットの色は `component`・`paletteColor` を使い、変えたい値だけ上書きする。要素に共通の項目は、アプリ本体の `newNodeAttributes` から入る。
 - 複数の兄弟要素を作るときは `id` を明示する。
-- 部品に渡す何もしない操作は `handlers.ts` の `noOperation`、キャンバスの要素には `canvasInteraction`、`Inspector` には `inspectorHandlers` を使う。
+- 部品に渡す何もしない操作は `handlers.ts` の `noOperation`、キャンバスの要素には `canvasInteraction`、`Inspector` には `inspectorHandlers`、`AssetsPanel` には `assetsPanelProps` を使う。
 - MCP の操作（`createAgentApi`）を確かめるときは `agentEditor.ts` の `agentEditor` で文書と履歴を用意し、結果を `document` と `history` で読む。
 - MCP サーバーから起動中のアプリへの接続を確かめるときは `instanceServer.ts` の `startInstanceServer` を使う。
 - 開いている文書の情報（文書の ID とパス）だけが要る MCP のテストには `documentSession.ts` の `documentSession` を使う。

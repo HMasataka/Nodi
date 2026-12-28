@@ -47,8 +47,8 @@ test("左パネルの上部でレイヤーとアセットを切り換え、パ�
   assert.deepEqual(page.regionsIn("left-panels"), ["LayersPanel"]);
   await click(page, "アセット");
   assert.deepEqual(page.regionsIn("left-panels"), ["AssetsPanel"]);
-  await page.act(() => page.props.AssetsPanel.onCreatePalette());
-  assert.equal(page.props.AssetsPanel.palette.length, 1);
+  await page.act(() => page.props.AssetsPanel.colors.onCreate());
+  assert.equal(page.props.AssetsPanel.colors.palette.length, 1);
   await click(page, "レイヤー");
   assert.deepEqual(page.regionsIn("left-panels"), ["LayersPanel"]);
 });
@@ -109,7 +109,7 @@ test("アセットで組み合わせを選ぶと要素の選択を外してそ�
   await page.open("/designs/a.nodi");
   await page.act(() => page.props.LayersPanel.onSelect("screen"));
   await click(page, "アセット");
-  await page.act(() => page.props.AssetsPanel.onSelectVariant("button", { tone: "Light" }));
+  await page.act(() => page.props.AssetsPanel.components.onSelectVariant("button", { tone: "Light" }));
   assert.equal(page.props.Canvas.selectedId, null);
   assert.deepEqual(page.props.Inspector.editingVariant?.variant.values, { tone: "Light" });
   await click(page, "レイヤー");

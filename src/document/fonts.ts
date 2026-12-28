@@ -52,3 +52,14 @@ export function fontFamilyUsage(document: Document, family: string): number {
   const overrides = documentOverrides(document).filter(({ override }) => valueAt(override, "style.fontFamily") === family);
   return texts.length + overrides.length + fontVariableUsage(document, family);
 }
+
+/** フォントファイルをファミリごとにまとめる（文書の順）。 */
+export function fontFamiliesOf(fonts: readonly EmbeddedFont[]): { family: string; files: EmbeddedFont[] }[] {
+  const groups: { family: string; files: EmbeddedFont[] }[] = [];
+  for (const font of fonts) {
+    const group = groups.find((item) => item.family === font.family);
+    if (group) group.files.push(font);
+    else groups.push({ family: font.family, files: [font] });
+  }
+  return groups;
+}

@@ -16,6 +16,12 @@ export function findVariant<V extends { values: Record<string, string> }>(varian
   return variants?.find((variant) => sameValue(variant.values, selection));
 }
 
+/** 属性の値の組み合わせをすべて並べる（属性の並びの順）。 */
+export function allCombinations(properties: readonly { name: string; values: readonly string[] }[]): Record<string, string>[] {
+  return properties.reduce<Record<string, string>[]>((combinations, property) =>
+    combinations.flatMap((combination) => property.values.map((value) => ({ ...combination, [property.name]: value }))), [{}]);
+}
+
 /** エラーの文で組み合わせを示す書き方（例 `theme=Dark, size=Regular`）。画面に出す名前は `variantLabel`。 */
 export function variantValuesText(values: Record<string, string>): string {
   return Object.entries(values).map(([key, value]) => `${key}=${value}`).join(", ");
@@ -168,4 +174,10 @@ export function definitionSlots(definition: DocumentNode): { key: string; name: 
   };
   visit(definition, true);
   return slots;
+}
+
+/** 定義の中のフレーム（ルートを除く）を、深さとともに木の順に並べる。 */
+export function definitionFrames(node: DocumentNode, depth = 0): { node: Extract<DocumentNode, { type: "frame" }>; depth: number }[] {
+  if (node.type !== "frame") return [];
+  return [...(depth > 0 ? [{ node, depth }] : []), ...node.children.flatMap((child) => definitionFrames(child, depth + 1))];
 }
