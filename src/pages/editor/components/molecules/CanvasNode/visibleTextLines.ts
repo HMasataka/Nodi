@@ -1,0 +1,13 @@
+import type { TextNode } from "@/document/types";
+import { layoutTextLines, type TextLine } from "@/rendering/textLayout";
+
+let measurementContext: CanvasRenderingContext2D | null = null;
+
+/** テキストを、画面に描くとおりに折り返した行。文字を測れない環境では、改行だけで分ける。 */
+export function visibleTextLines(node: TextNode): TextLine[] {
+  const content = node.content.replace(/\r\n?/g, "\n");
+  const fallback = () => content.split("\n").map((text) => ({ fragments: text ? [{ text, mark: null, width: 0 }] : [], width: 0 }));
+  if (typeof document === "undefined") return fallback();
+  measurementContext ??= document.createElement("canvas").getContext("2d");
+  return measurementContext ? layoutTextLines(measurementContext, node).lines : fallback();
+}
