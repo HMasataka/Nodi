@@ -1,4 +1,5 @@
-use atomicwrites::{AtomicFile, OverwriteBehavior};
+use crate::files::{remove_if_exists, write_atomic, write_atomic_with};
+use atomicwrites::OverwriteBehavior;
 use std::{
     fs,
     io::{self, Write},
@@ -18,34 +19,19 @@ impl RecoveryState {
     }
 }
 
-fn write_atomic_with<F>(path: &Path, write: F) -> Result<(), String>
-where
-    F: FnOnce(&mut fs::File) -> io::Result<()>,
-{
-    AtomicFile::new(path, OverwriteBehavior::AllowOverwrite)
-        .write(write)
-        .map_err(|error| error.to_string())
-}
-
-pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> Result<(), String> {
-    write_atomic_with(path, |file| file.write_all(contents.as_ref()))
-}
-
 /// 新しい `.nodi` ファイルを作る。同じ名前のファイルがあれば、上書きせずに失敗する。
 pub fn create_document(path: &Path, contents: &str) -> Result<(), String> {
     check_document_path(path)?;
     if !path.parent().is_some_and(Path::is_dir) {
         return Err("保存先のフォルダがありません".into());
     }
-    AtomicFile::new(path, OverwriteBehavior::DisallowOverwrite)
-        .write(|file| file.write_all(contents.as_bytes()))
-        .map_err(io::Error::from)
-        .map_err(|error| match error.kind() {
-            io::ErrorKind::AlreadyExists => {
-                "同じ名前のファイルがあるため、上書きしていません".into()
-            }
-            _ => error.to_string(),
-        })
+    write_atomic_with(path, OverwriteBehavior::DisallowOverwrite, |file| {
+        file.write_all(contents.as_bytes())
+    })
+    .map_err(|error| match error.kind() {
+        io::ErrorKind::AlreadyExists => "同じ名前のファイルがあるため、上書きしていません".into(),
+        _ => error.to_string(),
+    })
 }
 
 /// 画面で選ばずにパスで指定された文書を読む。
@@ -86,33 +72,12 @@ pub fn write_recovery(config_dir: &Path, contents: &str) -> Result<(), String> {
 }
 
 pub fn clear_recovery(config_dir: &Path) -> Result<(), String> {
-    match fs::remove_file(recovery_path(config_dir)) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.to_string()),
-    }
+    remove_if_exists(&recovery_path(config_dir))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn failed_write_keeps_existing_document() {
-        let dir = std::env::temp_dir().join(format!("nodi-atomic-{}", uuid::Uuid::new_v4()));
-        fs::create_dir(&dir).unwrap();
-        let path = dir.join("design.nodi");
-        write_atomic(&path, "original").unwrap();
-        let result = write_atomic_with(&path, |file| {
-            file.write_all(b"partial")?;
-            Err(io::Error::other("disk failure"))
-        });
-        assert!(result.is_err());
-        assert_eq!(fs::read_to_string(&path).unwrap(), "original");
-        write_atomic(&path, "updated").unwrap();
-        assert_eq!(fs::read_to_string(&path).unwrap(), "updated");
-        fs::remove_dir_all(dir).unwrap();
-    }
 
     #[test]
     fn create_document_never_overwrites_an_existing_file() {
