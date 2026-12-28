@@ -54,7 +54,7 @@ claude mcp add nodi -- node.exe 'C:\Users\<ユーザー名>\AppData\Local\Nodi\n
 
 ## 対象アプリと文書の選択
 
-`list_instances` は各登録先へ問い合わせ、`instances` に `instanceId`、`pid`、`documentSessionId`、`filePath`、`documentName`、`ready` を返す。未保存の文書は `filePath: null`。復元確認中のアプリも表示するが `ready: false` の間は選択できない。ポートとトークンは返さない。応答がない、または登録が不正な項目は一覧から除き、件数を `unavailable` で返す。登録ディレクトリ自体を読めない場合はエラーになる。
+`list_instances` は各登録先へ問い合わせ、`instances` に `instanceId`、`pid`、`documentSessionId`、`filePath`、`documentName`、`ready` を返す。未保存の文書は `filePath: null`。復元確認中のアプリも表示するが `ready: false` の間は選択できない。ポートとトークンは返さない。画面が時間のかかる処理をしている間も、アプリは一覧に出る。応答がない、または登録が不正な項目は一覧から除き、件数を `unavailable` で返す。登録ディレクトリ自体を読めない場合はエラーになる。
 
 ```text
 list_instances {}

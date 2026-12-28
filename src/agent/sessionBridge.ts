@@ -35,7 +35,6 @@ function sessionFailure(session: DocumentSessionInfo, request: SessionRequest) {
 }
 
 export function dispatchSessionRequest(api: AgentApi, session: DocumentSessionInfo, request: SessionRequest) {
-  if (request.method === "get_instance_info") return { ok: true, data: session };
   // 検査と編集を同じJSイベントで実行する。送信前の照会だけでは文書切替との競合を防げない。
   return sessionFailure(session, request) ?? dispatchAgentRequest(api, request.method, request.args);
 }

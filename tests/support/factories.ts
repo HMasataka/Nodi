@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import type { DocumentSessionInfo } from "../../src/agent/sessionBridge.ts";
 import { type Color, type ComponentDefinition, DEFAULT_FRAME_STYLE, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_STYLE, DEFAULT_RECTANGLE_STYLE, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, type EllipseNode, type FrameNode, type IconNode, type ImageNode, type InstanceNode, type NoteNode, type Padding, type PaletteColor, type PathNode, type RectangleNode, type TextNode } from "../../src/document/types.ts";
 
 type NodeOverrides<T extends DocumentNode> = Omit<Partial<T>, "style"> & { style?: Partial<T["style"]> };
@@ -112,4 +113,9 @@ export function instance(overrides: Partial<InstanceNode> = {}): InstanceNode {
     widthConstraint: { mode: "fixed" }, heightConstraint: { mode: "fixed" }, animations: [],
     ...overrides,
   };
+}
+
+/** アプリの存在の確認（get_instance_info）への応答。実際のアプリでは Rust 側が、画面から知らされた情報に ID と PID を付けて答える。 */
+export function instanceInfo(session: DocumentSessionInfo, instanceId: string) {
+  return { ok: true, data: { ...session, instanceId, pid: process.pid } };
 }

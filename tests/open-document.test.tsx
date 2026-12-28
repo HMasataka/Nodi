@@ -10,7 +10,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createNodiRequest } from "../scripts/nodi-instances.ts";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { dispatchFileRequest, dispatchSessionRequest } from "../src/agent/sessionBridge.ts";
-import { failure, success } from "./support/factories.ts";
+import { failure, instanceInfo, success } from "./support/factories.ts";
 
 const disk = vi.hoisted(() => ({ files: new Map<string, string>(), beforeRead: () => {} }));
 
@@ -82,10 +82,9 @@ test("自分で切り替えた文書は選び直さずに操作でき、ほか�
     const payload = JSON.parse(Buffer.concat(chunks).toString());
     const session = () => editor.mcpSession.info();
     const files = { save: editor.saveFromAgent, create: editor.createFromAgent, open: editor.openFromAgent };
-    const result = /_document$/.test(payload.method) ? await dispatchFileRequest(session, payload, files) : dispatchSessionRequest(editor.agentApi, session(), payload);
-    if (payload.method === "get_instance_info" && result.ok) result.data = { ...result.data as object, instanceId, pid: process.pid };
+    const answer = () => /_document$/.test(payload.method) ? dispatchFileRequest(session, payload, files) : dispatchSessionRequest(editor.agentApi, session(), payload);
     response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify(result));
+    response.end(JSON.stringify(payload.method === "get_instance_info" ? instanceInfo(session(), instanceId) : await answer()));
   });
   await new Promise<void>((done) => http.listen(0, "127.0.0.1", done));
   const directory = await mkdtemp(join(tmpdir(), "nodi-open-"));

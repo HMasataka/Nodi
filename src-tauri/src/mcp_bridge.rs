@@ -5,27 +5,40 @@ use std::{
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager};
-use tiny_http::{Method, Response, Server, StatusCode};
+use tiny_http::{Method, Request, Response, Server, StatusCode};
 
 /// MCP からのリクエスト本文の上限。埋め込むフォント（data URI で 16,000,000 文字まで）を送れるよう余裕を持たせる。
 const MAX_REQUEST_BYTES: usize = 20_000_000;
+
+/// 起動中のアプリの存在と、開いている文書を確かめる要求。エディタの応答を待たずに答える。
+const INSTANCE_INFO_METHOD: &str = "get_instance_info";
 
 // 失敗の種類。MCP サーバーは TARGET_UNAVAILABLE のときだけ接続先の選択を外す。
 const TARGET_UNAVAILABLE: &str = "target_unavailable";
 const REQUEST_TOO_LARGE: &str = "request_too_large";
 const INVALID_REQUEST: &str = "invalid_request";
 
-fn failure(status: u16, code: &str, error: &str) -> (u16, serde_json::Value) {
+/// HTTP のステータスと応答の本文。
+type Reply = (u16, serde_json::Value);
+
+fn failure(status: u16, code: &str, error: &str) -> Reply {
     (
         status,
         serde_json::json!({ "ok": false, "code": code, "error": error }),
     )
 }
 
+fn respond(request: Request, (status, body): Reply) {
+    let response = Response::from_string(body.to_string()).with_status_code(StatusCode(status));
+    let _ = request.respond(response);
+}
+
 #[derive(Clone)]
 pub struct BridgeState {
     pending: Arc<Mutex<HashMap<String, mpsc::Sender<serde_json::Value>>>>,
     registration: Arc<crate::mcp_registry::Registration>,
+    /// エディタが最後に知らせた、開いている文書の情報。
+    document_session: Arc<Mutex<Option<serde_json::Value>>>,
 }
 
 impl BridgeState {
@@ -46,6 +59,7 @@ impl BridgeState {
         let state = Self {
             pending: Arc::new(Mutex::new(HashMap::new())),
             registration: Arc::new(registration),
+            document_session: Arc::new(Mutex::new(None)),
         };
         let bridge = state.clone();
         std::thread::spawn(move || {
@@ -57,32 +71,64 @@ impl BridgeState {
     }
 
     /// 要求を受け続ける。`emit` は要求をエディタに渡し、渡せたかを返す。
-    fn serve(&self, server: &Server, token: &str, emit: impl Fn(serde_json::Value) -> bool) {
-        for mut request in server.incoming_requests() {
-            let reply = self.handle(&emit, token, &mut request);
-            let response =
-                Response::from_string(reply.1.to_string()).with_status_code(StatusCode(reply.0));
-            let _ = request.respond(response);
-        }
+    ///
+    /// 文書への要求は、編集の順番が入れ替わらないように、別のスレッドで届いた順に 1 つずつ処理する。
+    fn serve(&self, server: &Server, token: &str, emit: impl Fn(serde_json::Value) -> bool + Send) {
+        std::thread::scope(|scope| {
+            let (sender, requests) = mpsc::channel::<(Request, serde_json::Value)>();
+            scope.spawn(move || {
+                for (request, payload) in requests {
+                    respond(request, self.ask_editor(&emit, &payload));
+                }
+            });
+            for mut request in server.incoming_requests() {
+                match self.read_payload(token, &mut request) {
+                    Ok(payload) if payload["method"] == INSTANCE_INFO_METHOD => {
+                        respond(request, self.instance_info());
+                    }
+                    Ok(payload) => {
+                        let _ = sender.send((request, payload));
+                    }
+                    Err(reply) => respond(request, reply),
+                }
+            }
+        });
+    }
+
+    fn instance_info(&self) -> Reply {
+        let session = self
+            .document_session
+            .lock()
+            .ok()
+            .and_then(|session| session.clone());
+        let Some(mut data) = session else {
+            return failure(503, TARGET_UNAVAILABLE, "エディタの準備ができていません");
+        };
+        data["instanceId"] = serde_json::json!(self.registration.instance_id);
+        data["pid"] = serde_json::json!(std::process::id());
+        (200, serde_json::json!({ "ok": true, "data": data }))
+    }
+
+    pub fn set_document_session(&self, session: serde_json::Value) -> Result<(), String> {
+        *self
+            .document_session
+            .lock()
+            .map_err(|error| error.to_string())? = Some(session);
+        Ok(())
     }
 
     pub fn cleanup(&self) -> Result<(), String> {
         self.registration.remove()
     }
 
-    fn handle(
-        &self,
-        emit: &impl Fn(serde_json::Value) -> bool,
-        token: &str,
-        request: &mut tiny_http::Request,
-    ) -> (u16, serde_json::Value) {
+    fn read_payload(&self, token: &str, request: &mut Request) -> Result<serde_json::Value, Reply> {
         if request.method() != &Method::Post
             || !request
                 .headers()
                 .iter()
                 .any(|header| header.field.equiv("X-Nodi-Token") && header.value.as_str() == token)
         {
-            return failure(403, TARGET_UNAVAILABLE, "接続が許可されていません");
+            return Err(failure(403, TARGET_UNAVAILABLE, "接続が許可されていません"));
         }
         let mut body = Vec::new();
         if request
@@ -91,17 +137,29 @@ impl BridgeState {
             .read_to_end(&mut body)
             .is_err()
         {
-            return failure(400, INVALID_REQUEST, "リクエストを読み取れません");
+            return Err(failure(400, INVALID_REQUEST, "リクエストを読み取れません"));
         }
         if body.len() > MAX_REQUEST_BYTES {
-            return failure(413, REQUEST_TOO_LARGE, "リクエストが大きすぎます");
+            return Err(failure(413, REQUEST_TOO_LARGE, "リクエストが大きすぎます"));
         }
         let Ok(payload) = serde_json::from_slice::<serde_json::Value>(&body) else {
-            return failure(400, INVALID_REQUEST, "JSON を読み取れません");
+            return Err(failure(400, INVALID_REQUEST, "JSON を読み取れません"));
         };
         if payload["instanceId"].as_str() != Some(self.registration.instance_id.as_str()) {
-            return failure(409, TARGET_UNAVAILABLE, "対象のアプリが一致しません");
+            return Err(failure(
+                409,
+                TARGET_UNAVAILABLE,
+                "対象のアプリが一致しません",
+            ));
         }
+        Ok(payload)
+    }
+
+    fn ask_editor(
+        &self,
+        emit: &impl Fn(serde_json::Value) -> bool,
+        payload: &serde_json::Value,
+    ) -> Reply {
         let id = uuid::Uuid::new_v4().to_string();
         let (sender, receiver) = mpsc::channel();
         let Ok(mut pending) = self.pending.lock() else {
@@ -119,14 +177,7 @@ impl BridgeState {
             return failure(503, TARGET_UNAVAILABLE, "エディタに接続できません");
         }
         match receiver.recv_timeout(Duration::from_secs(15)) {
-            Ok(mut response) => {
-                if payload["method"] == "get_instance_info" && response["ok"] == true {
-                    response["data"]["instanceId"] =
-                        serde_json::json!(self.registration.instance_id);
-                    response["data"]["pid"] = serde_json::json!(std::process::id());
-                }
-                (200, response)
-            }
+            Ok(response) => (200, response),
             Err(_) => {
                 self.pending
                     .lock()
@@ -167,6 +218,7 @@ mod tests {
         let state = BridgeState {
             pending: Arc::new(Mutex::new(HashMap::new())),
             registration: Arc::new(registration),
+            document_session: Arc::new(Mutex::new(None)),
         };
         let bridge = state.clone();
         std::thread::spawn(move || {
@@ -236,6 +288,84 @@ mod tests {
         }
         let (status, response) = post(port, TOKEN, &request_body(&bridge, "get_state"));
         assert_eq!((status, &response["ok"]), (200, &serde_json::json!(true)));
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// 受けた要求を順に集め、`reply_ok` を呼ぶまで応答しない画面。
+    fn start_slow_bridge() -> (
+        u16,
+        BridgeState,
+        std::path::PathBuf,
+        mpsc::Receiver<serde_json::Value>,
+    ) {
+        let (sender, receiver) = mpsc::channel();
+        let (port, bridge, directory) = start_bridge(move |_, request| {
+            sender.send(request).unwrap();
+        });
+        (port, bridge, directory, receiver)
+    }
+
+    const WAIT: Duration = Duration::from_secs(5);
+
+    #[test]
+    fn instance_info_answers_while_the_editor_is_busy() {
+        let (port, bridge, directory, received) = start_slow_bridge();
+        let info = request_body(&bridge, INSTANCE_INFO_METHOD);
+        let (status, response) = post(port, TOKEN, &info);
+        assert_eq!((status, &response["ok"]), (503, &serde_json::json!(false)));
+
+        for name in ["design.nodi", "renamed.nodi"] {
+            let session =
+                serde_json::json!({ "documentSessionId": "session", "documentName": name });
+            bridge.set_document_session(session).unwrap();
+            let capture = request_body(&bridge, "capture_canvas");
+            let slow = std::thread::spawn(move || post(port, TOKEN, &capture));
+            let running = received.recv_timeout(WAIT).unwrap();
+
+            // MCP サーバーは存在の確認を 2 秒で打ち切る。
+            let (sender, answered) = mpsc::channel();
+            let info = info.clone();
+            std::thread::spawn(move || sender.send(post(port, TOKEN, &info)));
+            let answer = answered.recv_timeout(Duration::from_secs(2));
+
+            reply_ok(&bridge, running);
+            assert_eq!(slow.join().unwrap().0, 200);
+            let (status, response) = answer.expect("処理中でも存在の確認に応答する");
+            assert_eq!(status, 200);
+            let expected = serde_json::json!({
+                "instanceId": bridge.registration.instance_id, "pid": std::process::id(),
+                "documentSessionId": "session", "documentName": name,
+            });
+            assert_eq!(
+                response,
+                serde_json::json!({ "ok": true, "data": expected })
+            );
+        }
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn document_requests_run_one_at_a_time_in_arrival_order() {
+        let (port, bridge, directory, received) = start_slow_bridge();
+        let mut clients = Vec::new();
+        let first = request_body(&bridge, "add_image");
+        clients.push(std::thread::spawn(move || post(port, TOKEN, &first)));
+        let mut running = received.recv_timeout(WAIT).unwrap();
+        for method in ["move_element", "delete_element"] {
+            let body = request_body(&bridge, method);
+            clients.push(std::thread::spawn(move || post(port, TOKEN, &body)));
+            // 前の要求が終わるまで、次の要求を画面に渡さない。
+            assert!(received.recv_timeout(Duration::from_millis(200)).is_err());
+        }
+        for method in ["move_element", "delete_element"] {
+            reply_ok(&bridge, running);
+            running = received.recv_timeout(WAIT).unwrap();
+            assert_eq!(running["method"], method);
+        }
+        reply_ok(&bridge, running);
+        for client in clients {
+            assert_eq!(client.join().unwrap().0, 200);
+        }
         std::fs::remove_dir_all(directory).unwrap();
     }
 }

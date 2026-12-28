@@ -12,6 +12,7 @@ import { absoluteGeometry } from "../src/pages/editor/geometry.ts";
 import { agentInputs } from "../src/agent/contracts.ts";
 import { createAgentApi } from "../src/agent/api.ts";
 import { createDocument } from "../src/document/commands/index.ts";
+import { instanceInfo } from "./support/factories.ts";
 import { instanceInputs } from "../scripts/nodi-instances.ts";
 import { cameraScreenGeometry, focusCamera } from "../src/pages/editor/camera.ts";
 import { commit, createHistory, isDirty, redo, undo } from "../src/document/history.ts";
@@ -43,8 +44,7 @@ test("MCP クライアントから編集と履歴の数値照会ができ、照�
     for await (const chunk of request) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString());
     assert.equal(payload.instanceId, instanceId);
-    const result = dispatchSessionRequest(api, session.info(), payload);
-    if (payload.method === "get_instance_info" && result.ok) result.data = { ...result.data, instanceId, pid: process.pid };
+    const result = payload.method === "get_instance_info" ? instanceInfo(session.info(), instanceId) : dispatchSessionRequest(api, session.info(), payload);
     response.setHeader("Content-Type", "application/json");
     response.end(JSON.stringify(result));
   });
