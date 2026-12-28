@@ -1,10 +1,9 @@
 import { fontFilesOf } from "@/pages/editor/components/organisms/AssetsPanel";
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useEffectEvent } from "react";
 
 /** ttf・otf のファイルをキャンバスへドロップしたら `onDrop` に渡す。 */
 export function useFontFileDrop(viewportRef: RefObject<HTMLElement | null>, onDrop: (files: File[]) => void) {
-  const latest = useRef(onDrop);
-  latest.current = onDrop;
+  const importFiles = useEffectEvent(onDrop);
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -13,7 +12,7 @@ export function useFontFileDrop(viewportRef: RefObject<HTMLElement | null>, onDr
       const files = event.dataTransfer ? fontFilesOf(event.dataTransfer.files) : [];
       if (files.length === 0) return;
       event.preventDefault();
-      latest.current(files);
+      importFiles(files);
     };
     viewport.addEventListener("dragover", onDragOver);
     viewport.addEventListener("drop", onDropFiles);

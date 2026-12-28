@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, useMemo, useState } from "react";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { ContentEditor } from "@/pages/editor/components/atoms/ContentEditor";
@@ -24,10 +24,13 @@ interface TextAppearanceProps {
 export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle, onTextMarkRange, binding }: TextAppearanceProps) {
   const [draft, setDraft] = useState(node.content);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
-  useEffect(() => {
+  const [source, setSource] = useState(node.content);
+  // 外から本文が変わったら、下書きを新しい本文に置き換え、選択範囲を本文に収める。
+  if (source !== node.content) {
+    setSource(node.content);
     setDraft(node.content);
-    setSelection((current) => ({ start: Math.min(current.start, node.content.length), end: Math.min(current.end, node.content.length) }));
-  }, [node.content]);
+    setSelection({ start: Math.min(selection.start, node.content.length), end: Math.min(selection.end, node.content.length) });
+  }
 
   const marks = useMemo(() => remapTextMarks(node.content, draft, node.marks ?? []), [node.content, node.marks, draft]);
   const boundaries = useMemo(() => graphemeBoundaries(draft), [draft]);
