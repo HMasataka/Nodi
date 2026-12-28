@@ -15,6 +15,7 @@ import { createAgentApi, type FocusedViewport } from "@/agent/api";
 import { createDocumentStore, isStateDirty, selectedIdOf, shownDocument } from "@/pages/editor/documentStore.ts";
 
 export type EditorSession = ReturnType<typeof useEditorDocument>;
+export type EditorSelection = Pick<EditorSession["state"], "selected" | "selectedId" | "selectedIds">;
 
 /**
  * 開いている文書。`state` は描画に使う今の値、`editor` は文書を変える操作、`files` はファイル操作、`canvas` はキャンバスが登録する表示の操作。
