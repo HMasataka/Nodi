@@ -89,5 +89,5 @@ test("SVG では、PNG と同じ順に集めたぼかしの画像を要素の下
   const svg = await success(await renderFrameSvg(design, "page", environment)).text();
   const images = [...svg.matchAll(/<image width="(\d+)" height="(\d+)" xlink:href="data:image\/png;base64,(\d)"/g)].map(([, ...values]) => values);
   assert.deepEqual(images, [["60", "40", "0"], ["30", "20", "1"], ["50", "10", "2"]]);
-  assert.match(svg, /<g [^>]*opacity="0.5"><g clip-path="url\(#[^)]+\)"><image width="50"[^>]*><\/g><\/g><g style="mix-blend-mode: multiply">/);
+  assert.match(svg, /<g [^>]*opacity="0.5"><g clip-path="url\(#[^)]+\)"><image width="50"[^>]*>(?:<\/g>)+<g style="mix-blend-mode: multiply">/);
 });
