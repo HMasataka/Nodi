@@ -149,6 +149,10 @@ get_state {}
 - `add_variable`: `type: "number"` と省略可能な `name`・`value`（既定 0）、または `type: "font"` と省略可能な `name`・`family`（既定 `default`）・`weight`（既定 400）で変数を追加する。名前を省くと「数値 1」「フォント 1」のように付ける。
 - `update_variable`: `id` と `name`・`value`・`themes`（数値の最初以外のテーマの値。`null` で外す）・`family`・`weight` を変更する。どれかが不正なら何も変えない。
 - `remove_variable`: 変数を削除する。使用中の変数は、パレット色と同じく `deleted: true` を付けて残し、`list_variables` にも返る。変更と新しい参照はエラーになる。
+- `list_pages`: ページの一覧 `pages`（`id`・`name`、並び順）と、画面に表示しているページ `shownPage` を取得する。ページを分けていない文書も、1ページとして返す。
+- `add_page`: 省略可能な `name` でページを末尾に追加する。`rename_page` は `id` の名前を変え、`move_page` は `index` 番目（0 が先頭）へ並べ替える。
+- `remove_page`: ページを、置いている要素ごと削除する。最後の1ページは削除できない。
+- `add_element`・`add_instance`・`add_image` は、最上位に置くときに `page` でページを指定できる。省くと表示中のページに置く。`reparent_element` は `parentId: null` と `page` で要素を別のページへ移す。要素の ID は全ページで重ならないので、ほかの操作はページを指定せずに使える。ページを分けた文書では、要素の情報に `page` が入る。
 - `list_text_styles`: 文字スタイルの一覧 `{ textStyles }` を取得する。
 - `add_text_style`: 省略可能な `name`・`fontFamily`・`fontWeight`・`fontSize`・`lineHeight`・`letterSpacing`・`variableRefs`（`fontSize`・`font` に変数の ID）で文字スタイルを追加する。省いた値は新しいテキストと同じ値、名前は「文字スタイル 1」のように付ける。
 - `update_text_style`: `id` の名前・値・`variableRefs`（`null` で外す）を変える。使っているテキストも変わる。値を直接変えた項目は、変数の参照が外れる。

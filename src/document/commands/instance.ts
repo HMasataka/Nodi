@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { pageIssue, placedOnPage, withoutPage } from "@/document/pages.ts";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
 import { paletteReferenceIssue } from "@/document/colorRef.ts";
@@ -20,6 +21,8 @@ export interface CreateInstanceInput {
   y: number;
   width?: number;
   height?: number;
+  /** 最上位に置くページ。省くと先頭のページ。 */
+  page?: string;
   /** 選ぶ組み合わせ。省くと定義の最初の組み合わせで描く。 */
   variant?: Record<string, string>;
 }
@@ -31,6 +34,9 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
   if (input.parentId !== undefined && parent?.type !== "frame") {
     return Result.fail(new Error(`親フレームが見つかりません: ${input.parentId}`));
   }
+  if (input.page !== undefined && input.parentId !== undefined) return Result.fail(new Error("ページは最上位に置くときだけ指定できます"));
+  const placeIssue = pageIssue(document, input.page);
+  if (placeIssue) return Result.fail(new Error(placeIssue));
   if (input.variant !== undefined && !definition.variants) return Result.fail(new Error(`組み合わせを持たないコンポーネントです: ${definition.id}`));
   const variant = findVariant(definition.variants, input.variant);
   if (input.variant !== undefined && !variant) return Result.fail(new Error(`組み合わせが見つかりません: ${variantValuesText(input.variant)}`));
@@ -52,7 +58,8 @@ export function createInstance(document: Document, input: CreateInstanceInput): 
   };
 
   if (parent === undefined) {
-    return Result.succeed({ document: { ...document, children: [...document.children, node] }, node });
+    const placed = placedOnPage(document, node, input.page);
+    return Result.succeed({ document: { ...document, children: [...document.children, placed] }, node: placed });
   }
   const updated = updateNode(document, parent.id, (current) =>
     current.type === "frame" ? { ...current, children: [...current.children, node] } : current,
@@ -193,7 +200,8 @@ export function detachInstance(document: Document, instanceId: string): Result.R
   if (!instance || instance.type !== "instance") return Result.fail(new Error(`インスタンスが見つかりません: ${instanceId}`));
   const resolved = resolveInstanceNode(instance, document);
   if (resolved.type === "instance") return Result.fail(new Error("インスタンスを解決できません"));
-  const detached = copyTree(mapTree(resolved, withoutSlot), usedNodeIds(document));
+  const copied = copyTree(mapTree(resolved, withoutSlot), usedNodeIds(document));
+  const detached = instance.page === undefined ? withoutPage(copied) : { ...copied, page: instance.page };
   const updated = updateNode(document, instanceId, () => detached);
   if (Result.isFailure(updated)) return updated;
   return Result.succeed({ document: updated.value, node: detached });
@@ -266,7 +274,7 @@ export function fillSlot(document: Document, instanceId: string, slotId: string,
     const descendants = new Set(collectNodes([node]).map((item) => item.id));
     if (descendants.has(instanceId)) return Result.fail(new Error(`インスタンス自身やその親は slot に入れられません: ${id}`));
     if (nodeIds.some((other) => other !== id && descendants.has(other))) return Result.fail(new Error(`親と子を同時に指定できません: ${id}`));
-    nodes.push(node);
+    nodes.push(withoutPage(node));
   }
   // 要素を元の場所から取り除いてから、slot の中身を置き換える。
   const moving = new Set(nodeIds);

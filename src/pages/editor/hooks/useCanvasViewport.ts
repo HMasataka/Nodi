@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { Result } from "@praha/byethrow";
-import { type PointerEvent, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type PointerEvent, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
 import { absoluteGeometry } from "@/pages/editor/geometry";
 import type { CanvasContext } from "@/pages/editor/interactions/context.ts";
@@ -10,21 +10,27 @@ import { findNode } from "@/document/commands/index.ts";
 import { listenForCanvasZoom } from "@/pages/editor/canvasZoomEvents";
 import { panScroll } from "@/pages/editor/viewport";
 import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
-import { cameraScreenGeometry, captureCamera, documentBounds, fitCamera, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "@/pages/editor/camera.ts";
+import { cameraScreenGeometry, type CanvasCamera, captureCamera, documentBounds, fitCamera, focusCamera, INITIAL_CAMERA, initialCamera, zoomCamera } from "@/pages/editor/camera.ts";
 import { createStore, type Store, useStore } from "@/pages/editor/store.ts";
 import { locksCamera, penDraft } from "@/pages/editor/canvasOperation.ts";
+import { onPage, pageOf } from "@/document/pages.ts";
 
 const unavailableCanvas = () => Result.fail(new Error("キャンバスを表示できません"));
 
 export function useCanvasViewport(session: EditorSession, active: Store<CanvasOperation | null>, canStart: CanvasContext["canStart"]) {
-  const { state: { documentSessionId }, editor, canvas: { focusElementRef, canvasCaptureRef } } = session;
-  const [cameraStore] = useState(() => createStore(INITIAL_CAMERA));
-  const camera = useStore(cameraStore);
+  const { state: { documentSessionId, pageId }, editor, canvas: { focusElementRef, canvasCaptureRef } } = session;
+  // 表示位置と倍率はページごとに持つ。まだ表示していないページは、表示するときに最初の位置を決める。
+  const [cameras] = useState(() => createStore<Readonly<Record<string, CanvasCamera>>>({}));
+  const [cameraStore] = useState(() => ({
+    get: () => cameras.get()[editor.pageId()] ?? INITIAL_CAMERA,
+    set: (camera: CanvasCamera) => cameras.set({ ...cameras.get(), [editor.pageId()]: camera }),
+  }));
+  const camera = useStore(cameras)[pageId] ?? INITIAL_CAMERA;
   const zoom = camera.zoom;
   const viewportRef = useRef<HTMLElement | null>(null);
   const isCameraLocked = useCallback(() => locksCamera(active.get()), [active]);
 
-  const updateCamera = useCallback((next: typeof camera) => {
+  const updateCamera = useCallback((next: CanvasCamera) => {
     if (![next.zoom, next.scrollLeft, next.scrollTop].every(Number.isFinite)) return;
     cameraStore.set(next);
   }, [cameraStore]);
@@ -51,7 +57,7 @@ export function useCanvasViewport(session: EditorSession, active: Store<CanvasOp
   function fitAll() {
     const viewport = viewportRef.current;
     if (!viewport || isCameraLocked() || !viewport.clientWidth || !viewport.clientHeight) return;
-    const bounds = documentBounds(resolveForScreen(editor.design()));
+    const bounds = documentBounds(resolveForScreen(onPage(editor.design(), editor.pageId())));
     if (bounds) updateCamera(fitCamera(bounds, { width: viewport.clientWidth, height: viewport.clientHeight }));
   }
 
@@ -63,25 +69,23 @@ export function useCanvasViewport(session: EditorSession, active: Store<CanvasOp
     if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableCanvas();
 
     const target = focusCamera(absolute, { width: viewport.clientWidth, height: viewport.clientHeight }, cameraStore.get().zoom);
-    flushSync(() => { updateCamera(target); editor.setSelectedId(id); });
+    flushSync(() => { editor.setSelectedId(id); updateCamera(target); });
     return Result.succeed({ absolute, ...target, screen: cameraScreenGeometry(absolute, target) });
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    let initialized = false;
     const initialize = () => {
-      if (initialized || !viewport.clientWidth || !viewport.clientHeight) return;
-      initialized = true;
-      const document = resolveForScreen(editor.design());
+      if (cameras.get()[pageId] || editor.pageId() !== pageId || !viewport.clientWidth || !viewport.clientHeight) return;
+      const document = resolveForScreen(onPage(editor.design(), pageId));
       updateCamera(initialCamera(document, { width: viewport.clientWidth, height: viewport.clientHeight }));
     };
     initialize();
     const observer = new ResizeObserver(initialize);
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [documentSessionId, editor, updateCamera]);
+  }, [cameras, documentSessionId, editor, pageId, updateCamera]);
 
   // MCP の撮影のための表示。フレームを撮るときは一時的にパン・ズームし、撮り終えたら元の表示に戻す。選択は変えない。
   function showFrameForCapture(id: string) {
@@ -94,9 +98,17 @@ export function useCanvasViewport(session: EditorSession, active: Store<CanvasOp
     const bounds = absoluteGeometry(resolved, id);
     if (!bounds) return Result.fail(new Error(`要素が見つかりません: ${id}`));
     if (!viewport || viewport.clientWidth === 0 || viewport.clientHeight === 0) return unavailableCanvas();
+    const previousPage = editor.pageId();
+    const framePage = pageOf(editor.design(), id) ?? previousPage;
+    flushSync(() => editor.viewPage(framePage));
     const previous = cameraStore.get();
     flushSync(() => updateCamera(captureCamera(bounds, { width: viewport.clientWidth, height: viewport.clientHeight })));
-    return Result.succeed({ bounds, restore: () => flushSync(() => updateCamera(previous)) });
+    return Result.succeed({ bounds, restore: () => flushSync(() => {
+      // 撮る間に別のページへ切り替わっていたら、その表示を保つ。
+      const stayed = editor.pageId() === framePage;
+      cameras.set({ ...cameras.get(), [framePage]: previous });
+      if (stayed) editor.viewPage(previousPage);
+    }) });
   }
 
   useImperativeHandle(canvasCaptureRef, () => ({

@@ -8,7 +8,7 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_FEATURES, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Repeat, REPEAT_ATTRIBUTES, type Shadow, SHADOW_KINDS, type SharedTextStyle, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_STYLE_FIELDS, type TextStyleUse, type Variable, VARIABLE_TARGETS, type VariableRefs, type VariableTarget, VERTICAL_ALIGNS, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_FEATURES, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type Page, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Repeat, REPEAT_ATTRIBUTES, type Shadow, SHADOW_KINDS, type SharedTextStyle, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_STYLE_FIELDS, type TextStyleUse, type Variable, VARIABLE_TARGETS, type VariableRefs, type VariableTarget, VERTICAL_ALIGNS, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, mapDocumentOverrides, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
@@ -86,7 +86,7 @@ const interactions = z.strictObject({
   click: z.discriminatedUnion("type", [z.strictObject({ type: z.literal("navigate"), frameId: id }), z.strictObject({ type: z.literal("back") }), variantAction, noAction]).optional(),
 }).refine((value) => value.hover !== undefined || value.click !== undefined, "きっかけを1つ以上指定してください");
 const grain = z.strictObject({ size: z.number().min(MIN_GRAIN_SIZE).max(MAX_GRAIN_SIZE), amount: z.number().positive().max(1) });
-const wireGeometry = { ...geometry, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
+const wireGeometry = { ...geometry, page: id.optional(), flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
 const unit = z.number().finite().min(0).max(1);
 const point = z.strictObject({ x: unit, y: unit });
 const stop = z.strictObject({ position: unit, color });
@@ -147,6 +147,7 @@ const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.
   underline: z.literal(true).optional(), strikethrough: z.literal(true).optional(), ruby: z.string().min(1).optional(), code: z.literal(true).optional() });
 const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional(), stroke: borderEdge.nullable().optional() });
 // 文字スタイルと、テキストからの参照。参照先があるかは checkTextStyles で確かめる。
+const page = z.strictObject({ id, name });
 const sharedTextStyle = z.strictObject({ id, name, fontFamily, fontWeight, fontSize: z.number().finite().positive(), lineHeight, letterSpacing: coordinate,
   variableRefs: z.strictObject({ fontSize: id.optional(), font: id.optional() }).optional() });
 const textStyleUse = z.strictObject({ id, changed: z.array(z.enum(TEXT_STYLE_FIELDS)).min(1).refine((fields) => new Set(fields).size === fields.length, "同じ項目を複数指定できません").optional() });
@@ -237,6 +238,7 @@ interface CheckedDocument {
   fonts?: { id: string; family: string; style?: string; weight: number | [number, number] }[];
   variables?: Variable[];
   textStyles?: SharedTextStyle[];
+  pages?: Page[];
 }
 
 /** たどっている要素。`inDefinition` はコンポーネントの定義の中か（slot に差し替えた中身は定義の外のもの）。 */
@@ -684,18 +686,34 @@ function checkPaletteReferences(document: CheckedDocument, context: Issues) {
 }
 
 // 保存形式と内部モデルの両方に掛ける検証。報告する問題はこの順に並ぶ。
+// ページの ID は重複させない。ページを分けた文書では最上位のすべての要素をどれかのページに置き、中の要素にはページを持たせない。
+function checkPages(document: CheckedDocument, context: Issues) {
+  const ids = new Set<string>();
+  document.pages?.forEach((item, index) => {
+    if (ids.has(item.id)) context.addIssue({ code: "custom", path: ["pages", index, "id"], message: `ID が重複しています: ${item.id}` });
+    ids.add(item.id);
+  });
+  walkDocument(document, { enter({ node, path }) {
+    const at = [...path, "page"];
+    const topLevel = path[0] === "children" && path.length === 2;
+    if (!topLevel || !document.pages) { if (node.page !== undefined) context.addIssue({ code: "custom", path: at, message: "ページを持てるのは、ページを分けた文書の最上位の要素だけです" }); }
+    else if (node.page === undefined) context.addIssue({ code: "custom", path: at, message: "要素を置くページを指定してください" });
+    else if (!ids.has(node.page)) context.addIssue({ code: "custom", path: at, message: `ページが見つかりません: ${node.page}` });
+  } });
+}
+
 const DOCUMENT_CHECKS: readonly ((document: CheckedDocument, context: Issues) => void)[] = [
   checkThemes, checkVariables, checkTextStyles, checkFonts, checkIcons, checkNotes, checkInteractions, checkOverrideKeys, checkVariants, checkSlots, checkRepeats,
-  checkChildren, checkUniquePaletteIds, checkDefinitions, checkComponentReferences, checkPaletteReferences, checkSpacingReferences,
+  checkPages, checkChildren, checkUniquePaletteIds, checkDefinitions, checkComponentReferences, checkPaletteReferences, checkSpacingReferences,
 ];
 
 function checkDocument(document: CheckedDocument, context: Issues) {
   for (const check of DOCUMENT_CHECKS) check(document, context);
 }
 
-export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional(), textStyles: z.array(sharedTextStyle).optional() }).superRefine(checkDocument);
+export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), pages: z.array(page).min(1).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional(), textStyles: z.array(sharedTextStyle).optional() }).superRefine(checkDocument);
 
-const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
+const internalGeometry = { page: id.optional(), variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
@@ -716,7 +734,7 @@ export function internalNodeAttributes(): Record<DocumentNode["type"], string[]>
 
 const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema, properties: z.array(componentProperty).min(1).optional(), variants: z.array(componentVariant).min(1).optional() });
 
-const internalDocumentBase = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional(), textStyles: z.array(sharedTextStyle).optional() });
+const internalDocumentBase = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), pages: z.array(page).min(1).optional(), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional(), textStyles: z.array(sharedTextStyle).optional() });
 export const internalDocumentSchema = internalDocumentBase.superRefine(checkDocument).superRefine(checkOverrideValues);
 
 // 以前の版は同じ時刻にキーフレームを重ねて保存できた。開けなくならないよう、読み込むときに同じ時刻の最後の1つだけを残す。
@@ -849,6 +867,7 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
   const rotation = normalizeRotation(node.rotation);
   return {
     id: node.id, name: node.name, x: node.x, y: node.y, width: node.width, height: node.height,
+    ...(node.page === undefined ? {} : { page: node.page }),
     ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: node.variableRefs } : {}),
     ...(rotation === 0 ? {} : { rotation }),
     ...(node.flipX ? { flipX: true as const } : {}),
@@ -1078,6 +1097,7 @@ export function parseDocument(json: string): Result.Result<Document, readonly Va
     palette: validated.value.palette ?? [],
     spacing: validated.value.spacing ?? [],
     components: (validated.value.components ?? []).map(normalizeComponent),
+    ...(validated.value.pages ? { pages: validated.value.pages } : {}),
     ...(validated.value.themes?.length ? { themes: validated.value.themes } : {}),
     ...(validated.value.fonts?.length ? { fonts: validated.value.fonts.map((font): EmbeddedFont => ({
       id: font.id, family: font.family, style: font.style ?? "normal",
@@ -1099,6 +1119,7 @@ export function serializeDocument(document: Document): Result.Result<string, rea
     ...(parsed.value.palette.length === 0 ? {} : { palette: parsed.value.palette }),
     ...(parsed.value.spacing.length === 0 ? {} : { spacing: parsed.value.spacing }),
     ...(parsed.value.components.length === 0 ? {} : { components: parsed.value.components.map(compactComponent) }),
+    ...(parsed.value.pages ? { pages: parsed.value.pages } : {}),
     ...(parsed.value.themes?.length ? { themes: parsed.value.themes } : {}),
     ...(parsed.value.fonts?.length ? { fonts: parsed.value.fonts.map((font) => ({
       id: font.id, family: font.family, ...(font.style === "normal" ? {} : { style: font.style }),

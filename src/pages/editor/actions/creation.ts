@@ -3,12 +3,13 @@ import type { DocumentNode } from "@/document/types.ts";
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import type { EditorSelection } from "@/pages/editor/hooks/useEditorDocument";
 import { findNode } from "@/document/commands/index.ts";
+import { onPage } from "@/document/pages.ts";
 import { readImageFile } from "@/ipc/imageFiles";
 import { creationPlacement, iconCreationInput, imageCreationInput } from "@/pages/editor/creation";
 import { importSvgPaths, svgSizeIssue } from "@/document/svgPath.ts";
 
 /** 要素の作成・画像の読み込み・SVG の取り込み。作った要素は、選択中の要素に合わせた場所に置いて選ぶ。 */
-export function creationActions({ get, design, setError, reportFailure, setSelectedId }: DocumentStore, agentApi: AgentApi, { selected }: Pick<EditorSelection, "selected">) {
+export function creationActions({ get, design, pageId, setError, reportFailure, setSelectedId }: DocumentStore, agentApi: AgentApi, { selected }: Pick<EditorSelection, "selected">) {
   function add(input: Parameters<AgentApi["add"]>[0]) {
     const result = agentApi.add(input);
     if (reportFailure(result)) return;
@@ -34,7 +35,7 @@ export function creationActions({ get, design, setError, reportFailure, setSelec
     const imported = await readImageFile(file);
     const target = finishLoading();
     if (!target || reportFailure(imported)) return;
-    add(imageCreationInput(design(), target.selected, file.name, imported.value));
+    add(imageCreationInput(onPage(design(), pageId()), target.selected, file.name, imported.value));
   }
 
   async function importSvg(file: File) {
@@ -49,7 +50,7 @@ export function creationActions({ get, design, setError, reportFailure, setSelec
     const parsed = importSvgPaths(source);
     if (reportFailure(parsed)) return;
     const result = agentApi.importSvg({ icon: parsed.value, name: file.name.replace(/\.svg$/i, "") || "アイコン",
-      ...creationPlacement(design(), target.selected) });
+      ...creationPlacement(onPage(design(), pageId()), target.selected) });
     if (reportFailure(result)) return;
     setSelectedId(result.value.id);
   }

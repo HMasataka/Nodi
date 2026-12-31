@@ -12,7 +12,7 @@ import { useRecovery } from "@/pages/editor/hooks/useRecovery.ts";
 import { useStore } from "@/pages/editor/store.ts";
 import { browserCaptureEnvironment, type CanvasCaptureSource, createCanvasCapture } from "@/pages/editor/canvasCapture.ts";
 import { createAgentApi, type FocusedViewport } from "@/agent/api";
-import { createDocumentStore, isStateDirty, selectedIdOf, shownDocument } from "@/pages/editor/documentStore.ts";
+import { createDocumentStore, isStateDirty, selectedIdOf, shownDocument, shownPageId } from "@/pages/editor/documentStore.ts";
 
 const unavailableCanvas = () => Result.fail(new Error("キャンバスを表示できません"));
 
@@ -38,6 +38,7 @@ export function useEditorDocument() {
     getDocument: editor.design,
     getHistory: () => editor.get().history,
     getSelectedId: () => selectedIdOf(editor.get()),
+    getPage: editor.pageId,
     apply: editor.recordDocument,
     canEdit: editor.ensureEditable,
     focus: (id) => focusElementRef.current?.(id) ?? unavailableCanvas(),
@@ -56,7 +57,7 @@ export function useEditorDocument() {
     { save: files.saveFromAgent, create: files.createFromAgent, open: files.openFromAgent });
 
   return {
-    state: { history, design, selectedId, selectedIds, selected, selectedVariant, filePath, isBusy, isDirty: isStateDirty(current), error, documentSessionId },
+    state: { history, design, pageId: shownPageId(current), selectedId, selectedIds, selected, selectedVariant, filePath, isBusy, isDirty: isStateDirty(current), error, documentSessionId },
     editor, files, agentApi, recovery, confirmation,
     isDialogOpen: confirmation !== null || recovery.status.kind !== "none",
     canvas: { focusElementRef, canvasCaptureRef },
