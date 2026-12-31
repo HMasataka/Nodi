@@ -11,6 +11,8 @@ type DialogProps = {
   path?: string;
   // 取り消す操作。Esc でもこれを選ぶ。
   cancel?: DialogAction;
+  // データが消えるなど、Esc で選ばせない操作では false にする。
+  cancelOnEscape?: boolean;
   // 主となる操作。紫地のボタンにして右端に置く。
   primary?: DialogAction;
 };
@@ -25,7 +27,7 @@ export function nextDialogFocus(current: number, count: number, backward: boolea
 }
 
 // 画面全体を幕で覆い、中央に開くダイアログ。開いている間はフォーカスを中に留め、閉じると元の位置に戻す。
-export function Dialog({ title, children, path, cancel, primary }: DialogProps) {
+export function Dialog({ title, children, path, cancel, cancelOnEscape = true, primary }: DialogProps) {
   const titleId = useId();
   const bodyId = useId();
   const dialog = useRef<HTMLElement>(null);
@@ -41,7 +43,7 @@ export function Dialog({ title, children, path, cancel, primary }: DialogProps) 
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      cancel?.onSelect();
+      if (cancelOnEscape) cancel?.onSelect();
       return;
     }
     if (event.key !== "Tab" || !dialog.current) return;
