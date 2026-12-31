@@ -2,8 +2,8 @@ import { solidColor } from "@/document/fill.ts";
 import { useState } from "react";
 import { FillEditor, SOLID_OR_GRADIENT_KINDS } from "@/pages/editor/components/molecules/FillEditor";
 
-import type { Border, BorderEdge, BoxStyle, ShapeStyle, SolidOrGradient, Stroke, StrokeCap, StrokeJoin } from "@/document/types.ts";
-import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
+import type { Border, BorderEdge, BoxStyle, ShapeStyle, SolidOrGradient, Stroke, StrokeAlign, StrokeCap, StrokeJoin } from "@/document/types.ts";
+import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN, defaultStrokeAlign } from "@/document/stroke.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -18,6 +18,7 @@ const SCOPES: readonly { value: StrokeScope; label: string }[] = [
   { value: "all", label: "全辺" }, { value: "top", label: "上" }, { value: "right", label: "右" }, { value: "bottom", label: "下" }, { value: "left", label: "左" },
 ];
 export const DEFAULT_STROKE: Stroke = { color: "#000000", width: 1 };
+const ALIGNS: readonly { value: StrokeAlign; label: string }[] = [{ value: "inside", label: "内側" }, { value: "center", label: "中央" }, { value: "outside", label: "外側" }];
 const CAPS: readonly { value: StrokeCap; label: string }[] = [{ value: "butt", label: "平ら" }, { value: "round", label: "丸" }, { value: "square", label: "四角" }];
 const JOINS: readonly { value: StrokeJoin; label: string }[] = [{ value: "miter", label: "尖り" }, { value: "round", label: "丸" }, { value: "bevel", label: "面取り" }];
 
@@ -45,8 +46,8 @@ export function hasStroke(style: ShapeStyle | BoxStyle): boolean {
 }
 
 // 線の色と太さ。矩形とフレームは、全辺・上・右・下・左を切り換えて辺ごとの線を編集する。
-// パスは閉じた内側線ではないので、端と角の形も選べる。
-export function StrokeEditor({ style, onChange, binding, shape = false }: { style: ShapeStyle | BoxStyle; onChange(patch: StrokePatch): void; binding?: VariableBindings; shape?: boolean }) {
+// パスは端と角の形も選べる。開いたパスの線は中央だけなので、位置を選ばせない。
+export function StrokeEditor({ style, onChange, binding, shape = false, open = false }: { style: ShapeStyle | BoxStyle; onChange(patch: StrokePatch): void; binding?: VariableBindings; shape?: boolean; open?: boolean }) {
   const border = "border" in style ? style.border : null;
   const [scope, setScope] = useState<StrokeScope>("all");
   const active: StrokeScope = border ? scope : "all";
@@ -71,6 +72,7 @@ export function StrokeEditor({ style, onChange, binding, shape = false }: { styl
       onBind={binding && active === "all" ? (id) => binding.onBind("strokeWidth", id) : undefined}>
       <NumberField className="is-wide-label" label="太さ" min="0" value={current.width} onCommit={(width) => update({ ...current, width })} />
     </VariableBinding>
+    {active === "all" && !open && <Segmented<StrokeAlign> label="線の位置" value={style.stroke?.align ?? defaultStrokeAlign(shape ? "path" : "rectangle")} options={ALIGNS} onChange={(align) => update({ ...current, align })} />}
     {active === "all" && <StrokeDashFields stroke={current} onChange={update} />}
     {shape && <StrokeShapeFields stroke={current} onChange={update} />}
   </div>;

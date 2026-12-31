@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { BLEND_MODES, bySide, FONT_FEATURES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, REPEAT_ATTRIBUTES, SHADOW_KINDS, SHAPE_OPERATIONS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, VERTICAL_ALIGNS, WRITING_MODES } from "../document/types.ts";
+import { BLEND_MODES, bySide, FONT_FEATURES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, REPEAT_ATTRIBUTES, SHADOW_KINDS, SHAPE_OPERATIONS, SIZE_MODES, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, VERTICAL_ALIGNS, WRITING_MODES } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
@@ -17,7 +17,7 @@ const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObje
 const radialGradient = z.strictObject({ type: z.literal("radial"), center: z.strictObject({ x: unit, y: unit }), radius: unit.positive(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const solidOrGradient = z.union([color, gradient, radialGradient]);
-const stroke = z.strictObject({ color: solidOrGradient, width: z.number(), dash: z.array(z.number()).optional() });
+const stroke = z.strictObject({ color: solidOrGradient, width: z.number(), dash: z.array(z.number()).optional(), align: z.enum(STROKE_ALIGNS).optional() });
 // 端と角はパスの線だけが持てる。ほかの種類へ渡すとアプリ側でエラーにする。
 const shapeStroke = stroke.extend({ cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() });
 const conicGradient = z.strictObject({ type: z.literal("conic"), center: z.strictObject({ x: unit, y: unit }), angle: z.number().finite(),

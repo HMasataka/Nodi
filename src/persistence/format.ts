@@ -8,7 +8,7 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_FEATURES, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Repeat, REPEAT_ATTRIBUTES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, VERTICAL_ALIGNS, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_FEATURES, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Repeat, REPEAT_ATTRIBUTES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, VERTICAL_ALIGNS, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, mapDocumentOverrides, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
@@ -106,11 +106,11 @@ const strokeDash = z.array(z.number()).superRefine((value, context) => {
   if (issue) context.addIssue({ code: "custom", message: issue });
 });
 const solidOrGradient = z.union([color, linearFill, radialFill]);
-const stroke = z.strictObject({ color: solidOrGradient, width: nonnegative, dash: strokeDash.optional() }).nullable();
+const stroke = z.strictObject({ color: solidOrGradient, width: nonnegative, dash: strokeDash.optional(), align: z.enum(STROKE_ALIGNS).optional() }).nullable();
 const shapeStyle = z.strictObject({ fill, stroke: stroke.optional() });
 const normalizedShapeStyle = z.strictObject({ fill, stroke });
 // パスの線だけが端と角の形を持てる。矩形・楕円・フレームの線は閉じた内側線なので持たない（strictObject で拒否する）。
-const pathStroke = z.strictObject({ color: solidOrGradient, width: nonnegative, dash: strokeDash.optional(), cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() }).nullable();
+const pathStroke = z.strictObject({ color: solidOrGradient, width: nonnegative, dash: strokeDash.optional(), cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional(), align: z.enum(STROKE_ALIGNS).optional() }).nullable();
 const pathStyle = z.strictObject({ fill, stroke: pathStroke.optional() });
 const normalizedPathStyle = z.strictObject({ fill, stroke: pathStroke });
 const vectorCommand = z.discriminatedUnion("kind", [
@@ -757,11 +757,11 @@ function normalizeNode(node: WireNode): DocumentNode {
     };
     case "ellipse": return {
       ...node, ...common, isMask: node.isMask ?? false,
-      style: { ...node.style, stroke: node.style.stroke ?? null },
+      style: { ...node.style, stroke: canonicalStroke(node.style.stroke ?? null, "ellipse") },
     };
     case "path": return {
       ...node, ...common, fillRule: node.fillRule ?? DEFAULT_PATH_FILL_RULE,
-      style: { ...node.style, stroke: canonicalStroke(node.style.stroke ?? null) },
+      style: { ...node.style, stroke: canonicalStroke(node.style.stroke ?? null, "path") },
     };
     case "rectangle": return {
       ...node, ...common, isMask: node.isMask ?? false, style: normalizeBoxStyle(node.style),
@@ -789,7 +789,7 @@ function normalizeNode(node: WireNode): DocumentNode {
 
 function normalizeBoxStyle(style: z.infer<typeof boxStyle>) {
   return {
-    ...style, stroke: style.stroke ?? null,
+    ...style, stroke: canonicalStroke(style.stroke ?? null, "rectangle"),
     cornerRadii: style.cornerRadii ?? { ...ZERO_CORNER_RADII }, border: style.border ?? {},
   };
 }
@@ -840,7 +840,7 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
 }
 
 function compactPathStyle(style: z.infer<typeof normalizedPathStyle>): z.infer<typeof pathStyle> {
-  return { fill: style.fill, ...(style.stroke === null ? {} : { stroke: canonicalStroke(style.stroke) }) };
+  return { fill: style.fill, ...(style.stroke === null ? {} : { stroke: canonicalStroke(style.stroke, "path") }) };
 }
 
 const isPadding = (value: unknown): value is Padding =>
@@ -876,7 +876,7 @@ function compactComponent(component: ComponentDefinition): WireComponentDefiniti
 
 
 function compactShapeStyle(style: z.infer<typeof normalizedShapeStyle>): z.infer<typeof shapeStyle> {
-  return { fill: style.fill, ...(style.stroke === null ? {} : { stroke: style.stroke }) };
+  return { fill: style.fill, ...(style.stroke === null ? {} : { stroke: canonicalStroke(style.stroke, "rectangle") }) };
 }
 
 function compactBoxStyle(style: z.infer<typeof normalizedBoxStyle>): z.infer<typeof boxStyle> {
