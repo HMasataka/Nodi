@@ -1,5 +1,5 @@
 import { canvasFont, markOf, textFragmentStyle } from "@/rendering/textLayout.ts";
-import { graphemeSegments, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
+import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 import { type VerticalCell, verticalCells } from "@/document/verticalText.ts";
 
@@ -49,7 +49,9 @@ export function layoutVerticalText(ctx: CanvasRenderingContext2D | null, node: T
     }));
   }
   const lengthOf = (cells: PlacedCell[]) => cells.reduce((sum, { advance }) => sum + advance, 0);
-  const lines = wrapTextUnits(node.content, limit - TEXT_PADDING * 2, (units) => lengthOf(place(units))).map((units) => {
+  const available = limit - TEXT_PADDING * 2;
+  const measureLine = (units: TextUnit[]) => lengthOf(place(units));
+  const lines = limitLines(wrapTextUnits(node.content, available, measureLine), node.style.maxLines, (units) => measureLine(units) <= available).map((units) => {
     const cells = place(units);
     return { cells, length: lengthOf(cells), thickness: Math.max(...(cells.length ? cells.map(({ fontSize }) => fontSize) : [node.style.fontSize])) * lineHeight };
   });

@@ -5,7 +5,7 @@ import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validFill } from "@/document/fill.ts";
 import { valueAt } from "@/document/overrides.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
@@ -213,10 +213,11 @@ export function setTextMarkRange(document: Document, id: string, edit: TextMarkR
     ? { ...current, content: edit.content, marks } : current);
 }
 
-export function setTextStyle(document: Document, id: string, patch: Partial<TextStyle>): Result.Result<Document, Error> {
+export function setTextStyle(document: Document, id: string, patch: TextStylePatch): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node || node.type !== "text") return Result.fail(new Error(`テキストが見つかりません: ${id}`));
-  const style = {
+  const maxLines = patch.maxLines === null ? undefined : patch.maxLines ?? node.style.maxLines;
+  const style: TextStyle = {
     fontSize: patch.fontSize ?? node.style.fontSize, color: patch.color ?? node.style.color, textAlign: patch.textAlign ?? node.style.textAlign,
     fontFamily: patch.fontFamily ?? node.style.fontFamily,
     fontWeight: patch.fontWeight ?? node.style.fontWeight,
@@ -224,7 +225,9 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
     letterSpacing: patch.letterSpacing ?? node.style.letterSpacing,
     writingMode: patch.writingMode ?? node.style.writingMode,
     verticalAlign: patch.verticalAlign ?? node.style.verticalAlign,
+    ...(maxLines === undefined ? {} : { maxLines }),
   };
+  if (maxLines !== undefined && !(Number.isInteger(maxLines) && maxLines > 0)) return Result.fail(new Error("最大行数は 1 以上の整数で指定してください"));
   if (!isPositive(style.fontSize)) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
   if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
   const colorIssue = paletteReferenceIssue(document, style.color, node);

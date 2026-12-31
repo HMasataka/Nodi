@@ -144,7 +144,7 @@ const variable = z.discriminatedUnion("type", [
   z.strictObject({ id, name, type: z.literal("font"), family: fontFamily, weight: fontWeight, deleted }),
 ]);
 const lineHeight = z.number().finite().positive();
-const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(TEXT_ALIGNS) };
+const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(TEXT_ALIGNS), maxLines: z.number().int().positive().optional() };
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
   fontWeight: fontWeight.optional(), fontSize: z.number().finite().positive().optional(), fontFamily: fontFamily.optional(),
   underline: z.literal(true).optional(), code: z.literal(true).optional() });

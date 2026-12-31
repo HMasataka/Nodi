@@ -1,7 +1,7 @@
 import type { LayoutMeasure } from "@/document/layout.ts";
 import { layoutVerticalText } from "@/rendering/verticalLayout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
-import { graphemeSegments, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
+import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 
 export interface TextFragment { text: string; mark: TextMark | null; width: number }
@@ -79,8 +79,9 @@ export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, w
       return { text, mark, width: ctx.measureText(text).width + (nativeSpacing ? 0 : graphemeSegments(text).length * letterSpacing) };
     });
   }
-  const lines: TextLine[] = wrapTextUnits(node.content, wrapWidth - TEXT_PADDING * 2,
-    (units) => fragments(units).reduce((width, fragment) => width + fragment.width, 0))
+  const available = wrapWidth - TEXT_PADDING * 2;
+  const measure = (units: TextUnit[]) => fragments(units).reduce((width, fragment) => width + fragment.width, 0);
+  const lines: TextLine[] = limitLines(wrapTextUnits(node.content, available, measure), node.style.maxLines, (units) => measure(units) <= available)
     .map((units) => {
       const parts = fragments(units);
       return { fragments: parts, width: parts.reduce((width, fragment) => width + fragment.width, 0) };

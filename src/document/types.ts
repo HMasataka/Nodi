@@ -372,6 +372,9 @@ export interface FrameNode extends NodeGeometry {
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
+/** 書式の変更。`maxLines` は null で外す。 */
+export type TextStylePatch = Partial<Omit<TextStyle, "maxLines">> & { maxLines?: number | null };
+
 export const VERTICAL_ALIGNS = ["top", "middle", "bottom"] as const;
 export type VerticalAlign = (typeof VERTICAL_ALIGNS)[number];
 
@@ -385,6 +388,8 @@ export interface TextStyle {
   textAlign: TextAlign;
   /** 枠の中での行のまとまりの位置。縦書きでは、top・middle・bottom を右・中央・左として扱う。枠に収まらなければ、どれでも先頭の行から描く。 */
   verticalAlign: VerticalAlign;
+  /** 描く行数の上限。超えた分は描かず、最後の行の末尾に「…」を付ける。未指定なら制限しない。 */
+  maxLines?: number;
   /** 組み方向。縦書きでは行を右から左へ進め、高さで折り返す。 */
   writingMode: WritingMode;
   fontFamily: TextFontFamily;

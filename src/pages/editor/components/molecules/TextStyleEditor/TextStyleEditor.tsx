@@ -1,4 +1,4 @@
-import { FONT_WEIGHTS, TEXT_FONT_FAMILIES, type TextAlign, type TextNode, type TextStyle, type VerticalAlign, type WritingMode } from "@/document/types";
+import { FONT_WEIGHTS, TEXT_FONT_FAMILIES, type TextAlign, type TextNode, type TextStyle, type TextStylePatch, type VerticalAlign, type WritingMode } from "@/document/types";
 
 import { fontFamilyLabel } from "@/pages/editor/fontFamilyLabel.ts";
 import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
@@ -24,9 +24,9 @@ export function fontFamilyOptions(embedded: readonly string[]): { value: FontFam
   return [...TEXT_FONT_FAMILIES, ...embedded].map((family) => ({ value: family, label: fontFamilyLabel(family) }));
 }
 
-// 書体、サイズと太さ、行高と字間、組み方向、揃え、行の位置を並べる。
+// 書体、サイズと太さ、行高と字間、組み方向、揃え、行の位置、最大行数を並べる。
 // フォントの変数は書体と太さを一組で持つので、書体と太さの欄が同じ変数を指す。
-export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, binding }: { node: TextNode; fontFamilies?: readonly string[]; onChange(style: Partial<TextStyle>): void; binding?: VariableBindings }) {
+export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, binding }: { node: TextNode; fontFamilies?: readonly string[]; onChange(style: TextStylePatch): void; binding?: VariableBindings }) {
   const bind = (target: "font" | "fontSize") => binding ? (id: string | null) => binding.onBind(target, id) : undefined;
   const size = <Overridable paths={["style.fontSize", "variableRefs.fontSize"]}>
     <VariableBinding label={OVERRIDE_LABELS["style.fontSize"]} type="number" variables={binding?.variables} boundId={binding?.refs?.fontSize} onBind={bind("fontSize")}>
@@ -67,6 +67,10 @@ export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, 
     </Overridable>
     <Overridable paths={["style.verticalAlign"]}>
       <Segmented<VerticalAlign> label={OVERRIDE_LABELS["style.verticalAlign"]} value={style.verticalAlign} options={style.writingMode === "vertical" ? VERTICAL_POSITIONS : POSITIONS} onChange={(verticalAlign) => onChange({ verticalAlign })} />
+    </Overridable>
+    <Overridable paths={["style.maxLines"]}>
+      <NumberField className="is-wide-label" label={OVERRIDE_LABELS["style.maxLines"]} range={{ min: 1, integer: true }} step="1" placeholder="なし" value={style.maxLines ?? null}
+        onCommit={(maxLines) => onChange({ maxLines })} onClear={() => onChange({ maxLines: null })} />
     </Overridable>
   </div>;
 }

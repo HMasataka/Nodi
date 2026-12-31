@@ -48,6 +48,21 @@ function breakPosition(line: WrapUnit[], next: WrapUnit): number {
   return line.length;
 }
 
+/**
+ * 行を `maxLines` までにし、続きがあれば最後の行の末尾に「…」を付ける。`fits` が偽の間は、「…」が入るまで末尾の文字を外す。
+ * 「…」の位置は直前の文字と同じにして、その文字の装飾で描く。
+ */
+export function limitLines(lines: TextUnit[][], maxLines: number | undefined, fits: (units: TextUnit[]) => boolean): TextUnit[][] {
+  if (maxLines === undefined || lines.length <= maxLines) return lines;
+  const kept = [...lines[maxLines - 1]];
+  const shortened = () => {
+    const last = kept[kept.length - 1];
+    return [...kept, { text: "…", start: last?.start ?? -1, end: last?.end ?? -1 }];
+  };
+  while (kept.length && (BLANK.test(kept[kept.length - 1].text) || !fits(shortened()))) kept.pop();
+  return [...lines.slice(0, maxLines - 1), shortened()];
+}
+
 export function wrapTextUnits(content: string, width: number, measure: (units: TextUnit[]) => number): TextUnit[][] {
   const lines: TextUnit[][] = [];
   const availableWidth = Math.max(0, width);
