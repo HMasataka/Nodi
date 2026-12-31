@@ -1,7 +1,8 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
-import type { Border, Color, IconNode } from "@/document/types.ts";
-import { borderPaths, type ResolvedConicFill, type ResolvedLinearFill, type ResolvedPatternFill, type ResolvedRadialFill, type ShapePaths, tracePath } from "@/document/shapePath.ts";
+import { borderClip, borderPaths } from "@/document/borderPath.ts";
+import type { BoxStyle, Color, IconNode } from "@/document/types.ts";
+import { type ResolvedConicFill, type ResolvedLinearFill, type ResolvedPatternFill, type ResolvedRadialFill, type ShapePaths, tracePath } from "@/document/shapePath.ts";
 
 function paintPattern(ctx: CanvasRenderingContext2D, shape: ShapePaths, fill: ResolvedPatternFill) {
   const rule = shape.fillRule ?? "nonzero";
@@ -67,12 +68,19 @@ export function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, wid
   }
 }
 
-export function paintBorder(ctx: CanvasRenderingContext2D, width: number, height: number, border: Border, resolve: (color: Color) => string) {
-  for (const edge of borderPaths(width, height, border, resolve)) {
+export function paintBorder(ctx: CanvasRenderingContext2D, width: number, height: number, style: BoxStyle, resolve: (color: Color) => string) {
+  const clip = borderClip(width, height, style);
+  if (clip) {
+    ctx.save();
+    tracePath(ctx, clip);
+    ctx.clip();
+  }
+  for (const edge of borderPaths(width, height, style, resolve)) {
     tracePath(ctx, edge.commands);
     ctx.fillStyle = edge.color;
     ctx.fill();
   }
+  if (clip) ctx.restore();
 }
 
 // 編集画面の iconSvg と同じく、線の端と角を丸めて線を引き、塗る部分を重ねる。

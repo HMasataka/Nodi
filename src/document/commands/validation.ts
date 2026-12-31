@@ -43,11 +43,7 @@ export function iconStyleIssue(document: Document, color: unknown, strokeWidth: 
 export function numberVariableIssue(document: Document, variableId: string, value: number): string | null {
   const nodes = [...documentNodes(document), ...overriddenNodes(document)];
   for (const node of nodes) {
-    const bordered = (node.type === "frame" || node.type === "rectangle") && Object.keys(node.style.border).length > 0;
     if (value === 0 && node.variableRefs?.fontSize === variableId) return "文字サイズから参照されている変数は 0 にできません";
-    if (value !== 0 && node.variableRefs?.cornerRadius === variableId && bordered) {
-      return "辺線のある要素の角丸から参照されている変数は 0 以外にできません";
-    }
   }
   return null;
 }

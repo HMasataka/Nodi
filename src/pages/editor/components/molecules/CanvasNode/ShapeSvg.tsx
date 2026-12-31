@@ -1,7 +1,8 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
-import type { Border, Color, IconNode } from "@/document/types";
-import { borderPaths, pathToString, type ResolvedConicFill, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
+import { borderClip, borderPaths } from "@/document/borderPath.ts";
+import type { BoxStyle, Color, IconNode } from "@/document/types";
+import { pathToString, type ResolvedConicFill, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
 
 function fillAttribute(fill: ResolvedFill, gradientId: string): string {
   if (typeof fill !== "string" && fill.type === "pattern") return fill.background ?? "none";
@@ -64,9 +65,10 @@ export function ShapeSvg({ shape, gradientId, width, height }: { shape: ShapePat
 }
 
 /** 辺ごとの線を描く SVG。 */
-export function BorderSvg({ width, height, border, resolve }: { width: number; height: number; border: Border; resolve: (color: Color) => string }) {
-  const paths = borderPaths(width, height, border, resolve);
-  return paths.length > 0 && <svg className="canvas-shape canvas-border" aria-hidden="true">
+export function BorderSvg({ width, height, style, resolve }: { width: number; height: number; style: BoxStyle; resolve: (color: Color) => string }) {
+  const paths = borderPaths(width, height, style, resolve);
+  const clip = borderClip(width, height, style);
+  return paths.length > 0 && <svg className="canvas-shape canvas-border" aria-hidden="true" style={clip ? { clipPath: `path("${pathToString(clip)}")` } : undefined}>
     {paths.map((edge) => <path key={edge.side} d={pathToString(edge.commands)} fill={edge.color} />)}
   </svg>;
 }

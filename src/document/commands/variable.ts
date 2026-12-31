@@ -141,7 +141,6 @@ export function bindVariable(document: Document, nodeId: string, target: Variabl
   if (variable.deleted && node.variableRefs?.[target] !== variableId) return Result.fail(new Error(`削除済みの変数は参照できません: ${variableId}`));
   if (variable.type !== VARIABLE_TARGET_RULES[target].variableType) return Result.fail(new Error(`${target} には${VARIABLE_TARGET_RULES[target].variableType === "number" ? "数値" : "フォント"}の変数を参照してください`));
   if (target === "fontSize" && variable.type === "number" && [variable.value, ...Object.values(variable.themes ?? {})].some((value) => value <= 0)) return Result.fail(new Error("文字サイズには正の値の変数を参照してください"));
-  if (target === "cornerRadius" && "style" in node && "border" in node.style && Object.keys(node.style.border).length > 0) return Result.fail(new Error("辺線と角丸は併用できません"));
   if (node.variableRefs?.[target] === variableId) return Result.succeed(document);
   const bound = updateNode(document, nodeId, (current) => ({ ...current, variableRefs: { ...current.variableRefs, [target]: variableId } }) as DocumentNode);
   return Result.isFailure(bound) ? bound : Result.succeed(syncVariableValues(bound.value));

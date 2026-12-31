@@ -91,7 +91,7 @@ async function paintContents(ctx: CanvasRenderingContext2D, node: DocumentNode, 
       break;
     case "rectangle":
       paintShape(ctx, boxShape(node.width, node.height, node.style, resolve), node.width, node.height);
-      paintBorder(ctx, node.width, node.height, node.style.border, resolve);
+      paintBorder(ctx, node.width, node.height, node.style, resolve);
       break;
     case "ellipse":
       paintShape(ctx, ellipseShape(node.width, node.height, node.style, resolve), node.width, node.height);
@@ -119,7 +119,7 @@ async function paintFrame(ctx: CanvasRenderingContext2D, node: FrameNode, enviro
   }
   const painted = await paintChildren(ctx, node.children, environment, resolve);
   if (Result.isFailure(painted)) return painted;
-  paintBorder(ctx, node.width, node.height, node.style.border, resolve);
+  paintBorder(ctx, node.width, node.height, node.style, resolve);
   return Result.succeed();
 }
 

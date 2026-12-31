@@ -103,7 +103,7 @@ test("上書きできない属性・定義のルート・要素として正し�
     { "tab-a": { style: { fontSize: 12 } } }, { "tab-label": { padding: 4 } }, { "tab-label": { style: { fontWeight: 650 } } }, { "tab-a": { opacity: 2 } },
     { "tab-a": { isMask: true } }, { "tabs-list": { children: [] } }, { "tab-a": { id: "other" } }, { "tabs-root": { opacity: 0.5 } },
     { "tab-a": { style: { stroke: { color: "#000000", width: 1, cap: "round" } } } }, { "tabs-list": { theme: "dark" } }, { "tabs-list": { paddingRef: "missing" } },
-    { "tabs-list": { variableRefs: { fontSize: "vr_radius" } } }, { "tab-a": { style: { cornerRadii: corners(4), border: { top: { color: "#000000", width: 1 } } } } },
+    { "tabs-list": { variableRefs: { fontSize: "vr_radius" } } },
   ]) {
     const broken = { ...json, children: [{ ...json.children[0], overrides }] };
     assert.equal(parseDocument(JSON.stringify(broken)).type, "Failure", JSON.stringify(overrides));

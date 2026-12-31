@@ -44,13 +44,12 @@ export function hasStroke(style: ShapeStyle | BoxStyle): boolean {
   return style.stroke !== null || ("border" in style && Object.keys(style.border).length > 0);
 }
 
-// 線の色と太さ。矩形とフレームは、全辺・上・右・下・左を切り換えて辺ごとの線を編集する。辺ごとの線は角丸が 0 のときだけ使える。
+// 線の色と太さ。矩形とフレームは、全辺・上・右・下・左を切り換えて辺ごとの線を編集する。
 // パスは閉じた内側線ではないので、端と角の形も選べる。
 export function StrokeEditor({ style, onChange, binding, shape = false }: { style: ShapeStyle | BoxStyle; onChange(patch: StrokePatch): void; binding?: VariableBindings; shape?: boolean }) {
   const border = "border" in style ? style.border : null;
-  const rounded = "cornerRadii" in style && Object.values(style.cornerRadii).some((radius) => radius !== 0);
   const [scope, setScope] = useState<StrokeScope>("all");
-  const active: StrokeScope = border && !rounded ? scope : "all";
+  const active: StrokeScope = border ? scope : "all";
   const edge = active === "all" ? style.stroke : border?.[active] ?? null;
   const current = edge ?? style.stroke ?? DEFAULT_STROKE;
   function update(next: Stroke | null) {
@@ -62,7 +61,7 @@ export function StrokeEditor({ style, onChange, binding, shape = false }: { styl
     onChange({ border: updated });
   }
   return <div className="stroke-editor">
-    {border && !rounded && <Segmented<StrokeScope> label="線を引く辺" value={active} options={SCOPES} onChange={setScope} />}
+    {border && <Segmented<StrokeScope> label="線を引く辺" value={active} options={SCOPES} onChange={setScope} />}
     {active !== "all" && <Checkbox label="この辺に線を引く" checked={edge !== null} onChange={(checked) => update(checked ? { ...current } : null)} />}
     {active === "all"
       ? <FillEditor fill={current.color} label="線の色の種類" kinds={SOLID_OR_GRADIENT_KINDS} onChange={(color) => update({ ...current, color: color as SolidOrGradient })} />
