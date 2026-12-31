@@ -1,10 +1,11 @@
 import type { CSSProperties } from "react";
+import { fillPaints } from "@/document/fill.ts";
 
 import { CanvasNode } from "@/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { CopyContext } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import type { NodeInteraction } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
 import { parseHexColor } from "@/rendering/shadowPixels.ts";
-import type { Color, DocumentNode, Fill } from "@/document/types.ts";
+import type { Color, DocumentNode, Paint } from "@/document/types.ts";
 import { GRAIN_TILE_SIZE, grainImageUrl, type GrainTone } from "@/rendering/grain.ts";
 
 /** 形を写すための余白。模様の起点がずれないよう、繰り返しの幅にそろえる。shortcut: 要素の外へこれ以上はみ出した子には粒が付かない。必要になったら、子の範囲から決める。 */
@@ -15,9 +16,8 @@ const INERT: NodeInteraction = { onNodePointerDown: ignore, onNodePointerMove: i
 // 要素を黒か白の影絵にして、粒の形に切り抜く。
 const SILHOUETTES: readonly { tone: GrainTone; filter: string }[] = [{ tone: "dark", filter: "brightness(0)" }, { tone: "light", filter: "brightness(0) invert(1)" }];
 
-function isOpaque(fill: Fill, resolve: (color: Color) => string): boolean {
+function isOpaque(fill: Paint, resolve: (color: Color) => string): boolean {
   const solid = (color: Color) => parseHexColor(resolve(color)).alpha === 1;
-  if (fill === null) return false;
   if (typeof fill === "string" || fill.type === "palette") return solid(fill);
   if (fill.type === "pattern") return fill.background !== null && solid(fill.background);
   return fill.stops.every((stop) => solid(stop.color));
@@ -25,7 +25,7 @@ function isOpaque(fill: Fill, resolve: (color: Color) => string): boolean {
 
 /** 枠の中がすべて不透明に塗られているか。このときは要素を写さず、枠の形に粒を重ねるだけで済む。 */
 function fillsBox(node: DocumentNode, resolve: (color: Color) => string): boolean {
-  return (node.type === "rectangle" || (node.type === "frame" && node.clipContent)) && isOpaque(node.style.fill, resolve);
+  return (node.type === "rectangle" || (node.type === "frame" && node.clipContent)) && fillPaints(node.style.fill).some((paint) => isOpaque(paint, resolve));
 }
 
 /** 要素の描かれている部分だけに重ねる粒。模様は要素の左上から並べ、要素と一緒に回る。 */

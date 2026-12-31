@@ -1,1 +1,1 @@
-export { FillEditor } from "@/pages/editor/components/molecules/FillEditor/FillEditor.tsx";
+export { FillEditor, FillListEditor } from "@/pages/editor/components/molecules/FillEditor/FillEditor.tsx";

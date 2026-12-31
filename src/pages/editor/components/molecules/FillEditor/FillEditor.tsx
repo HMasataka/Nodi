@@ -1,8 +1,8 @@
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
 import { formatPercent } from "@/pages/editor/percent.ts";
-import { type Color, type Fill, type FillStop, type LinearFill, MIN_PATTERN_SPACING, type PatternFill, type PatternKind, type RadialFill } from "@/document/types.ts";
-import { DEFAULT_LINEAR_FILL, DEFAULT_PATTERN_FILL, DEFAULT_RADIAL_FILL, gradientOf } from "@/document/fill.ts";
+import { type Color, type Fill, type FillStop, type LinearFill, MIN_PATTERN_SPACING, type Paint, type PatternFill, type PatternKind, type RadialFill } from "@/document/types.ts";
+import { DEFAULT_LINEAR_FILL, DEFAULT_PATTERN_FILL, DEFAULT_RADIAL_FILL, fillOf, fillPaints, gradientOf } from "@/document/fill.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -19,12 +19,12 @@ const KINDS: readonly { value: FillKind; label: string }[] = [{ value: "solid", 
 const PATTERNS: readonly { value: PatternKind; label: string }[] = [{ value: "lines", label: "線" }, { value: "grid", label: "格子" }, { value: "dots", label: "水玉" }];
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
 
-export function patternOf(fill: Fill): PatternFill | null {
-  return fill !== null && typeof fill === "object" && fill.type === "pattern" ? fill : null;
+export function patternOf(fill: Paint): PatternFill | null {
+  return typeof fill === "object" && fill.type === "pattern" ? fill : null;
 }
 
 // 種類を切り換えたときの塗り。単色・グラデーションの最初の色・模様の色を、次の種類の色として引き継ぐ。
-export function switchFillKind(fill: Exclude<Fill, null>, kind: FillKind): Exclude<Fill, null> {
+export function switchFillKind(fill: Paint, kind: FillKind): Paint {
   const gradient = gradientOf(fill);
   const color = gradient?.stops[0].color ?? patternOf(fill)?.color ?? fill as Color;
   if (kind === "solid") return color;
@@ -119,8 +119,31 @@ function PatternFields({ fill, onChange }: { fill: PatternFill; onChange(fill: P
   </>;
 }
 
+// 重ねた塗りの一覧。前のものほど上に描く。塗りが1つなら見出しを出さず、節の見出しの−で外す。
+export function FillListEditor({ fill, onChange }: { fill: Fill; onChange(fill: Fill): void }) {
+  const paints = fillPaints(fill);
+  const replace = (index: number, ...next: Paint[]) => paints.flatMap((paint, other) => other === index ? next : [paint]);
+  function raise(index: number) {
+    const next = [...paints];
+    next.splice(index - 1, 2, paints[index], paints[index - 1]);
+    onChange(fillOf(next));
+  }
+  return <div className="fill-list">
+    {paints.map((paint, index) => <div key={index} className="effect">
+      {paints.length > 1 && <div className="effect-heading">
+        <span>塗り {index + 1}</span>
+        <span className="effect-heading-actions">
+          <IconButton size="small" icon="chevronUp" label={`塗り ${index + 1}を上へ`} disabled={index === 0} onClick={() => raise(index)} />
+          <IconButton size="small" icon="minus" label={`塗り ${index + 1}を外す`} onClick={() => onChange(fillOf(replace(index)))} />
+        </span>
+      </div>}
+      <FillEditor fill={paint} onChange={(next) => onChange(fillOf(replace(index, next)))} />
+    </div>)}
+  </div>;
+}
+
 // 塗りの中身。単色・線形・放射状・模様を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。文字は模様で塗れないので、`patterns` で模様を外す。
-export function FillEditor({ fill, patterns = true, onChange }: { fill: Exclude<Fill, null>; patterns?: boolean; onChange(fill: Exclude<Fill, null>): void }) {
+export function FillEditor({ fill, patterns = true, onChange }: { fill: Paint; patterns?: boolean; onChange(fill: Paint): void }) {
   const gradient = gradientOf(fill);
   const pattern = patternOf(fill);
   const [selected, setSelected] = useState(0);

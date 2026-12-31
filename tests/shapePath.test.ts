@@ -51,7 +51,7 @@ test("ellipsePath は2つの半円弧で楕円を描く", () => {
 
 test("boxShape は線なしなら stroke を返さない", () => {
   const shape = boxShape(20, 10, { fill: "#ffffff", stroke: null, cornerRadii: corners(0), border: {} }, resolveHex);
-  assert.equal(shape.fillColor, "#ffffff");
+  assert.deepEqual(shape.fillColors, ["#ffffff"]);
   assert.equal(shape.stroke, null);
 });
 

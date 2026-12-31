@@ -1,6 +1,6 @@
 import { isRatio } from "@/document/numbers.ts";
 import { validColor } from "@/document/colorRef.ts";
-import { type Color, type Fill, type LinearFill, MIN_PATTERN_SPACING, PATTERN_KINDS, type PatternFill, type RadialFill, type TextColor } from "@/document/types.ts";
+import { type Color, type Fill, type LinearFill, MIN_PATTERN_SPACING, type Paint, PATTERN_KINDS, type PatternFill, type RadialFill, type TextColor } from "@/document/types.ts";
 
 export const DEFAULT_LINEAR_FILL: LinearFill = {
   type: "linear", start: { x: 0, y: 0 }, end: { x: 1, y: 0 },
@@ -13,8 +13,19 @@ export const DEFAULT_RADIAL_FILL: RadialFill = {
 
 export const DEFAULT_PATTERN_FILL: PatternFill = { type: "pattern", pattern: "lines", spacing: 16, size: 1, angle: 0, color: "#000000", background: null };
 
-export function gradientOf(fill: Fill): LinearFill | RadialFill | null {
-  return fill !== null && typeof fill === "object" && (fill.type === "linear" || fill.type === "radial") ? fill : null;
+export function gradientOf(paint: Paint): LinearFill | RadialFill | null {
+  return typeof paint === "object" && (paint.type === "linear" || paint.type === "radial") ? paint : null;
+}
+
+/** 塗りを、上に描くものから順に並べる。 */
+export function fillPaints(fill: Fill): readonly Paint[] {
+  if (fill === null) return [];
+  return Array.isArray(fill) ? fill : [fill];
+}
+
+/** 塗りの並びを、文書に持つ形にする。 */
+export function fillOf(paints: readonly Paint[]): Fill {
+  return paints.length > 1 ? [...paints] : paints[0] ?? null;
 }
 
 /** 1色しか使えない所で、文字の色の代わりに使う色。グラデーションでは最初の色。 */
@@ -23,14 +34,17 @@ export function solidTextColor(color: TextColor): Color {
 }
 
 export function validTextColor(value: unknown): value is TextColor {
-  return validFill(value) && value !== null && (validColor(value) || gradientOf(value) !== null);
+  return validPaint(value) && (validColor(value) || gradientOf(value) !== null);
 }
 
 const point = (value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value) &&
   Object.keys(value).length === 2 && isRatio((value as Record<string, unknown>).x) && isRatio((value as Record<string, unknown>).y);
 
 export function validFill(value: unknown): value is Fill {
-  if (value === null) return true;
+  return value === null || (Array.isArray(value) ? value.length > 0 && value.every(validPaint) : validPaint(value));
+}
+
+function validPaint(value: unknown): value is Paint {
   if (validColor(value)) return true;
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const fill = value as Record<string, unknown>;

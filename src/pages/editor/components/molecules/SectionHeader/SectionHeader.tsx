@@ -11,7 +11,7 @@ export type SectionHeaderAction = {
 type SectionHeaderProps = {
   title: string;
   // 省略すると、常にある節として記号を出さない。
-  action?: SectionHeaderAction;
+  action?: SectionHeaderAction | readonly SectionHeaderAction[];
   /** 上書きの状態で、節の並びを丸ごと上書きしているときに置く戻す。＋・−の左に出す。 */
   reset?: { label: string; onClick(): void };
   id?: string;
@@ -22,7 +22,7 @@ export function SectionHeader({ title, action, reset, id }: SectionHeaderProps) 
   return <div className="section-header">
     <h3 id={id} className="section-header-title">{title}</h3>
     {reset ? <IconButton size="small" icon="reset" label={reset.label} className="section-header-action" onClick={reset.onClick} /> : null}
-    {action ? <IconButton size="small" icon={action.kind === "add" ? "plus" : "minus"} label={action.label} className="section-header-action"
-      disabled={action.disabled} onClick={action.onClick} /> : null}
+    {[action ?? []].flat().map(({ kind, label, disabled, onClick }) => <IconButton key={kind} size="small" icon={kind === "add" ? "plus" : "minus"} label={label} className="section-header-action"
+      disabled={disabled} onClick={onClick} />)}
   </div>;
 }

@@ -125,6 +125,7 @@ get_state {}
 - `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの `stroke` には端 `cap`（`butt`・`round`・`square`、既定 `butt`）と角 `join`（`miter`・`round`・`bevel`、既定 `miter`）を指定できる。`stroke` は丸ごと置き換えるので、残したい端と角も一緒に渡す。パス以外の線に `cap`・`join` を渡すとエラーになる。要素の情報では既定でない端と角だけを返す。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
 - `fill` に `type: "radial"`、正規化した `center`、短辺に対する0より大きく1以下の `radius`、線形と同じ `stops` を持つ放射状グラデーションも指定できる。
 - `fill` に `type: "pattern"`、`pattern`（`lines`・`grid`・`dots`）、`spacing`（1以上のpx）、`size`（線の太さか点の直径のpx）、`angle`（度、`0` で横線）、`color`、`background`（`null` で透ける）を持つ模様も指定できる。すべて必須。
+- `fill` に塗りの配列を渡すと、前のものほど上に重ねて描く（例：`["#00000033", { "type": "linear", … }]`）。塗りごとの不透明度は、色のアルファで指定する。配列は丸ごと置き換え、1つだけなら配列でない形で返す。
 - `set_frame_style`: フレームの `fill`・`stroke`・`cornerRadii` と `clipContent` を変更。スタイルの形式は矩形と共通。
 - `add_image`: `path` に PNG・JPEG・WEBP・SVG のファイル（5 MB まで）を指定し、文書に埋め込んだ画像要素を追加する。`x`・`y` は必須で、`name`・`parentId`・`width`・`height` は省略できる。`width`・`height` を両方省くと元の画像の大きさ、片方だけ省くと元の縦横比を保った大きさになる。ファイルは `add_font` と同じく MCP サーバーが読み、形式は拡張子ではなく中身で見分ける。対応しない形式・大きすぎるファイル・表示できない画像はエラーになり、文書は変わらない。結果は要素の情報と、元の大きさ `naturalWidth`・`naturalHeight`。
 - `set_image_filters`: 画像の `filters` に明るさ・コントラスト・彩度・グレースケール・セピア・色相の変更項目を指定。未指定の項目は維持される。

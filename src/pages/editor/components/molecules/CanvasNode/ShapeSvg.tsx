@@ -4,7 +4,6 @@ import type { Border, Color, IconNode } from "@/document/types";
 import { borderPaths, pathToString, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
 
 function fillAttribute(fill: ResolvedFill, gradientId: string): string {
-  if (fill === null) return "none";
   if (typeof fill !== "string" && fill.type === "pattern") return fill.background ?? "none";
   return typeof fill === "string" ? fill : `url(#${gradientId})`;
 }
@@ -20,20 +19,26 @@ export function GradientDefinition({ gradient, id, width, height }: { gradient: 
   </defs>;
 }
 
-/** 塗りと線を描く SVG。`gradientId` はグラデーションと模様の切り抜きの定義に付ける、画面の中で重ならない ID。 */
+/** 塗りの1つを描く。`id` はグラデーションと模様の切り抜きの定義に付ける。 */
+function PaintSvg({ shape, fill, id, width, height }: { shape: ShapePaths; fill: ResolvedFill; id: string; width: number; height: number }) {
+  const pattern = typeof fill !== "string" && fill.type === "pattern" ? fill : null;
+  const gradient = typeof fill !== "string" && fill.type !== "pattern" ? fill : null;
+  return <>
+    {gradient && <GradientDefinition gradient={gradient} id={id} width={width} height={height} />}
+    <path d={pathToString(shape.fill)} fill={fillAttribute(fill, id)} fillRule={shape.fillRule} />
+    {pattern && <>
+      <defs><clipPath id={id}><path d={pathToString(shape.fill)} clipRule={shape.fillRule} /></clipPath></defs>
+      <path d={pathToString(pattern.lines)} clipPath={`url(#${id})`} fill="none" stroke={pattern.color} strokeWidth={pattern.width}
+        strokeLinecap={pattern.dash ? "round" : undefined} strokeDasharray={pattern.dash?.join(" ")} />
+    </>}
+  </>;
+}
+
+/** 塗りと線を描く SVG。`gradientId` は、画面の中で重ならない ID。塗りを重ねるときは、2つ目から番号を付ける。 */
 export function ShapeSvg({ shape, gradientId, width, height }: { shape: ShapePaths; gradientId: string; width: number; height: number }) {
-  const fill = shape.fillColor;
-  const pattern = fill && typeof fill !== "string" && fill.type === "pattern" ? fill : null;
-  const gradient = fill && typeof fill !== "string" && fill.type !== "pattern" ? fill : null;
   return (
     <svg className="canvas-shape" aria-hidden="true">
-      {gradient && <GradientDefinition gradient={gradient} id={gradientId} width={width} height={height} />}
-      <path d={pathToString(shape.fill)} fill={fillAttribute(fill, gradientId)} fillRule={shape.fillRule} />
-      {pattern && <>
-        <defs><clipPath id={gradientId}><path d={pathToString(shape.fill)} clipRule={shape.fillRule} /></clipPath></defs>
-        <path d={pathToString(pattern.lines)} clipPath={`url(#${gradientId})`} fill="none" stroke={pattern.color} strokeWidth={pattern.width}
-          strokeLinecap={pattern.dash ? "round" : undefined} strokeDasharray={pattern.dash?.join(" ")} />
-      </>}
+      {shape.fillColors.map((fill, index) => <PaintSvg key={index} shape={shape} fill={fill} id={index === 0 ? gradientId : `${gradientId}-${index}`} width={width} height={height} />)}
       {shape.stroke && <path d={pathToString(shape.stroke)} fill="none" stroke={shape.strokeColor} strokeWidth={shape.strokeWidth}
         strokeLinecap={shape.strokeCap} strokeLinejoin={shape.strokeJoin} strokeMiterlimit={STROKE_MITER_LIMIT} strokeDasharray={shape.strokeDash?.join(" ")} />}
     </svg>

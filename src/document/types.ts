@@ -173,7 +173,10 @@ export interface PatternFill { type: "pattern"; pattern: PatternKind; spacing: n
 export const MIN_PATTERN_SPACING = 1;
 /** 文字の色。グラデーションの範囲は、テキストの枠に合わせる。 */
 export type TextColor = Color | LinearFill | RadialFill;
-export type Fill = Color | LinearFill | RadialFill | PatternFill | null;
+/** 塗りの1つ。 */
+export type Paint = Color | LinearFill | RadialFill | PatternFill;
+/** 図形の塗り。重ねるときは2つ以上の配列にし、前のものほど上に描く。1つなら配列にしない。 */
+export type Fill = Paint | Paint[] | null;
 export interface ShapeStyle { fill: Fill; stroke: Stroke | null }
 export interface BoxStyle extends ShapeStyle { cornerRadii: CornerRadii; border: Border }
 export type RectangleStyle = BoxStyle;

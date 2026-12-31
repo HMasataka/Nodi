@@ -76,6 +76,10 @@ export function createColorResolver(palette: readonly PaletteColor[], theme?: st
 function mapFill<F extends Fill>(fill: F, map: (color: Color) => Color): F;
 function mapFill(fill: Fill, map: (color: Color) => Color): Fill {
   if (fill === null) return null;
+  if (Array.isArray(fill)) {
+    const paints = fill.map((paint) => mapFill(paint, map));
+    return paints.every((paint, index) => paint === fill[index]) ? fill : paints;
+  }
   if (typeof fill === "string" || fill.type === "palette") return map(fill);
   if (fill.type === "pattern") {
     const color = map(fill.color);
@@ -152,13 +156,13 @@ function mapMarks(marks: TextMark[] | undefined, map: (color: Color) => Color): 
   return changed ? result : marks;
 }
 
-// 上書きは要素と同じ形の差分なので、色を持つ位置（`color` の属性と、単色の `fill`）を同じ形でたどる。
+// 上書きは要素と同じ形の差分なので、色を持つ位置（`color` の属性と、単色か、重ねた塗りの中の単色の `fill`）を同じ形でたどる。
 function mapOverrideValue(value: unknown, key: string | undefined, map: (color: Color) => Color): unknown {
   if (value === null || value === undefined) return value;
   const isColor = typeof value === "string" || (typeof value === "object" && (value as { type?: unknown }).type === "palette");
   if ((key === "color" || key === "fill") && isColor) return map(value as Color);
   if (Array.isArray(value)) {
-    const items = value.map((item) => mapOverrideValue(item, undefined, map));
+    const items = value.map((item) => mapOverrideValue(item, key === "fill" ? key : undefined, map));
     return items.every((item, index) => item === value[index]) ? value : items;
   }
   if (typeof value !== "object") return value;
