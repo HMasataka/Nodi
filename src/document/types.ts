@@ -80,6 +80,15 @@ export type VariableTarget = (typeof VARIABLE_TARGETS)[number];
 export const DEFAULT_NUMBER_VARIABLE_VALUE = 0;
 export type VariableRefs = Partial<Record<VariableTarget, string>>;
 
+/** 操作で状態を切り替える先の組み合わせ。ホバーで切り替えた状態は、ホバーをやめると元に戻る。 */
+export interface VariantAction { type: "variant"; values: Record<string, string> }
+/** 何も起こさない。インスタンスで、定義のルートに付けた指定を打ち消すのに使う。 */
+export interface NoAction { type: "none" }
+/** 操作で起きること。navigate は `frameId` のフレームへ画面を切り替え、back は前の画面に戻る。 */
+export type InteractionAction = { type: "navigate"; frameId: string } | { type: "back" } | VariantAction | NoAction;
+/** きっかけごとに起きること。 */
+export interface Interactions { hover?: VariantAction | NoAction; click?: InteractionAction }
+
 export interface NodeGeometry extends RotatedGeometry {
   /** false のとき描画・PNG 書き出し・自動レイアウトから外す。レイヤー一覧には残す。 */
   visible: boolean;
@@ -99,6 +108,8 @@ export interface NodeGeometry extends RotatedGeometry {
   variableRefs?: VariableRefs;
   /** 注記。デザインの意図や実装の注意を書く空でない文字列。見た目には影響しない。注記がなければ持たない。 */
   annotation?: string;
+  /** 操作で起きること。何もなければ持たない。 */
+  interactions?: Interactions;
 }
 
 /** 新しく作る要素の、種類によらない属性。 */

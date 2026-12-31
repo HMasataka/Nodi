@@ -22,7 +22,7 @@ export const OVERRIDE_EXCLUDED_KEYS: Record<DocumentNode["type"], readonly strin
 };
 
 /** 中の属性ごとに重ねるオブジェクトの属性パス。それ以外の値は丸ごと置き換える。 */
-export const MERGED_OVERRIDE_PATHS: ReadonlySet<string> = new Set(["style", "style.stroke", "style.border", "style.filters", "variableRefs"]);
+export const MERGED_OVERRIDE_PATHS: ReadonlySet<string> = new Set(["style", "style.stroke", "style.border", "style.filters", "variableRefs", "interactions"]);
 
 function findInTree<N extends TreeNode<N>>(node: N, id: string): N | undefined {
   if (node.id === id) return node;

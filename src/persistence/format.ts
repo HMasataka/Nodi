@@ -12,6 +12,7 @@ import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type
 import { applyOverride, excludedOverrideKeys, mapDocumentOverrides, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
+import { definitionInteractionPlaces, destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
 import { findVariant, variantValuesText } from "@/document/instances.ts";
 import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, MIN_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
@@ -73,7 +74,14 @@ const variableRefs = z.strictObject(Object.fromEntries(VARIABLE_TARGETS.map((tar
 const flip = z.literal(true).optional();
 // 注記は空でない文字列。注記がなければ属性ごと省く（空文字で「なし」を表さない）。
 const annotation = z.string().min(1, "注記に空文字は指定できません");
-const wireGeometry = { ...geometry, flipX: flip, flipY: flip, annotation: annotation.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
+// 組み合わせがあるか、行き先のフレームがあるかは checkInteractions で確かめる。
+const variantAction = z.strictObject({ type: z.literal("variant"), values: z.record(z.string(), z.string()) });
+const noAction = z.strictObject({ type: z.literal("none") });
+const interactions = z.strictObject({
+  hover: z.discriminatedUnion("type", [variantAction, noAction]).optional(),
+  click: z.discriminatedUnion("type", [z.strictObject({ type: z.literal("navigate"), frameId: id }), z.strictObject({ type: z.literal("back") }), variantAction, noAction]).optional(),
+}).refine((value) => value.hover !== undefined || value.click !== undefined, "きっかけを1つ以上指定してください");
+const wireGeometry = { ...geometry, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
 const unit = z.number().finite().min(0).max(1);
 const point = z.strictObject({ x: unit, y: unit });
 const stop = z.strictObject({ position: unit, color });
@@ -406,6 +414,21 @@ function checkNotes(document: CheckedDocument, context: Issues) {
     if (path.length > 2) context.addIssue({ code: "custom", path, message: `メモは文書の最上位にだけ置けます: ${node.name}` });
     if (node.flipX || node.flipY) context.addIssue({ code: "custom", path, message: `メモは反転できません: ${node.name}` });
     if (node.annotation !== undefined) context.addIssue({ code: "custom", path, message: `メモには注記を付けられません: ${node.name}` });
+    if (node.interactions) context.addIssue({ code: "custom", path, message: `メモには操作を付けられません: ${node.name}` });
+  } });
+}
+
+// 操作の指定は、文書にあるフレームか、切り替えるコンポーネントの定義にある組み合わせを指すものに限る。
+function checkInteractions(document: CheckedDocument, context: Issues) {
+  const components = document.components ?? [];
+  const places = definitionInteractionPlaces<AnyNode>(components);
+  const frameIds = destinationFrameIds<AnyNode>(document.children);
+  walkDocument(document, { enter({ node, path, inDefinition }) {
+    const place = (inDefinition ? places.get(node.id) : undefined) ?? placedInteraction<AnyNode>(node);
+    for (const [trigger, action] of Object.entries(node.interactions ?? {})) {
+      const issue = interactionIssue(action, place, frameIds, components);
+      if (issue) context.addIssue({ code: "custom", path: [...path, "interactions", trigger], message: issue });
+    }
   } });
 }
 
@@ -613,7 +636,7 @@ function checkPaletteReferences(document: CheckedDocument, context: Issues) {
 
 // 保存形式と内部モデルの両方に掛ける検証。報告する問題はこの順に並ぶ。
 const DOCUMENT_CHECKS: readonly ((document: CheckedDocument, context: Issues) => void)[] = [
-  checkThemes, checkVariables, checkFonts, checkIcons, checkNotes, checkOverrideKeys, checkVariants, checkSlots,
+  checkThemes, checkVariables, checkFonts, checkIcons, checkNotes, checkInteractions, checkOverrideKeys, checkVariants, checkSlots,
   checkChildren, checkUniquePaletteIds, checkDefinitions, checkComponentReferences, checkPaletteReferences, checkSpacingReferences,
 ];
 
@@ -623,7 +646,7 @@ function checkDocument(document: CheckedDocument, context: Issues) {
 
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkDocument);
 
-const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
+const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
@@ -779,6 +802,7 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
     ...(node.flipX ? { flipX: true as const } : {}),
     ...(node.flipY ? { flipY: true as const } : {}),
     ...(node.annotation !== undefined ? { annotation: node.annotation } : {}),
+    ...(node.interactions ? { interactions: node.interactions } : {}),
     ...(node.visible ? {} : { visible: false }),
     ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
     ...(node.opacity === 1 ? {} : { opacity: node.opacity }),
@@ -942,6 +966,14 @@ export function overrideValueIssues(document: Document, target: DocumentNode, ov
   const probe: CheckedDocument = { children: [node], palette: document.palette, spacing: document.spacing, components: [], themes: document.themes, fonts: document.fonts, variables: document.variables };
   for (const check of [checkThemes, checkVariables, checkFonts, checkIcons, checkPaletteReferences, checkSpacingReferences]) check(probe, context);
   checkTextMarks({ node, path: ["children", 0], inDefinition: false }, context);
+  const place = definitionInteractionPlaces(document.components).get(target.id);
+  if (node.interactions && place) {
+    const frameIds = destinationFrameIds(document.children);
+    for (const [trigger, action] of Object.entries(node.interactions)) {
+      const issue = interactionIssue(action, place, frameIds, document.components);
+      if (issue) issues.push({ path: ["interactions", trigger], message: issue });
+    }
+  }
   // 入れ子のインスタンスの組み合わせは、その定義にある組み合わせに限る。
   if (node.type === "instance") {
     const issue = variantSelectionIssue(document.components.find((component) => component.id === node.componentRef), node.variant);

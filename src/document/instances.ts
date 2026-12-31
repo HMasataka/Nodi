@@ -125,6 +125,7 @@ function placeInstance(resolved: DocumentNode, instance: InstanceNode): Document
   const flipY = Boolean(resolved.flipY) !== Boolean(instance.flipY);
   // 片方の軸だけ裏返すと、内側の回転は逆向きに見える（両方の軸を裏返すのは 180° 回転と同じなので向きは変わらない）。
   const mirrored = Boolean(instance.flipX) !== Boolean(instance.flipY);
+  const interactions = { ...resolved.interactions, ...instance.interactions };
   return {
     ...base,
     id: instance.id, name: instance.name, x: instance.x, y: instance.y, width: instance.width, height: instance.height, visible: instance.visible,
@@ -142,6 +143,8 @@ function placeInstance(resolved: DocumentNode, instance: InstanceNode): Document
     ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}),
     // インスタンス自身の注記があればそれを、なければ定義のルートの注記を使う。
     ...(instance.annotation !== undefined ? { annotation: instance.annotation } : {}),
+    // きっかけごとに、インスタンス自身の指定を定義のルートの指定より優先する。
+    ...(Object.keys(interactions).length > 0 ? { interactions } : {}),
   };
 }
 

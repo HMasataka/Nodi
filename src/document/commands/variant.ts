@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { mapDocumentNodes } from "@/document/documentNodes.ts";
+import { mapInteractions } from "@/document/interactions.ts";
 import type { ComponentDefinition, ComponentProperty, ComponentVariant, Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { findVariant, overriddenVariant, variantSize, variantUsage, variantValuesText } from "@/document/instances.ts";
@@ -31,7 +32,7 @@ function valuesIssue(values: unknown): Error | null {
   return new Set(values).size === values.length ? null : new Error("属性の値が重複しています");
 }
 
-// コンポーネント `componentId` の組み合わせの選択（インスタンス自身と、入れ子のインスタンスを指す上書き・組み合わせの差分）へ `update` を掛ける。`undefined` を返した選択は外す。
+// コンポーネント `componentId` の組み合わせの選択（インスタンス自身、入れ子のインスタンスを指す上書き・組み合わせの差分、操作で状態を切り替える先）へ `update` を掛ける。`undefined` を返した選択は外す。
 function mapVariantSelections(document: Document, componentId: string, update: (values: Values) => Values | undefined): Document {
   const select = <T extends { variant?: unknown }>(item: T, values: Values): T => {
     const { variant: _previous, ...rest } = item;
@@ -40,9 +41,14 @@ function mapVariantSelections(document: Document, componentId: string, update: (
   };
   const selected = mapDocumentNodes(document, (node) =>
     node.type === "instance" && node.componentRef === componentId && node.variant ? select(node, node.variant) : node);
-  return mapDocumentOverrides(selected, (override, place) => {
+  const overridden = mapDocumentOverrides(selected, (override, place) => {
     const values = overriddenVariant(document, componentId, override, place);
     return values ? select(override, values) : override;
+  });
+  return mapInteractions(overridden, (action, place) => {
+    if (action.type !== "variant" || place.componentId !== componentId) return action;
+    const values = update(action.values);
+    return values && { ...action, values };
   });
 }
 
