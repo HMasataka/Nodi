@@ -1,12 +1,13 @@
 import { type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode, useContext, useId, useMemo } from "react";
 
+import { GrainOverlay } from "@/pages/editor/components/molecules/CanvasNode/GrainOverlay.tsx";
 import { labelFlipStyle } from "@/pages/editor/canvasStyles";
 import { RESIZE_CORNERS } from "@/pages/editor/geometry";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import { ShadowFilter } from "@/pages/editor/components/molecules/CanvasNode/ShadowFilter.tsx";
 import { usePressTarget } from "@/pages/editor/components/molecules/CanvasNode/pressTarget.ts";
 import type { Color, DocumentNode } from "@/document/types";
-import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
+import { CopyContext, MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import type { NodeInteraction, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
 
 // 寸法の札の文言。小数は四捨五入して整数で出す。
@@ -26,6 +27,8 @@ export interface NodeParts {
   pressTarget: DocumentNode;
   pointerEvents: Pick<HTMLAttributes<HTMLElement>, "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onPointerEnter" | "onPointerLeave" | "onClick">;
   shadow: ReactNode;
+  /** 要素の描かれている部分に重ねるノイズ。 */
+  grain: ReactNode;
   handles: ReactNode;
 }
 
@@ -48,6 +51,7 @@ export function useNodeParts({ node, selectedId, selectedIds, interaction }: Nod
       onClick: interaction.onNodeClick ? (event) => { event.stopPropagation(); interaction.onNodeClick?.(node.id); } : undefined,
     },
     shadow: shadowFilterId && <ShadowFilter id={shadowFilterId} shadows={node.shadows} resolve={resolve} />,
+    grain: node.grain && <GrainOverlay node={node} resolve={resolve} />,
     // 1つだけ選んでいるときに、四隅のつまみと寸法の札を出す。
     handles: selectedId === node.id && selectedIds.length === 1 && <>
       {RESIZE_CORNERS.map((corner) => <ResizeHandle key={`${corner.x}${corner.y}`} corner={corner}
@@ -70,10 +74,13 @@ interface NodeButtonProps {
 
 /** フレーム以外の要素の外枠。押して選び、動かせる。 */
 export function NodeButton({ node, parts, interaction, className, label = node.name, style, children }: NodeButtonProps) {
-  return <button type="button" className={`${className}${parts.selected ? " is-selected" : ""}`} aria-label={label} aria-pressed={parts.selected} style={style}
+  // 粒を重ねるための写しは、押せるボタンの中に入るので、ボタンにしない。
+  const Tag = useContext(CopyContext) ? "div" : "button";
+  return <Tag type={Tag === "button" ? "button" : undefined} className={`${className}${parts.selected ? " is-selected" : ""}`} aria-label={label} aria-pressed={parts.selected} style={style}
     onPointerDown={(event) => interaction.onNodePointerDown(event, parts.pressTarget)} {...parts.pointerEvents}>
     {parts.shadow}
     {children}
+    {parts.grain}
     {parts.handles}
-  </button>;
+  </Tag>;
 }

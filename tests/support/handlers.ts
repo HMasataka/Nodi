@@ -30,7 +30,7 @@ export const canvasProps = {
 
 /** Inspector に必ず渡す、何もしない操作。省略できる操作は、渡すと欄が増えるので各テストで渡す。 */
 export const inspectorHandlers = {
-  onRename: noOperation, onGeometry: noOperation, onRotation: noOperation, onOpacity: noOperation, onBlendMode: noOperation, onShadows: noOperation, onBlur: noOperation, onMask: noOperation,
+  onRename: noOperation, onGeometry: noOperation, onRotation: noOperation, onOpacity: noOperation, onBlendMode: noOperation, onGrain: noOperation, onShadows: noOperation, onBlur: noOperation, onMask: noOperation,
   onTextContent: noOperation, onTextStyle: noOperation, onTextMarkRange: noOperation, onShapeStyle: noOperation, onFrameStyle: noOperation, onFrameLayout: noOperation,
   onSizeConstraint: noOperation, onImageStyle: noOperation, onImageStylePreview: noOperation, onPreviewEnd: noOperation, onPath: noOperation,
   onDuplicate: noOperation, onDelete: noOperation, onReorder: noOperation, onExportFrame: noOperation, isExporting: false, onCopyId: noOperation,

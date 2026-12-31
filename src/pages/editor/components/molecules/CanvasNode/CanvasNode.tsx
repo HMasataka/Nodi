@@ -39,6 +39,7 @@ function FrameView(props: NodeViewProps<FrameNode>) {
       </ColorResolverContext.Provider>
     </div>
     <BorderSvg width={node.width} height={node.height} border={node.style.border} resolve={resolve} />
+    {parts.grain}
     {parts.handles}
   </div>;
 }

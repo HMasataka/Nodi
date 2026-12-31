@@ -89,6 +89,12 @@ export type InteractionAction = { type: "navigate"; frameId: string } | { type: 
 /** きっかけごとに起きること。 */
 export interface Interactions { hover?: VariantAction | NoAction; click?: InteractionAction }
 
+/** `size` は粒の大きさ（px）、`amount` は濃さ（0〜1）。 */
+export interface Grain { size: number; amount: number }
+/** 粒の大きさの範囲。繰り返す1枚の中に収まり、細かすぎて消えない大きさにする。 */
+export const MIN_GRAIN_SIZE = 0.5;
+export const MAX_GRAIN_SIZE = 64;
+
 export const BLEND_MODES = ["multiply", "screen", "overlay", "darken", "lighten"] as const;
 export type BlendMode = (typeof BLEND_MODES)[number];
 
@@ -107,6 +113,8 @@ export interface NodeGeometry extends RotatedGeometry {
    * 影・ぼかし・マスク・不透明度を適用した結果を、最後に混ぜる。未指定なら混ぜずに重ねる。
    */
   blendMode?: BlendMode;
+  /** 紙の粒やかすれのような、明暗の細かい粒。要素が描かれている部分だけに重ね、ぼかしと影より先に付ける。 */
+  grain?: Grain;
   widthConstraint: SizeConstraint;
   heightConstraint: SizeConstraint;
   animations: Animation[];
