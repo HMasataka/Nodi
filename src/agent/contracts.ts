@@ -56,10 +56,10 @@ export const imagePlacement = { name: z.string().min(1).optional(), parentId: id
 /** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 */
 export const FILE_METHODS = ["save_document", "new_document", "open_document"] as const;
 /** 撮影や読み込みを待って、非同期に応答する操作。ほかの操作はすぐに応答する。 */
-export const ASYNC_METHODS = ["capture_canvas", "add_image", ...FILE_METHODS] as const;
+export const ASYNC_METHODS = ["capture_canvas", "add_image", "subset_font", ...FILE_METHODS] as const;
 
 /** まとめて実行に入れられない操作。画面の表示を動かすもの、画面を撮るもの、ファイルを読み書きするもの、入れ子のまとめて実行。 */
-export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "add_font", "add_image", ...FILE_METHODS] as const;
+export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "add_font", "add_image", "subset_font", ...FILE_METHODS] as const;
 export const MAX_BATCH_OPERATIONS = 5000;
 
 /**
@@ -138,6 +138,7 @@ export const agentInputs = {
   add_font: z.strictObject({ source: z.string().min(1) }),
   add_image: z.strictObject({ source: z.string().min(1), ...imagePlacement }),
   remove_font: idInput,
+  subset_font: idInput,
   list_variables: z.strictObject({}),
   add_variable: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("number"), name: z.string().min(1).optional(), value: z.number().finite().nonnegative().optional() }),

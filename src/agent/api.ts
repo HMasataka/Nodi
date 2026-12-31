@@ -6,11 +6,13 @@ import { checkLayout } from "@/document/layoutCheck.ts";
 import { childNodes } from "@/document/childGroups.ts";
 import { compactPadding } from "@/document/padding.ts";
 import { fontByteLength } from "@/document/fonts.ts";
+import type { FontSubsetter } from "@/document/fontSubset.ts";
 import { importSvgIcon } from "@/document/commands/svgImport.ts";
+import { missingCharacters } from "@/document/fontCharacters.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameGeometry } from "@/document/geometry.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, updateComponentProperty } from "@/document/commands/index.ts";
+import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, subsetFont, updateComponentProperty } from "@/document/commands/index.ts";
 import { type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type PinnedEdge, type RectangleStyle, type Shadow, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -75,6 +77,8 @@ export interface ElementReference {
   variant?: Record<string, string>;
   slot?: true;
   /** 自動レイアウトの中で並びから外して絶対位置に置くとき "absolute"。 */
+  /** 埋め込んだフォントに字形がなく、既定の書体で描かれる文字。 */
+  missingCharacters?: string;
   layoutPositioning?: "absolute";
   pinnedEdge?: PinnedEdge;
   /** 既定（固定）以外のサイズモード。 */
@@ -213,6 +217,7 @@ function elementReference(document: Document, node: DocumentNode, { path, parent
     ...(node.type === "note" ? { content: node.content, exportable: node.exportable } : {}),
     ...(node.type === "rectangle" || node.type === "frame" ? { border: structuredClone(node.style.border) } : {}),
     ...(node.type === "text" ? { content: node.content,
+      ...(missingCharacters(node, document.fonts) ? { missingCharacters: missingCharacters(node, document.fonts) } : {}),
       ...(node.marks ? { marks: node.marks.map((mark) => ({ ...mark })) } : {}) } : {}),
     ...(node.type === "path" ? { commands: structuredClone(node.commands), fillRule: node.fillRule } : {}),
     ...(node.type === "icon" ? { library: node.library, icon: node.icon } : {}),
@@ -496,6 +501,10 @@ export function createAgentApi(port: EditorPort) {
     },
     listFonts() {
       return Result.succeed({ builtin: [...TEXT_FONT_FAMILIES], fonts: (port.getDocument().fonts ?? []).map(fontReference) });
+    },
+    subsetFont(id: string, subset: FontSubsetter) {
+      const before = port.getDocument().fonts?.find((item) => item.id === id);
+      return applyEdit(subsetFont(port.getDocument(), id, subset), ({ font }) => Result.succeed({ ...fontReference(font), previousId: id, previousBytes: before ? fontByteLength(before.source) : 0 }));
     },
     addFont(source: string) {
       return applyEdit(addFont(port.getDocument(), source), ({ font }) => Result.succeed(fontReference(font)));

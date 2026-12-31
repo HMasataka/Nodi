@@ -16,6 +16,8 @@ export interface FontFilesSectionProps {
   /** そのファミリを使っているテキストとフォントの変数の数。ファミリの最後のファイルを外せるかに使う。 */
   usage(family: string): number;
   onImport(files: File[]): void;
+  /** 文書で使っている文字とよく使う文字に絞り、容量を減らす。 */
+  onSubset(id: string): void;
   onRemove(id: string): void;
 }
 
@@ -41,13 +43,13 @@ export function fontFileSize(source: string): string {
 }
 
 // フォントファイルの行の「⋯」メニュー。ファミリの最後のファイルを使っているテキストかフォントの変数があるときは外せなくし、使っている数を添える。
-export function fontFileMenuEntries(usage: number, actions: { remove(): void }): MenuEntry[] {
-  return [{ type: "item", label: "外す", disabled: usage > 0, detail: usage > 0 ? `${usage} 箇所で使用` : undefined, onSelect: actions.remove }];
+export function fontFileMenuEntries(usage: number, actions: { subset(): void; remove(): void }): MenuEntry[] {
+  return [{ type: "item", label: "文字を絞る", onSelect: actions.subset }, { type: "item", label: "外す", disabled: usage > 0, detail: usage > 0 ? `${usage} 箇所で使用` : undefined, onSelect: actions.remove }];
 }
 
 // フォントファイルの節。ファミリごとにまとめ、ファミリの行に名前（そのフォントで）とファイルの数、ファイルの行に太さと大きさを出す。
 // 読み込めなかったファイルは警告のアイコンと薄い名前に「読み込み失敗」の札を付ける。見出しの取り込みで ttf・otf を選ぶ。
-export function FontFilesSection({ fonts, failedIds, usage: usageOf, onImport, onRemove }: FontFilesSectionProps) {
+export function FontFilesSection({ fonts, failedIds, usage: usageOf, onImport, onSubset, onRemove }: FontFilesSectionProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   return <section className="asset-section" aria-label="フォントファイル">
@@ -69,7 +71,7 @@ export function FontFilesSection({ fonts, failedIds, usage: usageOf, onImport, o
         const usage = files.length === 1 ? usageOf(family) : 0;
         return <AssetRow key={font.id} className={failed ? "font-file-row is-failed" : "font-file-row"} name={fontFileLabel(font)} menuName={`${family} ${fontFileLabel(font)}`}
           active={active} onSelect={() => setSelectedId(active ? null : font.id)} leading={failed && <Icon name="alert" />}
-          menu={() => fontFileMenuEntries(usage, { remove: () => onRemove(font.id) })}>
+          menu={() => fontFileMenuEntries(usage, { subset: () => onSubset(font.id), remove: () => onRemove(font.id) })}>
           {failed ? <span className="asset-tag">読み込み失敗</span> : <span className="asset-row-value">{fontFileSize(font.source)}</span>}
         </AssetRow>;
       })}

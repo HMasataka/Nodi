@@ -1,4 +1,4 @@
-// テスト用の最小限の ttf・otf。ファミリ名・太さ・斜体・可変フォントの太さの軸だけを持つ（字形はない）。
+// テスト用の最小限の ttf・otf。ファミリ名・太さ・斜体・可変フォントの太さの軸だけを持つ（`characters` を渡さなければ字形はない）。
 export interface TestFontOptions {
   family: string;
   /** 16 番（ファミリ名）を使わず 1 番だけにした名前。太さごとのファイルの「Inter SemiBold」など。 */
@@ -6,6 +6,10 @@ export interface TestFontOptions {
   weight?: number;
   italic?: boolean;
   weightAxis?: [number, number];
+  /** 字形を持たせる文字。どれも同じ三角形で、幅だけ文字ごとに変える。 */
+  characters?: string;
+  /** 埋め込みの許可（OS/2 の fsType）。 */
+  embedding?: number;
   signature?: "ttf" | "otf" | "woff2";
 }
 
@@ -39,12 +43,38 @@ function nameTable(names: [number, string][]): Uint8Array {
   });
 }
 
+/** `characters` の字形と、それを引く表。0 番は「字形がない」ことを表す空の字形。 */
+function glyphTables(characters: string): [string, Uint8Array][] {
+  const codes = [...new Set(characters)].map((character) => character.codePointAt(0)!).sort((first, second) => first - second);
+  const count = codes.length + 1;
+  const GLYPH_SIZE = 32;
+  return [
+    ["cmap", table(28 + codes.length * 12, (view) => {
+      [[2, 1], [4, 3], [6, 10], [12, 12]].forEach(([offset, value]) => view.setUint16(offset, value));
+      view.setUint32(8, 12);
+      view.setUint32(16, 16 + codes.length * 12);
+      view.setUint32(24, codes.length);
+      codes.forEach((code, index) => [code, code, index + 1].forEach((value, item) => view.setUint32(28 + index * 12 + item * 4, value)));
+    })],
+    ["glyf", table(codes.length * GLYPH_SIZE, (view) => codes.forEach((_, index) => {
+      const glyph = index * GLYPH_SIZE;
+      [1, 0, 0, 500, 700, 2, 0].forEach((value, item) => view.setInt16(glyph + item * 2, value));
+      [1, 1, 1].forEach((flag, item) => view.setUint8(glyph + 14 + item, flag));
+      [0, 500, -250, 0, 0, 700].forEach((value, item) => view.setInt16(glyph + 17 + item * 2, value));
+    }))],
+    ["hhea", table(36, (view) => { [[0, 1], [4, 800], [6, -200], [34, count]].forEach(([offset, value]) => view.setInt16(offset, value)); })],
+    ["hmtx", table(count * 4, (view) => { for (let index = 0; index < count; index += 1) view.setUint16(index * 4, 500 + index); })],
+    ["loca", table((count + 1) * 4, (view) => { for (let index = 1; index <= count; index += 1) view.setUint32(index * 4, (index - 1) * GLYPH_SIZE); })],
+    ["maxp", table(32, (view) => { view.setUint32(0, 0x00010000); view.setUint16(4, count); view.setUint16(6, 3); view.setUint16(8, 1); })],
+  ];
+}
+
 export function testFontBytes(options: TestFontOptions): Uint8Array {
   const tables: [string, Uint8Array][] = [
-    ["cmap", new Uint8Array(4)],
-    ["head", table(54, (view) => view.setUint16(44, options.italic ? 0x2 : 0))],
+    ...(options.characters ? glyphTables(options.characters) : [["cmap", new Uint8Array(4)] as [string, Uint8Array]]),
+    ["head", table(54, (view) => { view.setUint16(0, 1); view.setUint32(12, 0x5f0f3cf5); view.setUint16(18, 1000); view.setUint16(44, options.italic ? 0x2 : 0); view.setUint16(50, 1); })],
     ["name", nameTable(options.legacyFamily ? [[1, options.legacyFamily]] : [[1, `${options.family} Regular`], [16, options.family]])],
-    ["OS/2", table(78, (view) => { view.setUint16(4, options.weight ?? 400); view.setUint16(62, options.italic ? 0x1 : 0x40); })],
+    ["OS/2", table(78, (view) => { view.setUint16(4, options.weight ?? 400); view.setUint16(8, options.embedding ?? 0); view.setUint16(62, options.italic ? 0x1 : 0x40); })],
   ];
   if (options.weightAxis) {
     tables.push(["fvar", table(36, (view) => {

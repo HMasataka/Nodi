@@ -89,6 +89,7 @@ const descriptions: Record<AgentMethod, string> = {
   list_fonts: "組み込みの書体と、文書に埋め込んだフォント（ID・ファミリ名・斜体・太さの範囲・バイト数）を一覧取得。テキストの fontFamily には組み込みの書体名かファミリ名を指定する",
   add_font: edits("ttf・otf のフォントファイルを path で指定して文書に埋め込む（woff・woff2・ttc は不可）。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf などを渡す。同じファミリ・斜体・太さが既にあればエラー。"),
   add_image: edits(`PNG・JPEG・WEBP・SVG の画像ファイル（${MAX_IMAGE_FILE_BYTES / 1_000_000} MB まで）を path で指定して、文書に埋め込んだ画像要素として追加する。x・y は親基準（parentId を省くと文書の最上位）。width・height を両方省くと元の画像の大きさ、片方だけ省くと縦横比を保った大きさになる。元の大きさを naturalWidth・naturalHeight で返す。フィット・焦点・角丸は set_image_style で変える。`),
+  subset_font: edits("埋め込んだフォントの文字を、文書で使っている文字と、かな・英数字・記号・常用漢字に絞って容量を減らす。フォントの ID は新しくなる（結果の id）。絞った後に範囲外の文字を使うと既定の書体で描かれ、テキストの情報の missingCharacters に入る。元に戻すには add_font で元のファイルを取り込み直す"),
   remove_font: edits("埋め込んだフォントを ID で外す。そのファミリの最後のファイルで、使っているテキストかフォントの変数があればエラー（先に書体を変える）"),
   list_variables: "数値とフォントの変数の一覧を取得。数値は value（既定のテーマ）と themes（ほかのテーマごとの値）、フォントは family と weight を持つ",
   add_variable: edits(`変数を追加。type: number は value（0 以上、既定 ${DEFAULT_NUMBER_VARIABLE_VALUE}）、type: font は family（組み込みか埋め込んだフォントのファミリ名、既定 ${DEFAULT_TEXT_FONT_FAMILY}）と weight（既定 ${DEFAULT_TEXT_FONT_WEIGHT}）。名前を省くと「数値 1」「フォント 1」のように付ける`),

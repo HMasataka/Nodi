@@ -27,7 +27,8 @@ function tag(view: DataView, offset: number): string {
   return String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
 }
 
-function readTables(view: DataView): Map<string, Table> | null {
+/** フォントファイルの中の表の位置。壊れていれば null。 */
+export function fontTables(view: DataView): Map<string, Table> | null {
   if (view.byteLength < 12) return null;
   const count = view.getUint16(4);
   if (view.byteLength < 12 + count * 16) return null;
@@ -108,7 +109,7 @@ export function readFontFile(bytes: Uint8Array): Result.Result<FontFileInfo, Err
   if (signature === WOFF || signature === WOFF2) return Result.fail(new Error("woff・woff2 は取り込めません。ttf か otf を指定してください"));
   if (signature === COLLECTION) return Result.fail(new Error("フォントコレクション（ttc）は取り込めません。ttf か otf を指定してください"));
   if (signature !== SFNT_TRUETYPE && signature !== SFNT_TRUE && signature !== SFNT_OPENTYPE_CFF) return Result.fail(new Error("ttf・otf のフォントファイルではありません"));
-  const tables = readTables(view);
+  const tables = fontTables(view);
   if (!tables) return Result.fail(new Error("フォントファイルが壊れています"));
   const name = tables.get("name");
   if (!name || !tables.has("cmap")) return Result.fail(new Error("フォントファイルに必要な情報（name・cmap）がありません"));

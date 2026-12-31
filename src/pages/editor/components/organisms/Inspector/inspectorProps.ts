@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { ComponentDefinition, ComponentVariant, DocumentNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
+import type { ComponentDefinition, ComponentVariant, DocumentNode, EmbeddedFont, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
 export interface OverrideEditing {
@@ -33,6 +33,8 @@ export interface InspectorProps {
   onLayoutPositioning?(positioning: LayoutPositioning, shown?: Geometry): void;
   /** 文書に埋め込んだフォントのファミリ名。 */
   fontFamilies?: readonly string[];
+  /** 文書に埋め込んだフォント。字形のない文字を調べる。 */
+  fonts?: readonly EmbeddedFont[];
   onRotation(rotation: number): void;
   onOpacity(opacity: number): void;
   onShadows(shadows: Shadow[]): void;

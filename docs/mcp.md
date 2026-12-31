@@ -135,7 +135,8 @@ get_state {}
 - `remove_palette_color`: ID で削除。使用中の色は `deleted: true` を付けて残し、参照している要素の表示を保つ。`list_palette` にも `deleted: true` 付きで返る。削除済みの色は変更できず、新しく参照するとエラーになる。どこからも使われなくなると文書から消える。
 - `duplicate_palette_color`: ID で複製し、新しい ID を割り当てる（名前は「◯ のコピー」）。テーマごとの値も写す。
 - `list_fonts`: 組み込みの書体 `builtin` と、埋め込んだフォント `fonts`（`id`・`family`・`style`・`weight`・`bytes`）を返す。フォントのデータは返さない。
-- `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。
+- `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。ただし、今のフォントにない文字が増えるファイルなら、絞ったフォントを元に戻す操作として置き換える。
+- `subset_font`: 埋め込んだフォント `id` の文字を、文書で使っている文字と、かな・英数字・記号・常用漢字に絞って容量を減らす。フォントの ID は新しくなり、結果の `id` に入る（元の ID と大きさは `previousId`・`previousBytes`）。フォントが絞り込みを禁じているとき、絞ると見た目が変わる古い形式のとき、小さくならないときはエラーになる。絞った後に範囲外の文字を使うと既定の書体で描かれ、テキストの情報の `missingCharacters` にその文字が入る。
 - `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキストかフォントの変数があればエラーになる。
 - テキストの `fontFamily`（`set_text_style`、`set_instance_override` の `style.fontFamily`）には、組み込みの書体名か埋め込んだフォントのファミリ名を指定する。`get_state` の `document` からはフォントのデータを外し、代わりに `fonts`（`list_fonts` と同じ形）を返す。
 - `list_variables`: 数値とフォントの変数の一覧 `{ variables }` を取得する。
@@ -235,7 +236,7 @@ get_state {}
 - 途中で失敗したら何も変えず、`3 番目の操作（move_element）で失敗しました: …` のように、何番目（0 から数える）のどの操作で失敗したかを返す。
 - `args` の中の文字列 `"$0"` は 0 番目の操作の結果の `id`、`"$0.width"` は結果の `width` を指す。まだ実行していない操作や、結果にない値を指すとエラーになる。`"$"` で始まる文字列をそのまま渡すときは `"$$"` で始める（先頭の `$` を1つ外す）。
 - 結果は `{ results, changed }`。`results` は各操作の結果の配列、`changed` は文書が変わったか。途中の結果の要素の情報には `resolved` を含めない（毎回文書全体を解決しないため）。必要なら、あとで `get_element` を呼ぶ。
-- `batch`・`select_element`・`capture_canvas`・`save_document`・`new_document`・`open_document`・`add_font`・`add_image` は入れられない。
+- `batch`・`select_element`・`capture_canvas`・`save_document`・`new_document`・`open_document`・`add_font`・`add_image`・`subset_font` は入れられない。
 
 ```json
 { "operations": [

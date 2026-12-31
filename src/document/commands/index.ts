@@ -14,7 +14,7 @@ export { addComponentProperty, addComponentVariant, editComponentVariantOverride
 export { type IconPatch, setIcon } from "@/document/commands/icon.ts";
 export { type NotePatch, setNote } from "@/document/commands/note.ts";
 export { addVariable, type AddVariableInput, bindVariable, duplicateVariable, nextVariableName, removeVariable, renameVariable, setFontVariable, setNumberVariable, setNumberVariableTheme } from "@/document/commands/variable.ts";
-export { addFont, removeFont } from "@/document/commands/font.ts";
+export { addFont, removeFont, subsetFont } from "@/document/commands/font.ts";
 export { importSvgIcon } from "@/document/commands/svgImport.ts";
 export { addTheme, inheritedTheme, nextThemeName, removeTheme, renameTheme, setFrameTheme, setPaletteThemeColor, setThemes } from "@/document/commands/theme.ts";
 export { findNode, findParent } from "@/document/commands/tree.ts";
