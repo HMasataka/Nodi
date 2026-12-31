@@ -111,6 +111,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_text_style: edits("テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間・組み方向を変更（色は直接HEXまたはパレット参照）。writingMode が vertical なら縦書きで、textAlign の left・center・right は上・中央・下になる"),
   set_text_marks: edits("テキスト本文の装飾範囲を指定・置換（色・太さ・下線・インラインコード。色は直接HEXまたはパレット参照）"),
   batch: edits(`複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（${MAX_BATCH_OPERATIONS} 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の "$0" は 0 番目の操作の結果の id、"$0.x" は結果の x を指す（"$$" で始めると $ を1つ外した文字列）。${BATCH_EXCLUDED_METHODS.join("・")} は入れられない。結果の要素の情報には resolved を含めない`),
+  combine_shapes: edits("同じ親の矩形・楕円・パスを2つ以上、1つのパスに置き換える。operation: union（合体）・subtract（型抜き。一番下の図形から、上の図形を抜く）・intersect（交差）。塗り・線・効果は一番下の図形を引き継ぎ、元の図形は残らない"),
   delete_element: edits("ID で要素とその子孫を削除"),
   duplicate_element: edits("ID で要素と子孫を複製し、すべてに新しい ID を付ける"),
   list_components: "文書のコンポーネント定義（ID・名前・子要素ツリー・属性と組み合わせ）を一覧取得",

@@ -227,6 +227,9 @@ export type VectorPathCommand =
   | { kind: "move" | "line"; x: number; y: number }
   | { kind: "cubic"; x1: number; y1: number; x2: number; y2: number; x: number; y: number }
   | { kind: "close" };
+/** 図形を1つのパスにまとめる方法。合体・型抜き・交差。 */
+export const SHAPE_OPERATIONS = ["union", "subtract", "intersect"] as const;
+export type ShapeOperation = (typeof SHAPE_OPERATIONS)[number];
 export const PATH_FILL_RULES = ["nonzero", "evenodd"] as const;
 export type PathFillRule = (typeof PATH_FILL_RULES)[number];
 export const DEFAULT_PATH_FILL_RULE: PathFillRule = "nonzero";

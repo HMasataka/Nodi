@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { BlendMode, ComponentDefinition, ComponentVariant, DocumentNode, EmbeddedFont, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
+import type { BlendMode, ComponentDefinition, ComponentVariant, DocumentNode, EmbeddedFont, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, ShapeOperation, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
 export interface OverrideEditing {
@@ -90,6 +90,9 @@ export interface InspectorProps {
   textIcon?: { measurement?: TextIconAlignment; error?: string };
   onAlignTextIcon?(): void;
   spacing?: { x?: SelectionSpacing; y?: SelectionSpacing; error?: string };
+  /** 選んだ図形を1つのパスにまとめられるか。 */
+  combinable?: boolean;
+  onCombine?(operation: ShapeOperation): void;
   onDistribute?(axis: SpacingAxis, mode: "equal" | number): void;
   onExportFrame(): void;
   onCopyId(id: string): void;

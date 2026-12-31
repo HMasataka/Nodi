@@ -129,6 +129,7 @@ get_state {}
 - `set_image_filters`: 画像の `filters` に明るさ・コントラスト・彩度・グレースケール・セピア・色相の変更項目を指定。未指定の項目は維持される。
 - `set_text_style`: テキストの `fontSize`・`color`・`textAlign`・`fontFamily`（`default`・`system`・`serif`・`monospace`）・`fontWeight`（100〜900 の 100 刻み）・`lineHeight`（倍率）・`letterSpacing`（px、負値も可）・`writingMode`（`horizontal`・`vertical`）を変更。縦書きでは `textAlign` の `left`・`center`・`right` が上・中央・下になる。
 - `set_text_marks`: テキスト本文の UTF-16 範囲 `start`・`end` と、その範囲の `color`・`fontWeight`・`fontSize`・`fontFamily`・`underline: true`・`code: true` を配列で指定して置換。範囲は昇順・非重複で文字境界に揃える。
+- `combine_shapes`: 同じ親の矩形・楕円・パスを `ids` に2つ以上渡し、`operation`（`union`＝合体、`subtract`＝型抜き、`intersect`＝交差）で1つのパスに置き換える。型抜きは、一番下の図形から上の図形を抜く。塗り・線・効果・重なり順は一番下の図形を引き継ぎ、元の図形は残らない。自動レイアウトの中の図形とマスクは合成できない。応答は新しいパスの情報。
 - `delete_element` / `duplicate_element`: ID で削除・複製。フレームの子孫も対象に含み、複製した全要素の ID を再生成。
 - `list_palette`: 文書のカラーパレット一覧（`id`・`name`・6/8桁HEX の `color`）を取得。
 - `add_palette_color`: `name` と6/8桁HEXの `color` でパレット色を追加。同名の色も許可する。

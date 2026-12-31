@@ -12,12 +12,16 @@ function SpacingInput({ value, onCommit }: { value: string; onCommit(spacing: nu
   return <input className="text-input" type="number" min="0" step="any" placeholder="px" {...draft} onKeyDown={blurOnEnter} />;
 }
 
-// 複数を選んでいるときの整列と間隔。見出しのすぐ下に置く。
-export function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spacing, onDistribute }: Pick<InspectorProps, "onAlign" | "textIcon" | "onAlignTextIcon" | "spacing" | "onDistribute"> & { selectedCount: number }) {
+// 複数を選んでいるときの整列・図形の合成・間隔。見出しのすぐ下に置く。
+export function SelectionTools({ selectedCount, onAlign, textIcon, onAlignTextIcon, spacing, onDistribute, combinable, onCombine }: Pick<InspectorProps, "onAlign" | "textIcon" | "onAlignTextIcon" | "spacing" | "onDistribute" | "combinable" | "onCombine"> & { selectedCount: number }) {
   return <Section id="selection" title={`${selectedCount} 個を選択中`}>
     {onAlign && <div className="alignment-actions" aria-label="選択要素の整列">
       {([ ["左", "left"], ["横中央", "centerX"], ["右", "right"], ["上", "top"], ["縦中央", "centerY"], ["下", "bottom"] ] as const).map(([label, alignment]) =>
         <button key={alignment} type="button" className="file-button" onClick={() => onAlign(alignment)}>{label}</button>)}
+    </div>}
+    {combinable && onCombine && <div className="alignment-actions" aria-label="選択した図形の合成">
+      {([["合体", "union"], ["型抜き", "subtract"], ["交差", "intersect"]] as const).map(([label, operation]) =>
+        <button key={operation} type="button" className="file-button" onClick={() => onCombine(operation)}>{label}</button>)}
     </div>}
     {selectedCount === 2 && textIcon && <div className="text-icon-actions" aria-label="文字とアイコンの整列">
       <div className="field-label">文字行とアイコン</div>

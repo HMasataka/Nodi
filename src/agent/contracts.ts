@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, WRITING_MODES } from "../document/types.ts";
+import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, SHADOW_KINDS, SHAPE_OPERATIONS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, WRITING_MODES } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
@@ -170,6 +170,7 @@ export const agentInputs = {
   set_text_marks: z.strictObject({ id, marks: z.array(z.strictObject({ start: z.number(), end: z.number(), color: color.optional(),
     fontWeight: z.number().optional(), fontSize: z.number().optional(), fontFamily: z.string().min(1).optional(), underline: z.literal(true).optional(), code: z.literal(true).optional() })) }),
   batch: z.strictObject({ operations: z.array(z.strictObject({ method: z.string().min(1), args: z.record(z.string(), z.unknown()).optional() })).min(1).max(MAX_BATCH_OPERATIONS) }),
+  combine_shapes: z.strictObject({ ids: z.array(id).min(2), operation: z.enum(SHAPE_OPERATIONS) }),
   delete_element: idInput,
   duplicate_element: idInput,
   list_components: z.strictObject({}),
