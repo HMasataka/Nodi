@@ -1,6 +1,6 @@
 import { isRatio } from "@/document/numbers.ts";
 import { validColor } from "@/document/colorRef.ts";
-import { type Fill, type LinearFill, type RadialFill } from "@/document/types.ts";
+import { type Fill, type LinearFill, MIN_PATTERN_SPACING, PATTERN_KINDS, type PatternFill, type RadialFill } from "@/document/types.ts";
 
 export const DEFAULT_LINEAR_FILL: LinearFill = {
   type: "linear", start: { x: 0, y: 0 }, end: { x: 1, y: 0 },
@@ -11,6 +11,8 @@ export const DEFAULT_RADIAL_FILL: RadialFill = {
   stops: [{ position: 0, color: "#ffffff" }, { position: 1, color: "#000000" }],
 };
 
+export const DEFAULT_PATTERN_FILL: PatternFill = { type: "pattern", pattern: "lines", spacing: 16, size: 1, angle: 0, color: "#000000", background: null };
+
 const point = (value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value) &&
   Object.keys(value).length === 2 && isRatio((value as Record<string, unknown>).x) && isRatio((value as Record<string, unknown>).y);
 
@@ -19,6 +21,11 @@ export function validFill(value: unknown): value is Fill {
   if (validColor(value)) return true;
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const fill = value as Record<string, unknown>;
+  if (fill.type === "pattern") {
+    return Object.keys(fill).sort().join() === "angle,background,color,pattern,size,spacing,type" && PATTERN_KINDS.includes(fill.pattern as never) &&
+      Number.isFinite(fill.spacing) && Number(fill.spacing) >= MIN_PATTERN_SPACING && Number.isFinite(fill.size) && Number(fill.size) > 0 && Number.isFinite(fill.angle) &&
+      validColor(fill.color) && (fill.background === null || validColor(fill.background));
+  }
   if (fill.type === "linear") {
     if (Object.keys(fill).sort().join() !== "end,start,stops,type" || !point(fill.start) || !point(fill.end) ||
       ((fill.start as LinearFill["start"]).x === (fill.end as LinearFill["end"]).x &&

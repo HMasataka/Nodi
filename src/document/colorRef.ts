@@ -76,6 +76,11 @@ export function createColorResolver(palette: readonly PaletteColor[], theme?: st
 function mapFill(fill: Fill, map: (color: Color) => Color): Fill {
   if (fill === null) return null;
   if (typeof fill === "string" || fill.type === "palette") return map(fill);
+  if (fill.type === "pattern") {
+    const color = map(fill.color);
+    const background = fill.background === null ? null : map(fill.background);
+    return color === fill.color && background === fill.background ? fill : { ...fill, color, background };
+  }
   let changed = false;
   const stops = fill.stops.map((stop) => {
     const color = map(stop.color);

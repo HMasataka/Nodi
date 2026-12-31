@@ -154,7 +154,16 @@ export const MAX_STROKE_DASH_LENGTH = 8;
 export interface FillStop { position: number; color: Color }
 export interface LinearFill { type: "linear"; start: { x: number; y: number }; end: { x: number; y: number }; stops: FillStop[] }
 export interface RadialFill { type: "radial"; center: { x: number; y: number }; radius: number; stops: FillStop[] }
-export type Fill = Color | LinearFill | RadialFill | null;
+export const PATTERN_KINDS = ["lines", "grid", "dots"] as const;
+export type PatternKind = (typeof PATTERN_KINDS)[number];
+/**
+ * 繰り返し模様。`spacing` は線や点の中心どうしの間隔、`size` は線の太さか点の直径（px）、`angle` は時計回りの角度で 0 なら横線。
+ * 要素の左上を起点に並べ、要素の大きさを変えても間隔と太さは変えない。`background` は下地の色で、null なら透ける。
+ */
+export interface PatternFill { type: "pattern"; pattern: PatternKind; spacing: number; size: number; angle: number; color: Color; background: Color | null }
+/** 間隔の下限（px）。大きな要素に細かい模様を敷いても、引く線の数が増えすぎないようにする。 */
+export const MIN_PATTERN_SPACING = 1;
+export type Fill = Color | LinearFill | RadialFill | PatternFill | null;
 export interface ShapeStyle { fill: Fill; stroke: Stroke | null }
 export interface BoxStyle extends ShapeStyle { cornerRadii: CornerRadii; border: Border }
 export type RectangleStyle = BoxStyle;

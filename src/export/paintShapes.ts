@@ -1,10 +1,31 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import type { Border, Color, IconNode } from "@/document/types.ts";
-import { borderPaths, type ShapePaths, tracePath } from "@/document/shapePath.ts";
+import { borderPaths, type ResolvedPatternFill, type ShapePaths, tracePath } from "@/document/shapePath.ts";
+
+function paintPattern(ctx: CanvasRenderingContext2D, shape: ShapePaths, fill: ResolvedPatternFill) {
+  const rule = shape.fillRule ?? "nonzero";
+  tracePath(ctx, shape.fill);
+  if (fill.background !== null) {
+    ctx.fillStyle = fill.background;
+    ctx.fill(rule);
+  }
+  ctx.save();
+  ctx.clip(rule);
+  tracePath(ctx, fill.lines);
+  ctx.strokeStyle = fill.color;
+  ctx.lineWidth = fill.width;
+  if (fill.dash) {
+    ctx.lineCap = "round";
+    ctx.setLineDash(fill.dash);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
 
 export function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: number, height: number) {
-  if (shape.fillColor !== null) {
+  if (shape.fillColor !== null && typeof shape.fillColor !== "string" && shape.fillColor.type === "pattern") paintPattern(ctx, shape, shape.fillColor);
+  else if (shape.fillColor !== null) {
     tracePath(ctx, shape.fill);
     if (typeof shape.fillColor === "string") ctx.fillStyle = shape.fillColor;
     else {

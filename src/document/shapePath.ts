@@ -1,4 +1,4 @@
-import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type PathFillRule, type PathNode, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -78,15 +78,44 @@ function insetRadii(radii: CornerRadii, inset: number): CornerRadii {
 export interface ResolvedFillStop { position: number; color: string }
 export interface ResolvedLinearFill { type: "linear"; start: { x: number; y: number }; end: { x: number; y: number }; stops: ResolvedFillStop[] }
 export interface ResolvedRadialFill { type: "radial"; center: { x: number; y: number }; radius: number; stops: ResolvedFillStop[] }
-export type ResolvedFill = string | ResolvedLinearFill | ResolvedRadialFill | null;
+/** 模様は、どの種類も同じ太さの線として描く。水玉は、長さ 0 の線と隙間を繰り返す、端の丸い線にする。 */
+export interface ResolvedPatternFill { type: "pattern"; background: string | null; color: string; lines: PathCommand[]; width: number; dash: number[] | null }
+export type ResolvedFill = string | ResolvedLinearFill | ResolvedRadialFill | ResolvedPatternFill | null;
 
 export type ColorResolver = (color: Color) => string;
 
-export function resolveFill(fill: Fill, resolve: ColorResolver): ResolvedFill {
+/** 要素の枠を覆う模様の線。左上を起点に並べるので、大きさを変えても線の位置は動かない。 */
+export function patternLines({ pattern, spacing, size, angle }: PatternFill, width: number, height: number): PathCommand[] {
+  const family = (degrees: number): PathCommand[] => {
+    const radians = degrees * Math.PI / 180;
+    const along = { x: Math.cos(radians), y: Math.sin(radians) };
+    const corners = [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: 0, y: height }, { x: width, y: height }];
+    const lengths = corners.map(({ x, y }) => x * along.x + y * along.y);
+    const depths = corners.map(({ x, y }) => y * along.x - x * along.y);
+    // 点は升目の中央に置き、線は起点から始める。
+    const offset = pattern === "dots" ? spacing / 2 : 0;
+    const from = (Math.floor(Math.min(...lengths) / spacing) - 1) * spacing + offset;
+    const to = Math.max(...lengths) + spacing;
+    const first = Math.ceil((Math.min(...depths) - offset - size) / spacing);
+    const last = Math.floor((Math.max(...depths) - offset + size) / spacing);
+    return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => {
+      const depth = (first + index) * spacing + offset;
+      const at = (length: number) => ({ x: length * along.x - depth * along.y, y: length * along.y + depth * along.x });
+      return [{ kind: "move" as const, ...at(from) }, { kind: "line" as const, ...at(to) }];
+    }).flat();
+  };
+  return pattern === "grid" ? [...family(angle), ...family(angle + 90)] : family(angle);
+}
+
+export function resolveFill(fill: Fill, resolve: ColorResolver, width: number, height: number): ResolvedFill {
   if (fill === null) return null;
   if (typeof fill === "string" || fill.type === "palette") return resolve(fill);
   if (fill.type === "linear") {
     return { type: "linear", start: fill.start, end: fill.end, stops: fill.stops.map((stop) => ({ position: stop.position, color: resolve(stop.color) })) };
+  }
+  if (fill.type === "pattern") {
+    return { type: "pattern", background: fill.background === null ? null : resolve(fill.background), color: resolve(fill.color),
+      lines: patternLines(fill, width, height), width: fill.size, dash: fill.pattern === "dots" ? [0, fill.spacing] : null };
   }
   return { type: "radial", center: fill.center, radius: fill.radius, stops: fill.stops.map((stop) => ({ position: stop.position, color: resolve(stop.color) })) };
 }
@@ -115,7 +144,7 @@ function scaleCommand(command: VectorPathCommand, width: number, height: number)
 
 export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths {
   const commands = node.commands.map((command) => scaleCommand(command, node.width, node.height));
-  return { fill: commands, fillColor: resolveFill(node.style.fill, resolve), stroke: node.style.stroke?.width ? commands : null,
+  return { fill: commands, fillColor: resolveFill(node.style.fill, resolve, node.width, node.height), stroke: node.style.stroke?.width ? commands : null,
     strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
     strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };
 }
@@ -156,7 +185,7 @@ export function boxShape(width: number, height: number, style: BoxStyle, resolve
   const inset = strokeWidth / 2;
   return {
     fill: roundedRectPath(0, 0, width, height, style.cornerRadii),
-    fillColor: resolveFill(style.fill, resolve),
+    fillColor: resolveFill(style.fill, resolve, width, height),
     stroke: style.stroke && strokeWidth > 0
       ? roundedRectPath(inset, inset, width - strokeWidth, height - strokeWidth, insetRadii(style.cornerRadii, inset))
       : null,
@@ -174,7 +203,7 @@ export function ellipseShape(width: number, height: number, style: ShapeStyle, r
   const cy = height / 2;
   return {
     fill: ellipsePath(cx, cy, cx, cy),
-    fillColor: resolveFill(style.fill, resolve),
+    fillColor: resolveFill(style.fill, resolve, width, height),
     stroke: style.stroke && strokeWidth > 0
       ? ellipsePath(cx, cy, Math.max(0, cx - strokeWidth / 2), Math.max(0, cy - strokeWidth / 2))
       : null,
