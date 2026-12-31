@@ -25,9 +25,19 @@ export function createDocumentFileOperations(editor: DocumentStore, confirm: (re
     syncRecovery();
   }
 
+  // ドラッグやファイル操作の途中に届いた変更の通知。終わったときに、ディスクの内容を確かめ直す。
+  let reloadPending = false;
+  editor.subscribe(() => {
+    const { preview, isBusy } = editor.get();
+    if (!reloadPending || preview || isBusy) return;
+    reloadPending = false;
+    void reloadFromDisk();
+  });
+
   async function reloadFromDisk() {
-    const { preview, file } = editor.get();
-    if (preview || !file) return;
+    const { preview, isBusy, file } = editor.get();
+    if (!file) return;
+    if (preview || isBusy) { reloadPending = true; return; }
     await editor.withFileOperation(() => reloadChangedFile(file.path), () => {});
   }
 

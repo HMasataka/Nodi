@@ -132,3 +132,38 @@ test("外部の変更の読み込み中に始めたドラッグは再読み込�
   await add("編集");
   assert.deepEqual(editor.current.state.design.children.map((node) => node.name), ["外部", "編集"]);
 });
+
+test("ドラッグ中に届いた外部の変更は、ドラッグが終わったときに反映するか確認する", async () => {
+  const { editor, add } = await openedEditor();
+  const names = () => editor.current.state.design.children.map((node) => node.name);
+  disk.files.set(PATH, contentsWith("外部1"));
+  await editor.act(() => { editor.current.editor.beginPreview(); disk.notifyChange(); });
+  assert.deepEqual(names(), ["元"]);
+  await editor.act(() => editor.current.editor.finishPreview(false));
+  assert.deepEqual(names(), ["外部1"]);
+  await add("編集");
+  disk.files.set(PATH, contentsWith("外部2"));
+  await editor.act(() => { editor.current.editor.beginPreview(); disk.notifyChange(); });
+  await editor.act(() => editor.current.editor.finishPreview(false));
+  assert.ok(editor.current.confirmation, "未保存の編集があれば確認する");
+});
+
+test("ファイル操作中に届いた外部の変更は、操作が終わったときに反映する", async () => {
+  const { editor } = await openedEditor();
+  let finish = () => {};
+  await editor.act(() => { void editor.current.editor.withFileOperation(() => new Promise<void>((resolve) => { finish = resolve; }), () => {}); });
+  disk.files.set(PATH, contentsWith("外部"));
+  await editor.act(() => disk.notifyChange());
+  assert.deepEqual(editor.current.state.design.children.map((node) => node.name), ["元"]);
+  await editor.act(() => finish());
+  assert.deepEqual(editor.current.state.design.children.map((node) => node.name), ["外部"]);
+});
+
+test("自分の保存の途中に届いた通知では、確認を出さない", async () => {
+  const { editor, add } = await openedEditor();
+  await add("編集");
+  disk.afterWrite = () => disk.notifyChange();
+  await editor.act(() => editor.current.files.save());
+  assert.equal(editor.current.confirmation, null);
+  assert.equal(editor.current.state.isDirty, false);
+});
