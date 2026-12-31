@@ -4,7 +4,7 @@ import { commitEditingField } from "@/pages/editor/editingField.ts";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import type { SnapGuide } from "@/pages/editor/snapping";
 import { type CanvasCamera, selectionBounds } from "@/pages/editor/camera.ts";
-import { CanvasNodes, type NodeInteraction, sizeLabel } from "@/pages/editor/components/molecules/CanvasNode";
+import { CanvasNodes, type NodeInteraction, SelectableContext, sizeLabel } from "@/pages/editor/components/molecules/CanvasNode";
 import { canvasSurfaceStyle, canvasWorldStyle, drawPreviewStyle, selectionPreviewStyle } from "@/pages/editor/canvasStyles";
 import type { Document, Geometry } from "@/document/types";
 import { drawingGeometry, marqueeTargets, RESIZE_CORNERS } from "@/pages/editor/geometry";
@@ -97,7 +97,9 @@ export function Canvas(props: CanvasProps) {
             onPointerCancel={(event) => onWorldPointerCancel(event.pointerId)}
             onLostPointerCapture={(event) => onWorldPointerCancel(event.pointerId)}>
           <div className="canvas-world" style={canvasWorldStyle(camera)}>
-            <CanvasNodes nodes={design.children} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />
+            <SelectableContext.Provider value={props.selectable ?? null}>
+              <CanvasNodes nodes={design.children} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />
+            </SelectableContext.Provider>
             {/* 最上位のフレームの名前を左上の上に出し、テーマを指定したフレームには名前の右にテーマ名の札を付ける。 */}
             {design.children.map((node) => node.type === "frame" && node.visible && <div key={`caption-${node.id}`} className="canvas-frame-caption" aria-hidden="true"
               style={{ left: node.x, top: node.y }}>
