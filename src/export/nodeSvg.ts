@@ -2,21 +2,21 @@ import { canBlurBackdrop } from "@/document/backdrop.ts";
 import { canvasGradient } from "@/export/paintShapes.ts";
 import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
+import { nodeTransform } from "@/document/transform.ts";
 import { noteText } from "@/document/notes.ts";
 import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
-import { textOutline } from "@/rendering/textLayout.ts";
 import { textSvg } from "@/export/svgText.ts";
 import type { ThemedColorResolver } from "@/document/colorRef.ts";
+import { type Area, areaInParent, contentArea, effectReach, expand } from "@/export/contentArea.ts";
 import { borderClip, borderPaths } from "@/document/borderPath.ts";
-import { boxShape, commandBounds, ellipseShape, type PathCommand, pathToString, type ResolvedConicFill, type ResolvedFill, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
+import { boxShape, ellipseShape, type PathCommand, pathToString, type ResolvedConicFill, type ResolvedFill, roundedRectPath, type ShapePaths, vectorShape } from "@/document/shapePath.ts";
 import { type ColorMatrix, imageFilterMatrices } from "@/document/imageFilters.ts";
 import { type DocumentNode, type FrameNode, type Grain, type IconNode, type ImageNode, NOTE_STYLE, type Shadow } from "@/document/types.ts";
 import { drawGrainTile, GRAIN_TILE_SIZE } from "@/rendering/grain.ts";
 import { gradientRecorder, paintAttributes, type RecordedGradient, type SvgDefinitions, svgElement } from "@/export/svgMarkup.ts";
 import { hasBlendedChild, maskGroups, type MaskNode, maskOutline, maskPath, maskRule, maskText } from "@/document/masks.ts";
-import { nodeTransform, transformPoint } from "@/document/transform.ts";
 
 /** 円錐グラデーションを画像にするときの、要素の座標に対する倍率と、1辺の上限（px）。 */
 const RASTER_SCALE = 2;
@@ -33,45 +33,12 @@ export interface SvgContext {
   backdrops: string[];
 }
 
-interface Area { left: number; top: number; right: number; bottom: number }
 /** 描いた要素。描画モードは、切り抜く枠の外側で掛けるので、まだ付けずに持つ。`backdrop` は要素の下に敷く、ぼかした背景で、下の色と混ぜない。 */
 interface Painted { markup: string; blendMode?: string; backdrop?: string }
 type Painting = Promise<Result.Result<Painted, Error>>;
 
 const areaAttributes = ({ left, top, right, bottom }: Area) => ({ x: left, y: top, width: right - left, height: bottom - top });
-const expand = ({ left, top, right, bottom }: Area, by: number): Area => ({ left: left - by, top: top - by, right: right + by, bottom: bottom + by });
-const union = (first: Area, second: Area): Area => ({ left: Math.min(first.left, second.left), top: Math.min(first.top, second.top), right: Math.max(first.right, second.right), bottom: Math.max(first.bottom, second.bottom) });
 const reference = (id: string) => `url(#${id})`;
-
-/** 影とぼかしが、中身から外へ広がる量。 */
-function effectReach(node: DocumentNode): number {
-  return node.blur * 3 + Math.max(0, ...node.shadows.map((shadow) => Math.max(Math.abs(shadow.offsetX), Math.abs(shadow.offsetY)) + shadow.blur * 1.5 + Math.abs(shadow.spread))) + 2;
-}
-
-/** 要素の左上から見た、中身を描く範囲。影とぼかしは含まない。フィルターの範囲は、狭すぎると切れ、広すぎると粗くなる。 */
-function contentArea(node: DocumentNode): Area {
-  const box = { left: 0, top: 0, right: node.width, bottom: node.height };
-  switch (node.type) {
-    case "text": return expand(box, textOutline(node)?.width ?? 0);
-    case "icon": return expand(box, node.style.strokeWidth);
-    case "rectangle":
-    case "ellipse": return expand(box, (node.style.stroke?.width ?? 0) * 2);
-    case "path": return expand(union(box, commandBounds(vectorShape(node, () => "#000000").fill)), (node.style.stroke?.width ?? 0) * STROKE_MITER_LIMIT);
-    case "frame": {
-      const own = expand(box, (node.style.stroke?.width ?? 0) * 2);
-      return node.clipContent ? own : node.children.filter((child) => child.visible).map(areaInParent).reduce(union, own);
-    }
-    default: return box;
-  }
-}
-
-/** 親の座標での、影とぼかしを含む描く範囲。 */
-function areaInParent(node: DocumentNode): Area {
-  const { left, top, right, bottom } = expand(contentArea(node), effectReach(node));
-  const transform = nodeTransform(node);
-  return [{ x: left, y: top }, { x: right, y: top }, { x: left, y: bottom }, { x: right, y: bottom }].map((corner) => transformPoint(transform, corner))
-    .map(({ x, y }) => ({ left: x, top: y, right: x, bottom: y })).reduce(union);
-}
 
 const pathElement = (commands: PathCommand[], attributes: Parameters<typeof svgElement>[1]) => svgElement("path", { d: pathToString(commands), ...attributes });
 

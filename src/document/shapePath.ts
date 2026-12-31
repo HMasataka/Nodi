@@ -51,9 +51,25 @@ export function ellipsePath(cx: number, cy: number, rx: number, ry: number): Pat
   ];
 }
 
+/** 円弧を曲線に直す。円弧は中心と角度で持つので、裏返したり傾けたりする変換を掛けられない。 */
+function arcCurves({ cx, cy, rx, ry, startAngle, endAngle, counterclockwise, rotation = 0 }: Extract<PathCommand, { kind: "arc" }>): PathCommand[] {
+  const turn = (((endAngle - startAngle) * (counterclockwise ? -1 : 1)) % FULL_TURN + FULL_TURN) % FULL_TURN || (startAngle === endAngle ? 0 : FULL_TURN);
+  const count = Math.ceil(turn / QUARTER_TURN);
+  const step = (counterclockwise ? -turn : turn) / count;
+  const reach = 4 / 3 * Math.tan(step / 4);
+  const at = (x: number, y: number) => ({ x: cx + rx * x * Math.cos(rotation) - ry * y * Math.sin(rotation), y: cy + rx * x * Math.sin(rotation) + ry * y * Math.cos(rotation) });
+  return Array.from({ length: count }, (_, index) => {
+    const [from, to] = [startAngle + step * index, startAngle + step * (index + 1)];
+    const first = at(Math.cos(from) - reach * Math.sin(from), Math.sin(from) + reach * Math.cos(from));
+    const second = at(Math.cos(to) + reach * Math.sin(to), Math.sin(to) - reach * Math.cos(to));
+    return { kind: "cubic", x1: first.x, y1: first.y, x2: second.x, y2: second.y, ...at(Math.cos(to), Math.sin(to)) };
+  });
+}
+
 export function transformPath(commands: PathCommand[], transform: Transform): PathCommand[] {
   const angle = Math.atan2(transform.b, transform.a);
-  return commands.map((command) => {
+  const onlyRotates = Math.abs(transform.a - transform.d) < 1e-9 && Math.abs(transform.b + transform.c) < 1e-9;
+  return (onlyRotates ? commands : commands.flatMap((command) => command.kind === "arc" ? arcCurves(command) : [command])).map((command) => {
     if (command.kind === "close") return command;
     if (command.kind === "arc") {
       const center = transformPoint(transform, { x: command.cx, y: command.cy });

@@ -9,6 +9,8 @@ import { Result } from "@praha/byethrow";
 import type { ThemedColorResolver } from "@/document/colorRef.ts";
 import { blursBackdrop, canBlurBackdrop } from "@/document/backdrop.ts";
 import { boxShape, ellipseShape, tracePath, vectorShape } from "@/document/shapePath.ts";
+import { composeTransform, isSkewed, nodeTransform, type Transform } from "@/document/transform.ts";
+import { contentArea, effectReach, expand } from "@/export/contentArea.ts";
 import { type DocumentNode, type FrameNode, NOTE_STYLE, type NoteNode } from "@/document/types.ts";
 import { hasBlendedChild, maskGroups, type MaskNode, maskPath, maskRule, maskText } from "@/document/masks.ts";
 import { layerEnvironment, paintBackdrop } from "@/export/paintBackdrop.ts";
@@ -27,16 +29,48 @@ export async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNod
     if (Result.isFailure(blurred)) return blurred;
   }
   const blended = node.blendMode !== undefined || (node.type === "frame" && hasBlendedChild(node));
+  if ((node.blur > 0 || node.shadows.length > 0) && !keepsShape(composeTransform(ctx.getTransform(), nodeTransform(node)))) return paintUpright(ctx, node, environment, resolve);
   if (node.opacity < 1 || node.shadows.length > 0 || node.blur > 0 || node.grain || blended) return paintWithEffects(ctx, node, environment, resolve);
   return paintInPlace(ctx, node, environment, resolve);
 }
 
-/** 原点を要素の左上に、向きを要素に合わせる。編集画面と同じく、中心を軸に裏返してから回す（nodeTransform と同じ順）。 */
+/** 縦横の比と直角を保つ変換か。傾斜を含むと保たない。 */
+function keepsShape({ a, b, c, d }: Transform): boolean {
+  return Math.abs(a * c + b * d) < 1e-6 && Math.abs(a * a + b * b - c * c - d * d) < 1e-6;
+}
+
+/** 傾いた要素のぼかしと影を描く。編集画面では傾ける前の形に掛かるので、まっすぐな向きで別のキャンバスに描き終えてから、傾けて重ねる。 */
+async function paintUpright(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  const { left, top, right, bottom } = expand(contentArea(node), effectReach(node));
+  const [x, y] = [Math.floor(left), Math.floor(top)];
+  const layer = environment.createCanvas();
+  // shortcut: 傾ける前の形を等倍で描くので、影だけを付けた要素も輪郭が少しやわらかくなる。気になるときは、大きく描いてから縮める。
+  layer.width = Math.ceil(right) - x;
+  layer.height = Math.ceil(bottom) - y;
+  const context = layer.getContext("2d");
+  if (!context) return Result.fail(new Error("傾けた要素の描画領域を作成できません"));
+  context.translate(-x, -y);
+  const upright = { ...node, x: 0, y: 0, rotation: 0, skewX: undefined, skewY: undefined, flipX: undefined, flipY: undefined, opacity: 1, blendMode: undefined };
+  if ("backdropBlur" in upright) upright.backdropBlur = undefined;
+  const painted = await paintNode(context, upright, layerEnvironment(ctx, node, environment), resolve);
+  if (Result.isFailure(painted)) return painted;
+  ctx.save();
+  orientContext(ctx, node);
+  ctx.globalAlpha *= node.opacity;
+  if (node.blendMode) ctx.globalCompositeOperation = node.blendMode;
+  ctx.drawImage(layer, x, y);
+  ctx.restore();
+  return Result.succeed();
+}
+
+/** 原点を要素の左上に、向きを要素に合わせる。編集画面と同じ順で、中心を軸に掛ける（nodeTransform と同じ）。 */
 function orientContext(ctx: CanvasRenderingContext2D, node: DocumentNode) {
   ctx.translate(node.x, node.y);
-  if (node.rotation === 0 && !node.flipX && !node.flipY) return;
+  if (node.rotation === 0 && !isSkewed(node) && !node.flipX && !node.flipY) return;
   ctx.translate(node.width / 2, node.height / 2);
   if (node.rotation !== 0) ctx.rotate(node.rotation * Math.PI / 180);
+  if (node.skewX) ctx.transform(1, 0, Math.tan(node.skewX * Math.PI / 180), 1, 0, 0);
+  if (node.skewY) ctx.transform(1, Math.tan(node.skewY * Math.PI / 180), 0, 1, 0, 0);
   if (node.flipX || node.flipY) ctx.scale(node.flipX ? -1 : 1, node.flipY ? -1 : 1);
   ctx.translate(-node.width / 2, -node.height / 2);
 }

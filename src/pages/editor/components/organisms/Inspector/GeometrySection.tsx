@@ -13,8 +13,8 @@ import { BLEND_MODES, type BlendMode, type DocumentNode, type Geometry, type Pin
 const BLEND_LABELS: Record<BlendMode, string> = { multiply: "乗算", screen: "スクリーン", overlay: "オーバーレイ", darken: "比較（暗）", lighten: "比較（明）" };
 const BLEND_OPTIONS = [{ value: "normal" as const, label: "通常" }, ...BLEND_MODES.map((mode) => ({ value: mode, label: BLEND_LABELS[mode] }))];
 
-// 位置と大きさ、並びから外すか、回転・不透明度・描画モード・反転の節。
-export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props }: Pick<InspectorProps, "onGeometry" | "onSizeConstraint" | "onLayoutPositioning" | "onPinnedEdge" | "pinnable" | "onRotation" | "onOpacity" | "onBlendMode" | "onFlip">
+// 位置と大きさ、並びから外すか、回転・不透明度・描画モード・傾斜・反転の節。
+export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props }: Pick<InspectorProps, "onGeometry" | "onSizeConstraint" | "onLayoutPositioning" | "onPinnedEdge" | "pinnable" | "onRotation" | "onSkew" | "onOpacity" | "onBlendMode" | "onFlip">
   & { node: DocumentNode; shown: Geometry; shownSize?: Geometry; inAutoLayout?: boolean }) {
   return <Section id="geometry" title="位置とサイズ">
     <GeometryEditor node={{ ...node, ...shown }} onChange={(geometry) => props.onGeometry(geometry, shown)} />
@@ -34,6 +34,14 @@ export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props
         <NumberField className="is-wider-label" label={OVERRIDE_LABELS.opacity} percent range={{ min: 0, max: 100 }} value={node.opacity} onCommit={props.onOpacity} />
       </Overridable>
     </div>
+    {props.onSkew && <div className="field-pair">
+      <Overridable paths={["skewX"]}>
+        <NumberField className="is-wider-label" label={OVERRIDE_LABELS.skewX} value={node.skewX ?? 0} onCommit={(skewX) => props.onSkew?.({ skewX })} />
+      </Overridable>
+      <Overridable paths={["skewY"]}>
+        <NumberField className="is-wider-label" label={OVERRIDE_LABELS.skewY} value={node.skewY ?? 0} onCommit={(skewY) => props.onSkew?.({ skewY })} />
+      </Overridable>
+    </div>}
     <Overridable paths={["blendMode"]}>
       <SelectField<BlendMode | "normal"> label={OVERRIDE_LABELS.blendMode} value={node.blendMode ?? "normal"} options={BLEND_OPTIONS} onChange={props.onBlendMode} />
     </Overridable>

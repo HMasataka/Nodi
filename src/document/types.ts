@@ -10,8 +10,9 @@ export interface Geometry {
 /**
  * 回転と反転。反転は要素の中心を軸に、回転より先（要素の座標系）で掛ける。
  * `flipX` は左右、`flipY` は上下に裏返す。反転していない向きは持たない（false を置かない）。
+ * `skewX` は横、`skewY` は縦の傾斜（度）。反転と回転の間に掛け、傾斜していない向きは持たない（0 を置かない）。
  */
-export interface RotatedGeometry extends Geometry { rotation: number; flipX?: true; flipY?: true }
+export interface RotatedGeometry extends Geometry { rotation: number; skewX?: number; skewY?: number; flipX?: true; flipY?: true }
 export const SHADOW_KINDS = ["outer", "inner"] as const;
 export type ShadowKind = (typeof SHADOW_KINDS)[number];
 /**

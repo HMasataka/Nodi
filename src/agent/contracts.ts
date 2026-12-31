@@ -114,6 +114,7 @@ export const agentInputs = {
   set_text_content: z.strictObject({ id, content: z.string() }),
   set_element_geometry: z.strictObject({ id, ...geometry }),
   set_rotation: z.strictObject({ id, rotation: z.number().finite() }),
+  set_skew: z.strictObject({ id, skewX: z.number().gt(-90).lt(90).optional(), skewY: z.number().gt(-90).lt(90).optional() }),
   set_flip: z.strictObject({ id, flipX: z.boolean().optional(), flipY: z.boolean().optional() }),
   set_opacity: z.strictObject({ id, opacity: z.number().finite().min(0).max(1) }),
   set_shadows: z.strictObject({ id, shadows: z.array(z.strictObject({ kind: z.enum(SHADOW_KINDS).optional(), color, offsetX: z.number().finite(), offsetY: z.number().finite(),
