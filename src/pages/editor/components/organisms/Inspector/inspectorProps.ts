@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import { type BlendMode, type ComponentDefinition, type ComponentVariant, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type ImageStyle, type InstanceOverride, type PathFillRule, type PinnedEdge, type RectangleStyle, Repeat, type Shadow, type ShapeOperation, type SpacingToken, type TextMarkRangeEdit, type TextStyle, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
+import { type BlendMode, type ComponentDefinition, type ComponentVariant, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type ImageStyle, type InstanceOverride, type PathFillRule, type PinnedEdge, type RectangleStyle, Repeat, type Shadow, type ShapeOperation, type SpacingToken, type TextMarkRangeEdit, type TextStylePatch, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
 export interface OverrideEditing {
@@ -73,7 +73,7 @@ export interface InspectorProps {
   onResetOverrideVisibility?(childId: string): void;
   /** メモの本文と、PNG 書き出しに含めるか。 */
   onNote?(patch: NotePatch): void;
-  onTextStyle(style: Partial<TextStyle>): void;
+  onTextStyle(style: TextStylePatch): void;
   onTextMarkRange(edit: TextMarkRangeEdit): void;
   onShapeStyle(style: Partial<RectangleStyle>): void;
   onFrameStyle(style: Partial<FrameStyle>): void;

@@ -18,7 +18,12 @@ export function visibleVerticalText(node: TextNode): VerticalText {
 /** テキストを、画面に描くとおりに折り返した行。文字を測れない環境では、改行だけで分ける。 */
 export function visibleTextLines(node: TextNode): TextLine[] {
   const content = node.content.replace(/\r\n?/g, "\n");
-  const fallback = () => content.split("\n").map((text) => ({ fragments: text ? [{ text, mark: null, width: 0 }] : [], width: 0 }));
+  const { maxLines } = node.style;
+  const fallback = () => {
+    const lines = content.split("\n");
+    const shown = maxLines !== undefined && lines.length > maxLines ? [...lines.slice(0, maxLines - 1), `${lines[maxLines - 1]}…`] : lines;
+    return shown.map((text) => ({ fragments: text ? [{ text, mark: null, width: 0 }] : [], width: 0 }));
+  };
   const context = textContext();
   return context ? layoutTextLines(context, node).lines : fallback();
 }

@@ -167,7 +167,7 @@ export const agentInputs = {
     cornerRadii: cornerRadii.optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_image_filters: z.strictObject({ id, filters: filters.refine((value) => Object.keys(value).length > 0, "変更するフィルターを指定してください") }),
   set_text_style: z.strictObject({ id, fontSize: z.number().optional(), color: color.optional(),
-    textAlign: z.enum(TEXT_ALIGNS).optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional(), fontFamily: z.string().min(1).optional(),
+    textAlign: z.enum(TEXT_ALIGNS).optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional(), maxLines: z.number().int().positive().nullable().optional(), fontFamily: z.string().min(1).optional(),
     fontWeight: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_text_marks: z.strictObject({ id, marks: z.array(z.strictObject({ start: z.number(), end: z.number(), color: color.optional(),
     fontWeight: z.number().optional(), fontSize: z.number().optional(), fontFamily: z.string().min(1).optional(), underline: z.literal(true).optional(), code: z.literal(true).optional() })) }),

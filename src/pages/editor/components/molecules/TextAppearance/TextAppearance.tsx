@@ -11,14 +11,14 @@ import { TextStyleEditor } from "@/pages/editor/components/molecules/TextStyleEd
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout";
 import { rangeHasMark, remapTextMarks } from "@/document/textMarks";
-import type { TextMarkPatch, TextMarkRangeEdit, TextNode, TextStyle } from "@/document/types";
+import type { TextMarkPatch, TextMarkRangeEdit, TextNode, TextStyle, TextStylePatch } from "@/document/types";
 
 interface TextAppearanceProps {
   node: TextNode;
   /** 文書に埋め込んだフォントのファミリ名。書体の候補に並べる。 */
   fontFamilies?: readonly string[];
   onTextContent(content: string): void;
-  onTextStyle(style: Partial<TextStyle>): void;
+  onTextStyle(style: TextStylePatch): void;
   onTextMarkRange(edit: TextMarkRangeEdit): void;
   binding?: VariableBindings;
 }
