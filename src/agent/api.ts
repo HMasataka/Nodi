@@ -9,8 +9,8 @@ import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameGeometry } from "@/document/geometry.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, updateComponentProperty } from "@/document/commands/index.ts";
-import { type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type RectangleStyle, type Shadow, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, updateComponentProperty } from "@/document/commands/index.ts";
+import { type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type PinnedEdge, type RectangleStyle, type Shadow, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStyle, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -75,6 +75,7 @@ export interface ElementReference {
   slot?: true;
   /** 自動レイアウトの中で並びから外して絶対位置に置くとき "absolute"。 */
   layoutPositioning?: "absolute";
+  pinnedEdge?: PinnedEdge;
   /** 既定（固定）以外のサイズモード。 */
   widthConstraint?: SizeConstraint;
   heightConstraint?: SizeConstraint;
@@ -226,6 +227,7 @@ function elementReference(document: Document, node: DocumentNode, { path, parent
       ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
     ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
     ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
+    ...(node.pinnedEdge ? { pinnedEdge: node.pinnedEdge } : {}),
     ...(customConstraint(node.widthConstraint) ? { widthConstraint: customConstraint(node.widthConstraint) } : {}),
     ...(customConstraint(node.heightConstraint) ? { heightConstraint: customConstraint(node.heightConstraint) } : {}),
     ...(geometry && !sameGeometry(geometry, node) ? { resolved: geometry } : {}),
@@ -386,6 +388,9 @@ export function createAgentApi(port: EditorPort) {
       // 絶対位置にするときは、並びで決まっていた位置と大きさに置いて見た目を保つ。
       const shown = resolvedGeometries(port.getDocument(), port.measure).get(id);
       return applyToElement(id, setLayoutPositioning(port.getDocument(), id, positioning, shown));
+    },
+    setPinnedEdge(id: string, edge: PinnedEdge | null) {
+      return applyToElement(id, setPinnedEdge(port.getDocument(), id, edge));
     },
     setVisible(id: string, visible: boolean) {
       return applyToElement(id, setVisible(port.getDocument(), id, visible));

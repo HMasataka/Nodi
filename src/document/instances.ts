@@ -132,11 +132,11 @@ function resolveInstance(instance: InstanceNode, { document, stack, scope }: Res
 
 /**
  * 解決した定義のルートを、インスタンスとして置いた形にする。
- * ID・名前・位置・寸法・表示・親の中での置き方（自由配置）はインスタンス自身の値を使う。
+ * ID・名前・位置・寸法・表示・親の中での置き方（自由配置・画面への固定）はインスタンス自身の値を使う。
  * 向きと見た目は、定義のルートをインスタンスの中に入れて描いたのと同じ結果になるよう重ねる。インスタンスの既定値（回転 0、不透明度 1、影なし、ぼかし 0）では定義のルートのままになる。
  */
 function placeInstance(resolved: DocumentNode, instance: InstanceNode): DocumentNode {
-  const { flipX: _flipX, flipY: _flipY, layoutPositioning: _layoutPositioning, ...base } = resolved;
+  const { flipX: _flipX, flipY: _flipY, layoutPositioning: _layoutPositioning, pinnedEdge: _pinnedEdge, ...base } = resolved;
   const flipX = Boolean(resolved.flipX) !== Boolean(instance.flipX);
   const flipY = Boolean(resolved.flipY) !== Boolean(instance.flipY);
   // 片方の軸だけ裏返すと、内側の回転は逆向きに見える（両方の軸を裏返すのは 180° 回転と同じなので向きは変わらない）。
@@ -156,6 +156,7 @@ function placeInstance(resolved: DocumentNode, instance: InstanceNode): Document
     widthConstraint: isPlainFixed(instance.widthConstraint) ? resolved.widthConstraint : instance.widthConstraint,
     heightConstraint: isPlainFixed(instance.heightConstraint) ? resolved.heightConstraint : instance.heightConstraint,
     ...(instance.layoutPositioning ? { layoutPositioning: instance.layoutPositioning } : {}),
+    ...(instance.pinnedEdge ? { pinnedEdge: instance.pinnedEdge } : {}),
     ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}),
     // インスタンス自身の注記があればそれを、なければ定義のルートの注記を使う。
     ...(instance.annotation !== undefined ? { annotation: instance.annotation } : {}),

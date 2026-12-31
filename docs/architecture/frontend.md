@@ -20,7 +20,7 @@
 | `src/pages/editor/components/organisms/Timeline/` | 再生操作とキーフレーム・タイムラインの編集 |
 | `src/pages/editor/components/molecules/FileChip/` | キャンバス左上のファイルのチップとファイルメニュー（開く・保存・SVG 取り込み・元に戻す・やり直す） |
 | `src/pages/editor/components/molecules/ActionChip/` | キャンバス右上の倍率、プレビューの切り換え、右パネルの開閉 |
-| `src/pages/editor/components/organisms/PreviewStage/` | 選択中のフレームを指定した幅で描くプレビュー（幅の切り換え・入力、画面の高さの指定とその中のスクロール、押した要素の行き先への画面の切り替え、コンポーネントの状態の切り替え、× と Esc で編集に戻る） |
+| `src/pages/editor/components/organisms/PreviewStage/` | 選択中のフレームを指定した幅で描くプレビュー（幅の切り換え・入力、画面の高さの指定とその中のスクロール、画面の端に固定した要素、押した要素の行き先への画面の切り替え、コンポーネントの状態の切り替え、× と Esc で編集に戻る） |
 | `src/pages/editor/components/molecules/FloatingTools/` | キャンバス下中央の作成ツール（描くツール・画像の取り込み・アイコン・メモ・タイムラインの開閉） |
 | `src/pages/editor/panelLayout.ts`・`hooks/usePanelLayout.ts` | 左右のパネルとタイムラインの開閉状態と列の幅 |
 | `src/pages/editor/components/organisms/AssetsPanel/` | 左パネルのアセット。コンポーネント・テーマ・色・余白・変数・フォントファイルの節を 1 ファイルずつに分け、`AssetsPanel` に節ごとの項目と操作を渡す |
@@ -57,6 +57,7 @@
 | `src/document/geometry.ts` | 親フレームのアフィン変換を含む絶対座標・AABB走査と、マスク／クリップを加味した表示領域AABBの問い合わせ |
 | `src/document/documentNodes.ts` | 文書のすべての要素（slot の中身とコンポーネントの定義の中を含む）をたどる・変える関数 |
 | `src/document/commands/` | 作成・更新・スタイル・構造変更。`index.ts` が公開操作の入口 |
+| `src/document/pinned.ts` | プレビューの画面を、流れるものと画面の端に固定するものに分ける処理 |
 | `src/document/history.ts`・`measure.ts` | 編集履歴と履歴時点の数値計測 |
 | `src/document/layout.ts` | 自動レイアウトの座標解決（編集画面と PNG 書き出しが共用する純粋関数） |
 | `src/document/instances.ts`・`overrides.ts` | インスタンスを定義・組み合わせ・上書き・slot から通常の要素に解決する処理と、上書きの重ね合わせ・差分、すべての上書きと組み合わせの差分をたどる・変える関数 |

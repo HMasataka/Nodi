@@ -6,17 +6,18 @@ export const OVERRIDE_PATH_SEPARATOR = "/";
 
 /**
  * 種類ごとの、上書きできない属性。これ以外の属性はすべて上書きできる。
+ * 画面への固定（`pinnedEdge`）は最上位のフレームの直接の子でだけ効くので、定義の中の要素では上書きできない。
  * 新しい属性を足すときは、上書きできるか、ここで除くかを決める（tests/override-attributes.test.ts が確かめる）。
  */
 export const OVERRIDE_EXCLUDED_KEYS: Record<DocumentNode["type"], readonly string[]> = {
-  frame: ["id", "type", "children", "slot"],
-  rectangle: ["id", "type", "isMask"],
-  ellipse: ["id", "type", "isMask"],
-  path: ["id", "type"],
-  text: ["id", "type"],
-  image: ["id", "type"],
-  icon: ["id", "type"],
-  instance: ["id", "type", "componentRef", "overrides", "slots"],
+  frame: ["id", "type", "pinnedEdge", "children", "slot"],
+  rectangle: ["id", "type", "pinnedEdge", "isMask"],
+  ellipse: ["id", "type", "pinnedEdge", "isMask"],
+  path: ["id", "type", "pinnedEdge"],
+  text: ["id", "type", "pinnedEdge"],
+  image: ["id", "type", "pinnedEdge"],
+  icon: ["id", "type", "pinnedEdge"],
+  instance: ["id", "type", "pinnedEdge", "componentRef", "overrides", "slots"],
   // メモはコンポーネントの中に置けないので、上書きの対象にならない。
   note: ["id", "type", "name", "content", "exportable"],
 };

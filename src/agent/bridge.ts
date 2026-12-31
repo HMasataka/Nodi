@@ -40,6 +40,7 @@ const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method])
   set_shadows: (api, { id, shadows }) => api.setShadows(id, shadows.map((shadow) => ({ kind: shadow.kind ?? DEFAULT_SHADOW_KIND, spread: shadow.spread ?? DEFAULT_SHADOW_SPREAD, ...shadow }))),
   set_blur: (api, { id, blur }) => api.setBlur(id, blur),
   set_mask: (api, { id, isMask }) => api.setMask(id, isMask),
+  set_pinned_edge: (api, { id, edge }) => api.setPinnedEdge(id, edge),
   set_layout_positioning: (api, { id, positioning }) => api.setLayoutPositioning(id, positioning),
   set_visible: (api, { id, visible }) => api.setVisible(id, visible),
   set_interactions: (api, { id, ...patch }) => api.setInteractions(id, patch),

@@ -6,11 +6,12 @@ import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Overridable } from "@/pages/editor/components/atoms/Overridable";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Section } from "@/pages/editor/components/organisms/Inspector/Section.tsx";
+import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeConstraintEditor";
-import type { DocumentNode, Geometry } from "@/document/types";
+import type { DocumentNode, Geometry, PinnedEdge } from "@/document/types";
 
 // 位置と大きさ、並びから外すか、回転・不透明度・反転の節。
-export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props }: Pick<InspectorProps, "onGeometry" | "onSizeConstraint" | "onLayoutPositioning" | "onRotation" | "onOpacity" | "onFlip">
+export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props }: Pick<InspectorProps, "onGeometry" | "onSizeConstraint" | "onLayoutPositioning" | "onPinnedEdge" | "pinnable" | "onRotation" | "onOpacity" | "onFlip">
   & { node: DocumentNode; shown: Geometry; shownSize?: Geometry; inAutoLayout?: boolean }) {
   return <Section id="geometry" title="位置とサイズ">
     <GeometryEditor node={{ ...node, ...shown }} onChange={(geometry) => props.onGeometry(geometry, shown)} />
@@ -19,6 +20,9 @@ export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props
       <Checkbox label={`${OVERRIDE_LABELS.layoutPositioning}（並びから外す）`} checked={node.layoutPositioning === "absolute"}
         onChange={(checked) => props.onLayoutPositioning?.(checked ? "absolute" : "auto", shownSize)} />
     </Overridable>}
+    {props.pinnable && <SelectField<PinnedEdge | ""> label="固定" value={node.pinnedEdge ?? ""}
+      options={[{ value: "", label: "なし" }, { value: "top", label: "画面の上端" }, { value: "bottom", label: "画面の下端" }]}
+      onChange={(edge) => props.onPinnedEdge?.(edge === "" ? null : edge)} />}
     <div className="field-pair">
       <Overridable paths={["rotation"]}>
         <NumberField className="is-wide-label" label={OVERRIDE_LABELS.rotation} value={node.rotation} onCommit={props.onRotation} />
