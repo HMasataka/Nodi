@@ -115,7 +115,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const source = selected?.type === "instance" ? instanceSource(design.components, selected) : undefined;
   const variantComponent = selectedVariant ? design.components.find((component) => component.id === selectedVariant.componentId) : undefined;
   const editingVariant = variantComponent && selectedVariant ? findVariant(variantComponent.variants, selectedVariant.values) : undefined;
-  const overridden = overrideKey && selected?.type === "instance" && source ? overriddenElement(design.components, selected, source.node, overrideKey) : undefined;
+  const overridden = overrideKey && selected?.type === "instance" && source ? overriddenElement(design.components, selected, source.definition, overrideKey) : undefined;
   const overrideEditing = overridden && selected && overrideKey ? overrideEditingProps(selected.name, overridden,
     actions.components.overrideInspector(selected.id, overrideKey, overridden.node), () => setOverrideTarget(null)) : undefined;
   const spacing = selectionSpacing(design, selectedIds);
