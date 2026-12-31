@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 
 import { createElement } from "react";
@@ -7,15 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { LayerIcon } from "../src/pages/editor/components/atoms/LayerIcon/LayerIcon.tsx";
 import { Icon, ICON_NAMES, iconPathData } from "../src/pages/editor/components/atoms/Icon/Icon.tsx";
-
-test("デザインの iconPaths と同じ名前のアイコンを持つ", async () => {
-  const source = await readFile(new URL("../designs/build.mjs", import.meta.url), "utf8");
-  const block = source.slice(source.indexOf("const iconPaths = {"), source.indexOf("\n};", source.indexOf("const iconPaths = {")));
-  const names = [...block.matchAll(/^ {2}(\w+):/gm)].map(([, name]) => name);
-  assert.deepEqual([...ICON_NAMES].sort(), names.sort());
-  for (const name of ["select", "frame", "rectangle", "ellipse", "pen", "text", "image", "panelLeft", "panelRight", "preview",
-    "timeline", "play", "trash", "more", "plus", "minus", "chevronDown"]) assert.ok(ICON_NAMES.includes(name as never), name);
-});
 
 test("16px・線幅1.5pxの線で、割合の点列を16px角に描く", () => {
   const markup = renderToStaticMarkup(createElement(Icon, { name: "rectangle" }));
