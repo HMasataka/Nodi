@@ -1,9 +1,10 @@
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
 import { formatPercent } from "@/pages/editor/percent.ts";
-import type { Color, Fill, FillStop, LinearFill, RadialFill } from "@/document/types.ts";
-import { DEFAULT_LINEAR_FILL, DEFAULT_RADIAL_FILL } from "@/document/fill.ts";
+import { type Color, type Fill, type FillStop, type LinearFill, MIN_PATTERN_SPACING, type PatternFill, type PatternKind, type RadialFill } from "@/document/types.ts";
+import { DEFAULT_LINEAR_FILL, DEFAULT_PATTERN_FILL, DEFAULT_RADIAL_FILL } from "@/document/fill.ts";
 
+import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { commitEditingField } from "@/pages/editor/editingField.ts";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
@@ -11,21 +12,28 @@ import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { useColorResolver } from "@/pages/editor/colorContext.ts";
 
-type FillKind = "solid" | "linear" | "radial";
+type FillKind = "solid" | "linear" | "radial" | "pattern";
 type Gradient = LinearFill | RadialFill;
 
-const KINDS: readonly { value: FillKind; label: string }[] = [{ value: "solid", label: "単色" }, { value: "linear", label: "線形" }, { value: "radial", label: "放射状" }];
+const KINDS: readonly { value: FillKind; label: string }[] = [{ value: "solid", label: "単色" }, { value: "linear", label: "線形" }, { value: "radial", label: "放射状" }, { value: "pattern", label: "模様" }];
+const PATTERNS: readonly { value: PatternKind; label: string }[] = [{ value: "lines", label: "線" }, { value: "grid", label: "格子" }, { value: "dots", label: "水玉" }];
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
 
 export function gradientOf(fill: Fill): Gradient | null {
   return fill !== null && typeof fill === "object" && (fill.type === "linear" || fill.type === "radial") ? fill : null;
 }
 
-// 種類を切り換えたときの塗り。単色からは今の色を始点に、グラデーションからは最初の色の位置の色を単色にする。
+export function patternOf(fill: Fill): PatternFill | null {
+  return fill !== null && typeof fill === "object" && fill.type === "pattern" ? fill : null;
+}
+
+// 種類を切り換えたときの塗り。単色・グラデーションの最初の色・模様の色を、次の種類の色として引き継ぐ。
 export function switchFillKind(fill: Exclude<Fill, null>, kind: FillKind): Exclude<Fill, null> {
   const gradient = gradientOf(fill);
-  if (kind === "solid") return gradient ? gradient.stops[0].color : fill;
-  const stops = gradient?.stops.map((stop) => ({ ...stop })) ?? [{ position: 0, color: fill as Color }, { position: 1, color: "#000000" }];
+  const color = gradient?.stops[0].color ?? patternOf(fill)?.color ?? fill as Color;
+  if (kind === "solid") return color;
+  if (kind === "pattern") return patternOf(fill) ?? { ...DEFAULT_PATTERN_FILL, color };
+  const stops = gradient?.stops.map((stop) => ({ ...stop })) ?? [{ position: 0, color }, { position: 1, color: "#000000" }];
   return kind === "linear" ? { ...DEFAULT_LINEAR_FILL, stops } : { ...DEFAULT_RADIAL_FILL, stops };
 }
 
@@ -101,9 +109,24 @@ function GradientStops({ gradient, selected, onSelect, onChange }: { gradient: G
   </div>;
 }
 
-// 塗りの中身。単色・線形・放射状を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。
+function PatternFields({ fill, onChange }: { fill: PatternFill; onChange(fill: PatternFill): void }) {
+  return <>
+    <Segmented<PatternKind> label="模様の種類" value={fill.pattern} options={PATTERNS} onChange={(pattern) => onChange({ ...fill, pattern })} />
+    <div className="field-pair">
+      <NumberField className="is-wide-label" label="間隔" range={{ min: MIN_PATTERN_SPACING }} value={fill.spacing} onCommit={(spacing) => onChange({ ...fill, spacing })} />
+      <NumberField className="is-wide-label" label={fill.pattern === "dots" ? "直径" : "太さ"} range={{ above: 0 }} value={fill.size} onCommit={(size) => onChange({ ...fill, size })} />
+    </div>
+    <NumberField className="is-wide-label" label="角度" value={fill.angle} onCommit={(angle) => onChange({ ...fill, angle })} />
+    <ColorField label="色" value={fill.color} fallback="#000000" onChange={(color) => onChange({ ...fill, color })} />
+    <Checkbox label="下地" checked={fill.background !== null} onChange={(checked) => onChange({ ...fill, background: checked ? "#ffffff" : null })} />
+    {fill.background !== null && <ColorField label="下地の色" value={fill.background} fallback="#ffffff" onChange={(background) => onChange({ ...fill, background })} />}
+  </>;
+}
+
+// 塗りの中身。単色・線形・放射状・模様を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。
 export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onChange(fill: Fill): void }) {
   const gradient = gradientOf(fill);
+  const pattern = patternOf(fill);
   const [selected, setSelected] = useState(0);
   const current = gradient ? Math.min(selected, gradient.stops.length - 1) : 0;
   function update(patch: Partial<LinearFill> | Partial<RadialFill>) {
@@ -115,8 +138,9 @@ export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onCh
   }
   const stop = gradient?.stops[current];
   return <div className="fill-editor">
-    <Segmented<FillKind> label="塗りの種類" value={gradient?.type ?? "solid"} options={KINDS} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
-    {!gradient && <ColorField label="色" value={fill as Color} fallback="#ffffff" onChange={onChange} />}
+    <Segmented<FillKind> label="塗りの種類" value={gradient?.type ?? pattern?.type ?? "solid"} options={KINDS} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
+    {pattern && <PatternFields fill={pattern} onChange={onChange} />}
+    {!gradient && !pattern && <ColorField label="色" value={fill as Color} fallback="#ffffff" onChange={onChange} />}
     {gradient && stop && <>
       <GradientStops gradient={gradient} selected={current} onSelect={setSelected} onChange={updateStops} />
       <div className="gradient-stop-row">

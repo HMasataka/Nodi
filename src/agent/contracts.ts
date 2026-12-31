@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, PATH_FILL_RULES, PINNED_EDGES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS } from "../document/types.ts";
+import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
@@ -19,6 +19,8 @@ const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObje
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const radialGradient = z.strictObject({ type: z.literal("radial"), center: z.strictObject({ x: unit, y: unit }), radius: unit.positive(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
+const patternFill = z.strictObject({ type: z.literal("pattern"), pattern: z.enum(PATTERN_KINDS), spacing: z.number().finite().min(MIN_PATTERN_SPACING), size: z.number().finite().positive(),
+  angle: z.number().finite(), color, background: color.nullable() });
 const border = z.strictObject(bySide(borderEdge.optional()));
 const focalPoint = z.strictObject({ x: z.number().finite().min(0).max(1), y: z.number().finite().min(0).max(1) });
 // 余白は全辺共通の数値か、4辺の指定。
@@ -28,7 +30,7 @@ const filters = z.strictObject({ brightness: z.number().finite().nonnegative().o
   sepia: z.number().finite().min(0).max(1).optional(), hueRotate: z.number().finite().optional() });
 const gridColumn = z.discriminatedUnion("mode", [z.strictObject({ mode: z.literal("fixed"), size: z.number().finite().positive() }),
   z.strictObject({ mode: z.literal("fill"), size: z.number().finite().positive().optional() }), z.strictObject({ mode: z.literal("hug") })]);
-const boxStyle = { fill: z.union([color, gradient, radialGradient]).nullable().optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
+const boxStyle = { fill: z.union([color, gradient, radialGradient, patternFill]).nullable().optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
 const pathCommands = z.array(z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("move"), x: z.number(), y: z.number() }),
   z.strictObject({ kind: z.literal("line"), x: z.number(), y: z.number() }),

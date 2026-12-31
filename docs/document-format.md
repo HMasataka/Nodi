@@ -125,10 +125,11 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - 共通の `pinnedEdge` に `top` か `bottom` を指定すると、高さを指定したプレビューでスクロールしても、画面の上端か下端からの距離を保つ。距離は文書に置いた位置から求め、固定した要素は流れる中身の上に描く。最上位のフレームの直接の子でだけ効き、ほかの場所の要素では効果がない。マスクと、マスクで切り抜かれる要素も固定しない。編集画面・PNG・高さを指定しないプレビューでは、置いた位置のまま描く。未指定なら省く。
 - 各要素は `animations` に時間に沿って変化させるアニメーションの配列を持てる。各アニメーションは `id`・`name`・`trigger`（`load` / `hover` / `click` / `scroll`）・`duration`（正の有限値、ms）・`delay`（0 以上の有限値、既定 0）・`repeat`（正の整数、既定 1）・`tracks` を持つ。`tracks` は1つ以上の `{ property, keyframes }` で、`property` は `x`・`y`・`scale`・`rotation`・`opacity` のいずれか（1アニメーション内で重複不可）。`keyframes` は1つ以上の `{ time, value, easing }` を時刻順（昇順）に、同じ時刻を重ねずに並べ（以前の版で保存した重なりは、読み込むときに同じ時刻の最後の1つだけを残す）、`time` は0以上の有限値、`value` は有限値、`easing` は `linear`・`ease-in`・`ease-out`・`ease-in-out` のいずれかで省略時は `linear`。省略時は空配列に補完し、空の場合は保存時に省略する。
 - 矩形とフレームの `style` は共通の `BoxStyle`（`fill`・`stroke`・`cornerRadii`・`border`）。`fill` は必須の `#RRGGBB`・`#RRGGBBAA` または `null`（塗りなし）。フレームの `background` は廃止した。
-- 色は直接の6/8桁HEXか、パレット参照 `{ "type": "palette", "id": "pc_..." }` で指定する。8桁の末尾 `AA` はアルファ値（`00` は透明、`ff` は不透明）。6桁は不透明として従来どおり読み書きする。塗り・線・辺線・テキスト・部分装飾・グラデーションの色ストップ・影色に共通し、重なる要素は描画時に合成する。
+- 色は直接の6/8桁HEXか、パレット参照 `{ "type": "palette", "id": "pc_..." }` で指定する。8桁の末尾 `AA` はアルファ値（`00` は透明、`ff` は不透明）。6桁は不透明として従来どおり読み書きする。塗り・線・辺線・テキスト・部分装飾・グラデーションの色ストップ・模様・影色に共通し、重なる要素は描画時に合成する。
 - パレット参照は ID で色を指し、名前を変更しても壊れない。編集画面（SVG）と PNG 書き出し（Canvas）は同じ解決処理で、フレームのテーマに沿って参照を HEX に解決し、色の指定欄で参照を外すと、現在の解決色の直接 HEX に変換する。削除済みの色への参照は残るが、新しく参照することはできない。パレット色の変更は参照する要素へ一括反映される。存在しない ID への参照は保存・読み込みで拒否する。要素全体の `opacity` は色のアルファとは独立で、色を解決した後に一度だけ掛ける。
 - 矩形・楕円・フレームの `fill` は単色と `null` に加え、`{ "type": "linear", "start": { "x": 0, "y": 0 }, "end": { "x": 1, "y": 0 }, "stops": [{ "position": 0, "color": "#ffffff" }, { "position": 1, "color": "#000000" }] }` を指定できる。始点・終点は異なる要素ローカルの正規化座標（各0〜1）で、サイズ変更に追従し要素とともに回転する。ストップは2個以上、位置は0〜1の昇順で同位置も可。色は6桁／8桁HEX。線と文字色は単色のみ。
 - 放射状の塗りは `{ "type": "radial", "center": { "x": 0.5, "y": 0.5 }, "radius": 0.5, "stops": [...] }`。中心の2座標は0〜1、半径は0より大きく1以下の有限値で、要素の短辺に掛けてpxに変換する。これにより縦横比が変わっても円形を維持し、回転時は要素ローカルの中心に追従する。ストップの規則と色形式は線形と共通。楕円形の放射状塗りや複数焦点は扱わない。
+- 模様の塗りは `{ "type": "pattern", "pattern": "lines", "spacing": 16, "size": 1, "angle": 0, "color": "#000000", "background": null }`。`pattern` は `lines`（線）・`grid`（格子）・`dots`（水玉）。`spacing` は線や点の中心どうしの間隔（1以上の px）、`size` は線の太さか点の直径（正の px）、`angle` は時計回りの角度（度）で、`0` なら横線。`background` は下地の色で、`null` なら透ける。模様は要素の左上を起点に並べ、要素の形で切り抜く。要素の大きさを変えると、間隔と太さは変わらず数が増減する。
 - `stroke` は `{ "color": "#RRGGBB", "width": 1 }`（8桁色も可）または `null`（線なし）。幅は 0 以上の有限値で、均一な内側線として描画する。省略時は `null`。幅 0 の線は明示した色とともに保持し、`null` に置き換えない。
   - `stroke` の `dash` は省略可能な破線の指定で、線と隙間の長さ（px）を交互に並べた 1〜8 個の配列。各値は 0 以上の有限値で、すべて 0 の並びは拒否する。省略すると実線。奇数個のときは並びを 2 回繰り返したものとして扱う（SVG の `stroke-dasharray`・Canvas の `setLineDash` と同じ）。破線は線を描く経路の始点から数え、矩形・フレームは左上の角丸の終わり、楕円は右端、パスは最初の `move` から時計回り（パスは命令の順）に進む。編集画面と PNG 書き出しは同じ経路と並びを使う。
   - 線の太さが変数を参照していても `dash` は変数と独立で、太さを変えても長さは変わらない。インスタンスの上書きでは `style.stroke.dash` を指定でき、`null` で実線に戻す。
@@ -196,7 +197,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
   - 矩形・楕円の `isMask`：同じ親の後続の兄弟の切り抜き方を変えるので、定義の構造として決める。
 - 重ね方：上書きは定義の要素（内部モデル）へ属性ごとに重ねる。
   - 属性の集まりのオブジェクト `style`・`style.stroke`・`style.border`・`style.filters`・`variableRefs`・`interactions` は、中の属性ごとに重ねる。上書きに書いた属性だけが変わる。
-  - それ以外の値は丸ごと置き換える。配列（`shadows`・`animations`・`marks`・`commands`・`style.stroke.dash`）、塗り（単色・グラデーション）、`style.cornerRadii`、`padding`、`widthConstraint`・`heightConstraint`、`style.focalPoint` などがこれに当たる。
+  - それ以外の値は丸ごと置き換える。配列（`shadows`・`animations`・`marks`・`commands`・`style.stroke.dash`）、塗り（単色・グラデーション・模様）、`style.cornerRadii`、`padding`、`widthConstraint`・`heightConstraint`、`style.focalPoint` などがこれに当たる。
   - 値は内部モデルの形で書き、保存時に省く既定値も上書きでは明示する（定義の値を既定に戻すため）。例：`flipX: false`、`clipContent: true`、`layoutPositioning: "auto"`（上書きだけで使う、並びに従う指定）、`style.stroke: null`（線なし）。値の書き方の省略（`padding` の4辺が同じなら数値にするなど）は要素と同じ。
   - 定義にある省略可能な指定は `null` で外す：`theme`（親のテーマに従う）、`annotation`（注記なし）、`paddingRef`・`gapRef`、`rowGap`（`gap` と同じ）、`gridColumns`（`fill` の2列）、`gridRowHeight`（内容に合わせる）、`variableRefs` の各属性、`interactions` の各きっかけ、`style.stroke.dash`（実線）、`style.border` の各辺。
   - テキストの `content` を上書きして `marks` を上書きしないときは、定義の `marks` を外す（装飾範囲は本文に結び付くため）。
