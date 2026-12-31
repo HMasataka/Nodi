@@ -41,7 +41,7 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
   const { lines, nativeSpacing, letterSpacing } = layoutTextLines(ctx, node);
   ctx.textAlign = node.style.textAlign;
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = resolve(node.style.color);
+  const baseFont = ctx.font;
   const x = alignmentX(node);
   const lineHeight = node.style.fontSize * node.style.lineHeight;
   const { ascent, descent } = textVerticalMetrics(ctx, node.style.fontSize);
@@ -49,6 +49,9 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
   const baseline = TEXT_PADDING + (lineHeight - ascent - descent) / 2 + ascent;
   lines.forEach((line, index) => {
     const y = baseline + index * lineHeight;
+    // 前の行の装飾で変えた書式を戻す。
+    ctx.font = baseFont;
+    ctx.fillStyle = resolve(node.style.color);
     ctx.textAlign = node.style.textAlign;
     if (line.fragments.length === 0) { ctx.fillText("", x, y); return; }
     if (line.fragments.length === 1 && !line.fragments[0].mark) {
