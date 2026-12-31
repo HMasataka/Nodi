@@ -11,7 +11,8 @@ export interface SpacingSectionProps {
   tokens: readonly SpacingToken[];
   /** 余白ごとの参照数。削除したときに px 値で固定される箇所の数として示す。 */
   usages: Record<string, number>;
-  onCreate(name: string, value: number): void;
+  /** 追加した余白の ID を返す。追加できなければ null。 */
+  onCreate(name: string, value: number): string | null;
   onRename(id: string, name: string): void;
   onValue(id: string, value: number): void;
   onRemove(id: string): void;
@@ -24,15 +25,14 @@ export function nextSpacingName(tokens: readonly SpacingToken[]): string {
 
 export function SpacingSection({ tokens, usages, onCreate, onRename, onValue, onRemove }: SpacingSectionProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [count, setCount] = useState(tokens.length);
-  // 追加した余白をすぐ編集できるよう、増えたときは末尾の行を選ぶ。
-  if (count !== tokens.length) {
-    setCount(tokens.length);
-    if (tokens.length > count) setSelectedId(tokens[tokens.length - 1].id);
-  }
+  // 追加した余白をすぐ編集できるよう、その行を選ぶ。
+  const create = () => {
+    const id = onCreate(nextSpacingName(tokens), 8);
+    if (id) setSelectedId(id);
+  };
   return <section className="asset-section" aria-label="余白">
     <AssetHeader title="余白" count={tokens.length}
-      actions={<IconButton icon="plus" label="余白を追加" onClick={() => onCreate(nextSpacingName(tokens), 8)} />} />
+      actions={<IconButton icon="plus" label="余白を追加" onClick={create} />} />
     {tokens.map((token) => {
       const active = token.id === selectedId;
       const usage = usages[token.id] ?? 0;

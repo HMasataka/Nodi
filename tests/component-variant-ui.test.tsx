@@ -59,7 +59,7 @@ const components = { ...assetsPanelProps.components, components: [card], variant
 
 test("アセットで選んだコンポーネントの下に属性と組み合わせを並べ、最初の組み合わせに「既定」の札を付ける", () => {
   const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps}
-    components={{ ...components, highlightedId: "cp_card", selectedVariant: { componentId: "cp_card", values: { tone: "Dark", size: "Regular" } } }} />);
+    components={{ ...components, selectedInstance: { id: "placed", componentRef: "cp_card" }, selectedVariant: { componentId: "cp_card", values: { tone: "Dark", size: "Regular" } } }} />);
   const properties = [...markup.matchAll(/class="asset-row property-row[^"]*">[^]*?>([^<]+)<\/button><span class="asset-row-value property-values">([^<]+)</g)].map(([, name, values]) => [name, values]);
   assert.deepEqual(properties, [["tone", "Light · Dark"], ["size", "Regular · Compact"]]);
   const variants = [...markup.matchAll(/class="asset-row variant-row( is-active)?"><button[^>]*>([^<]+)<\/button>(<span class="asset-tag">既定<\/span>)?/g)].map(([, active, name, tag]) => [name, Boolean(active), Boolean(tag)]);

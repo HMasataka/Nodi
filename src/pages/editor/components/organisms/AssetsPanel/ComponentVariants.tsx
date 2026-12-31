@@ -18,7 +18,8 @@ export interface ComponentVariantsProps {
   /** その組み合わせで描いているインスタンスの数。使っている組み合わせは消せない。 */
   variantUsage(componentId: string, values: Record<string, string>): number;
   onAddProperty(componentId: string, name: string, values: string[]): void;
-  onUpdateProperty(componentId: string, name: string, patch: { name?: string; values?: string[]; renames?: Record<string, string> }): void;
+  /** 変えられたら true を返す。 */
+  onUpdateProperty(componentId: string, name: string, patch: { name?: string; values?: string[]; renames?: Record<string, string> }): boolean;
   onRemoveProperty(componentId: string, name: string): void;
   onAddVariant(componentId: string, values: Record<string, string>): void;
   onRemoveVariant(componentId: string, values: Record<string, string>): void;
@@ -47,7 +48,7 @@ export function ComponentVariants({ component, selectedVariant, onSelectVariant,
       const open = openProperty === property.name;
       return <Fragment key={property.name}>
         <AssetRow className="property-row" name={property.name} active={open} showsActions onSelect={() => setOpenProperty(open ? null : property.name)}
-          rename={{ label: "属性名", onRename: (name) => { onUpdateProperty(component.id, property.name, { name }); if (open) setOpenProperty(name); } }}
+          rename={{ label: "属性名", onRename: (name) => { if (onUpdateProperty(component.id, property.name, { name }) && open) setOpenProperty(name); } }}
           menu={(rename) => rowMenuEntries({ rename, remove: () => onRemoveProperty(component.id, property.name) })}>
           <span className="asset-row-value property-values">{property.values.join(" · ")}</span>
         </AssetRow>

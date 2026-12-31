@@ -17,9 +17,10 @@ export interface VariablesSectionProps {
   themes: readonly string[];
   /** フォントの変数の書体の候補（組み込みと埋め込んだフォント）。 */
   fontFamilies: readonly string[];
-  onCreate(type: VariableType): void;
+  /** 追加・複製は、作った変数の ID を返す。作れなければ null。 */
+  onCreate(type: VariableType): string | null;
   onRename(id: string, name: string): void;
-  onDuplicate(id: string): void;
+  onDuplicate(id: string): string | null;
   onRemove(id: string): void;
   onSetNumber(id: string, value: number): void;
   /** 数値の変数の既定以外のテーマの値。null で外す。 */
@@ -37,22 +38,18 @@ export function VariablesSection({ type, variables, themes, fontFamilies, onCrea
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingTheme, setEditingTheme] = useState<string | null>(null);
   const items = variables.filter((variable) => variable.type === type);
-  const [count, setCount] = useState(items.length);
-  // 追加した変数をすぐ編集できるよう、増えたときは末尾の行を選ぶ。
-  if (count !== items.length) {
-    setCount(items.length);
-    if (items.length > count) setSelectedId(items[items.length - 1].id);
-  }
+  // 作った変数をすぐ編集できるよう、その行を選ぶ。
+  const selectCreated = (id: string | null) => { if (id) setSelectedId(id); };
   const theme = editingTheme !== null && themes.includes(editingTheme) ? editingTheme : themes[0];
   const section = VARIABLE_SECTIONS[type];
   return <section className="asset-section" aria-label={section.title}>
-    <AssetHeader title={section.title} count={items.length} actions={<IconButton icon="plus" label={section.add} onClick={() => onCreate(type)} />} />
+    <AssetHeader title={section.title} count={items.length} actions={<IconButton icon="plus" label={section.add} onClick={() => selectCreated(onCreate(type))} />} />
     {items.map((variable) => {
       const active = variable.id === selectedId;
       return <div key={variable.id} className="asset-variable">
         <AssetRow className={section.className} name={variable.name} active={active} onSelect={() => setSelectedId(active ? null : variable.id)}
           rename={{ label: "変数の名前", onRename: (name) => onRename(variable.id, name) }}
-          menu={(rename) => rowMenuEntries({ rename, duplicate: () => onDuplicate(variable.id), remove: () => onRemove(variable.id) })}>
+          menu={(rename) => rowMenuEntries({ rename, duplicate: () => selectCreated(onDuplicate(variable.id)), remove: () => onRemove(variable.id) })}>
           <span className="asset-row-value">{variableValueLabel(variable)}</span>
         </AssetRow>
         {active && variable.type === "number" ? <NumberVariableEditor variable={variable} themes={themes} theme={theme} onTheme={setEditingTheme}
