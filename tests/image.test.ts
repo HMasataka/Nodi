@@ -100,6 +100,11 @@ test("contain は画像全体を保ったまま余白位置を焦点に揃え、
   assert.deepEqual(imageContentStyle(image({ style })), { objectFit: "contain", objectPosition: "25% 100%" });
 });
 
+test("色調整した画像は、画像そのものを角丸で切り抜く", () => {
+  const { clipPath, filter } = imageContentStyle(image({ style: { cornerRadii: { topLeft: 80, topRight: 80, bottomRight: 0, bottomLeft: 0 }, filters: { ...image().style.filters, saturate: 2 } } }));
+  assert.deepEqual([clipPath, filter], ["inset(0 round 50px 50px 0px 0px)", "saturate(2)"]);
+});
+
 test("PNG は DOM と同じ焦点配置を用い、どのフィットでも下地を塗らない", async () => {
   for (const fit of ["cover", "contain", "fill"] as const) {
     const node = image({ width: 100, height: 100, style: { fit, focalPoint: { x: 0.25, y: 1 } } });
