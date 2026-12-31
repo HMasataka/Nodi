@@ -78,6 +78,7 @@ get_state {}
 - `get_state`: 開いているドキュメント・選択要素・要素一覧。
 - `get_element`: ID で要素を参照。
 - `select_element`: `id` で要素を選択し、全体が見えるように画面をパン・ズーム。名前・親階層、ドキュメント絶対位置、表示後の画面座標と倍率を返す。選択と表示だけなので未保存状態や履歴は変わらない。
+- `export_frame_png`: `frameId` のフレームを PNG 書き出しと同じ処理で描き、MCP の画像として返す。詳しくは「[フレームの PNG 書き出し](#フレームの-png-書き出し)」。
 - `capture_canvas`: 編集画面に今表示しているキャンバス、または `frameId` で指定したフレームを撮り、MCP の画像（PNG）と照合用の数値を返す。詳しくは「[編集画面の撮影](#編集画面の撮影)」。
 - `save_document`: 文書をファイルに保存する。詳しくは「[文書の保存](#文書の保存)」。
 - `new_document`・`open_document`: 空の文書を作る、既存の文書を開く。詳しくは「[文書の新規作成と切り替え](#文書の新規作成と切り替え)」。
@@ -244,6 +245,17 @@ get_state {}
 | `scale` | 文書の 1px が画像の何画素か。文書座標 `(x, y)` は画像の `((x − region.x) × scale, (y − region.y) × scale)` に写る |
 | `downscale` | 長辺を上限に収めるために掛けた倍率。縮小しなければ 1 |
 
+### フレームの PNG 書き出し
+
+`export_frame_png` は、`{ "frameId": "nd_..." }` のフレームを [PNG 書き出し](export-png.md)と同じ処理で描き、画像で返す。書き出した結果を確かめるときに使う。画面に出ている表示を確かめるときは `capture_canvas` を使う。
+
+- パン・ズーム・選択・表示中のページに関係なく、同じ文書なら同じ画像になる。どの OS でも使える。
+- アニメーションは、再生もスクロールもしていない最初の状態で描く。
+- ファイルには保存しない。文書・Undo/Redo 履歴・未保存状態・画面の表示は変えない。
+- 存在しない ID やフレームでない要素はエラーになる。
+
+応答は画像と、`frameId`・`revisionId`（描いた文書のリビジョン ID）・`width`・`height`（画像の画素数）・`scale`（文書の 1px が画像の何画素か）。長辺が 1568px を超えるときだけ縮小し、`scale` が 1 より小さくなる。
+
 ### まとめて実行
 
 `batch` は、複数の編集を1回の呼び出しでまとめて実行する。ノードが多いデザインを移すときなど、呼び出しの回数を減らすのに使う。
@@ -253,7 +265,7 @@ get_state {}
 - 途中で失敗したら何も変えず、`3 番目の操作（move_element）で失敗しました: …` のように、何番目（0 から数える）のどの操作で失敗したかを返す。
 - `args` の中の文字列 `"$0"` は 0 番目の操作の結果の `id`、`"$0.width"` は結果の `width` を指す。まだ実行していない操作や、結果にない値を指すとエラーになる。`"$"` で始まる文字列をそのまま渡すときは `"$$"` で始める（先頭の `$` を1つ外す）。
 - 結果は `{ results, changed }`。`results` は各操作の結果の配列、`changed` は文書が変わったか。途中の結果の要素の情報には `resolved` を含めない（毎回文書全体を解決しないため）。必要なら、あとで `get_element` を呼ぶ。
-- `batch`・`select_element`・`capture_canvas`・`save_document`・`new_document`・`open_document`・`add_font`・`add_image`・`subset_font` は入れられない。
+- `batch`・`select_element`・`capture_canvas`・`export_frame_png`・`save_document`・`new_document`・`open_document`・`add_font`・`add_image`・`subset_font` は入れられない。
 
 ```json
 { "operations": [
