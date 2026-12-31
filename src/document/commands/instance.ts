@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { mapChildGroups } from "@/document/childGroups.ts";
+import { paletteReferenceIssue } from "@/document/colorRef.ts";
 import { toPadding } from "@/document/padding.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { collectNodes, mapDocumentNodes, mapTree } from "@/document/documentNodes.ts";
@@ -81,6 +82,13 @@ function checked(document: Document, target: DocumentNode, override: InstanceOve
   return Result.fail(new Error(issues.map((issue) => issue.path.length === 0 ? issue.message : `${issue.path.join(".")}: ${issue.message}`).join("\n")));
 }
 
+// 削除済みの変数は、定義か今の上書きがすでに参照しているときだけ認める。
+function deletedVariableIssue(document: Document, input: InstanceOverridePatch, current: unknown[]): string | null {
+  const kept = new Set(current.flatMap((refs) => Object.values(refs ?? {})));
+  const id = Object.values(input.variableRefs ?? {}).find((ref) => !kept.has(ref) && document.variables?.some((item) => item.id === ref && item.deleted));
+  return id === undefined ? null : `削除済みの変数は参照できません: ${String(id)}`;
+}
+
 /**
  * 定義のツリー `definition` の子 `childId` の上書き `current` に、差分 `input` を同じ重ね方で重ねて返す。
  * 重ねた結果が要素として正しくなければ（`validate` が問題を返せば）失敗にする。インスタンスの上書きとコンポーネントの組み合わせの差分で共用する。
@@ -91,6 +99,8 @@ export function overridePatch(document: Document, definition: DocumentNode, chil
   const target = overrideTargetIn(document, definition, childId, allowRoot);
   if (Result.isFailure(target)) return target;
   const normalized = typeof input.padding === "number" ? { ...input, padding: toPadding(input.padding) ?? input.padding } : input;
+  const issue = paletteReferenceIssue(document, normalized, [target.value, current]) ?? deletedVariableIssue(document, normalized, [target.value.variableRefs, current?.variableRefs]);
+  if (issue) return Result.fail(new Error(issue));
   return checked(document, target.value, mergeOverrides(current ?? {}, normalized), validate);
 }
 

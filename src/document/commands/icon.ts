@@ -17,7 +17,7 @@ export function setIcon(document: Document, id: string, patch: IconPatch): Resul
   const node = findNode(document, id);
   if (!node || node.type !== "icon") return Result.fail(new Error(`アイコンが見つかりません: ${id}`));
   if (patch.icon === undefined && patch.color === undefined && patch.strokeWidth === undefined) return Result.fail(new Error("変更する属性を指定してください"));
-  const issue = (patch.icon === undefined ? null : iconIssue(node.library, patch.icon)) ?? iconStyleIssue(document, patch.color, patch.strokeWidth);
+  const issue = (patch.icon === undefined ? null : iconIssue(node.library, patch.icon)) ?? iconStyleIssue(document, patch.color, patch.strokeWidth, node);
   if (issue) return Result.fail(new Error(issue));
   const icon = patch.icon ?? node.icon;
   const color = patch.color ?? node.style.color;

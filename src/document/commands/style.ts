@@ -45,7 +45,7 @@ export function setNodeStyle(
   if (!node || (node.type !== "rectangle" && node.type !== "ellipse" && node.type !== "path")) return Result.fail(new Error(`図形が見つかりません: ${id}`));
   if (node.type !== "rectangle" && (patch.cornerRadii !== undefined || patch.border !== undefined)) return Result.fail(new Error("楕円やパスに角丸や辺線は設定できません"));
   if (node.type !== "path" && hasStrokeShape(patch.stroke)) return Result.fail(new Error(STROKE_SHAPE_ERROR));
-  const issue = boxStyleIssue(patch) ?? paletteReferenceIssue(document, patch);
+  const issue = boxStyleIssue(patch) ?? paletteReferenceIssue(document, patch, node);
   if (issue) return Result.fail(new Error(issue));
   if (node.type === "rectangle" && borderCornerIssue({ ...node.style, ...patch })) return Result.fail(new Error("辺線と角丸は併用できません"));
   const style = boxStylePatch(patch);
@@ -124,7 +124,7 @@ export function setFrameStyle(document: Document, id: string, patch: Partial<Fra
   if (!node || node.type !== "frame") return Result.fail(new Error(`フレームが見つかりません: ${id}`));
   const { clipContent: clipping, ...style } = patch;
   if (hasStrokeShape(style.stroke)) return Result.fail(new Error(STROKE_SHAPE_ERROR));
-  const issue = boxStyleIssue(style) ?? paletteReferenceIssue(document, style);
+  const issue = boxStyleIssue(style) ?? paletteReferenceIssue(document, style, node);
   if (issue) return Result.fail(new Error(issue));
   if (borderCornerIssue({ ...node.style, ...style })) return Result.fail(new Error("辺線と角丸は併用できません"));
   if (patch.clipContent !== undefined && typeof patch.clipContent !== "boolean") return Result.fail(new Error("はみ出し表示の設定が不正です"));
@@ -192,7 +192,7 @@ export function setTextContent(document: Document, id: string, content: string):
 export function setTextMarks(document: Document, id: string, marks: TextMark[]): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node || node.type !== "text") return Result.fail(new Error(`テキストが見つかりません: ${id}`));
-  const issue = textMarkIssue(node.content, marks) ?? paletteReferenceIssue(document, marks);
+  const issue = textMarkIssue(node.content, marks) ?? paletteReferenceIssue(document, marks, node);
   if (issue) return Result.fail(new Error(issue));
   return updateNode(document, id, (current) => current.type === "text" && sameValue(current.marks ?? [], marks)
     ? current : { ...current, marks: marks.map((mark) => ({ ...mark })) });
@@ -201,7 +201,7 @@ export function setTextMarks(document: Document, id: string, marks: TextMark[]):
 export function setTextMarkRange(document: Document, id: string, edit: TextMarkRangeEdit): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node || node.type !== "text") return Result.fail(new Error(`テキストが見つかりません: ${id}`));
-  const issue = textMarkPatchIssue(edit.content, edit.start, edit.end, edit.patch) ?? paletteReferenceIssue(document, edit.patch);
+  const issue = textMarkPatchIssue(edit.content, edit.start, edit.end, edit.patch) ?? paletteReferenceIssue(document, edit.patch, node);
   if (issue) return Result.fail(new Error(issue));
   const marks = patchTextMarks(remapTextMarks(node.content, edit.content, node.marks ?? []), edit.start, edit.end, edit.patch);
   return updateNode(document, id, (current) => current.type === "text" && (current.content !== edit.content || !sameValue(current.marks ?? [], marks))
@@ -220,7 +220,7 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
   };
   if (!isPositive(style.fontSize)) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
   if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
-  const colorIssue = paletteReferenceIssue(document, style.color);
+  const colorIssue = paletteReferenceIssue(document, style.color, node);
   if (colorIssue) return Result.fail(new Error(colorIssue));
   if (!TEXT_ALIGNS.includes(style.textAlign)) return Result.fail(new Error("文字揃えが不正です"));
   if (typeof style.fontFamily !== "string" || !knownFontFamily(document.fonts, style.fontFamily)) return Result.fail(new Error(`書体が見つかりません: ${String(style.fontFamily)}（組み込みの ${TEXT_FONT_FAMILIES.join("・")} か、埋め込んだフォントのファミリ名）`));

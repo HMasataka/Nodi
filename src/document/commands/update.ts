@@ -215,8 +215,9 @@ export function shadowIssue(shadow: unknown): string | null {
 /** 影をまとめて置き換える。前のものほど上に描く。空の配列で影をなくす。 */
 export function setShadows(document: Document, id: string, shadows: Shadow[]): Result.Result<Document, Error> {
   if (!Array.isArray(shadows)) return Result.fail(new Error("影は配列で指定してください"));
+  const current = findNode(document, id);
   for (const [index, shadow] of shadows.entries()) {
-    const issue = shadowIssue(shadow) ?? paletteReferenceIssue(document, shadow);
+    const issue = shadowIssue(shadow) ?? paletteReferenceIssue(document, shadow, current);
     if (issue) return Result.fail(new Error(`${index + 1} 番目の影: ${issue}`));
   }
   const next = shadows.map(({ kind, color, offsetX, offsetY, blur, spread }) => ({ kind, color, offsetX, offsetY, blur, spread }));

@@ -145,6 +145,8 @@ export interface PaletteColor {
   color: string;
   /** 最初以外のテーマごとの値。キーはテーマ名。値がないテーマでは `color` を使う。 */
   themes?: Record<string, string>;
+  /** 削除済み。参照する要素の見た目を保つため、使われている間だけ残す。 */
+  deleted?: true;
 }
 
 export interface SpacingToken { id: string; name: string; value: number }
@@ -390,10 +392,10 @@ export const DEFAULT_NOTE_HEIGHT = 40;
 
 export type DocumentNode = FrameNode | RectangleNode | EllipseNode | PathNode | TextNode | ImageNode | IconNode | InstanceNode | NoteNode;
 
-/** 数値の変数。`themes` は最初以外のテーマごとの値で、値がないテーマでは `value` を使う。 */
-export interface NumberVariable { id: string; name: string; type: "number"; value: number; themes?: Record<string, number> }
+/** 数値の変数。`deleted` はパレット色と同じく、使われている間だけ残す削除済みの印。`themes` は最初以外のテーマごとの値で、値がないテーマでは `value` を使う。 */
+export interface NumberVariable { id: string; name: string; type: "number"; value: number; themes?: Record<string, number>; deleted?: true }
 /** フォントの変数。書体（組み込みか埋め込んだフォントのファミリ名）と太さを一組で持つ。 */
-export interface FontVariable { id: string; name: string; type: "font"; family: TextFontFamily; weight: number }
+export interface FontVariable { id: string; name: string; type: "font"; family: TextFontFamily; weight: number; deleted?: true }
 export type Variable = NumberVariable | FontVariable;
 export type VariableType = Variable["type"];
 

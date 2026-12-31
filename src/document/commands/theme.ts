@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 
+import { findActiveAsset } from "@/document/deletedAssets.ts";
 import { isHexColor } from "@/document/colorRef.ts";
 import { numberedName } from "@/document/commands/naming.ts";
 import { numberVariableIssue } from "@/document/commands/validation.ts";
@@ -83,7 +84,7 @@ export function renameTheme(document: Document, from: string, to: string): Resul
  */
 export function setPaletteThemeColor(document: Document, id: string, theme: string, color: string | null): Result.Result<Document, Error> {
   const themes = document.themes ?? [];
-  const target = document.palette.find((item) => item.id === id);
+  const target = findActiveAsset(document.palette, id);
   if (!target) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
   if (!themes.includes(theme)) return Result.fail(new Error(`テーマが見つかりません: ${theme}`));
   if (themes[0] === theme) return Result.fail(new Error(`最初のテーマの値はパレットの色そのものを変えてください: ${theme}`));

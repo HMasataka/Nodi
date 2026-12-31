@@ -1,3 +1,4 @@
+import { activeAssets } from "@/document/deletedAssets.ts";
 import { documentFiles } from "@/ipc/documentFiles";
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import { numberedName } from "@/document/commands/naming.ts";
@@ -12,7 +13,7 @@ export function paletteActions({ design, applyDocument, applyEdit, reportFailure
     const opened = await withFileOperation(() => openDocumentFile(documentFiles), () => Result.succeed(null));
     if (reportFailure(opened)) return;
     if (opened.value === null) return;
-    const entries = opened.value.document.palette.map((item) => ({ name: item.name, color: item.color }));
+    const entries = activeAssets(opened.value.document.palette).map((item) => ({ name: item.name, color: item.color }));
     if (entries.length === 0) { setError("取り込み元のドキュメントにパレットがありません"); return; }
     applyEdit(importPalette(design(), entries));
   }
