@@ -40,10 +40,11 @@ function pathTo(node: DocumentNode, id: string): DocumentNode[] {
 }
 
 // 今の画面。切り替えるたびに作り直し、先頭の位置と、アニメーション・コンポーネントの状態の最初から始める。
-function PreviewScreen({ design, frame, width, onNavigate }: { design: Document; frame: FrameNode; width: number; onNavigate(action: ScreenAction): void }) {
+function PreviewScreen({ design, frame, width, height, onNavigate }: { design: Document; frame: FrameNode; width: number; height: number | null; onNavigate(action: ScreenAction): void }) {
   const variants = usePreviewVariants();
   const resolved = useMemo(() => resolvePreviewFrame(design, frame, width, variants.switched), [design, frame, width, variants.switched]);
-  const animations = usePreviewAnimations(resolved);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const animations = usePreviewAnimations(resolved, height === null ? null : scrollProgress);
   const interaction: NodeInteraction = { ...previewInteraction,
     onNodeEnter: (id) => {
       animations.handlers.onNodeEnter(id);
@@ -65,9 +66,14 @@ function PreviewScreen({ design, frame, width, onNavigate }: { design: Document;
     },
   };
   return <div className="preview-canvas">
-    <div className="preview-artboard" style={{ width, height: resolved.height }}>
-      <span className="preview-caption">{frame.name} · {Math.round(width)} px</span>
+    <div className="preview-artboard" style={{ width, height: height ?? resolved.height }}>
+      <span className="preview-caption">{frame.name} · {Math.round(width)}{height === null ? "" : ` × ${Math.round(height)}`} px</span>
+      <div className={height === null ? "preview-screen" : "preview-screen is-scrollable"} onScroll={({ currentTarget }) => {
+        const distance = currentTarget.scrollHeight - currentTarget.clientHeight;
+        setScrollProgress(distance > 0 ? currentTarget.scrollTop / distance : 0);
+      }}>
       <CanvasNode node={animations.shown} selectedId={null} interaction={interaction} />
+      </div>
     </div>
   </div>;
 }
@@ -89,6 +95,8 @@ export function PreviewStage({ design, frame, onClose, closeOnEscape = true }: P
   // 幅を変えるまでは画面ごとの幅で描き、変えたら画面を切り替えてもその幅を保つ。
   const [chosenWidth, setWidth] = useState<number | null>(null);
   const width = chosenWidth ?? current.width;
+  // 端末の画面の高さ。空欄（null）ならフレーム全体を出す。
+  const [height, setHeight] = useState<number | null>(null);
   const navigate = (action: ScreenAction) => {
     const ids = visited.map(({ id }) => id);
     if (action.type === "navigate") setVisitedIds([...ids, action.frameId]);
@@ -111,9 +119,10 @@ export function PreviewStage({ design, frame, onClose, closeOnEscape = true }: P
     <div className="canvas-chip preview-bar">
       <Segmented label="プレビューの幅" className="preview-widths" value={String(width)} options={WIDTH_OPTIONS} onChange={(value) => setWidth(Number(value))} />
       <NumberField className="preview-width" label="幅" min="1" range={{ above: 0 }} value={width} onCommit={setWidth} />
+      <NumberField className="preview-height" label="高さ" min="1" range={{ above: 0 }} value={height} placeholder="全体" onCommit={setHeight} onClear={() => setHeight(null)} />
       <span className="preview-bar-divider" aria-hidden="true" />
       <IconButton icon="close" label="プレビューを閉じる" onClick={onClose} />
     </div>
-    <PreviewScreen key={`${visited.length}:${current.id}`} design={design} frame={current} width={width} onNavigate={navigate} />
+    <PreviewScreen key={`${visited.length}:${current.id}`} design={design} frame={current} width={width} height={height} onNavigate={navigate} />
   </section>;
 }

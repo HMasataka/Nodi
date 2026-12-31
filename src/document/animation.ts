@@ -104,9 +104,13 @@ export function applyAnimations(document: Document, timeMs: number, resolveTrigg
 /** 要素のきっかけが起きた時刻。まだ起きていなければ undefined。 */
 export type StartResolver = (node: DocumentNode, trigger: AnimationTrigger) => number | undefined;
 
-/** きっかけが起きた時刻から数えた値を、フレームとその中の要素に当てる。きっかけが起きていないアニメーションは当てない。 */
-export function applyStartedAnimations(frame: FrameNode, timeMs: number, startOf: StartResolver): FrameNode {
+/**
+ * きっかけが起きた時刻から数えた値を、フレームとその中の要素に当てる。きっかけが起きていないアニメーションは当てない。
+ * スクロール連動は進み具合 `scrollProgress` の値を当て、null なら当てない。
+ */
+export function applyStartedAnimations(frame: FrameNode, timeMs: number, startOf: StartResolver, scrollProgress: number | null): FrameNode {
   return withAnimatedValues({ version: 1, children: [frame], components: [], palette: [], spacing: [] }, undefined, (animation, node) => {
+    if (animation.trigger === "scroll") return scrollProgress === null ? {} : evaluateScrollAnimation(animation, scrollProgress);
     const start = startOf(node, animation.trigger);
     return start === undefined ? {} : evaluateAnimation(animation, timeMs - start);
   }).children[0] as FrameNode;
