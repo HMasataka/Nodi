@@ -1,6 +1,6 @@
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
-import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textVerticalMetrics } from "@/rendering/textLayout.ts";
+import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import type { Color, TextNode } from "@/document/types.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 import { layoutVerticalText, verticalUnderlineX } from "@/rendering/verticalLayout.ts";
@@ -40,7 +40,7 @@ function paintVerticalText(ctx: CanvasRenderingContext2D, node: TextNode, resolv
   const { glyphs, runs } = layoutVerticalText(ctx, node, node.height);
   const { letterSpacing } = node.style;
   for (const run of runs) {
-    const { fontSize, color, code, underline } = textFragmentStyle(node, run.mark);
+    const { fontSize, color, code, underline, strikethrough } = textFragmentStyle(node, run.mark);
     if (code) {
       ctx.beginPath();
       ctx.roundRect(run.center - fontSize / 2, run.top, fontSize, run.length, CODE_CORNER_RADIUS);
@@ -55,6 +55,11 @@ function paintVerticalText(ctx: CanvasRenderingContext2D, node: TextNode, resolv
       ctx.strokeStyle = resolve(color);
       ctx.lineWidth = 1;
       ctx.stroke();
+    }
+    if (strikethrough) {
+      const width = strikethroughWidth(fontSize);
+      ctx.fillStyle = resolve(color);
+      ctx.fillRect(run.center - width / 2, run.top, width, run.length);
     }
   }
   const nativeSpacing = "letterSpacing" in ctx;
@@ -124,6 +129,10 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
         ctx.strokeStyle = resolve(appearance.color);
         ctx.lineWidth = 1;
         ctx.stroke();
+      }
+      if (appearance.strikethrough) {
+        // WebKit は、基準線から上の高さの3分の1だけ上に線の上端を置く。
+        ctx.fillRect(left, y - textVerticalMetrics(ctx, appearance.fontSize).ascent / 3, fragment.width, strikethroughWidth(appearance.fontSize));
       }
       left += fragment.width;
     }

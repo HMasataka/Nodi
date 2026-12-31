@@ -40,6 +40,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
   const baseWeight = node.style.fontWeight;
   const bold = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => (mark?.fontWeight ?? baseWeight) >= 600);
   const underline = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => mark?.underline === true);
+  const strikethrough = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => mark?.strikethrough === true);
   const code = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => mark?.code === true);
   const first = marks.find((mark) => mark.start <= selection.start && mark.end > selection.start);
   // 選択範囲でそろっている値。そろっていなければ本文の値を出す。
@@ -86,6 +87,8 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
           onClick={toggleBold} />
         <IconButton icon="underline" label="下線" pressed={underline} disabled={!canStyle} {...keepSelection}
           onClick={() => apply({ underline: !underline })} />
+        <IconButton icon="strikethrough" label="取り消し線" pressed={strikethrough} disabled={!canStyle} {...keepSelection}
+          onClick={() => apply({ strikethrough: !strikethrough })} />
         <IconButton icon="code" label="コード" pressed={code} disabled={!canStyle} {...keepSelection}
           onClick={() => apply({ code: !code })} />
       </div>
