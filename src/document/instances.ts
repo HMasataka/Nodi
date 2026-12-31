@@ -1,7 +1,7 @@
 import { documentNodes } from "@/document/documentNodes.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { sameValue } from "@/document/sameValue.ts";
-import { applyOverride, documentOverrides, mergeOverrides, type OverridePlace } from "@/document/overrides.ts";
+import { applyOverride, documentOverrides, layerOverrides, type OverridePlace } from "@/document/overrides.ts";
 import { type ComponentDefinition, type ComponentVariant, type Document, type DocumentNode, type FrameNode, type InstanceNode, type InstanceOverride, newNodeAttributes, type SizeConstraint } from "@/document/types.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, scopedOverrides } from "@/document/overridePath.ts";
 import { repeatCells, rowVariant } from "@/document/repeat.ts";
@@ -67,7 +67,7 @@ export function repeatedInstances(frame: FrameNode, document: Document): Instanc
   if (!repeat || !component) return [];
   const cells = repeatCells<DocumentNode>(repeat, (ref) => document.components.find((item) => item.id === ref)?.node);
   const overrides = repeat.rows.map((): Record<string, InstanceOverride> => ({}));
-  for (const { row, key, override } of cells) overrides[row][key] = mergeOverrides(overrides[row][key] ?? {}, override);
+  for (const { row, key, override } of cells) overrides[row][key] = layerOverrides(overrides[row][key], override);
   return repeat.rows.map((row, index) => {
     const variant = rowVariant(repeat, row);
     return { ...newNodeAttributes(), id: `${frame.id}${OVERRIDE_PATH_SEPARATOR}${index + 1}`, name: `${component.name} ${index + 1}`, type: "instance", componentRef: component.id,
@@ -100,7 +100,7 @@ export function variantUsage(document: Document, componentId: string, values: Re
 function withVariant(variant: ComponentVariant | undefined, overrides: Record<string, InstanceOverride>): Record<string, InstanceOverride> {
   if (!variant || Object.keys(variant.overrides).length === 0) return overrides;
   const merged = { ...variant.overrides };
-  for (const [key, value] of Object.entries(overrides)) merged[key] = mergeOverrides(merged[key] ?? {}, value);
+  for (const [key, value] of Object.entries(overrides)) merged[key] = layerOverrides(merged[key], value);
   return merged;
 }
 
@@ -110,7 +110,7 @@ function mergeInner(base: InstanceNode, overrides?: Record<string, InstanceOverr
   const outerSlots = slots ? scopedOverrides(slots, base.id) : {};
   if (Object.keys(outerOverrides).length === 0 && Object.keys(outerSlots).length === 0) return base;
   const merged = { ...base.overrides };
-  for (const [key, value] of Object.entries(outerOverrides)) merged[key] = mergeOverrides(merged[key] ?? {}, value);
+  for (const [key, value] of Object.entries(outerOverrides)) merged[key] = layerOverrides(merged[key], value);
   return { ...base, overrides: merged, slots: { ...base.slots, ...outerSlots } };
 }
 

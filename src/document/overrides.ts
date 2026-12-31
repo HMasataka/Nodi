@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import { sameValue } from "@/document/sameValue.ts";
+import { textMarkIssue } from "@/document/textMarks.ts";
 import { collectNodes, mapDocumentNodes, mapPreserving } from "@/document/documentNodes.ts";
 import { type Document, type DocumentNode, type InstanceOverride, TEXT_STYLE_FIELDS, type TextStyleField, type TextStyleUse } from "@/document/types.ts";
 import { editedVariableTargets, TEXT_VARIABLE_FIELDS, withChangedFields, withChangedTextFields, withoutVariableRefs } from "@/document/variables.ts";
@@ -40,9 +41,20 @@ function overriddenTextFields(override: InstanceOverride): TextStyleField[] {
   return TEXT_STYLE_FIELDS.filter((field) => bound.includes(field) || hasPath(override, `style.${field}`));
 }
 
+/** 後から値を重ねた属性の、前の上書きにある参照を外す。残すと、重ねた値が描画で参照の値に戻る。 */
+function withoutReplacedRefs(merged: InstanceOverride, patch: InstanceOverride): InstanceOverride {
+  const { variableRefs, ...rest } = merged;
+  if ("padding" in patch && !("paddingRef" in patch)) delete rest.paddingRef;
+  if ("gap" in patch && !("gapRef" in patch)) delete rest.gapRef;
+  if (!isPlainObject(variableRefs)) return variableRefs === undefined ? rest : { ...rest, variableRefs };
+  const replaced: readonly string[] = editedVariableTargets((path) => replacesPath(patch, path)).filter((target) => !hasPath(patch, `variableRefs.${target}`));
+  const refs = Object.fromEntries(Object.entries(variableRefs).filter(([target]) => !replaced.includes(target)));
+  return Object.keys(refs).length === 0 ? rest : { ...rest, variableRefs: refs };
+}
+
 /**
  * 上書き同士を重ねる。`patch` の属性を優先し、中の属性ごとに重ねるオブジェクトは属性ごとに重ねる。
- * 外側のインスタンスの上書きを内側に重ねるときと、上書きを足すときに使う。
+ * 1つの上書きに属性を足すときに使う。別々の上書きを重ねるときは `layerOverrides` を使う。
  */
 export function mergeOverrides(base: InstanceOverride, patch: InstanceOverride, path = ""): InstanceOverride {
   const result: InstanceOverride = { ...base };
@@ -54,7 +66,17 @@ export function mergeOverrides(base: InstanceOverride, patch: InstanceOverride, 
   // 文字スタイルの上書きに後から重ねた書式の項目は、その文字スタイルより優先する。
   const fields = path === "" && isPlainObject(base.textStyle) && !("textStyle" in patch) ? overriddenTextFields(patch) : [];
   if (fields.length > 0) result.textStyle = withChangedFields(base.textStyle as unknown as TextStyleUse, fields);
-  return result;
+  return path === "" ? withoutReplacedRefs(result, patch) : result;
+}
+
+/**
+ * 別々に決めた上書き（組み合わせの差分とインスタンス、内側と外側のインスタンス）を重ねる。`outer` を優先する。
+ * それぞれは正しくても、別の本文に付けた装飾範囲は重ねた本文に合わないことがあるので、合わなければ外す。
+ */
+export function layerOverrides(inner: InstanceOverride | undefined, outer: InstanceOverride | undefined): InstanceOverride {
+  const merged = mergeOverrides(inner ?? {}, outer ?? {});
+  const { marks, ...rest } = merged;
+  return typeof merged.content === "string" && Array.isArray(marks) && textMarkIssue(merged.content, marks) !== null ? rest : merged;
 }
 
 function applyPatch(target: Record<string, unknown>, patch: InstanceOverride, path: string): Record<string, unknown> {

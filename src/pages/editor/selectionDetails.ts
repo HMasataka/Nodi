@@ -1,10 +1,10 @@
-import { applyOverride } from "@/document/overrides.ts";
 import { countRenderedTextLines } from "@/pages/editor/textIconMeasurement.ts";
 import { overrideTargetOf } from "@/pages/editor/components/molecules/InstanceOverrides";
 import { Result } from "@praha/byethrow";
-import { variantDefinitionNode } from "@/document/instances.ts";
+import { applyOverride, layerOverrides } from "@/document/overrides.ts";
 import type { ComponentDefinition, Document, DocumentNode, InstanceNode, InstanceOverride } from "@/document/types.ts";
 import { findNode, measureSelectionSpacing, measureTextIconAlignment, type SelectionSpacing, type TextIconAlignment } from "@/document/commands/index.ts";
+import { findVariant, variantDefinitionNode } from "@/document/instances.ts";
 
 /** 3 つ以上を選んでいるときの、縦横の間隔。測れなければその理由。 */
 export function selectionSpacing(design: Document, selectedIds: string[]): { x?: SelectionSpacing; y?: SelectionSpacing; error?: string } | undefined {
@@ -29,10 +29,10 @@ export function instanceSource(components: readonly ComponentDefinition[], insta
   return definition && { definition, node: variantDefinitionNode(definition, instance.variant) };
 }
 
-/** 上書きの状態で開いている要素 `key`。定義の要素に、入れ子のインスタンスから受けた値とこのインスタンスの上書きを重ねた値を欄に出す。 */
-export function overriddenElement(components: readonly ComponentDefinition[], instance: InstanceNode, source: DocumentNode, key: string): { node: DocumentNode; override?: InstanceOverride; inAutoLayout: boolean } | undefined {
-  const target = overrideTargetOf(source, components, key);
+/** 上書きの状態で開いている要素 `key`。組み合わせの差分・入れ子のインスタンス・このインスタンスの上書きを、描画と同じく重ねてから定義の要素に当てた値を欄に出す。 */
+export function overriddenElement(components: readonly ComponentDefinition[], instance: InstanceNode, definition: ComponentDefinition, key: string): { node: DocumentNode; override?: InstanceOverride; inAutoLayout: boolean } | undefined {
+  const target = overrideTargetOf(definition.node, components, key, findVariant(definition.variants, instance.variant)?.overrides);
   if (!target) return undefined;
   const override = instance.overrides[key];
-  return { node: applyOverride(applyOverride(target.node, target.inner), override), override, inAutoLayout: target.inAutoLayout };
+  return { node: applyOverride(target.node, layerOverrides(target.inner, override)), override, inAutoLayout: target.inAutoLayout };
 }
