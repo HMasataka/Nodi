@@ -406,6 +406,9 @@ button {
 /* 並び替えのボタンは場所を確保したまま隠し、行にポインターかフォーカスがあるときだけ出す。 */
 .layer-order {
   visibility: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 20px;
   height: 20px;
@@ -414,8 +417,6 @@ button {
   padding: 0;
   background: transparent;
   color: var(--text-label);
-  font-size: var(--font-size-12);
-  line-height: var(--line-height-12);
   cursor: pointer;
 }
 .layer-item:hover .layer-order,

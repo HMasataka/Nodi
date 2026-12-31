@@ -56,5 +56,5 @@ test("プロパティのアイコンの節に今のアイコンと名前の欄�
 test("レイヤーでは、アイコン要素の行の印にそのアイコン自体を出す", () => {
   const markup = renderToStaticMarkup(<LayersPanel nodes={[icon({ id: "a", name: "矢印", icon: "arrow-up-right" })]} selectedId={null} onSelect={noOperation} onReorder={noOperation} />);
   assert.match(markup, /<svg class="icon layer-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M/);
-  assert.doesNotMatch(markup, /stroke-width="1.5"/, "汎用の印ではなくアイコン集の形");
+  assert.doesNotMatch(markup, /layer-icon"[^>]*stroke-width="1.5"/, "汎用の印ではなくアイコン集の形");
 });
