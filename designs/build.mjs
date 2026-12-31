@@ -1257,7 +1257,7 @@ const screens = [
 ];
 const sheetColumns = [...Object.keys(inspectorKinds).map((kind) => ({ title: inspectorTitles[kind], node: column("Inspector panel", 280, [use(`inspector_${kind}`)], { pad: 16, fill: 0, radius: 12 }) })),
   { title: "メモ", node: column("Inspector panel", 280, [use("inspector_note")], { pad: 16, fill: 0, radius: 12 }) },
-  { title: "⋯ メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
+  { title: "「⋯」メニュー", node: use("moreMenu") }, { title: "隠した要素の ⋯ メニュー", node: use("moreMenu_hidden") },
   { title: "注記を付けた要素", node: column("Inspector panel", 280, [use("inspector_frame_annotation")], { pad: 16, fill: 0, radius: 12 }) },
   { title: "左右に反転した要素", node: column("Inspector panel", 280, [geometry(["228", "12", "16", "16"], ["固定", "固定"], { x: true, y: false })], { pad: 16, fill: 0, radius: 12 }) },
   { title: "破線の線", node: column("Inspector panel", 280, [use("inspector_rectangle_dashed")], { pad: 16, fill: 0, radius: 12 }) },

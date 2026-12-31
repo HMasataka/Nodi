@@ -4391,13 +4391,13 @@
         },
         {
           "id": "ui_2917",
-          "name": "⋯ メニュー",
+          "name": "「⋯」メニュー",
           "x": 2280,
           "y": 40,
           "width": 200,
           "height": 24,
           "type": "text",
-          "content": "⋯ メニュー",
+          "content": "「⋯」メニュー",
           "style": {
             "fontSize": 13,
             "lineHeight": 1.5384615384615385,
