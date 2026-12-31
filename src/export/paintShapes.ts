@@ -1,7 +1,7 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import type { Border, Color, IconNode } from "@/document/types.ts";
-import { borderPaths, type ResolvedLinearFill, type ResolvedPatternFill, type ResolvedRadialFill, type ShapePaths, tracePath } from "@/document/shapePath.ts";
+import { borderPaths, type ResolvedConicFill, type ResolvedLinearFill, type ResolvedPatternFill, type ResolvedRadialFill, type ShapePaths, tracePath } from "@/document/shapePath.ts";
 
 function paintPattern(ctx: CanvasRenderingContext2D, shape: ShapePaths, fill: ResolvedPatternFill) {
   const rule = shape.fillRule ?? "nonzero";
@@ -24,13 +24,17 @@ function paintPattern(ctx: CanvasRenderingContext2D, shape: ShapePaths, fill: Re
 }
 
 /** グラデーションの塗り。`toLocal` は、描く先の座標がずれているか回っているときに、要素の左上から見た点を描く先の座標へ移す。 */
-export function canvasGradient(ctx: CanvasRenderingContext2D, fill: ResolvedLinearFill | ResolvedRadialFill, width: number, height: number,
+export function canvasGradient(ctx: CanvasRenderingContext2D, fill: ResolvedLinearFill | ResolvedRadialFill | ResolvedConicFill, width: number, height: number,
   toLocal: (point: { x: number; y: number }) => { x: number; y: number } = (point) => point): CanvasGradient {
   const at = ({ x, y }: { x: number; y: number }) => toLocal({ x: x * width, y: y * height });
   let gradient: CanvasGradient;
   if (fill.type === "linear") {
     const [start, end] = [at(fill.start), at(fill.end)];
     gradient = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
+  } else if (fill.type === "conic") {
+    // Canvas は右を 0 とするので、上を 0 とする角度から直す。
+    const center = at(fill.center);
+    gradient = ctx.createConicGradient((fill.angle - 90) * Math.PI / 180, center.x, center.y);
   } else {
     const center = at(fill.center);
     gradient = ctx.createRadialGradient(center.x, center.y, 0, center.x, center.y, fill.radius * Math.min(width, height));

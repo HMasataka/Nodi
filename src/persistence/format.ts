@@ -93,9 +93,10 @@ const stop = z.strictObject({ position: unit, color });
 const stops = z.array(stop).min(2).refine((items) => items.every((item, index) => index === 0 || items[index - 1].position <= item.position), "色ストップを位置順に指定してください");
 const linearFill = z.strictObject({ type: z.literal("linear"), start: point, end: point, stops })
   .refine((value) => value.start.x !== value.end.x || value.start.y !== value.end.y, "方向の始点と終点は異なる位置にしてください");
+const conicFill = z.strictObject({ type: z.literal("conic"), center: point, angle: coordinate, stops });
 const radialFill = z.strictObject({ type: z.literal("radial"), center: point, radius: unit.positive(), stops });
 const patternFill = z.strictObject({ type: z.literal("pattern"), pattern: z.enum(PATTERN_KINDS), spacing: z.number().finite().min(MIN_PATTERN_SPACING), size: dimension, angle: coordinate, color, background: color.nullable() });
-const paint = z.union([color, linearFill, radialFill, patternFill]);
+const paint = z.union([color, linearFill, radialFill, conicFill, patternFill]);
 const fill = z.union([paint, z.array(paint).min(2, "塗りの配列には2つ以上を指定してください。1つなら配列にしません")]).nullable();
 const fontWeight = z.number().refine(isFontWeight, FONT_WEIGHT_ISSUE);
 const nonnegative = z.number().finite().nonnegative();

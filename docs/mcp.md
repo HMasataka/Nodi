@@ -124,6 +124,7 @@ get_state {}
 - `set_icon`: アイコンの `icon`（同じアイコン集の中の名前）・`color`・`strokeWidth` を変更する。アイコン集にない名前はエラーになる。
 - `add_element` は `type: "path"` と `commands`、省略可能な `fillRule` に対応する。`set_path` でパスの命令列と塗り規則を更新でき、`set_shape_style` でパスの塗りと線も編集できる。パスの `stroke` には端 `cap`（`butt`・`round`・`square`、既定 `butt`）と角 `join`（`miter`・`round`・`bevel`、既定 `miter`）を指定できる。`stroke` は丸ごと置き換えるので、残したい端と角も一緒に渡す。パス以外の線に `cap`・`join` を渡すとエラーになる。要素の情報では既定でない端と角だけを返す。パスの点は要素の幅・高さに対するローカル座標で、曲線は `cubic` 命令を使う。
 - `fill` に `type: "radial"`、正規化した `center`、短辺に対する0より大きく1以下の `radius`、線形と同じ `stops` を持つ放射状グラデーションも指定できる。
+- `fill` に `type: "conic"`、正規化した `center`、色の始まる向き `angle`（上を0度とする時計回りの度）、線形と同じ `stops` を持つ円錐グラデーションも指定できる。テキストの色には使えない。
 - `fill` に `type: "pattern"`、`pattern`（`lines`・`grid`・`dots`）、`spacing`（1以上のpx）、`size`（線の太さか点の直径のpx）、`angle`（度、`0` で横線）、`color`、`background`（`null` で透ける）を持つ模様も指定できる。すべて必須。
 - `fill` に塗りの配列を渡すと、前のものほど上に重ねて描く（例：`["#00000033", { "type": "linear", … }]`）。塗りごとの不透明度は、色のアルファで指定する。配列は丸ごと置き換え、1つだけなら配列でない形で返す。
 - `set_frame_style`: フレームの `fill`・`stroke`・`cornerRadii` と `clipContent` を変更。スタイルの形式は矩形と共通。
