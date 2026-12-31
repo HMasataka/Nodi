@@ -82,16 +82,17 @@ test("プロパティで行き先を選び、インスタンスでは定義に�
   const doc = design();
   const changes: unknown[] = [];
   const open = async (id: string) => {
-    const view = await mount(() => <InteractionsSection node={findNode(doc, id)!} components={doc.components} destinations={[{ id: "login", name: "ログイン" }, { id: "home", name: "ホーム" }]} onInteractions={(patch) => { changes.push(patch); }} />);
+    const view = await mount(() => <InteractionsSection node={findNode(doc, id)!} editing={false} components={doc.components} destinations={[{ id: "login", name: "ログイン" }, { id: "home", name: "ホーム" }]} onInteractions={(patch) => { changes.push(patch); }} />);
     const [select] = view.all((element) => element.tagName === "select");
-    return { select, options: select.childNodes.map((option) => option.textContent) };
+    const options = select.childNodes.map((option) => option.textContent);
+    return { options, chosen: options[Number(select.props.value)], choose: (label: string) => select.props.onChange({ currentTarget: { value: String(options.indexOf(label)) } }) };
   };
   const plain = await open("leave");
-  assert.deepEqual([plain.select.props.value, plain.options], ["back", ["なし", "前の画面に戻る", "ログイン", "ホーム"]]);
-  for (const value of ["frame:home", "back", ""]) plain.select.props.onChange({ currentTarget: { value } });
+  assert.deepEqual([plain.chosen, plain.options], ["前の画面に戻る", ["なし", "前の画面に戻る", "ログイン", "ホーム"]]);
+  for (const label of ["ホーム", "前の画面に戻る", "なし"]) plain.choose(label);
   const placed = await open("enter");
-  assert.deepEqual([placed.select.props.value, placed.options.slice(0, 2)], ["", ["定義のまま", "なし"]]);
-  placed.select.props.onChange({ currentTarget: { value: "none" } });
+  assert.deepEqual([placed.chosen, placed.options.slice(0, 2)], ["定義のまま", ["定義のまま", "なし"]]);
+  placed.choose("なし");
   assert.deepEqual(changes, [{ click: go("home") }, { click: back }, { click: null }, { click: { type: "none" } }]);
 });
 

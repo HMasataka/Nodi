@@ -3,7 +3,7 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { applyOverride, documentOverrides, mergeOverrides, type OverridePlace } from "@/document/overrides.ts";
 import type { ComponentDefinition, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
-import { overrideTarget, scopedOverrides } from "@/document/overridePath.ts";
+import { OVERRIDE_PATH_SEPARATOR, overrideTarget, scopedOverrides } from "@/document/overridePath.ts";
 
 type Slots = Record<string, DocumentNode[]>;
 
@@ -91,27 +91,43 @@ function mergeInner(base: InstanceNode, overrides?: Record<string, InstanceOverr
   return { ...base, overrides: merged, slots: { ...base.slots, ...outerSlots } };
 }
 
-function resolveNode(node: DocumentNode, document: Document, stack: Set<string>, overrides?: Record<string, InstanceOverride>, slots?: Slots): DocumentNode {
+/** プレビューで切り替えた状態。キーは `resolveDocumentInstances` が付けるインスタンスの ID、値は組み合わせ。 */
+export type SwitchedVariants = ReadonlyMap<string, Record<string, string>>;
+
+/** たどっているインスタンス。`path` はその ID を外側から並べたもの。渡すと、並んだ同じコンポーネントの中の要素を区別できる ID を付ける。 */
+interface InstanceScope { path: string; switched: SwitchedVariants }
+
+interface Resolving { document: Document; stack: Set<string>; scope?: InstanceScope }
+
+/** インスタンスの中の要素の ID から、そのインスタンスの ID を求める。インスタンス自身の ID を渡すと、そのまま返す。 */
+export function enclosingInstanceId(id: string): string {
+  return id.slice(0, id.lastIndexOf(OVERRIDE_PATH_SEPARATOR) + 1);
+}
+
+function resolveNode(node: DocumentNode, resolving: Resolving, overrides?: Record<string, InstanceOverride>, slots?: Slots): DocumentNode {
   const base = overrides ? applyOverride(node, overrides[node.id]) : node;
-  if (base.type === "instance") return resolveInstance(mergeInner(base, overrides, slots), document, stack);
-  if (base.type !== "frame") return base;
+  if (base.type === "instance") return resolveInstance(mergeInner(base, overrides, slots), resolving);
+  const id = `${resolving.scope?.path ?? ""}${base.id}`;
+  if (base.type !== "frame") return id === base.id ? base : { ...base, id };
   // slot のフレームは、インスタンスが中身を差し替えていればその中身を子にする。中身は定義の外のものなので、定義の上書きは掛けない。
   const replaced = base.slot ? slots?.[base.id] : undefined;
   const children = replaced
-    ? replaced.map((child) => resolveNode(child, document, new Set()))
-    : base.children.map((child) => resolveNode(child, document, stack, overrides, slots));
-  return { ...base, children };
+    ? replaced.map((child) => resolveNode(child, { ...resolving, stack: new Set() }))
+    : base.children.map((child) => resolveNode(child, resolving, overrides, slots));
+  return { ...base, id, children };
 }
 
-function resolveInstance(instance: InstanceNode, document: Document, stack: Set<string>): DocumentNode {
+function resolveInstance(instance: InstanceNode, { document, stack, scope }: Resolving): DocumentNode {
   const definition = document.components.find((component) => component.id === instance.componentRef);
   // 不正な参照・循環参照は読み込み時に拒否される。ここでは未解決のまま返して再帰を止める。
   if (!definition || stack.has(instance.componentRef)) return instance;
   const nextStack = new Set(stack);
   nextStack.add(instance.componentRef);
-  const overrides = withVariant(findVariant(definition.variants, instance.variant), instance.overrides);
-  const resolved = resolveNode(definition.node, document, nextStack, overrides, instance.slots);
-  return placeInstance(resolved, instance);
+  const inner = scope && { ...scope, path: `${scope.path}${instance.id}${OVERRIDE_PATH_SEPARATOR}` };
+  const variant = (inner && inner.switched.get(inner.path)) ?? instance.variant;
+  const overrides = withVariant(findVariant(definition.variants, variant), instance.overrides);
+  const resolved = resolveNode(definition.node, { document, stack: nextStack, scope: inner }, overrides, instance.slots);
+  return placeInstance(resolved, inner ? { ...instance, id: inner.path } : instance);
 }
 
 /**
@@ -156,15 +172,17 @@ function isPlainFixed(constraint: SizeConstraint): boolean {
  * 単一のインスタンスを定義ツリーへ解決したノードを返す。切り離しなどに使う。
  */
 export function resolveInstanceNode(instance: InstanceNode, document: Document): DocumentNode {
-  return resolveInstance(instance, document, new Set());
+  return resolveInstance(instance, { document, stack: new Set() });
 }
 
 /**
  * 文書内のインスタンスを定義ツリーへ解決した文書を返す。入力の文書は変更しない。
  * 解決は編集画面（SVG）と PNG 書き出し（Canvas）が共用する。
+ * プレビューでは `switched` を渡す。切り替えた状態で解決し、インスタンスの ID を「外側のインスタンスの ID/…/ID/」に、その中の要素の ID をそれに続く形にする。
  */
-export function resolveDocumentInstances(document: Document): Document {
-  return { ...document, children: document.children.map((child) => resolveNode(child, document, new Set())) };
+export function resolveDocumentInstances(document: Document, switched?: SwitchedVariants): Document {
+  const scope = switched && { path: "", switched };
+  return { ...document, children: document.children.map((child) => resolveNode(child, { document, stack: new Set(), scope })) };
 }
 
 /** 定義の中の slot のフレーム（定義のルートと入れ子のインスタンスの中は含めない）。キーは slot のフレームの ID。 */
