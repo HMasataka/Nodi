@@ -13,8 +13,8 @@ import { missingCharacters } from "@/document/fontCharacters.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameGeometry } from "@/document/geometry.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addVariable, type AddVariableInput, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SizeAxis, subsetFont, updateComponentProperty } from "@/document/commands/index.ts";
-import { type BlendMode, type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type PinnedEdge, type RectangleStyle, type Repeat, type Shadow, type ShapeOperation, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStylePatch, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
+import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addTextStyle, addVariable, type AddVariableInput, applyTextStyle, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeTextStyle, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SharedTextStylePatch, type SizeAxis, subsetFont, updateComponentProperty, updateTextStyle } from "@/document/commands/index.ts";
+import { type BlendMode, type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type PinnedEdge, type RectangleStyle, type Repeat, type Shadow, type ShapeOperation, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStylePatch, type TextStyleUse, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
 import { iconLibraryVersion, searchIcons } from "@/document/iconLibrary.ts";
@@ -49,6 +49,8 @@ export interface ElementReference {
   content?: string;
   /** 属性ごとに参照している変数の ID。 */
   variableRefs?: VariableRefs;
+  /** 使っている文字スタイル。`changed` の項目は要素の値を使う。 */
+  textStyle?: TextStyleUse;
   style?: Exclude<DocumentNode, InstanceNode | NoteNode>["style"];
   /** メモを重なるフレームの PNG 書き出しに含めるか。 */
   exportable?: boolean;
@@ -222,7 +224,7 @@ function elementReference(document: Document, node: DocumentNode, { path, parent
     ...(node.type === "instance" || node.type === "note" ? {} : { style: structuredClone(node.style) }),
     ...(node.type === "note" ? { content: node.content, exportable: node.exportable } : {}),
     ...(node.type === "rectangle" || node.type === "frame" ? { border: structuredClone(node.style.border) } : {}),
-    ...(node.type === "text" ? { content: node.content,
+    ...(node.type === "text" ? { content: node.content, ...(node.textStyle ? { textStyle: structuredClone(node.textStyle) } : {}),
       ...(missingCharacters(node, document.fonts) ? { missingCharacters: missingCharacters(node, document.fonts) } : {}),
       ...(node.marks ? { marks: node.marks.map((mark) => ({ ...mark })) } : {}) } : {}),
     ...(node.type === "path" ? { commands: structuredClone(node.commands), fillRule: node.fillRule } : {}),
@@ -499,6 +501,21 @@ export function createAgentApi(port: EditorPort) {
     },
     bindVariable(id: string, target: VariableTarget, variableId: string | null) {
       return applyToElement(id, bindVariable(port.getDocument(), id, target, variableId));
+    },
+    listTextStyles() {
+      return Result.succeed({ textStyles: structuredClone(port.getDocument().textStyles ?? []) });
+    },
+    addTextStyle(input: SharedTextStylePatch) {
+      return applyEdit(addTextStyle(port.getDocument(), input), ({ textStyle }) => Result.succeed(textStyle));
+    },
+    updateTextStyle(id: string, patch: SharedTextStylePatch) {
+      return applyEdit(updateTextStyle(port.getDocument(), id, patch), ({ textStyles }) => Result.succeed(structuredClone((textStyles ?? []).find((item) => item.id === id)!)));
+    },
+    removeTextStyle(id: string) {
+      return applyEdit(removeTextStyle(port.getDocument(), id), () => Result.succeed({ id }));
+    },
+    applyTextStyle(id: string, textStyleId: string | null) {
+      return applyToElement(id, applyTextStyle(port.getDocument(), id, textStyleId));
     },
     listThemes() {
       return Result.succeed({ themes: [...(port.getDocument().themes ?? [])] });

@@ -12,6 +12,7 @@ export const assetsPanelProps = {
   themes: { themes: [], onCreate: noOperation, onRename: noOperation, onRemove: noOperation },
   colors: { palette: [], themes: [], onCreate: noOperation, onImport: noOperation, onRename: noOperation, onRecolor: noOperation, onDuplicate: noOperation, onDelete: noOperation, onSetThemeColor: noOperation },
   spacing: { tokens: [], usages: {}, onCreate: () => null, onRename: noOperation, onValue: noOperation, onRemove: noOperation },
+  textStyles: { textStyles: [], variables: [], fontFamilies: [], onCreate: () => null, onDuplicate: () => null, onRemove: noOperation, onChange: noOperation },
   variables: { variables: [], themes: [], fontFamilies: [], onCreate: () => null, onRename: noOperation, onDuplicate: () => null, onRemove: noOperation,
     onSetNumber: noOperation, onSetNumberTheme: noOperation, onSetFont: noOperation },
 } satisfies AssetsPanelProps;

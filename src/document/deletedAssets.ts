@@ -20,7 +20,7 @@ function usedPaletteIds(document: Document): Set<string> {
 }
 
 function usedVariableIds(document: Document): Set<unknown> {
-  const refs = [...documentNodes(document).map((node) => node.variableRefs), ...documentOverrides(document).map(({ override }) => override.variableRefs)];
+  const refs = [...documentNodes(document).map((node) => node.variableRefs), ...documentOverrides(document).map(({ override }) => override.variableRefs), ...(document.textStyles ?? []).map((style) => style.variableRefs)];
   return new Set(refs.flatMap((ref) => Object.values(ref ?? {})));
 }
 

@@ -3,9 +3,9 @@ import { Result } from "@praha/byethrow";
 import { sameValue } from "@/document/sameValue.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { valueAt } from "@/document/overrides.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, FONT_FEATURES, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, FONT_FEATURES, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, TEXT_STYLE_FIELDS, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
-import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
+import { editedVariableTargets, withChangedTextFields, withoutVariableRefs } from "@/document/variables.ts";
 import { fillOf, fillPaints, validFill, validSolidOrGradient } from "@/document/fill.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
@@ -25,10 +25,11 @@ function matchesPatch(current: object, patch: object): boolean {
   });
 }
 
-// 変数を参照している属性を直接変えたら、その参照を外す（変えた値が描画で変数の値に戻らないように）。
+// 変数や文字スタイルで決まる属性を直接変えたら、その属性を従わせない（変えた値が描画で元の値に戻らないように）。
 function detachEdited(before: DocumentNode, after: DocumentNode): DocumentNode {
-  if (before === after || !after.variableRefs) return after;
-  return withoutVariableRefs(after, editedVariableTargets((path) => !sameValue(valueAt(before, path), valueAt(after, path))));
+  if (before === after) return after;
+  const edited = (path: string) => !sameValue(valueAt(before, path), valueAt(after, path));
+  return withChangedTextFields(withoutVariableRefs(after, editedVariableTargets(edited)), TEXT_STYLE_FIELDS.filter((field) => edited(`style.${field}`)));
 }
 
 /** 要素のスタイルを変える。直接変えた属性の、変数の参照は外す。 */

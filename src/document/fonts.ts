@@ -53,13 +53,18 @@ export function fontVariableUsage(document: Document, family: string): number {
   return (document.variables ?? []).filter((variable) => variable.type === "font" && variable.family === family).length;
 }
 
-/** その書体を使っている箇所の数。テキスト（一部だけに使うもの、コンポーネントの定義・組み合わせの差分とインスタンスの上書きを含む）と、フォントの変数を数える。 */
+/** その書体を指す文字スタイルの数。 */
+export function fontTextStyleUsage(document: Document, family: string): number {
+  return (document.textStyles ?? []).filter((style) => style.fontFamily === family).length;
+}
+
+/** その書体を使っている箇所の数。テキスト（一部だけに使うもの、コンポーネントの定義・組み合わせの差分とインスタンスの上書きを含む）と、フォントの変数、文字スタイルを数える。 */
 export function fontFamilyUsage(document: Document, family: string): number {
   const inMarks = (marks: readonly TextMark[] | undefined) => marks?.some((mark) => mark.fontFamily === family) === true;
   const texts = documentNodes(document).filter((node) => node.type === "text" && (node.style.fontFamily === family || inMarks(node.marks)));
   const overrides = documentOverrides(document).filter(({ override }) =>
     valueAt(override, "style.fontFamily") === family || inMarks(valueAt(override, "marks") as TextMark[] | undefined));
-  return texts.length + overrides.length + fontVariableUsage(document, family);
+  return texts.length + overrides.length + fontVariableUsage(document, family) + fontTextStyleUsage(document, family);
 }
 
 /** フォントファイルをファミリごとにまとめる（文書の順）。 */

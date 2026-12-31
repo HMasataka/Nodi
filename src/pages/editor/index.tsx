@@ -167,6 +167,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             colors={{ ...actions.palette, palette: activeAssets(design.palette), themes }}
             spacing={{ ...actions.spacingTokens, tokens: design.spacing, usages: spacingUsages }}
             variables={{ ...actions.variables, variables: activeAssets(design.variables), themes, fontFamilies }}
+            textStyles={{ ...actions.textStyles, textStyles: design.textStyles ?? [], variables: design.variables ?? [], fontFamilies }}
             fonts={{ ...actions.fonts, fonts: design.fonts ?? [], failedIds: failedFontIds, usage: (family) => fontFamilyUsage(design, family) }} />}
       </div>}
       <div className="editor-center">
@@ -197,7 +198,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} pinnable={selected && isScreenChild(design, selected.id)} fontFamilies={fontFamilies} fonts={design.fonts} selectedCount={selectedIds.length} combinable={combinable} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         {...overrideEditing}
-        variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
+        variables={design.variables ?? []} textStyles={design.textStyles} recentIcons={recentIcons} onUseIcon={rememberIcon}
         destinations={design.children.filter((node) => node.type === "frame")}
         themes={themes} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={source?.definition.name} componentNode={source?.node} components={design.components}

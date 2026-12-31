@@ -145,7 +145,7 @@ test("参照している欄は値の代わりに変数の札を出し、参照�
 
 test("アセットの余白の後ろに、数値とフォントの変数の節を分けて並べる", () => {
   const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} variables={{ ...assetsPanelProps.variables, variables: [radius, title, heading] }} />);
-  assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label).slice(-3), ["余白", "数値", "フォント"]);
+  assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label).slice(-4), ["余白", "数値", "フォント", "文字スタイル"]);
   assert.match(markup, /Radius \/ Card<\/button><span class="asset-row-value">12<\/span>/);
   assert.match(markup, /Heading<\/button><span class="asset-row-value">セリフ 600<\/span>/);
 });
