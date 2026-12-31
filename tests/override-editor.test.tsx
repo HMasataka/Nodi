@@ -41,7 +41,7 @@ const sectionTitles = (markup: string) => [...markup.matchAll(/<h3 id="inspector
 
 test("上書きの状態は、ふだんのプロパティと同じ節と並びで、上書きできないマスクの節は出さない", () => {
   // 注記は、定義に注記がなくても上書きできるよう、見出しの直下に常に出す。
-  assert.deepEqual(sectionTitles(renderOverride("title")), ["注記", "位置とサイズ", "テキスト", "文字色", "効果", "アニメーション"]);
+  assert.deepEqual(sectionTitles(renderOverride("title")), ["注記", "位置とサイズ", "テキスト", "文字色", "線", "効果", "アニメーション"]);
   assert.deepEqual(sectionTitles(renderOverride("cover")), ["注記", "位置とサイズ", "塗り", "線", "角丸", "効果", "アニメーション"]);
 });
 

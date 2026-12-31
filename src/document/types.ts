@@ -388,6 +388,8 @@ export type WritingMode = (typeof WRITING_MODES)[number];
 export interface TextStyle {
   fontSize: number;
   color: Color;
+  /** 文字の輪郭の外側に付ける線。すべての文字の線を先に描き、その上に文字を重ねる。 */
+  stroke: BorderEdge | null;
   /** 行の中での揃え。justify は折り返した行の両端を枠にそろえ、justify-all は段落の最後の行もそろえる。縦書きでは、left・center・right を上・中央・下の揃えとして扱う。 */
   textAlign: TextAlign;
   /** 枠の中での行のまとまりの位置。縦書きでは、top・middle・bottom を右・中央・左として扱う。枠に収まらなければ、どれでも先頭の行から描く。 */
@@ -407,6 +409,7 @@ export interface TextStyle {
 export const DEFAULT_TEXT_STYLE: TextStyle = {
   fontSize: 16,
   color: "#272b29",
+  stroke: null,
   textAlign: "left",
   verticalAlign: "top",
   writingMode: "horizontal",

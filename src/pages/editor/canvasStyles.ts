@@ -10,8 +10,8 @@ import type { Point } from "@/pages/editor/geometry.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import type { SnapGuide } from "@/pages/editor/snapping.ts";
-import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle, type TextLine, textLineFont, textLineHeight } from "@/rendering/textLayout.ts";
-import { type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
+import { type BorderEdge, type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
+import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle, type TextLine, textLineFont, textLineHeight, textOutline } from "@/rendering/textLayout.ts";
 import { cssImageFilter, hasImageFilters } from "@/document/imageFilters.ts";
 import { type Orientation, type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -115,6 +115,7 @@ export function textNodeStyle(node: TextNode, resolve: (color: Color) => string,
   const features = fontFeatureSettings(node);
   return {
     ...nodeBoxStyle(node, shadowFilterId),
+    ...(textOutline(node) ? { overflow: "visible" } : {}),
     fontSize: node.style.fontSize,
     color: resolve(node.style.color),
     textAlign: lineAlign(node),
@@ -141,6 +142,17 @@ export function textLineStyle(node: TextNode, line: Pick<TextLine, "fragments" |
   if (!hasMixedFont(line)) return { height, ...space };
   const { fontFamily, fontWeight, fontSize } = textLineFont(node, line);
   return { height, ...space, fontFamily, fontWeight, fontSize };
+}
+
+/** 縁取りのある文字では、背景は線より後ろの層に、下線と取り消し線は塗りの層にだけ描く。 */
+export function textMarkLayerStyle(node: TextNode, layer: "stroke" | "fill"): CSSProperties {
+  if (!textOutline(node)) return {};
+  return layer === "stroke" ? { textDecorationLine: undefined } : { backgroundColor: undefined };
+}
+
+/** 縁取りの線の層。線の半分は塗りの下に隠れるので、外側に見える太さの2倍で描く。角の形は PNG と同じにする。 */
+export function textStrokeStyle({ color, width }: BorderEdge, resolve: (color: Color) => string): CSSProperties {
+  return { WebkitTextStroke: `${width * 2}px ${resolve(color)}`, WebkitTextFillColor: "transparent", strokeLinejoin: "round" };
 }
 
 /** 装飾した文字の見た目。`mixed` は、文字サイズか書体を変えた文字がある行のとき。 */

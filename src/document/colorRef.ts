@@ -135,7 +135,8 @@ function mapBoxStyle(style: BoxStyle, map: (color: Color) => Color): BoxStyle {
 
 function mapTextStyle(style: TextStyle, map: (color: Color) => Color): TextStyle {
   const color = map(style.color);
-  return color === style.color ? style : { ...style, color };
+  const stroke = mapStroke(style.stroke, map);
+  return color === style.color && stroke === style.stroke ? style : { ...style, color, stroke };
 }
 
 function mapMarks(marks: TextMark[] | undefined, map: (color: Color) => Color): TextMark[] | undefined {

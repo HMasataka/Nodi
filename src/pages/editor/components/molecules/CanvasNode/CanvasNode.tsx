@@ -1,5 +1,5 @@
 import { rubyFontSize } from "@/rendering/ruby.ts";
-import { Fragment, useContext, useMemo } from "react";
+import { Fragment, type ReactNode, type SVGProps, useContext, useMemo } from "react";
 
 import { PathControls } from "@/pages/editor/components/molecules/CanvasNode/PathControls.tsx";
 import { PressTargetContext } from "@/pages/editor/components/molecules/CanvasNode/pressTarget.ts";
@@ -9,10 +9,10 @@ import { verticalUnderlineX } from "@/rendering/verticalLayout.ts";
 import { BorderSvg, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
 import { boxShape, ellipseShape, pathToString, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
-import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle, textLinesTop } from "@/rendering/textLayout.ts";
+import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle, type TextLine, textLinesTop, textOutline } from "@/rendering/textLayout.ts";
 import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
-import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
+import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkLayerStyle, textMarkStyle, textNodeStyle, textStrokeStyle } from "@/pages/editor/canvasStyles";
 import { maskGroups, type MaskNode, maskPath } from "@/document/masks.ts";
 import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import { NodeButton, useNodeParts } from "@/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
@@ -45,25 +45,67 @@ function FrameView(props: NodeViewProps<FrameNode>) {
   </div>;
 }
 
+interface TextLayerProps { node: TextNode; resolve: (color: Color) => string; layer: "stroke" | "fill" }
+
+/** 縁取りがあれば、すべての文字の線の層に塗りの層を重ねる。枠の外は、PNG と同じく線の太さまで描く。 */
+function TextLayers({ node, children }: { node: TextNode; children(layer: TextLayerProps["layer"]): ReactNode }) {
+  const outline = textOutline(node);
+  if (!outline) return children("fill");
+  return <span className="canvas-text-layers" style={{ clipPath: `inset(${-outline.width}px)` }}>{children("stroke")}{children("fill")}</span>;
+}
+
+/** SVG の文字の色か線。 */
+function glyphPaint({ node, resolve, layer }: TextLayerProps, color: Color): SVGProps<SVGTextElement> {
+  const { stroke } = node.style;
+  return layer === "stroke" && stroke ? { fill: "none", stroke: resolve(stroke.color), strokeWidth: stroke.width * 2, strokeLinejoin: "round" } : { fill: resolve(color) };
+}
+
 /** 縦書きの文字。PNG と同じ位置に描けるよう、行の箱ではなく、文字ごとの座標で置く。 */
-function VerticalTextSvg({ node, resolve }: { node: TextNode; resolve: (color: Color) => string }) {
+function VerticalTextSvg(props: TextLayerProps) {
+  const { node, resolve, layer } = props;
   const { glyphs, runs } = useMemo(() => visibleVerticalText(node), [node]);
+  const backdrop = layer === (textOutline(node) ? "stroke" : "fill");
   return <svg className="canvas-shape" aria-hidden="true">
     {runs.map((run, index) => {
       const { fontSize, color, code, underline, strikethrough } = textFragmentStyle(node, run.mark);
       const x = verticalUnderlineX(node, run);
       return <g key={index}>
-        {code && <rect x={run.center - fontSize / 2} y={run.top} width={fontSize} height={run.length} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
-        {underline && <line x1={x} x2={x} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} />}
-        {strikethrough && <line x1={run.center} x2={run.center} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} strokeWidth={strikethroughWidth(fontSize)} />}
+        {code && backdrop && <rect x={run.center - fontSize / 2} y={run.top} width={fontSize} height={run.length} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
+        {underline && layer === "fill" && <line x1={x} x2={x} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} />}
+        {strikethrough && layer === "fill" && <line x1={run.center} x2={run.center} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} strokeWidth={strikethroughWidth(fontSize)} />}
       </g>;
     })}
     {glyphs.map(({ text, x, y, rotated, mark, ruby }, index) => {
       const { fontFamily, fontWeight, fontSize, color } = textFragmentStyle(node, mark);
-      return <text key={index} fill={resolve(color)} transform={`translate(${x} ${y})${rotated ? " rotate(90)" : ""}`}
+      return <text key={index} {...glyphPaint(props, color)} transform={`translate(${x} ${y})${rotated ? " rotate(90)" : ""}`}
         style={{ fontFamily, fontWeight, fontSize: ruby ? rubyFontSize(fontSize) : fontSize, ...(rotated && !ruby ? {} : { letterSpacing: 0 }) }}>{text}</text>;
     })}
   </svg>;
+}
+
+/** 横書きの文字。button は中身を上下の中央に置くので、PNG と同じ高さから行を並べる枠を中に置く。 */
+function HorizontalTextLines(props: TextLayerProps & { lines: readonly TextLine[] }) {
+  const { node, resolve, layer, lines } = props;
+  const rubies = useMemo(() => visibleRubies(node, lines), [node, lines]);
+  const { stroke } = node.style;
+  const strokeStyle = layer === "stroke" && stroke ? textStrokeStyle(stroke, resolve) : undefined;
+  return <>
+    <span className="canvas-text-lines" aria-hidden={layer === "stroke" || undefined} style={{ inset: `${textLinesTop(node, lines)}px ${TEXT_PADDING}px ${TEXT_PADDING}px`, ...strokeStyle }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
+      {line.fragments.map((fragment, part) => {
+        const mixed = hasMixedFont(line);
+        const spacing = fragment.spacing ? { letterSpacing: `${node.style.letterSpacing + fragment.spacing}px` } : undefined;
+        const placement = fragment.ruby ? { position: "relative" as const, left: fragment.shift, marginRight: fragment.after } : undefined;
+        if (!fragment.mark && !mixed) return spacing ? <span key={part} style={spacing}>{fragment.text}</span> : fragment.text;
+        return <span key={part} style={{ ...textMarkStyle(node, fragment.mark, resolve, mixed), ...spacing, ...placement, ...textMarkLayerStyle(node, layer) }}>{fragment.text}</span>;
+      })}
+    </span>)}</span>
+    {rubies.length > 0 && <svg className="canvas-shape" aria-hidden={layer === "stroke" || undefined}>
+      {rubies.map(({ text, x, y, fontSize, spacing, mark }, index) => {
+        const { fontFamily, fontWeight, color } = textFragmentStyle(node, mark);
+        return <text key={index} x={x} y={y} {...glyphPaint(props, color)} style={{ fontFamily, fontWeight, fontSize, letterSpacing: spacing }}>{text}</text>;
+      })}
+    </svg>}
+  </>;
 }
 
 function TextView(props: NodeViewProps<TextNode>) {
@@ -75,7 +117,7 @@ function VerticalTextView(props: NodeViewProps<TextNode>) {
   const resolve = useColorResolver();
   const parts = useNodeParts(props, resolve);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={{ ...textNodeStyle(node, resolve, parts.shadowFilterId), padding: 0 }}>
-    <VerticalTextSvg node={node} resolve={resolve} />
+    <TextLayers node={node}>{(layer) => <VerticalTextSvg key={layer} node={node} resolve={resolve} layer={layer} />}</TextLayers>
   </NodeButton>;
 }
 
@@ -84,24 +126,8 @@ function HorizontalTextView(props: NodeViewProps<TextNode>) {
   const resolve = useColorResolver();
   const parts = useNodeParts(props, resolve);
   const lines = useMemo(() => visibleTextLines(node), [node]);
-  const rubies = useMemo(() => visibleRubies(node, lines), [node, lines]);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={textNodeStyle(node, resolve, parts.shadowFilterId)}>
-    {/* button は中身を上下の中央に置くので、PNG と同じ高さから行を並べる枠を中に置く。 */}
-    <span className="canvas-text-lines" style={{ inset: `${textLinesTop(node, lines)}px ${TEXT_PADDING}px ${TEXT_PADDING}px` }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
-      {line.fragments.map((fragment, part) => {
-        const mixed = hasMixedFont(line);
-        const spacing = fragment.spacing ? { letterSpacing: `${node.style.letterSpacing + fragment.spacing}px` } : undefined;
-        const placement = fragment.ruby ? { position: "relative" as const, left: fragment.shift, marginRight: fragment.after } : undefined;
-        if (!fragment.mark && !mixed) return spacing ? <span key={part} style={spacing}>{fragment.text}</span> : fragment.text;
-        return <span key={part} style={{ ...textMarkStyle(node, fragment.mark, resolve, mixed), ...spacing, ...placement }}>{fragment.text}</span>;
-      })}
-    </span>)}</span>
-    {rubies.length > 0 && <svg className="canvas-shape">
-      {rubies.map(({ text, x, y, fontSize, spacing, mark }, index) => {
-        const { fontFamily, fontWeight, color } = textFragmentStyle(node, mark);
-        return <text key={index} x={x} y={y} fill={resolve(color)} style={{ fontFamily, fontWeight, fontSize, letterSpacing: spacing }}>{text}</text>;
-      })}
-    </svg>}
+    <TextLayers node={node}>{(layer) => <HorizontalTextLines key={layer} node={node} resolve={resolve} layer={layer} lines={lines} />}</TextLayers>
   </NodeButton>;
 }
 

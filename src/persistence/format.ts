@@ -149,8 +149,8 @@ const textStyleBase = { fontSize: z.number().finite().positive(), color, textAli
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
   fontWeight: fontWeight.optional(), fontSize: z.number().finite().positive().optional(), fontFamily: fontFamily.optional(),
   underline: z.literal(true).optional(), strikethrough: z.literal(true).optional(), ruby: z.string().min(1).optional(), code: z.literal(true).optional() });
-const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional() });
-const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate, writingMode: z.enum(WRITING_MODES), verticalAlign: z.enum(VERTICAL_ALIGNS) });
+const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional(), stroke: borderEdge.nullable().optional() });
+const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate, writingMode: z.enum(WRITING_MODES), verticalAlign: z.enum(VERTICAL_ALIGNS), stroke: borderEdge.nullable() });
 const intensity = z.number().finite().min(0).max(1);
 const filterFields = { brightness: nonnegative, contrast: nonnegative, saturate: nonnegative, grayscale: intensity, sepia: intensity, hueRotate: coordinate };
 const imageFilters = z.strictObject({ brightness: nonnegative.optional(), contrast: nonnegative.optional(), saturate: nonnegative.optional(), grayscale: intensity.optional(), sepia: intensity.optional(), hueRotate: coordinate.optional() });
@@ -752,6 +752,7 @@ function normalizeNode(node: WireNode): DocumentNode {
         letterSpacing: node.style.letterSpacing ?? DEFAULT_TEXT_STYLE.letterSpacing,
         writingMode: node.style.writingMode ?? DEFAULT_TEXT_STYLE.writingMode,
         verticalAlign: node.style.verticalAlign ?? DEFAULT_TEXT_STYLE.verticalAlign,
+        stroke: node.style.stroke ?? null,
       },
     };
     case "icon": return {
@@ -903,7 +904,7 @@ function compactImageStyle(style: z.infer<typeof normalizedImageStyle>): z.infer
 }
 
 function compactTextStyle(style: z.infer<typeof normalizedTextStyle>): z.infer<typeof textStyle> {
-  const { fontFamily, fontWeight, lineHeight, letterSpacing, writingMode, verticalAlign, ...required } = style;
+  const { fontFamily, fontWeight, lineHeight, letterSpacing, writingMode, verticalAlign, stroke: line, ...required } = style;
   return { ...required,
       ...(fontFamily === DEFAULT_TEXT_STYLE.fontFamily ? {} : { fontFamily }),
       ...(fontWeight === DEFAULT_TEXT_STYLE.fontWeight ? {} : { fontWeight }),
@@ -911,6 +912,7 @@ function compactTextStyle(style: z.infer<typeof normalizedTextStyle>): z.infer<t
       ...(letterSpacing === DEFAULT_TEXT_STYLE.letterSpacing ? {} : { letterSpacing }),
       ...(writingMode === DEFAULT_TEXT_STYLE.writingMode ? {} : { writingMode }),
       ...(verticalAlign === DEFAULT_TEXT_STYLE.verticalAlign ? {} : { verticalAlign }),
+      ...(line === null ? {} : { stroke: line }),
   };
 }
 

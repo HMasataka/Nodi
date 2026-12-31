@@ -55,7 +55,7 @@ test("矩形・楕円・パス・フレームの線をコマンドで破線に�
   doc = success(bindVariable(doc, "r", "strokeWidth", "vr_line"));
   for (const id of ["r", "e", "p"]) doc = success(setNodeStyle(doc, id, { stroke: { color: "#112233", width: 3, dash: [4, 2] } }));
   doc = success(setFrameStyle(doc, "f", { stroke: dashed }));
-  assert.deepEqual(doc.children.map((child) => "style" in child && "stroke" in child.style ? child.style.stroke?.dash : null), [[4, 2], [4, 2], [4, 2], [4, 2]]);
+  assert.deepEqual(doc.children.map((child) => "style" in child && "fill" in child.style ? child.style.stroke?.dash : null), [[4, 2], [4, 2], [4, 2], [4, 2]]);
   assert.deepEqual(doc.children[0].variableRefs, { strokeWidth: "vr_line" });
 });
 

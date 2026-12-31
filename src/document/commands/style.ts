@@ -222,6 +222,7 @@ export function setTextStyle(document: Document, id: string, patch: TextStylePat
   const fontFeatures = FONT_FEATURES.filter((feature) => requested.includes(feature));
   const style: TextStyle = {
     fontSize: patch.fontSize ?? node.style.fontSize, color: patch.color ?? node.style.color, textAlign: patch.textAlign ?? node.style.textAlign,
+    stroke: patch.stroke === undefined ? node.style.stroke : patch.stroke,
     fontFamily: patch.fontFamily ?? node.style.fontFamily,
     fontWeight: patch.fontWeight ?? node.style.fontWeight,
     lineHeight: patch.lineHeight ?? node.style.lineHeight,
@@ -234,7 +235,8 @@ export function setTextStyle(document: Document, id: string, patch: TextStylePat
   if (maxLines !== undefined && !(Number.isInteger(maxLines) && maxLines > 0)) return Result.fail(new Error("最大行数は 1 以上の整数で指定してください"));
   if (!isPositive(style.fontSize)) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
   if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
-  const colorIssue = paletteReferenceIssue(document, style.color, node);
+  if (style.stroke !== null && !isLine(style.stroke, ["color", "width"])) return Result.fail(new Error("文字の線の色と幅が不正です"));
+  const colorIssue = paletteReferenceIssue(document, { color: style.color, stroke: style.stroke }, node);
   if (colorIssue) return Result.fail(new Error(colorIssue));
   if (!TEXT_ALIGNS.includes(style.textAlign)) return Result.fail(new Error("文字揃えが不正です"));
   if (!VERTICAL_ALIGNS.includes(style.verticalAlign)) return Result.fail(new Error(`行の位置は ${VERTICAL_ALIGNS.join("・")} で指定してください`));
