@@ -12,7 +12,7 @@ import { readFontFile } from "../src/document/fontFile.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolvedTextFont } from "../src/document/textFonts.ts";
 import { TextStyleEditor } from "../src/pages/editor/components/molecules/TextStyleEditor/TextStyleEditor.tsx";
-import { addFont, removeFont, setInstanceOverride, setTextStyle } from "../src/document/commands/index.ts";
+import { addFont, removeFont, setInstanceOverride, setTextMarks, setTextStyle } from "../src/document/commands/index.ts";
 import { agentEditor, responseData, styleOf } from "./support/agentEditor.ts";
 import { component, document, failure, frame, instance, success, text } from "./support/factories.ts";
 import type { Document, EmbeddedFont } from "../src/document/types.ts";
@@ -107,6 +107,8 @@ test("使っているファミリの最後のファイルは外せず、ほか�
   const unused = withFonts(document(), { family: "Inter" });
   assert.equal("fonts" in success(removeFont(unused, unused.fonts![0].id)), false);
   assert.equal(removeFont(unused, "ft_missing").type, "Failure");
+  const inMark = success(setTextMarks({ ...unused, children: [text({ id: "label" })] }, "label", [{ start: 0, end: 1, fontFamily: unused.fonts![0].family }]));
+  assert.equal(removeFont(inMark, unused.fonts![0].id).type, "Failure", "一部の文字だけが使う書体も外せない");
 });
 
 test("編集画面と PNG は埋め込んだフォントを登録した名前で描き、PNG は読み込みを待ってから測る", async () => {

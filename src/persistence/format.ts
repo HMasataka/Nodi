@@ -80,9 +80,6 @@ const linearFill = z.strictObject({ type: z.literal("linear"), start: point, end
 const radialFill = z.strictObject({ type: z.literal("radial"), center: point, radius: unit.positive(), stops });
 const fill = z.union([color, linearFill, radialFill]).nullable();
 const fontWeight = z.number().refine(isFontWeight, FONT_WEIGHT_ISSUE);
-const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
-  fontWeight: fontWeight.optional(),
-  underline: z.literal(true).optional(), code: z.literal(true).optional() });
 const nonnegative = z.number().finite().nonnegative();
 const cornerRadii = z.strictObject({ topLeft: nonnegative, topRight: nonnegative, bottomRight: nonnegative, bottomLeft: nonnegative });
 const strokeDash = z.array(z.number()).superRefine((value, context) => {
@@ -131,6 +128,9 @@ const variable = z.discriminatedUnion("type", [
 ]);
 const lineHeight = z.number().finite().positive();
 const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(TEXT_ALIGNS) };
+const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
+  fontWeight: fontWeight.optional(), fontSize: z.number().finite().positive().optional(), fontFamily: fontFamily.optional(),
+  underline: z.literal(true).optional(), code: z.literal(true).optional() });
 const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional() });
 const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate });
 const intensity = z.number().finite().min(0).max(1);
@@ -462,6 +462,9 @@ function checkFonts(document: CheckedDocument, context: Issues) {
     if (node.type === "text" && node.style.fontFamily !== undefined && !known(node.style.fontFamily)) {
       context.addIssue({ code: "custom", path: [...path, "style", "fontFamily"], message: `書体が見つかりません: ${node.style.fontFamily}` });
     }
+    if (node.type === "text") node.marks?.forEach((mark, index) => {
+      if (mark.fontFamily !== undefined && !known(mark.fontFamily)) context.addIssue({ code: "custom", path: [...path, "marks", index, "fontFamily"], message: `書体が見つかりません: ${mark.fontFamily}` });
+    });
   } });
 }
 

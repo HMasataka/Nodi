@@ -127,3 +127,30 @@ test("PNG と編集画面は、装飾のある行とない行が混ざった文�
   assert.equal(shown.length, 4);
   assert.deepEqual(drawn, shown.flat());
 });
+
+test("PNG と編集画面は、大きさと書体の違う文字を同じ書式で、行ごとに1つのベースラインに描く", async () => {
+  const node = text({ id: "text", width: 300, height: 200, content: "6,269円\nplain", style: { color: "#222222", fontSize: 20, lineHeight: 1.5 },
+    marks: [{ start: 0, end: 5, fontSize: 40, fontFamily: "serif" }] });
+  const drawn: { fragment: string; y: number }[] = [];
+  const context: Record<string, any> = {
+    // 上と下の高さを、文字サイズの 0.8 倍と 0.2 倍にする。
+    measureText: (value: string) => {
+      const size = Number(context.font.match(/(\d+)px/)[1]);
+      return { width: value.length * 8, fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2 };
+    },
+    fillText: (value: string, _x: number, y: number) => { drawn.push({ fragment: `${context.font.replaceAll('"', "'")} ${context.fillStyle} ${value}`, y }); },
+  };
+  const { canvas, environment } = fakeCanvas(context);
+  vi.stubGlobal("document", { createElement: () => canvas });
+  const shown = fragmentsOnCanvas(node);
+  const markup = renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId={null} interaction={canvasInteraction} />);
+  vi.unstubAllGlobals();
+  success(await renderSingleFramePng(frame({ width: 300, height: 200, children: [node] }), environment));
+  assert.deepEqual(drawn.map(({ fragment }) => fragment), shown.flat());
+  // 1行目は 40px の行（高さ 60）の、2行目は 20px の行（高さ 30）のベースライン。
+  assert.deepEqual(drawn.map(({ y }) => y), [44, 44, 83]);
+  const lines = [...markup.matchAll(/class="canvas-text-line" style="([^"]*)"/g)].map(([, css]) => css);
+  assert.match(lines[0], /^height:60px;font-family:Georgia.*font-size:40px$/);
+  assert.equal(lines[1], "height:30px");
+  assert.equal(markup.match(/line-height:0/g)?.length, 2, "大きさの違う文字は、行の高さを広げない");
+});

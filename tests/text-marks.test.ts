@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { layoutTextLines } from "../src/rendering/textLayout.ts";
 import { rangeHasMark } from "../src/document/textMarks.ts";
+import { TEXT_PADDING } from "../src/document/textLayout.ts";
 import { textContext } from "./support/fakeCanvas.ts";
 import type { TextMark } from "../src/document/types.ts";
 import { addNode, createDocument, findNode, setTextContent, setTextMarkRange, setTextMarks } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { defined, mistyped, nodeOf, success } from "./support/factories.ts";
+import { defined, mistyped, nodeOf, success, text } from "./support/factories.ts";
+import { layoutTextLines, measureTextSize, textLineHeight } from "../src/rendering/textLayout.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 test("装飾範囲は一つの本文内に保存され、Undo / Redo と旧文書を維持する", () => {
@@ -121,4 +122,28 @@ test("未確定の本文と装飾を一操作で確定し、範囲の不正入�
   assert.equal(history.past.length, 1);
   assert.equal(nodeOf(findNode(undo(history).present, created.node.id), "text").content, "A👩‍💻B");
   assert.deepEqual(nodeOf(findNode(redo(undo(history)).present, created.node.id), "text").marks, nodeOf(changed.children[0], "text").marks);
+});
+
+test("選んだ範囲の文字サイズと書体を設定・解除でき、保存しても保たれる", () => {
+  const created = success(addNode(createDocument(), { type: "text", content: "6,269円", x: 0, y: 0, width: 180, height: 40 }));
+  const range = { content: "6,269円", start: 5, end: 6 };
+  const styled = success(setTextMarkRange(created.document, created.node.id, { ...range, patch: { fontSize: 10, fontFamily: "serif" } }));
+  assert.deepEqual(nodeOf(styled.children[0], "text").marks, [{ start: 5, end: 6, fontSize: 10, fontFamily: "serif" }]);
+  assert.deepEqual(success(parseDocument(success(serializeDocument(styled)))), styled);
+  const cleared = success(setTextMarkRange(styled, created.node.id, { ...range, patch: { fontSize: null } }));
+  assert.deepEqual(nodeOf(cleared.children[0], "text").marks, [{ start: 5, end: 6, fontFamily: "serif" }]);
+  for (const patch of [{ fontSize: 0 }, { fontSize: Number.NaN }, { fontFamily: "" }, { fontFamily: "Unknown" }]) {
+    assert.equal(setTextMarkRange(created.document, created.node.id, { ...range, patch }).type, "Failure");
+    assert.equal(setTextMarks(created.document, created.node.id, [{ start: 5, end: 6, ...patch }]).type, "Failure");
+    assert.equal(parseDocument(JSON.stringify({ ...created.document, children: [{ ...created.node, marks: [{ start: 5, end: 6, ...patch }] }] })).type, "Failure");
+  }
+});
+
+test("行の高さはその行で一番大きい文字に合わせ、折り返しと内容に合わせる高さも変わる", () => {
+  const ctx = textContext(({ font }) => Number(font.match(/(\d+)px/)![1]) / 2);
+  const node = text({ width: 104, height: 100, content: "aaaa bbbb\ncc\ndd", style: { fontSize: 20, lineHeight: 1.5 }, marks: [{ start: 5, end: 9, fontSize: 40 }, { start: 13, end: 15, fontSize: 10 }] });
+  const { lines } = layoutTextLines(ctx, node);
+  assert.deepEqual(lines.map(({ fragments }) => fragments.map((fragment) => fragment.text).join("")), ["aaaa", "bbbb", "cc", "dd"]);
+  assert.deepEqual(lines.map((line) => textLineHeight(node, line)), [30, 60, 30, 15]);
+  assert.equal(measureTextSize(ctx, node, node.width).height, 135 + TEXT_PADDING * 2);
 });

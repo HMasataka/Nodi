@@ -1,10 +1,19 @@
 import { isFontWeight } from "@/document/fonts.ts";
+import { isPositive } from "@/document/numbers.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { validColor } from "@/document/colorRef.ts";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout.ts";
-import { type TextMark, type TextMarkPatch } from "@/document/types.ts";
+import { type TextMark, type TextMarkPatch, type TextNode } from "@/document/types.ts";
 
-const MARK_KEYS = new Set(["start", "end", "color", "fontWeight", "underline", "code"]);
+const STYLE_KEYS = ["color", "fontWeight", "fontSize", "fontFamily", "underline", "code"] as const;
+const MARK_KEYS = new Set<string>(["start", "end", ...STYLE_KEYS]);
+
+/** 文字サイズと書体の値の問題。文書に書体があるかは、呼び出し側で確かめる。 */
+function fontValueIssue({ fontSize, fontFamily }: TextMarkPatch): string | null {
+  if (fontSize !== undefined && fontSize !== null && !isPositive(fontSize)) return "装飾の文字サイズは正の有限値で指定してください";
+  if (fontFamily !== undefined && fontFamily !== null && (typeof fontFamily !== "string" || fontFamily === "")) return "装飾の書体が不正です";
+  return null;
+}
 
 /** `min` から `max` までに収まる、空でない範囲か。 */
 function isRangeWithin(start: number, end: number, min: number, max: number): boolean {
@@ -27,9 +36,11 @@ export function textMarkIssue(content: string, marks: TextMark[]): string | null
     if (mark.fontWeight !== undefined && !isFontWeight(mark.fontWeight)) {
       return "装飾の文字の太さが不正です";
     }
+    const fontIssue = fontValueIssue(mark);
+    if (fontIssue) return fontIssue;
     if (mark.underline !== undefined && mark.underline !== true) return "下線の指定が不正です";
     if (mark.code !== undefined && mark.code !== true) return "コードの指定が不正です";
-    if (mark.color === undefined && mark.fontWeight === undefined && mark.underline !== true && mark.code !== true) return "装飾を一つ以上指定してください";
+    if (STYLE_KEYS.every((key) => mark[key] === undefined)) return "装飾を一つ以上指定してください";
     previousEnd = mark.end;
   }
   return null;
@@ -61,7 +72,7 @@ export function remapTextMarks(before: string, after: string, marks: TextMark[])
   return updated;
 }
 
-const PATCH_KEYS = new Set(["color", "fontWeight", "underline", "code"]);
+const PATCH_KEYS = new Set<string>(STYLE_KEYS);
 
 export function textMarkPatchIssue(content: string, start: number, end: number, patch: TextMarkPatch): string | null {
   if (typeof content !== "string" || !isRangeWithin(start, end, 0, content.length)) return "装飾する文字範囲が不正です";
@@ -73,13 +84,15 @@ export function textMarkPatchIssue(content: string, start: number, end: number, 
   if (patch.color !== undefined && patch.color !== null && !validColor(patch.color)) return "装飾の文字色が不正です";
   if (patch.fontWeight !== undefined && patch.fontWeight !== null &&
     !isFontWeight(patch.fontWeight)) return "装飾の文字の太さが不正です";
+  const fontIssue = fontValueIssue(patch);
+  if (fontIssue) return fontIssue;
   if (patch.underline !== undefined && typeof patch.underline !== "boolean") return "下線の指定が不正です";
   if (patch.code !== undefined && typeof patch.code !== "boolean") return "コードの指定が不正です";
   return null;
 }
 
 function sameStyle(a: TextMark, b: TextMark): boolean {
-  return sameValue(a.color, b.color) && a.fontWeight === b.fontWeight && a.underline === b.underline && a.code === b.code;
+  return STYLE_KEYS.every((key) => sameValue(a[key], b[key]));
 }
 
 export function patchTextMarks(marks: TextMark[], start: number, end: number, patch: TextMarkPatch): TextMark[] {
@@ -91,20 +104,14 @@ export function patchTextMarks(marks: TextMark[], start: number, end: number, pa
     const existing = marks.find((mark) => mark.start <= from && mark.end >= to);
     const selected = from >= start && to <= end;
     if (!existing && !selected) continue;
-    const style: TextMarkPatch = {};
-    if (existing?.color !== undefined) style.color = existing.color;
-    if (existing?.fontWeight !== undefined) style.fontWeight = existing.fontWeight;
-    if (existing?.underline) style.underline = true;
-    if (existing?.code) style.code = true;
-    if (selected) {
-      if (patch.color !== undefined) style.color = patch.color;
-      if (patch.fontWeight !== undefined) style.fontWeight = patch.fontWeight;
-      if (patch.underline !== undefined) style.underline = patch.underline;
-      if (patch.code !== undefined) style.code = patch.code;
-    }
+    const valueOf = <Key extends keyof TextMarkPatch>(key: Key): TextMarkPatch[Key] => selected && patch[key] !== undefined ? patch[key] : existing?.[key];
+    const style = { color: valueOf("color"), fontWeight: valueOf("fontWeight"), fontSize: valueOf("fontSize"), fontFamily: valueOf("fontFamily"),
+      underline: valueOf("underline"), code: valueOf("code") };
     const next: TextMark = { start: from, end: to };
     if (style.color) next.color = style.color;
     if (style.fontWeight) next.fontWeight = style.fontWeight;
+    if (style.fontSize) next.fontSize = style.fontSize;
+    if (style.fontFamily) next.fontFamily = style.fontFamily;
     if (style.underline) next.underline = true;
     if (style.code) next.code = true;
     if (Object.keys(next).length === 2) continue;
@@ -120,4 +127,15 @@ export function rangeHasMark(marks: TextMark[], start: number, end: number, matc
   const boundaries = [...new Set([start, end, ...marks.flatMap((mark) => [mark.start, mark.end])
     .filter((position) => position > start && position < end)])].sort((a, b) => a - b);
   return boundaries.slice(0, -1).every((from, index) => matches(marks.find((mark) => mark.start <= from && mark.end >= boundaries[index + 1])));
+}
+
+/** 装飾の範囲で使う書体。 */
+export function markFontFamilies(marks: readonly TextMarkPatch[]): string[] {
+  return marks.flatMap(({ fontFamily }) => fontFamily ? [fontFamily] : []);
+}
+
+/** 1行に収まる本文の、行の高さを決める文字サイズ。 */
+export function largestFontSize({ content, marks = [], style }: TextNode): number {
+  const marked = marks.reduce((length, mark) => length + mark.end - mark.start, 0);
+  return Math.max(...marks.map((mark) => mark.fontSize ?? style.fontSize), ...(marked < content.length ? [style.fontSize] : []));
 }

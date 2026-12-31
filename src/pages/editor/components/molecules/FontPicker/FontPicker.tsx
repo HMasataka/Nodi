@@ -19,6 +19,7 @@ interface FontPickerFieldProps {
   value: string;
   /** 文書に埋め込んだファミリ名。 */
   families?: readonly string[];
+  disabled?: boolean;
   onChange(family: string): void;
 }
 
@@ -42,10 +43,10 @@ function FontPicker({ label, value, families, onPick, style }: { label: string; 
 }
 
 // 書体の欄。押すとプロパティの左隣に、欄の上端をそろえて検索付きの選択肢を開く。開いているあいだは欄を淡い紫の地にする。
-export function FontPickerField({ label, value, families = [], onChange }: FontPickerFieldProps) {
+export function FontPickerField({ label, value, families = [], disabled = false, onChange }: FontPickerFieldProps) {
   const { open, toggle, close, anchorProps, style } = usePopover({ place: besideInspector });
   return <div className="font-picker-anchor" {...anchorProps}>
-    <button type="button" className={`field font-picker-field${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
+    <button type="button" className={`field font-picker-field${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={toggle}>
       <span className="field-label-text">{label}</span>
       <span className="font-picker-value">{fontFamilyLabel(value)}</span>
       <Icon name="chevronDown" />

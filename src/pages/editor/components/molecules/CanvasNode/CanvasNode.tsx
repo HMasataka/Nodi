@@ -1,5 +1,6 @@
 import { Fragment, useContext, useMemo } from "react";
 
+import { hasMixedFont } from "@/rendering/textLayout.ts";
 import { PathControls } from "@/pages/editor/components/molecules/CanvasNode/PathControls.tsx";
 import { TEXT_PADDING } from "@/document/textLayout.ts";
 import { visibleTextLines } from "@/pages/editor/components/molecules/CanvasNode/visibleTextLines.ts";
@@ -43,10 +44,11 @@ function TextView(props: NodeViewProps<TextNode>) {
   const parts = useNodeParts(props, resolve);
   const lines = useMemo(() => visibleTextLines(node), [node]);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={{ ...textNodeStyle(node, resolve, parts.shadowFilterId), padding: TEXT_PADDING }}>
-    {lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node)}>
+    {lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
       {line.fragments.map((fragment, part) => {
-        if (!fragment.mark) return fragment.text;
-        return <span key={part} style={textMarkStyle(node, fragment.mark, resolve)}>{fragment.text}</span>;
+        const mixed = hasMixedFont(line);
+        if (!fragment.mark && !mixed) return fragment.text;
+        return <span key={part} style={textMarkStyle(node, fragment.mark, resolve, mixed)}>{fragment.text}</span>;
       })}
     </span>)}
   </NodeButton>;
@@ -95,7 +97,7 @@ function NoteView(props: NodeViewProps<NoteNode>) {
   const lines = useMemo(() => visibleTextLines(body), [body]);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-node canvas-note" label={noteLabel(node)} style={noteNodeStyle(node, parts.shadowFilterId)}>
     <span className="canvas-text canvas-note-text" aria-hidden="true" style={{ ...textNodeStyle(body, resolve), padding: TEXT_PADDING }}>
-      {lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(body)}>
+      {lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(body, line)}>
         {line.fragments.map((fragment) => fragment.text).join("")}
       </span>)}
     </span>

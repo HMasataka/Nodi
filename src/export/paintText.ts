@@ -1,5 +1,5 @@
 import { RENDER_COLORS } from "@/rendering/colors.ts";
-import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, textVerticalMetrics } from "@/rendering/textLayout.ts";
+import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, textLineFont, textLineHeight, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import type { Color, TextNode } from "@/document/types.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 
@@ -41,32 +41,32 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
   const { lines, nativeSpacing, letterSpacing } = layoutTextLines(ctx, node);
   ctx.textAlign = node.style.textAlign;
   ctx.textBaseline = "alphabetic";
-  const baseFont = ctx.font;
   const x = alignmentX(node);
-  const lineHeight = node.style.fontSize * node.style.lineHeight;
-  const { ascent, descent } = textVerticalMetrics(ctx, node.style.fontSize);
-  // 編集画面と同じ余白と行高の行ボックスに文字を置く。
-  const baseline = TEXT_PADDING + (lineHeight - ascent - descent) / 2 + ascent;
-  lines.forEach((line, index) => {
-    const y = baseline + index * lineHeight;
-    // 前の行の装飾で変えた書式を戻す。
-    ctx.font = baseFont;
+  let top = TEXT_PADDING;
+  for (const line of lines) {
+    // 編集画面と同じ余白と行高の行ボックスに文字を置く。
+    const lineFont = textLineFont(node, line);
+    const lineHeight = textLineHeight(node, line);
+    ctx.font = canvasFont(lineFont, lineFont.fontSize);
+    const { ascent, descent } = textVerticalMetrics(ctx, lineFont.fontSize);
+    const y = top + (lineHeight - ascent - descent) / 2 + ascent;
+    top += lineHeight;
     ctx.fillStyle = resolve(node.style.color);
     ctx.textAlign = node.style.textAlign;
-    if (line.fragments.length === 0) { ctx.fillText("", x, y); return; }
+    if (line.fragments.length === 0) { ctx.fillText("", x, y); continue; }
     if (line.fragments.length === 1 && !line.fragments[0].mark) {
       const text = line.fragments[0].text;
       if (nativeSpacing || letterSpacing === 0) ctx.fillText(text, x, y);
       else drawSpacedText(ctx, text, x, y, letterSpacing, node.style.textAlign);
-      return;
+      continue;
     }
     let left = alignedLeft(node.style.textAlign, x, line.width);
     for (const fragment of line.fragments) {
       const appearance = textFragmentStyle(node, fragment.mark);
-      ctx.font = canvasFont(appearance, node.style.fontSize);
+      ctx.font = canvasFont(appearance, appearance.fontSize);
       ctx.textAlign = "left";
       if (appearance.code) {
-        const code = textVerticalMetrics(ctx, node.style.fontSize);
+        const code = textVerticalMetrics(ctx, appearance.fontSize);
         ctx.beginPath();
         ctx.roundRect(left, y - code.ascent, fragment.width, code.ascent + code.descent, CODE_CORNER_RADIUS);
         ctx.fillStyle = RENDER_COLORS.codeBackground;
@@ -85,5 +85,5 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
       }
       left += fragment.width;
     }
-  });
+  }
 }
