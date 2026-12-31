@@ -30,7 +30,9 @@ const filters = z.strictObject({ brightness: z.number().finite().nonnegative().o
   sepia: z.number().finite().min(0).max(1).optional(), hueRotate: z.number().finite().optional() });
 const gridColumn = z.discriminatedUnion("mode", [z.strictObject({ mode: z.literal("fixed"), size: z.number().finite().positive() }),
   z.strictObject({ mode: z.literal("fill"), size: z.number().finite().positive().optional() }), z.strictObject({ mode: z.literal("hug") })]);
-const fill = z.union([color, gradient, radialGradient, patternFill]).nullable();
+const paint = z.union([color, gradient, radialGradient, patternFill]);
+// 配列では、前のものほど上に描く。
+const fill = z.union([paint, z.array(paint).min(1)]).nullable();
 const boxStyle = { fill: fill.optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
 const pathCommands = z.array(z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("move"), x: z.number(), y: z.number() }),

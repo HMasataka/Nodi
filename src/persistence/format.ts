@@ -95,7 +95,8 @@ const linearFill = z.strictObject({ type: z.literal("linear"), start: point, end
   .refine((value) => value.start.x !== value.end.x || value.start.y !== value.end.y, "方向の始点と終点は異なる位置にしてください");
 const radialFill = z.strictObject({ type: z.literal("radial"), center: point, radius: unit.positive(), stops });
 const patternFill = z.strictObject({ type: z.literal("pattern"), pattern: z.enum(PATTERN_KINDS), spacing: z.number().finite().min(MIN_PATTERN_SPACING), size: dimension, angle: coordinate, color, background: color.nullable() });
-const fill = z.union([color, linearFill, radialFill, patternFill]).nullable();
+const paint = z.union([color, linearFill, radialFill, patternFill]);
+const fill = z.union([paint, z.array(paint).min(2, "塗りの配列には2つ以上を指定してください。1つなら配列にしません")]).nullable();
 const fontWeight = z.number().refine(isFontWeight, FONT_WEIGHT_ISSUE);
 const nonnegative = z.number().finite().nonnegative();
 const cornerRadii = z.strictObject({ topLeft: nonnegative, topRight: nonnegative, bottomRight: nonnegative, bottomLeft: nonnegative });
@@ -602,8 +603,8 @@ function checkPaletteReferences(document: CheckedDocument, context: Issues) {
     context.addIssue({ code: "custom", path: ["palette", ...path], message: `参照先のパレット色が見つかりません: ${ref.id}` });
   };
   const visitFill = (value: unknown, path: (string | number)[]) => {
-    if (value === null || typeof value === "string") return;
-    if (!value || typeof value !== "object" || Array.isArray(value)) return;
+    if (Array.isArray(value)) { value.forEach((item, index) => visitFill(item, [...path, index])); return; }
+    if (!value || typeof value !== "object") return;
     const fill = value as { type?: unknown; stops?: unknown; color?: unknown; background?: unknown };
     if (fill.type === "palette") { visitColor(value, path); return; }
     if (fill.type === "pattern") {

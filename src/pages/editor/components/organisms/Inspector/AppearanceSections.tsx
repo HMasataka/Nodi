@@ -1,23 +1,28 @@
 import { CornerRadiiEditor } from "@/pages/editor/components/molecules/CornerRadiiEditor/CornerRadiiEditor";
-import { FillEditor } from "@/pages/editor/components/molecules/FillEditor";
+import { FillListEditor } from "@/pages/editor/components/molecules/FillEditor";
 import { Overridable } from "@/pages/editor/components/atoms/Overridable";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Section } from "@/pages/editor/components/organisms/Inspector/Section.tsx";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
 import { DEFAULT_STROKE, hasStroke, StrokeEditor } from "@/pages/editor/components/molecules/StrokeEditor";
 import type { EllipseNode, FrameNode, PathNode, RectangleNode, RectangleStyle } from "@/document/types";
+import { fillOf, fillPaints } from "@/document/fill.ts";
 
-// 見た目の節。塗りと線は未設定なら＋で足し、設定済みなら−で外す。角丸は矩形とフレームだけが持つ。
+// 見た目の節。塗りは＋で上に重ね、線は未設定なら＋で足し、設定済みなら−で外す。角丸は矩形とフレームだけが持つ。
 export function AppearanceSections({ node, onStyle, binding }: { node: FrameNode | RectangleNode | EllipseNode | PathNode; onStyle(style: Partial<RectangleStyle>): void; binding?: VariableBindings }) {
   const style = node.style;
+  const paints = fillPaints(style.fill);
   const stroked = hasStroke(style);
-  const defaultFill = node.type === "frame" ? "#ffffff" : "#d9d9d9";
+  // 2つ目からは下の塗りが見えるよう、半透明で足す。
+  const firstFill = node.type === "frame" ? "#ffffff" : "#d9d9d9";
+  const added = paints.length > 0 ? "#00000033" : firstFill;
   return <>
-    <Section id="fill" title={OVERRIDE_LABELS["style.fill"]} action={style.fill === null
-      ? { kind: "add", label: "塗りを追加", onClick: () => onStyle({ fill: defaultFill }) }
-      : { kind: "remove", label: "塗りを外す", onClick: () => onStyle({ fill: null }) }}>
+    <Section id="fill" title={OVERRIDE_LABELS["style.fill"]} action={[
+      ...(paints.length === 1 ? [{ kind: "remove" as const, label: "塗りを外す", onClick: () => onStyle({ fill: null }) }] : []),
+      { kind: "add", label: "塗りを追加", onClick: () => onStyle({ fill: fillOf([added, ...paints]) }) },
+    ]}>
       <Overridable paths={["style.fill"]}>
-        {style.fill !== null && <FillEditor fill={style.fill} onChange={(fill) => onStyle({ fill })} />}
+        {paints.length > 0 && <FillListEditor fill={style.fill} onChange={(fill) => onStyle({ fill })} />}
       </Overridable>
     </Section>
     <Section id="stroke" title={OVERRIDE_LABELS["style.stroke"]} action={stroked

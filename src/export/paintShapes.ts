@@ -40,10 +40,10 @@ export function canvasGradient(ctx: CanvasRenderingContext2D, fill: ResolvedLine
 }
 
 export function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: number, height: number) {
-  if (shape.fillColor !== null && typeof shape.fillColor !== "string" && shape.fillColor.type === "pattern") paintPattern(ctx, shape, shape.fillColor);
-  else if (shape.fillColor !== null) {
+  for (const color of shape.fillColors) {
+    if (typeof color !== "string" && color.type === "pattern") { paintPattern(ctx, shape, color); continue; }
     tracePath(ctx, shape.fill);
-    ctx.fillStyle = typeof shape.fillColor === "string" ? shape.fillColor : canvasGradient(ctx, shape.fillColor, width, height);
+    ctx.fillStyle = typeof color === "string" ? color : canvasGradient(ctx, color, width, height);
     ctx.fill(shape.fillRule ?? "nonzero");
   }
   if (shape.stroke) {

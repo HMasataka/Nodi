@@ -7,12 +7,12 @@ import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { type Border, type CornerRadii, type Document, type DocumentNode, FONT_FEATURES, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
+import { fillOf, fillPaints, validFill, validTextColor } from "@/document/fill.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { isNonNegative, isPositive, isRatio } from "@/document/numbers.ts";
 import { markFontFamilies, patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
-import { validFill, validTextColor } from "@/document/fill.ts";
 
 function matchesPatch(current: object, patch: object): boolean {
   return Object.entries(patch).every(([key, value]) => {
@@ -112,7 +112,7 @@ function borderCornerIssue(style: RectangleStyle): boolean {
 
 function boxStylePatch(patch: Partial<RectangleStyle>): Partial<RectangleStyle> {
   return structuredClone({
-    ...(patch.fill === undefined ? {} : { fill: patch.fill }),
+    ...(patch.fill === undefined ? {} : { fill: fillOf(fillPaints(patch.fill)) }),
     ...(patch.stroke === undefined ? {} : { stroke: canonicalStroke(patch.stroke) }),
     ...(patch.cornerRadii === undefined ? {} : { cornerRadii: patch.cornerRadii }),
     ...(patch.border === undefined ? {} : { border: patch.border }),
