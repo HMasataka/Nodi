@@ -6,8 +6,9 @@ import { useEffect, useEffectEvent } from "react";
 import type { AgentApi } from "@/agent/api";
 import { decodeImage } from "@/ipc/imageFiles.ts";
 import { errorMessage } from "@/document/errors.ts";
+import { loadFontSubsetter } from "@/ipc/fontSubsetter.ts";
 import { ASYNC_METHODS, type AsyncMethod, type FileMethod } from "@/agent/contracts.ts";
-import { dispatchCaptureRequest, dispatchFileRequest, dispatchImageRequest, dispatchSessionRequest, type DocumentFileActions, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
+import { dispatchCaptureRequest, dispatchFileRequest, dispatchFontSubsetRequest, dispatchImageRequest, dispatchSessionRequest, type DocumentFileActions, type DocumentSessionInfo, type SessionRequest } from "@/agent/sessionBridge.ts";
 
 const publishSession = (session: DocumentSessionInfo) => invoke<void>("set_document_session", { session });
 
@@ -36,6 +37,7 @@ export function useMcpBridge(agentApi: AgentApi, setError: (message: string) => 
       const handlers: Record<AsyncMethod, () => Promise<unknown>> = {
         capture_canvas: () => dispatchCaptureRequest(session, request, currentCapture()),
         add_image: () => dispatchImageRequest(() => currentApi(), session, request, decodeImage),
+        subset_font: () => dispatchFontSubsetRequest(() => currentApi(), session, request, loadFontSubsetter),
         save_document: file("save_document"),
         new_document: file("new_document"),
         open_document: file("open_document"),

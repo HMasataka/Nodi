@@ -3,6 +3,8 @@ import { Result } from "@praha/byethrow";
 import { expect, test } from "vitest";
 
 import { collectNodes } from "../src/document/documentNodes.ts";
+import { createFontSubsetter } from "../src/document/fontSubset.ts";
+import { readFileSync } from "node:fs";
 import type { Color, Document, EmbeddedFont, Shadow } from "../src/document/types.ts";
 import { commit, createHistory } from "../src/document/history.ts";
 import { component, corners, document, ellipse, frame, icon, image, instance, note, paletteColor, path, rectangle, success, text } from "./support/factories.ts";
@@ -78,7 +80,7 @@ function sample(): Document {
     themes: ["既定", ...places, "未使用"],
     palette: [...places, "mark", "shadow", "unused"].map((place) => paletteColor({ id: `pc_${place}`, name: place, themes: { node: "#00ff00" } })),
     spacing: [...places, "unused"].map((place) => ({ id: `sp_${place}`, name: place, value: 12 })),
-    fonts: [...places, "variable", "unused"].map((place) => font(`ft_${place}`, place)),
+    fonts: [...[...places, "variable", "unused"].map((place) => font(`ft_${place}`, place)), { ...font("ft_glyphs", "字形あり"), source: testFontSource({ family: "字形あり", characters: "あ鑿鬱" }) }],
     variables: [
       ...[...places, "size", "unused"].map((place) => ({ id: `vr_${place}`, name: place, type: "number" as const, value: 16, themes: { node: 20 } })),
       ...["zero", "border"].map((name) => ({ id: `vr_${name}`, name, type: "number" as const, value: 0 })),
@@ -88,6 +90,7 @@ function sample(): Document {
 }
 
 const original = sample();
+const subsetter = await createFontSubsetter(readFileSync("node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm"));
 const nodes = collectNodes(original.children);
 const ids = nodes.map((node) => node.id);
 const instanceIds = nodes.flatMap((node) => node.type === "instance" ? [node.id] : []);
@@ -199,6 +202,7 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   setNumberVariable: combinations(variableIds, [0, 8]),
   setNumberVariableTheme: combinations(combinations(variableIds, themes), [null, 0, 8]).map(([[id, theme], value]) => [id, theme, value]),
   addFont: [[testFontBytes({ family: "追加" })]],
+  subsetFont: original.fonts!.map((item) => [item.id, subsetter]),
   removeFont: single(original.fonts!.map((item) => item.id)),
   importSvgIcon: [[{ icon: { width: 24, height: 24, paths: [{ commands: path().commands, fillRule: "evenodd", style: path().style }] }, name: "取り込み", x: 0, y: 0, parentId: "screen" }]],
   addTheme: [[], ["追加"]],

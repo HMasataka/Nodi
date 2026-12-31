@@ -193,7 +193,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
         {panels.layout.timeline && <Timeline node={selected} playback={playback} scrollProgress={scrollProgress} onScrollProgress={setScrollProgress} {...actions.timeline}
           activeAnimationId={activeAnimationId} onSelectAnimation={setActiveAnimationId} onClose={() => panels.toggle("timeline")} />}
       </div>
-      {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} pinnable={selected && isScreenChild(design, selected.id)} fontFamilies={fontFamilies} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
+      {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} pinnable={selected && isScreenChild(design, selected.id)} fontFamilies={fontFamilies} fonts={design.fonts} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         {...overrideEditing}
         variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}

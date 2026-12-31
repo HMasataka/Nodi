@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
 import type { AgentApi } from "@/agent/api.ts";
+import type { FontSubsetter } from "@/document/fontSubset.ts";
 import { agentInputs, type FileMethod } from "@/agent/contracts.ts";
 import { dispatchAgentRequest, parseInput } from "@/agent/bridge.ts";
 
@@ -78,6 +79,20 @@ const fileHandlers: Record<FileMethod, FileHandler> = {
     return Result.isFailure(opened) ? opened : Result.succeed(getSession());
   },
 };
+
+/** 埋め込んだフォントの文字を絞る。部品の読み込みを待つため非同期に応答する。待つあいだに文書が切り替わったら何もしない。 */
+export async function dispatchFontSubsetRequest(api: () => AgentApi, getSession: () => DocumentSessionInfo, request: SessionRequest, load: () => Promise<Result.Result<FontSubsetter, Error>>) {
+  const failure = sessionFailure(getSession(), request);
+  if (failure) return failure;
+  const input = parseInput(agentInputs.subset_font, request.args);
+  if (Result.isFailure(input)) return { ok: false, error: input.error.message } as const;
+  const subsetter = await load();
+  if (Result.isFailure(subsetter)) return { ok: false, error: subsetter.error.message } as const;
+  const switched = sessionFailure(getSession(), request);
+  if (switched) return switched;
+  const reduced = api().subsetFont(input.value.id, subsetter.value);
+  return Result.isFailure(reduced) ? { ok: false, error: reduced.error.message } as const : { ok: true, data: reduced.value } as const;
+}
 
 type ImageSize = { width: number; height: number };
 

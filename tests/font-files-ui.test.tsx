@@ -23,15 +23,15 @@ test("ファイルの行の名前は太さの名前と値、斜体なら Italic�
 test("フォントファイルはファミリごとにまとめ、ファミリの最後のファイルを使っているテキストがあるときは外せない", () => {
   const fonts = [font("a", "Inter", [400, 400]), font("b", "Noto", [100, 900]), font("c", "Inter", [700, 700])];
   assert.deepEqual(fontFamiliesOf(fonts).map(({ family, files }) => [family, files.map(({ id }) => id)]), [["Inter", ["a", "c"]], ["Noto", ["b"]]]);
-  const [blocked] = fontFileMenuEntries(3, { remove: noOperation });
+  const [, blocked] = fontFileMenuEntries(3, { subset: noOperation, remove: noOperation });
   assert.ok(blocked.type === "item" && blocked.disabled && blocked.detail === "3 箇所で使用");
-  const [free] = fontFileMenuEntries(0, { remove: noOperation });
+  const [, free] = fontFileMenuEntries(0, { subset: noOperation, remove: noOperation });
   assert.ok(free.type === "item" && !free.disabled && free.detail === undefined);
 });
 
 test("アセットにフォントファイルの節を置き、ファミリの行と字下げしたファイルの行、読み込めなかったファイルの札を出す", () => {
   const fonts = [font("a", "Inter", [400, 400]), font("b", "Display", [400, 400])];
-  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} fonts={{ fonts, failedIds: ["b"], usage: () => 0, onImport: noOperation, onRemove: noOperation }} />);
+  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} fonts={{ fonts, failedIds: ["b"], usage: () => 0, onImport: noOperation, onSubset: noOperation, onRemove: noOperation }} />);
   assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label).slice(-1), ["フォントファイル"]);
   assert.match(markup, /aria-label="フォントファイルを取り込む"/);
   assert.match(markup, /<input class="image-file-input" type="file" accept=".ttf,.otf,font\/ttf,font\/otf" multiple=""/);

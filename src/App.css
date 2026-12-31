@@ -1174,6 +1174,9 @@ button {
 .canvas-image svg { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
 .image-file-input { display: none; }
 .text-style-fields, .text-mark-controls { display: flex; flex-direction: column; gap: var(--space-8); }
+.missing-characters { display: flex; align-items: flex-start; gap: var(--space-4); margin: var(--space-8) 0 0; color: var(--text-label); font-size: var(--font-size-11); line-height: var(--line-height-11); }
+.missing-characters > :not(.missing-characters-list) { flex: none; }
+.missing-characters-list { min-width: 0; max-height: 64px; overflow: auto; overflow-wrap: anywhere; color: var(--ink); }
 /* 選択範囲の装飾は、見出しの右にアイコンボタンを並べる。 */
 .text-mark-row { display: flex; align-items: center; gap: var(--space-4); }
 .text-mark-caption { flex: 1; min-width: 0; color: var(--text-label); font-size: var(--font-size-11); line-height: var(--line-height-11); }
