@@ -1,4 +1,5 @@
 import type { LayoutMeasure } from "@/document/layout.ts";
+import { layoutVerticalText } from "@/rendering/verticalLayout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import { graphemeSegments, TEXT_PADDING, type TextUnit, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
@@ -18,6 +19,11 @@ export function canvasFont({ fontWeight, fontFamily }: { fontWeight: number; fon
 export function textVerticalMetrics(ctx: CanvasRenderingContext2D, fontSize: number): { ascent: number; descent: number } {
   const metrics = ctx.measureText("Mg");
   return { ascent: metrics.fontBoundingBoxAscent ?? fontSize, descent: metrics.fontBoundingBoxDescent ?? fontSize * 0.35 };
+}
+
+/** 文字に付いている装飾。 */
+export function markOf(node: TextNode, unit: TextUnit): TextMark | null {
+  return node.marks?.find((mark) => mark.start <= unit.start && mark.end >= unit.end) ?? null;
 }
 
 export function textFragmentStyle(node: TextNode, mark: TextMark | null) {
@@ -56,7 +62,7 @@ export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, w
   function fragments(units: TextUnit[]): TextFragment[] {
     const groups: Array<{ text: string; mark: TextMark | null }> = [];
     for (const unit of units) {
-      const mark = node.marks?.find((item) => item.start <= unit.start && item.end >= unit.end) ?? null;
+      const mark = markOf(node, unit);
       const last = groups[groups.length - 1];
       if (last?.mark === mark) last.text += unit.text;
       else groups.push({ text: unit.text, mark });
@@ -88,8 +94,13 @@ export function textLineBaseline(ctx: CanvasRenderingContext2D, node: TextNode, 
 /**
  * テキストの内容とフォントから必要な幅・高さを測る。`wrapWidth` を渡すとその幅で
  * 折り返したときの高さを返す（省略時は折り返さず明示改行だけを数える）。`baseline` は枠の上端から最初の行のベースラインまで。
+ * 縦書きは要素の高さで折り返すので、`wrapWidth` は使わない。横向きのベースラインもない。
  */
-export function measureTextSize(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = Number.POSITIVE_INFINITY): { width: number; height: number; baseline: number } {
+export function measureTextSize(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = Number.POSITIVE_INFINITY): { width: number; height: number; baseline?: number } {
+  if (node.style.writingMode === "vertical") {
+    const { width, height } = layoutVerticalText(ctx, node);
+    return { width, height };
+  }
   const { lines } = layoutTextLines(ctx, node, wrapWidth);
   const width = lines.reduce((max, line) => Math.max(max, line.width), 0) + TEXT_PADDING * 2;
   const height = lines.reduce((sum, line) => sum + textLineHeight(node, line), 0) + TEXT_PADDING * 2;

@@ -46,6 +46,10 @@ function clampTo(child: DocumentNode, axis: Axis, value: number): number {
   return clampSize(value, min, max);
 }
 
+function isVerticalText(node: DocumentNode): boolean {
+  return node.type === "text" && node.style.writingMode === "vertical";
+}
+
 /** 内容に合わせたときの幅。テキストは1行に並べた幅、自動レイアウトのフレームは子・余白・間隔から決める。ほかは格納サイズ。 */
 /** 自動レイアウトの並びに入る子か。隠した子と絶対位置の子は入れない。 */
 function inFlow(child: DocumentNode): boolean {
@@ -152,7 +156,10 @@ function childWidths(frame: FrameNode, measure?: LayoutMeasure): number[] {
   const horizontal = frame.layoutMode === "horizontal";
   const inner = Math.max(0, frame.width - frame.padding.left - frame.padding.right);
   const children = frame.children;
-  const naturals = children.map((child) => naturalWidth(child, frame, measure));
+  // 縦書きは高さで折り返すので、横並びで高さを伸ばす子は、伸ばした高さで幅を測る。
+  const innerHeight = Math.max(0, frame.height - frame.padding.top - frame.padding.bottom);
+  const naturals = children.map((child) => naturalWidth(horizontal && isVerticalText(child) && modeIn(child, "height", frame) === "fill"
+    ? { ...child, height: clampTo(child, "height", innerHeight) } : child, frame, measure));
   const fills = children.map((child) => modeIn(child, "width", frame) === "fill");
   if (!horizontal) return children.map((child, index) => clampTo(child, "width", fills[index] ? inner : naturals[index]));
   const gapSum = frame.gap * Math.max(0, children.length - 1);
@@ -317,6 +324,11 @@ function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): Docu
       const fillHeight = fillCount > 0 ? extra / fillCount : 0;
       return children.map((child, index) => clampTo(child, "height", fills[index] ? fillHeight : naturalHeights[index]));
     })();
+
+  // 縦並びで高さを伸ばした縦書きは、決まった高さで折り返した幅に直す。
+  if (!horizontal) children.forEach((child, index) => {
+    if (fills[index] && isVerticalText(child) && modeIn(child, "width", frame) === "hug") widths[index] = clampTo(child, "width", contentWidth({ ...child, height: heights[index] }, measure));
+  });
 
   // 3. 主軸の位置を決める（justifyContent）。fill が余白を吸収するため、残りは固定・内容追従のみに生じる。
   const mainSizes = horizontal ? widths : heights;

@@ -1,4 +1,4 @@
-import { FONT_WEIGHTS, TEXT_FONT_FAMILIES, type TextAlign, type TextNode, type TextStyle } from "@/document/types";
+import { FONT_WEIGHTS, TEXT_FONT_FAMILIES, type TextAlign, type TextNode, type TextStyle, type WritingMode } from "@/document/types";
 
 import { fontFamilyLabel } from "@/pages/editor/fontFamilyLabel.ts";
 import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
@@ -14,13 +14,15 @@ type FontFamily = TextStyle["fontFamily"];
 export const WEIGHT_OPTIONS = FONT_WEIGHTS.map((weight) => ({ value: String(weight), label: String(weight) }));
 const WEIGHTS = WEIGHT_OPTIONS;
 const ALIGNS: readonly { value: TextAlign; label: string }[] = [{ value: "left", label: "左" }, { value: "center", label: "中央" }, { value: "right", label: "右" }];
+const VERTICAL_ALIGNS: typeof ALIGNS = [{ value: "left", label: "上" }, { value: "center", label: "中央" }, { value: "right", label: "下" }];
+const MODES: readonly { value: WritingMode; label: string }[] = [{ value: "horizontal", label: "横書き" }, { value: "vertical", label: "縦書き" }];
 
 // 書体の候補。組み込みの書体のあとに、文書に埋め込んだフォントのファミリ名を並べる。
 export function fontFamilyOptions(embedded: readonly string[]): { value: FontFamily; label: string }[] {
   return [...TEXT_FONT_FAMILIES, ...embedded].map((family) => ({ value: family, label: fontFamilyLabel(family) }));
 }
 
-// 書体、サイズと太さ、行高と字間、揃えを並べる。
+// 書体、サイズと太さ、行高と字間、組み方向、揃えを並べる。
 // フォントの変数は書体と太さを一組で持つので、書体と太さの欄が同じ変数を指す。
 export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, binding }: { node: TextNode; fontFamilies?: readonly string[]; onChange(style: Partial<TextStyle>): void; binding?: VariableBindings }) {
   const bind = (target: "font" | "fontSize") => binding ? (id: string | null) => binding.onBind(target, id) : undefined;
@@ -55,8 +57,11 @@ export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, 
       <div className="field-pair">{size}{weight}</div>
       <div className="field-pair">{lineHeight}{letterSpacing}</div>
     </>}
+    <Overridable paths={["style.writingMode"]}>
+      <Segmented<WritingMode> label={OVERRIDE_LABELS["style.writingMode"]} value={style.writingMode} options={MODES} onChange={(writingMode) => onChange({ writingMode })} />
+    </Overridable>
     <Overridable paths={["style.textAlign"]}>
-      <Segmented<TextAlign> label={OVERRIDE_LABELS["style.textAlign"]} value={style.textAlign} options={ALIGNS} onChange={(textAlign) => onChange({ textAlign })} />
+      <Segmented<TextAlign> label={OVERRIDE_LABELS["style.textAlign"]} value={style.textAlign} options={style.writingMode === "vertical" ? VERTICAL_ALIGNS : ALIGNS} onChange={(textAlign) => onChange({ textAlign })} />
     </Overridable>
   </div>;
 }

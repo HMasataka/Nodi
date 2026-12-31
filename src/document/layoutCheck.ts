@@ -37,11 +37,15 @@ const boundsOf = (transform: Transform, area: Geometry): Geometry => {
 function measuredText(node: TextNode, measure: LayoutMeasure) {
   const size = measure(node, node.width);
   const width = Math.min(size.width, node.width);
-  const spare = node.width - width;
+  const height = Math.min(size.height, node.height);
+  const vertical = node.style.writingMode === "vertical";
+  const spare = vertical ? node.height - height : node.width - width;
   const offset = { left: 0, center: spare / 2, right: spare }[node.style.textAlign];
   return {
-    area: { x: offset + TEXT_PADDING, y: TEXT_PADDING, width: Math.max(0, width - TEXT_PADDING * 2), height: Math.max(0, Math.min(size.height, node.height) - TEXT_PADDING * 2) },
-    // 右と下の余白まで使って描けるので、余白の分は切れたと数えない。
+    // 縦書きは右端の行から並ぶ。
+    area: { x: (vertical ? node.width - width : offset) + TEXT_PADDING, y: (vertical ? offset : 0) + TEXT_PADDING,
+      width: Math.max(0, width - TEXT_PADDING * 2), height: Math.max(0, height - TEXT_PADDING * 2) },
+    // 端の余白まで使って描けるので、余白の分は切れたと数えない。
     hiddenWidth: Math.max(0, size.width - TEXT_PADDING - node.width),
     hiddenHeight: Math.max(0, size.height - TEXT_PADDING - node.height),
   };

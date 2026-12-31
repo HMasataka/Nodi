@@ -1,20 +1,22 @@
 import { Fragment, useContext, useMemo } from "react";
 
-import { hasMixedFont } from "@/rendering/textLayout.ts";
 import { PathControls } from "@/pages/editor/components/molecules/CanvasNode/PathControls.tsx";
 import { PressTargetContext } from "@/pages/editor/components/molecules/CanvasNode/pressTarget.ts";
+import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { TEXT_PADDING } from "@/document/textLayout.ts";
-import { visibleTextLines } from "@/pages/editor/components/molecules/CanvasNode/visibleTextLines.ts";
+import { verticalUnderlineX } from "@/rendering/verticalLayout.ts";
 import { BorderSvg, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
 import { boxShape, ellipseShape, pathToString, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
+import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle } from "@/rendering/textLayout.ts";
+import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
-import type { DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextNode } from "@/document/types";
 import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
 import { maskGroups, type MaskNode, maskPath } from "@/document/masks.ts";
 import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import { NodeButton, useNodeParts } from "@/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
 import { noteLabel, noteText } from "@/document/notes.ts";
+import { visibleTextLines, visibleVerticalText } from "@/pages/editor/components/molecules/CanvasNode/visibleTextLines.ts";
 
 function FrameView(props: NodeViewProps<FrameNode>) {
   const { node, interaction } = props;
@@ -41,7 +43,40 @@ function FrameView(props: NodeViewProps<FrameNode>) {
   </div>;
 }
 
+/** 縦書きの文字。PNG と同じ位置に描けるよう、行の箱ではなく、文字ごとの座標で置く。 */
+function VerticalTextSvg({ node, resolve }: { node: TextNode; resolve: (color: Color) => string }) {
+  const { glyphs, runs } = useMemo(() => visibleVerticalText(node), [node]);
+  return <svg className="canvas-shape" aria-hidden="true">
+    {runs.map((run, index) => {
+      const { fontSize, color, code, underline } = textFragmentStyle(node, run.mark);
+      const x = verticalUnderlineX(node, run);
+      return <g key={index}>
+        {code && <rect x={run.center - fontSize / 2} y={run.top} width={fontSize} height={run.length} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
+        {underline && <line x1={x} x2={x} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} />}
+      </g>;
+    })}
+    {glyphs.map(({ text, x, y, rotated, mark }, index) => {
+      const { fontFamily, fontWeight, fontSize, color } = textFragmentStyle(node, mark);
+      return <text key={index} fill={resolve(color)} transform={`translate(${x} ${y})${rotated ? " rotate(90)" : ""}`}
+        style={{ fontFamily, fontWeight, fontSize, ...(rotated ? {} : { letterSpacing: 0 }) }}>{text}</text>;
+    })}
+  </svg>;
+}
+
 function TextView(props: NodeViewProps<TextNode>) {
+  return props.node.style.writingMode === "vertical" ? <VerticalTextView {...props} /> : <HorizontalTextView {...props} />;
+}
+
+function VerticalTextView(props: NodeViewProps<TextNode>) {
+  const { node, interaction } = props;
+  const resolve = useColorResolver();
+  const parts = useNodeParts(props, resolve);
+  return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={{ ...textNodeStyle(node, resolve, parts.shadowFilterId), padding: 0 }}>
+    <VerticalTextSvg node={node} resolve={resolve} />
+  </NodeButton>;
+}
+
+function HorizontalTextView(props: NodeViewProps<TextNode>) {
   const { node, interaction } = props;
   const resolve = useColorResolver();
   const parts = useNodeParts(props, resolve);

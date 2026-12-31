@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS } from "../document/types.ts";
+import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, WRITING_MODES } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
@@ -165,7 +165,7 @@ export const agentInputs = {
     cornerRadii: cornerRadii.optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_image_filters: z.strictObject({ id, filters: filters.refine((value) => Object.keys(value).length > 0, "変更するフィルターを指定してください") }),
   set_text_style: z.strictObject({ id, fontSize: z.number().optional(), color: color.optional(),
-    textAlign: z.enum(TEXT_ALIGNS).optional(), fontFamily: z.string().min(1).optional(),
+    textAlign: z.enum(TEXT_ALIGNS).optional(), writingMode: z.enum(WRITING_MODES).optional(), fontFamily: z.string().min(1).optional(),
     fontWeight: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_text_marks: z.strictObject({ id, marks: z.array(z.strictObject({ start: z.number(), end: z.number(), color: color.optional(),
     fontWeight: z.number().optional(), fontSize: z.number().optional(), fontFamily: z.string().min(1).optional(), underline: z.literal(true).optional(), code: z.literal(true).optional() })) }),
