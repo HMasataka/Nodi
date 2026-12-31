@@ -4,7 +4,7 @@ import { documentNodes } from "@/document/documentNodes.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
 import { isPositive } from "@/document/numbers.ts";
 import { overriddenNodes } from "@/document/overrides.ts";
-import { type Document, type Geometry, ICON_LIBRARIES, type IconLibrary } from "@/document/types.ts";
+import { type Document, type DocumentNode, type Geometry, ICON_LIBRARIES, type IconLibrary } from "@/document/types.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 
 export function validateName(name: string): Result.Result<string, Error> {
@@ -29,11 +29,11 @@ export function iconIssue(library: unknown, icon: unknown): string | null {
   return null;
 }
 
-/** アイコンの色と線の太さが正しくなければ、その理由を返す。未指定の値は確かめない。 */
-export function iconStyleIssue(document: Document, color: unknown, strokeWidth: unknown): string | null {
+/** アイコンの色と線の太さが正しくなければ、その理由を返す。未指定の値は確かめない。`current` は変える前の要素。 */
+export function iconStyleIssue(document: Document, color: unknown, strokeWidth: unknown, current?: DocumentNode): string | null {
   if (color !== undefined && !validColor(color)) return "アイコンの色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください";
   if (strokeWidth !== undefined && !isPositive(strokeWidth)) return "線の太さは正の有限値で指定してください";
-  return paletteReferenceIssue(document, color);
+  return paletteReferenceIssue(document, color, current);
 }
 
 /**

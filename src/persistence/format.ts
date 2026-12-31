@@ -31,7 +31,9 @@ const hexColor = z.string().regex(HEX_COLOR_PATTERN);
 const paletteRef = z.strictObject({ type: z.literal("palette"), id });
 const color = z.union([hexColor, paletteRef]);
 const themeName = z.string().trim().min(1);
-const paletteColor = z.strictObject({ id, name, color: hexColor, themes: z.record(themeName, hexColor).optional() });
+// 削除済みの色と変数の印。使われている間だけ残す。
+const deleted = z.literal(true).optional();
+const paletteColor = z.strictObject({ id, name, color: hexColor, themes: z.record(themeName, hexColor).optional(), deleted });
 const spacingToken = z.strictObject({ id, name, value: z.number().finite().nonnegative() });
 // 影。保存時は外側（kind: "outer"）と広がり 0 を省く。
 const wireShadow = z.strictObject({ kind: z.literal("inner").optional(), color, offsetX: coordinate, offsetY: coordinate, blur: z.number().finite().nonnegative(), spread: coordinate.optional() });
@@ -124,8 +126,8 @@ const wireEmbeddedFont = z.strictObject({ id, family: z.string(), style: z.enum(
 // 数値の変数は 0 以上の有限値（文字サイズから参照する変数は checkVariables で正の値に限る）。フォントの変数は書体と太さの組。
 const variableValue = z.number().finite().nonnegative();
 const variable = z.discriminatedUnion("type", [
-  z.strictObject({ id, name, type: z.literal("number"), value: variableValue, themes: z.record(themeName, variableValue).optional() }),
-  z.strictObject({ id, name, type: z.literal("font"), family: fontFamily, weight: fontWeight }),
+  z.strictObject({ id, name, type: z.literal("number"), value: variableValue, themes: z.record(themeName, variableValue).optional(), deleted }),
+  z.strictObject({ id, name, type: z.literal("font"), family: fontFamily, weight: fontWeight, deleted }),
 ]);
 const lineHeight = z.number().finite().positive();
 const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(TEXT_ALIGNS) };

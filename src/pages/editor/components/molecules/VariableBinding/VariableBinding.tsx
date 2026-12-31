@@ -15,7 +15,7 @@ export function variableValueLabel(variable: Variable): string {
 
 /** 変数の選択肢。種類に合う変数を値とともに並べ、参照中の変数に印を付ける。参照しているときは末尾で参照を外せる。 */
 export function variableMenuEntries(variables: readonly Variable[], type: VariableType, boundId: string | undefined, onBind: (id: string | null) => void): MenuEntry[] {
-  const candidates = variables.filter((variable) => variable.type === type);
+  const candidates = variables.filter((variable) => variable.type === type && !variable.deleted);
   return [
     ...candidates.map((variable): MenuEntry => ({ type: "item", label: variable.name, detail: variableValueLabel(variable), checked: variable.id === boundId, onSelect: () => onBind(variable.id) })),
     ...(boundId === undefined ? [] : [{ type: "separator" } as const, { type: "item", label: "参照を外す", onSelect: () => onBind(null) } as const]),
@@ -50,14 +50,14 @@ interface VariableBindingProps {
 // 参照していないときは入力欄の右端に変数のボタンを重ね（ポインターかフォーカスがあるときだけ出す）、そこから選択肢を開く。
 export function VariableBinding({ label, type, variables = [], boundId, onBind, children }: VariableBindingProps) {
   const bound = boundId === undefined ? undefined : variables.find((variable) => variable.id === boundId);
-  const candidates = variables.filter((variable) => variable.type === type);
+  const candidates = variables.filter((variable) => variable.type === type && !variable.deleted);
   if (!onBind || (!bound && candidates.length === 0)) return <>{children}</>;
   const entries = variableMenuEntries(variables, type, bound?.id, onBind);
   if (bound) {
     return <div className="field variable-field">
       <span className="field-label-text">{label}</span>
       <Menu label={`${label}の変数`} fixedTo={belowField} entries={entries} trigger={(trigger) => <button {...trigger} type="button" className="variable-chip" title={variableValueLabel(bound)}>
-        <Icon name="variable" /><span className="variable-chip-name">{bound.name}</span>
+        <Icon name="variable" /><span className="variable-chip-name">{bound.deleted ? "削除済み" : bound.name}</span>
       </button>} />
     </div>;
   }

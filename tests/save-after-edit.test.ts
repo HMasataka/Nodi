@@ -44,9 +44,9 @@ test("組み合わせの差分だけが使うテーマは、一覧の変更で�
   saved(success(setThemes(original, ["ダーク", "ライト"])));
 });
 
-test("組み合わせの差分だけが参照する変数を削除すると、参照を外して保存できる", () => {
+test("組み合わせの差分だけが参照する変数を削除すると、削除済みとして残して保存できる", () => {
   const doc = saved(success(removeVariable(referencedByVariant({ gap: 6, variableRefs: { cornerRadius: "radius" } }), "radius")));
-  assert.deepEqual(variantOverrides(doc), { body: { gap: 6 } });
+  assert.deepEqual([variantOverrides(doc), doc.variables?.map((item) => item.deleted)], [{ body: { gap: 6, variableRefs: { cornerRadius: "radius" } } }, [true]]);
 });
 
 test("余白の使用数は、インスタンスの上書きと組み合わせの差分も数える", () => {

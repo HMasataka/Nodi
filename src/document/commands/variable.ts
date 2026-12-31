@@ -1,12 +1,11 @@
 import { Result } from "@praha/byethrow";
 
 import { isNonNegative } from "@/document/numbers.ts";
-import { mapDocumentNodes } from "@/document/documentNodes.ts";
 import { copyName, newItemId, numberedName } from "@/document/commands/naming.ts";
-import { DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, type Document, type DocumentNode, type FontVariable, type InstanceOverride, type NumberVariable, type Variable, type VariableTarget, type VariableType } from "@/document/types.ts";
+import { DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, type Document, type DocumentNode, type FontVariable, type NumberVariable, type Variable, type VariableTarget, type VariableType } from "@/document/types.ts";
+import { findActiveAsset, pruneDeletedAssets } from "@/document/deletedAssets.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
-import { mapDocumentOverrides, removeOverridePath } from "@/document/overrides.ts";
 import { numberVariableIssue, validateName } from "@/document/commands/validation.ts";
 import { syncVariableValues, VARIABLE_TARGET_RULES, variableTargetsOf, withoutVariableRefs } from "@/document/variables.ts";
 
@@ -58,7 +57,7 @@ export function addVariable(document: Document, input: AddVariableInput): Result
 
 function updateVariable(document: Document, id: string, update: (variable: Variable) => Variable | string): Result.Result<Document, Error> {
   const variables = document.variables ?? [];
-  const target = variables.find((item) => item.id === id);
+  const target = findActiveAsset(variables, id);
   if (!target) return Result.fail(new Error(`変数が見つかりません: ${id}`));
   const next = update(target);
   if (typeof next === "string") return Result.fail(new Error(next));
@@ -113,24 +112,16 @@ export function setFontVariable(document: Document, id: string, patch: { family?
 
 export function duplicateVariable(document: Document, id: string): Result.Result<{ document: Document; variable: Variable }, Error> {
   const variables = document.variables ?? [];
-  const index = variables.findIndex((item) => item.id === id);
+  const index = variables.findIndex((item) => item.id === id && !item.deleted);
   if (index < 0) return Result.fail(new Error(`変数が見つかりません: ${id}`));
   const variable = { ...structuredClone(variables[index]), id: newItemId("vr_", variables), name: copyName(variables[index].name, variables) };
   return Result.succeed({ document: withVariables(document, [...variables.slice(0, index + 1), variable, ...variables.slice(index + 1)]), variable });
 }
 
-/** 変数を外す。参照していた属性は、外す前の値（既定のテーマの値）のまま固定する。 */
+/** 変数を削除する。使われていれば削除済みとして残し、テーマごとの表示を保つ。 */
 export function removeVariable(document: Document, id: string): Result.Result<Document, Error> {
-  const variables = document.variables ?? [];
-  if (!variables.some((item) => item.id === id)) return Result.fail(new Error(`変数が見つかりません: ${id}`));
-  const detached = mapDocumentOverrides(mapDocumentNodes(syncVariableValues(document), (node) => withoutVariableRefs(node,
-    Object.entries(node.variableRefs ?? {}).flatMap(([target, ref]) => ref === id ? [target as VariableTarget] : []))),
-  // インスタンスの上書きと組み合わせの差分での参照も外す。上書きした値があればその値、なければ定義の値で描く。
-  (override) => {
-    const refs = Object.entries((override.variableRefs ?? {}) as Record<string, unknown>).filter(([, ref]) => ref === id);
-    return refs.reduce<InstanceOverride | undefined>((current, [target]) => current && removeOverridePath(current, `variableRefs.${target}`), override);
-  });
-  return Result.succeed(withVariables(detached, variables.filter((item) => item.id !== id)));
+  if (!findActiveAsset(document.variables, id)) return Result.fail(new Error(`変数が見つかりません: ${id}`));
+  return Result.succeed(pruneDeletedAssets({ ...document, variables: document.variables?.map((item) => item.id === id ? { ...item, deleted: true } : item) }));
 }
 
 /**
@@ -147,6 +138,7 @@ export function bindVariable(document: Document, nodeId: string, target: Variabl
   }
   const variable = (document.variables ?? []).find((item) => item.id === variableId);
   if (!variable) return Result.fail(new Error(`変数が見つかりません: ${variableId}`));
+  if (variable.deleted && node.variableRefs?.[target] !== variableId) return Result.fail(new Error(`削除済みの変数は参照できません: ${variableId}`));
   if (variable.type !== VARIABLE_TARGET_RULES[target].variableType) return Result.fail(new Error(`${target} には${VARIABLE_TARGET_RULES[target].variableType === "number" ? "数値" : "フォント"}の変数を参照してください`));
   if (target === "fontSize" && variable.type === "number" && [variable.value, ...Object.values(variable.themes ?? {})].some((value) => value <= 0)) return Result.fail(new Error("文字サイズには正の値の変数を参照してください"));
   if (target === "cornerRadius" && "style" in node && "border" in node.style && Object.keys(node.style.border).length > 0) return Result.fail(new Error("辺線と角丸は併用できません"));

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { activeAssets } from "@/document/deletedAssets.ts";
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
 import { createColorResolver } from "@/document/colorRef.ts";
@@ -159,9 +160,9 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
               selectedVariant: editingVariant ? selectedVariant : null, onSelectVariant: (componentId, values) => selectVariant({ componentId, values }),
               variantUsage: (componentId, values) => variantUsage(design, componentId, values) }}
             themes={{ ...actions.themes, themes }}
-            colors={{ ...actions.palette, palette: design.palette, themes }}
+            colors={{ ...actions.palette, palette: activeAssets(design.palette), themes }}
             spacing={{ ...actions.spacingTokens, tokens: design.spacing, usages: spacingUsages }}
-            variables={{ ...actions.variables, variables: design.variables ?? [], themes, fontFamilies }}
+            variables={{ ...actions.variables, variables: activeAssets(design.variables), themes, fontFamilies }}
             fonts={{ ...actions.fonts, fonts: design.fonts ?? [], failedIds: failedFontIds, usage: (family) => fontFamilyUsage(design, family) }} />}
       </div>}
       <div className="editor-center">

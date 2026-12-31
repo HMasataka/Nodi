@@ -124,7 +124,7 @@ get_state {}
 - `add_palette_color`: `name` と6/8桁HEXの `color` でパレット色を追加。同名の色も許可する。
 - `rename_palette_color`: ID と新しい `name` で改名。参照は ID なので、名前を変えても壊れない。
 - `set_palette_color`: ID と6/8桁HEXの `color` で色を変更し、参照する要素へ一括反映。
-- `remove_palette_color`: ID で削除。参照している要素は解決済みの直接 HEX に変換してから削除する。
+- `remove_palette_color`: ID で削除。使用中の色は `deleted: true` を付けて残し、参照している要素の表示を保つ。`list_palette` にも `deleted: true` 付きで返る。削除済みの色は変更できず、新しく参照するとエラーになる。どこからも使われなくなると文書から消える。
 - `duplicate_palette_color`: ID で複製し、新しい ID を割り当てる（名前は「◯ のコピー」）。テーマごとの値も写す。
 - `list_fonts`: 組み込みの書体 `builtin` と、埋め込んだフォント `fonts`（`id`・`family`・`style`・`weight`・`bytes`）を返す。フォントのデータは返さない。
 - `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。
@@ -133,7 +133,7 @@ get_state {}
 - `list_variables`: 数値とフォントの変数の一覧 `{ variables }` を取得する。
 - `add_variable`: `type: "number"` と省略可能な `name`・`value`（既定 0）、または `type: "font"` と省略可能な `name`・`family`（既定 `default`）・`weight`（既定 400）で変数を追加する。名前を省くと「数値 1」「フォント 1」のように付ける。
 - `update_variable`: `id` と `name`・`value`・`themes`（数値の最初以外のテーマの値。`null` で外す）・`family`・`weight` を変更する。どれかが不正なら何も変えない。
-- `remove_variable`: 変数を削除する。参照していた要素の属性は、削除前の値のまま残る。
+- `remove_variable`: 変数を削除する。使用中の変数は、パレット色と同じく `deleted: true` を付けて残し、`list_variables` にも返る。変更と新しい参照はエラーになる。
 - `bind_variable`: `id`（要素）・`target`（`cornerRadius`・`strokeWidth`・`fontSize`・`font`）・`variableId` で要素の属性から変数を参照する。`variableId: null` で参照を外し、今の値を残す。要素の情報には `variableRefs` が入る。
 - `list_themes`: テーマ名の一覧 `{ themes }` を取得する。最初のテーマが既定。
 - `set_themes`: `themes`（テーマ名の配列）で一覧を置き換える。パレット色の `color` は最初のテーマの値になる。外したテーマと新しい最初のテーマの、パレット色の値は消える。フレームが使っているテーマは外せない。空の配列でテーマをなくす。

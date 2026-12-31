@@ -4,14 +4,13 @@ import { test } from "vitest";
 
 import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
-import { detachPaletteReferences } from "../src/document/colorRef.ts";
-import { duplicateComponent } from "../src/document/commands/index.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { fontFamilyUsage } from "../src/document/fonts.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { component, document, failure, frame, instance, paletteColor, success, text } from "./support/factories.ts";
 import type { ComponentDefinition, Document, FrameNode, TextNode } from "../src/document/types.ts";
+import { duplicateComponent, removePaletteColor } from "../src/document/commands/index.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 // dock / inactive を既定のツリーにしたタブ。ほかの組み合わせは差分で持つ。
@@ -118,8 +117,7 @@ test("コンポーネントの複製は差分のキーを複製した要素へ�
   const withRef: Document = { ...design({ variant: "dock", state: "active" }), palette: [accent],
     components: [{ ...tab, variants: tab.variants!.map((variant, index) => index === 1 ? { ...variant, overrides: { ...variant.overrides, "tab-root": { style: { fill: { type: "palette", id: "accent" } } } } } : variant) }] };
   assert.equal(serializeDocument(withRef).type, "Success");
-  const detached = detachPaletteReferences(withRef, "accent");
-  assert.equal((detached.components[0].variants![1].overrides["tab-root"].style as { fill?: unknown }).fill, "#2563eb");
+  assert.deepEqual(success(removePaletteColor(withRef, "accent")).palette, [{ ...accent, deleted: true }], "差分だけが使う色も、使用中として残す");
 
   const withFont: Document = { ...design(), components: [{ ...tab, variants: [{ ...tab.variants![0], overrides: { "tab-label": { style: { fontFamily: "monospace" } } } }, ...tab.variants!.slice(1)] }] };
   assert.equal(fontFamilyUsage(withFont, "monospace"), 1);

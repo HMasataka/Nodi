@@ -7,7 +7,7 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { VariableBinding } from "../src/pages/editor/components/molecules/VariableBinding/VariableBinding.tsx";
-import { addVariable, bindVariable, duplicateVariable, removeTheme, removeVariable, renameTheme, setFontVariable, setInstanceOverride, setNodeStyle, setNumberVariable, setNumberVariableTheme, setTextStyle } from "../src/document/commands/index.ts";
+import { addVariable, bindVariable, duplicateVariable, removeTheme, renameTheme, setFontVariable, setInstanceOverride, setNodeStyle, setNumberVariable, setNumberVariableTheme, setTextStyle } from "../src/document/commands/index.ts";
 import { agentEditor, responseData, styleOf } from "./support/agentEditor.ts";
 import { assetsPanelProps, noOperation } from "./support/handlers.ts";
 import { component, document, failure, frame, instance, nodeOf, rectangle, success, text } from "./support/factories.ts";
@@ -83,10 +83,7 @@ test("変数を足し・名前を変え・値を変え・複製し、参照す�
   assert.equal(themed.variables?.[0].type === "number" && themed.variables[0].themes, undefined);
 });
 
-test("変数を外すと参照していた属性は今の値で固定し、参照を外すときも今の値を残す", () => {
-  const removed = success(removeVariable(design(), "vr_radius"));
-  const card = find(removed, "card");
-  assert.deepEqual([card.variableRefs, card.type === "rectangle" && card.style.cornerRadii.topLeft], [undefined, 12]);
+test("変数への参照を外すと今の値を残し、合わない変数への参照は断る", () => {
   const unbound = success(bindVariable(design(), "title", "font", null));
   assert.deepEqual(find(unbound, "title").variableRefs, { fontSize: "vr_title" });
   assert.match(failure(bindVariable(design(), "title", "cornerRadius", "vr_radius")).message, /参照できません/);
@@ -131,6 +128,8 @@ test("MCP で変数を一覧・追加・変更・削除し、要素から参照�
   assert.equal(responseData<{ variables: Variable[] }>(dispatchAgentRequest(api, "list_variables", {})).variables.length, 1);
   assert.equal(dispatchAgentRequest(api, "update_variable", { id: added.id, themes: { Sepia: 1 } }).ok, false);
   assert.equal(dispatchAgentRequest(api, "remove_variable", { id: added.id }).ok, true);
+  assert.deepEqual(responseData<{ variables: Variable[] }>(dispatchAgentRequest(api, "list_variables", {})).variables.map((item) => item.deleted), [true]);
+  assert.equal(dispatchAgentRequest(api, "bind_variable", { id: "box", target: "cornerRadius", variableId: null }).ok, true);
   assert.deepEqual([editor.document.variables, editor.document.children[0].variableRefs], [undefined, undefined]);
 });
 

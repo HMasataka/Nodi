@@ -1,9 +1,10 @@
 import { Result } from "@praha/byethrow";
 
+import { isHexColor } from "@/document/colorRef.ts";
 import { validateName } from "@/document/commands/validation.ts";
 import { copyName, newItemId, uniqueId } from "@/document/commands/naming.ts";
-import { detachPaletteReferences, isHexColor } from "@/document/colorRef.ts";
 import { type Document, type PaletteColor } from "@/document/types.ts";
+import { findActiveAsset, pruneDeletedAssets } from "@/document/deletedAssets.ts";
 
 export function addPaletteColor(
   document: Document,
@@ -19,7 +20,7 @@ export function addPaletteColor(
 export function renamePaletteColor(document: Document, id: string, name: string): Result.Result<Document, Error> {
   const validated = validateName(name);
   if (Result.isFailure(validated)) return validated;
-  const target = document.palette.find((item) => item.id === id);
+  const target = findActiveAsset(document.palette, id);
   if (!target) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
   if (target.name === name) return Result.succeed(document);
   return Result.succeed({ ...document, palette: document.palette.map((item) => item.id === id ? { ...item, name } : item) });
@@ -27,20 +28,20 @@ export function renamePaletteColor(document: Document, id: string, name: string)
 
 export function setPaletteColor(document: Document, id: string, color: string): Result.Result<Document, Error> {
   if (!isHexColor(color)) return Result.fail(new Error("色は #RRGGBB または #RRGGBBAA 形式で指定してください"));
-  const target = document.palette.find((item) => item.id === id);
+  const target = findActiveAsset(document.palette, id);
   if (!target) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
   if (target.color === color) return Result.succeed(document);
   return Result.succeed({ ...document, palette: document.palette.map((item) => item.id === id ? { ...item, color } : item) });
 }
 
+/** パレット色を削除する。使われていれば削除済みとして残し、テーマごとの表示を保つ。 */
 export function removePaletteColor(document: Document, id: string): Result.Result<Document, Error> {
-  if (!document.palette.some((item) => item.id === id)) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
-  const detached = detachPaletteReferences(document, id);
-  return Result.succeed({ ...detached, palette: detached.palette.filter((item) => item.id !== id) });
+  if (!findActiveAsset(document.palette, id)) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
+  return Result.succeed(pruneDeletedAssets({ ...document, palette: document.palette.map((item) => item.id === id ? { ...item, deleted: true } : item) }));
 }
 
 export function duplicatePaletteColor(document: Document, id: string): Result.Result<{ document: Document; color: PaletteColor }, Error> {
-  const source = document.palette.find((item) => item.id === id);
+  const source = findActiveAsset(document.palette, id);
   if (!source) return Result.fail(new Error(`パレットの色が見つかりません: ${id}`));
   const color: PaletteColor = { id: newItemId("pc_", document.palette), name: copyName(source.name, document.palette), color: source.color, ...(source.themes ? { themes: { ...source.themes } } : {}) };
   return Result.succeed({ document: { ...document, palette: [...document.palette, color] }, color });

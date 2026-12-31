@@ -11,6 +11,8 @@ export function ColorField({ label, value, fallback, disabled = false, onChange 
   const palette = usePalette();
   const current = resolve(value ?? fallback);
   const isRef = value !== null && typeof value === "object";
+  // 削除済みの色は、参照しているときだけ選択肢に残す。
+  const options = palette.filter((color) => !color.deleted || (isRef && color.id === value.id));
   const rgb = useDraft(rgbColor(current), (next) => onChange(withRgbColor(current, next)));
   const alpha = useDraft(String(alphaByte(current)), (raw) => {
     const next = readNumber(raw, { min: 0, max: 255, integer: true });
@@ -23,14 +25,14 @@ export function ColorField({ label, value, fallback, disabled = false, onChange 
     <label>α（0–255）
       <input className="text-input" type="number" min="0" max="255" step="1" {...alpha} disabled={disabled} />
     </label>
-    {palette.length > 0 && <label className="color-palette-select">パレット
+    {options.length > 0 && <label className="color-palette-select">パレット
       <select value={isRef ? value.id : ""} disabled={disabled}
         onChange={(event) => {
           const id = event.currentTarget.value;
           onChange(id === "" ? current : { type: "palette", id });
         }}>
         <option value="">直接指定</option>
-        {palette.map((color) => <option key={color.id} value={color.id}>{color.name}</option>)}
+        {options.map((color) => <option key={color.id} value={color.id}>{color.deleted ? "削除済み" : color.name}</option>)}
       </select>
     </label>}
   </div>;

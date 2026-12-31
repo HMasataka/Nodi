@@ -15,16 +15,28 @@ export function validColor(value: unknown): value is Color {
   return ref.type === "palette" && typeof ref.id === "string" && ref.id.trim().length > 0;
 }
 
+/** `value`（要素や、色を含む値）の中に、そのパレット色への参照があるか。 */
+export function hasPaletteReference(value: unknown, id: string): boolean {
+  if (!value || typeof value !== "object") return false;
+  const ref = value as { type?: unknown; id?: unknown };
+  return ref.type === "palette" ? ref.id === id : Object.values(value).some((item) => hasPaletteReference(item, id));
+}
+
 /**
  * `value`（色・塗り・スタイル・影・装飾など、色を含む値）の中の参照が文書のパレットにない色を指していれば、その理由を返す。
+ * 削除済みの色は、変える前の値 `current` がすでに参照しているときだけ認める。
  * 色を変えるコマンドは、形の検証に加えてこれを通す。
  */
-export function paletteReferenceIssue(document: Document, value: unknown): string | null {
+export function paletteReferenceIssue(document: Document, value: unknown, current?: unknown): string | null {
   if (!value || typeof value !== "object") return null;
   const { type, id } = value as { type?: unknown; id?: unknown };
-  if (type === "palette") return document.palette.some((item) => item.id === id) ? null : `参照先のパレット色が見つかりません: ${String(id)}`;
+  if (type === "palette") {
+    const color = document.palette.find((item) => item.id === id);
+    if (!color) return `参照先のパレット色が見つかりません: ${String(id)}`;
+    return color.deleted && !hasPaletteReference(current, color.id) ? `削除済みのパレット色は参照できません: ${color.id}` : null;
+  }
   for (const item of Object.values(value)) {
-    const issue = paletteReferenceIssue(document, item);
+    const issue = paletteReferenceIssue(document, item, current);
     if (issue) return issue;
   }
   return null;
@@ -186,11 +198,4 @@ function mapNodeColors(node: DocumentNode, map: (color: Color) => Color): Docume
 export function mapDocumentColors(document: Document, map: (color: Color) => Color): Document {
   return mapDocumentOverrides(mapDocumentNodes(document, (node) => mapNodeColors(node, map)),
     (override) => mapOverrideValue(override, undefined, map) as InstanceOverride);
-}
-
-/** 指定したパレット色への参照をすべて解決済み HEX へ置き換える。参照がなければ入力と同じ参照を返す。 */
-export function detachPaletteReferences(document: Document, id: string): Document {
-  const entry = document.palette.find((item) => item.id === id);
-  if (!entry) return document;
-  return mapDocumentColors(document, (color) => (typeof color !== "string" && color.id === id ? entry.color : color));
 }

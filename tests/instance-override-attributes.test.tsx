@@ -144,7 +144,7 @@ test("プロパティの上書きに定義の要素を並べ、上書きして�
   assert.match(markup, /<span class="override-row-summary">文言<\/span>/);
 });
 
-test("変数・共通余白・テーマ・パレット色を外す操作は、上書きの中の参照も取り残さない", () => {
+test("共通余白・テーマを外す操作は上書きの中の参照も外し、変数・パレット色の削除は参照と見た目を残す", () => {
   const base: Document = { ...design({
     "tabs-list": { variableRefs: { cornerRadius: "vr_radius" }, paddingRef: "sp_wide", theme: "dark", style: { fill: { type: "palette", id: "pc_brand" } } },
   }), themes: ["light", "dark"], palette: [{ id: "pc_brand", name: "Brand", color: "#123456" }] };
@@ -152,14 +152,15 @@ test("変数・共通余白・テーマ・パレット色を外す操作は、�
   assert.deepEqual(overrideValueIssues(base, list(), listOverride(base)!), []);
 
   const withoutVariable = success(removeVariable(base, "vr_radius"));
-  assert.equal(listOverride(withoutVariable)?.variableRefs, undefined);
+  assert.deepEqual([listOverride(withoutVariable), withoutVariable.variables?.find((item) => item.id === "vr_radius")?.deleted], [listOverride(base), true]);
   const withoutSpacing = success(removeSpacingToken(base, "sp_wide"));
   assert.deepEqual([listOverride(withoutSpacing)?.paddingRef, listOverride(withoutSpacing)?.padding], [undefined, sides(20)]);
   assert.equal(listOverride(success(renameTheme(base, "dark", "night")))?.theme, "night");
   assert.equal(listOverride(success(removeTheme(base, "dark")))?.theme, undefined);
   assert.equal(setThemes(base, ["light"]).type, "Failure", "上書きで使っているテーマは一覧から外せない");
-  assert.deepEqual(listOverride(success(removePaletteColor(base, "pc_brand")))?.style, { fill: "#123456" });
-  for (const next of [withoutVariable, withoutSpacing, success(removeTheme(base, "dark")), success(removePaletteColor(base, "pc_brand"))]) {
+  const withoutColor = success(removePaletteColor(base, "pc_brand"));
+  assert.deepEqual([listOverride(withoutColor), withoutColor.palette[0].deleted], [listOverride(base), true]);
+  for (const next of [withoutVariable, withoutSpacing, success(removeTheme(base, "dark")), withoutColor]) {
     assert.equal(parseDocument(success(serializeDocument(next))).type, "Success");
   }
 });
