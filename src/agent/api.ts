@@ -191,46 +191,51 @@ function resolvedGeometries(document: Document, measure?: LayoutMeasure): Map<st
   return map;
 }
 
-export function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure, withResolved = true): ElementReference[] {
+interface ElementPlace { path: string[]; parentId: string | null }
+
+function elementReference(document: Document, node: DocumentNode, { path, parentId }: ElementPlace, includeImageSource: boolean, geometry: Geometry | undefined): ElementReference {
+  return {
+    id: node.id, name: node.name, path: path.join(" › "), parentId, type: node.type,
+    x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
+    ...(node.flipX ? { flipX: true as const } : {}), ...(node.flipY ? { flipY: true as const } : {}),
+    ...(node.annotation !== undefined ? { annotation: node.annotation } : {}),
+    visible: node.visible, opacity: node.opacity,
+    shadows: node.shadows.map((shadow) => ({ ...shadow })),
+    blur: node.blur,
+    ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: { ...node.variableRefs } } : {}),
+    ...(node.type === "rectangle" || node.type === "ellipse" ? { isMask: node.isMask } : {}),
+    ...(node.type === "instance" || node.type === "note" ? {} : { style: structuredClone(node.style) }),
+    ...(node.type === "note" ? { content: node.content, exportable: node.exportable } : {}),
+    ...(node.type === "rectangle" || node.type === "frame" ? { border: structuredClone(node.style.border) } : {}),
+    ...(node.type === "text" ? { content: node.content,
+      ...(node.marks ? { marks: node.marks.map((mark) => ({ ...mark })) } : {}) } : {}),
+    ...(node.type === "path" ? { commands: structuredClone(node.commands), fillRule: node.fillRule } : {}),
+    ...(node.type === "icon" ? { library: node.library, icon: node.icon } : {}),
+    ...(node.type === "frame" ? { clipContent: node.clipContent, layoutMode: node.layoutMode,
+      padding: compactPadding(resolvedPadding(document, node)), gap: resolvedGap(document, node),
+      ...(node.paddingRef ? { paddingRef: node.paddingRef } : {}), ...(node.gapRef ? { gapRef: node.gapRef } : {}),
+      ...(node.layoutWrap ? { layoutWrap: true as const } : {}), ...(node.rowGap === undefined ? {} : { rowGap: node.rowGap }),
+      ...(node.gridColumns ? { gridColumns: structuredClone(node.gridColumns) } : {}), ...(node.gridRowHeight === undefined ? {} : { gridRowHeight: node.gridRowHeight }),
+      ...(node.theme === undefined ? {} : { theme: node.theme }) } : {}),
+    ...(node.type === "image" && includeImageSource ? { source: node.source } : {}),
+    ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: overridesSnapshot(node.overrides),
+      ...(node.variant ? { variant: { ...node.variant } } : {}),
+      ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
+    ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
+    ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
+    ...(customConstraint(node.widthConstraint) ? { widthConstraint: customConstraint(node.widthConstraint) } : {}),
+    ...(customConstraint(node.heightConstraint) ? { heightConstraint: customConstraint(node.heightConstraint) } : {}),
+    ...(geometry && !sameGeometry(geometry, node) ? { resolved: geometry } : {}),
+  };
+}
+
+export function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure): ElementReference[] {
   const elements: ElementReference[] = [];
-  const resolved = withResolved ? resolvedGeometries(document, measure) : new Map<string, Geometry>();
+  const resolved = resolvedGeometries(document, measure);
   function visit(nodes: DocumentNode[], names: string[], parentId: string | null) {
     for (const node of nodes) {
       const path = [...names, node.name];
-      const geometry = resolved.get(node.id);
-      elements.push({
-        id: node.id, name: node.name, path: path.join(" › "), parentId, type: node.type,
-        x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
-        ...(node.flipX ? { flipX: true as const } : {}), ...(node.flipY ? { flipY: true as const } : {}),
-        ...(node.annotation !== undefined ? { annotation: node.annotation } : {}),
-        visible: node.visible, opacity: node.opacity,
-        shadows: node.shadows.map((shadow) => ({ ...shadow })),
-        blur: node.blur,
-        ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: { ...node.variableRefs } } : {}),
-        ...(node.type === "rectangle" || node.type === "ellipse" ? { isMask: node.isMask } : {}),
-        ...(node.type === "instance" || node.type === "note" ? {} : { style: structuredClone(node.style) }),
-        ...(node.type === "note" ? { content: node.content, exportable: node.exportable } : {}),
-        ...(node.type === "rectangle" || node.type === "frame" ? { border: structuredClone(node.style.border) } : {}),
-        ...(node.type === "text" ? { content: node.content,
-          ...(node.marks ? { marks: node.marks.map((mark) => ({ ...mark })) } : {}) } : {}),
-        ...(node.type === "path" ? { commands: structuredClone(node.commands), fillRule: node.fillRule } : {}),
-        ...(node.type === "icon" ? { library: node.library, icon: node.icon } : {}),
-        ...(node.type === "frame" ? { clipContent: node.clipContent, layoutMode: node.layoutMode,
-          padding: compactPadding(resolvedPadding(document, node)), gap: resolvedGap(document, node),
-          ...(node.paddingRef ? { paddingRef: node.paddingRef } : {}), ...(node.gapRef ? { gapRef: node.gapRef } : {}),
-          ...(node.layoutWrap ? { layoutWrap: true as const } : {}), ...(node.rowGap === undefined ? {} : { rowGap: node.rowGap }),
-          ...(node.gridColumns ? { gridColumns: structuredClone(node.gridColumns) } : {}), ...(node.gridRowHeight === undefined ? {} : { gridRowHeight: node.gridRowHeight }),
-          ...(node.theme === undefined ? {} : { theme: node.theme }) } : {}),
-        ...(node.type === "image" && includeImageSource ? { source: node.source } : {}),
-        ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: overridesSnapshot(node.overrides),
-          ...(node.variant ? { variant: { ...node.variant } } : {}),
-          ...(node.slots ? { slots: Object.fromEntries(Object.entries(node.slots).map(([key, nodes]) => [key, nodes.map((child) => child.id)])) } : {}) } : {}),
-        ...(node.type === "frame" && node.slot ? { slot: true as const } : {}),
-        ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
-        ...(customConstraint(node.widthConstraint) ? { widthConstraint: customConstraint(node.widthConstraint) } : {}),
-        ...(customConstraint(node.heightConstraint) ? { heightConstraint: customConstraint(node.heightConstraint) } : {}),
-        ...(geometry && !sameGeometry(geometry, node) ? { resolved: geometry } : {}),
-      });
+      elements.push(elementReference(document, node, { path, parentId }, includeImageSource, resolved.get(node.id)));
       visit(childNodes(node), path, node.id);
     }
   }
@@ -238,10 +243,23 @@ export function listElements(document: Document, includeImageSource = false, mea
   return elements;
 }
 
+function locateElement(nodes: DocumentNode[], id: string, names: string[] = [], parentId: string | null = null): { node: DocumentNode; place: ElementPlace } | undefined {
+  for (const node of nodes) {
+    const path = [...names, node.name];
+    if (node.id === id) return { node, place: { path, parentId } };
+    const found = locateElement(childNodes(node), id, path, node.id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 export function createAgentApi(port: EditorPort) {
   function getElement(id: string): Result.Result<ElementReference & { palette: PaletteColor[] }, Error> {
-    const element = listElements(port.getDocument(), true, port.measure, port.resolveGeometry ?? true).find((item) => item.id === id);
-    return element ? Result.succeed({ ...element, palette: paletteSnapshot(port.getDocument()) }) : Result.fail(new Error(`要素が見つかりません: ${id}`));
+    const document = port.getDocument();
+    const located = locateElement(document.children, id);
+    if (!located) return Result.fail(new Error(`要素が見つかりません: ${id}`));
+    const geometry = port.resolveGeometry === false ? undefined : resolvedGeometries(document, port.measure).get(id);
+    return Result.succeed({ ...elementReference(document, located.node, located.place, true, geometry), palette: paletteSnapshot(document) });
   }
 
   /** 編集の結果を文書へ反映する。編集が失敗したときと、今は編集できないときは反映しない。文書が変わらなければ、履歴に積まないよう反映を省く。 */
