@@ -208,7 +208,11 @@ button {
 .preview-screen { position: relative; height: 100%; }
 /* スクロールバーは画面の幅に含めない。端末の画面と同じ幅で中身を見せる。 */
 .preview-screen.is-scrollable { overflow: hidden auto; scrollbar-width: none; }
-.preview-screen > .canvas-frame { position: absolute; }
+.preview-content { position: relative; }
+/* 固定した要素は、流れる中身の上に重ね、枠の上端に貼り付ける。高さを持たせず、中身の長さを変えない。 */
+.preview-pinned { position: sticky; top: 0; height: 0; }
+/* 重ねたフレームは枠全体を覆うので、固定した要素だけが操作を受ける。 */
+.preview-pinned > .canvas-frame { pointer-events: none; }
 .preview-caption { position: absolute; bottom: calc(100% + var(--space-8)); left: 0; color: var(--text-label); font-size: var(--font-size-11); line-height: var(--line-height-11); white-space: nowrap; }
 .floating-tools {
   top: auto;

@@ -89,6 +89,9 @@ export type InteractionAction = { type: "navigate"; frameId: string } | { type: 
 /** きっかけごとに起きること。 */
 export interface Interactions { hover?: VariantAction | NoAction; click?: InteractionAction }
 
+export const PINNED_EDGES = ["top", "bottom"] as const;
+export type PinnedEdge = (typeof PINNED_EDGES)[number];
+
 export interface NodeGeometry extends RotatedGeometry {
   /** false のとき描画・PNG 書き出し・自動レイアウトから外す。レイヤー一覧には残す。 */
   visible: boolean;
@@ -104,6 +107,11 @@ export interface NodeGeometry extends RotatedGeometry {
    * 親の並びと内容に合わせる大きさの計算にも入れない。並べ方が none の親の中では効果がない。
    */
   layoutPositioning?: "absolute";
+  /**
+   * 高さを指定したプレビューで、スクロールしても画面の上端か下端からの距離を保つ。
+   * 最上位のフレームの直接の子でだけ効き、編集画面と PNG は置いた位置のまま描く。
+   */
+  pinnedEdge?: PinnedEdge;
   /** 属性ごとに参照する変数の ID。 */
   variableRefs?: VariableRefs;
   /** 注記。デザインの意図や実装の注意を書く空でない文字列。見た目には影響しない。注記がなければ持たない。 */

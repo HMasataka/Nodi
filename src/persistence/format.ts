@@ -8,7 +8,7 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, PATH_FILL_RULES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, PATH_FILL_RULES, PINNED_EDGES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, mapDocumentOverrides, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
@@ -81,7 +81,7 @@ const interactions = z.strictObject({
   hover: z.discriminatedUnion("type", [variantAction, noAction]).optional(),
   click: z.discriminatedUnion("type", [z.strictObject({ type: z.literal("navigate"), frameId: id }), z.strictObject({ type: z.literal("back") }), variantAction, noAction]).optional(),
 }).refine((value) => value.hover !== undefined || value.click !== undefined, "きっかけを1つ以上指定してください");
-const wireGeometry = { ...geometry, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
+const wireGeometry = { ...geometry, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
 const unit = z.number().finite().min(0).max(1);
 const point = z.strictObject({ x: unit, y: unit });
 const stop = z.strictObject({ position: unit, color });
@@ -646,7 +646,7 @@ function checkDocument(document: CheckedDocument, context: Issues) {
 
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional() }).superRefine(checkDocument);
 
-const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
+const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
@@ -805,6 +805,7 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
     ...(node.interactions ? { interactions: node.interactions } : {}),
     ...(node.visible ? {} : { visible: false }),
     ...(node.layoutPositioning === "absolute" ? { layoutPositioning: "absolute" as const } : {}),
+    ...(node.pinnedEdge ? { pinnedEdge: node.pinnedEdge } : {}),
     ...(node.opacity === 1 ? {} : { opacity: node.opacity }),
     ...(node.shadows.length === 0 ? {} : { shadows: node.shadows.map(({ kind, spread, ...rest }) => ({ ...(kind === "inner" ? { kind } : {}), ...rest, ...(spread === 0 ? {} : { spread }) })) }),
     ...(node.blur === 0 ? {} : { blur: node.blur }),

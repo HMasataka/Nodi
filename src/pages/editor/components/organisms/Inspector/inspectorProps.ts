@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { ComponentDefinition, ComponentVariant, DocumentNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
+import type { ComponentDefinition, ComponentVariant, DocumentNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
 export interface OverrideEditing {
@@ -27,6 +27,9 @@ export interface InspectorProps {
   shownGeometry?: Geometry;
   /** 選択要素の親が自動レイアウトのフレームか。絶対位置の切り替えを出す。 */
   inAutoLayout?: boolean;
+  /** 選択要素が最上位のフレームの直接の子か。画面に固定する欄を出す。 */
+  pinnable?: boolean;
+  onPinnedEdge?(edge: PinnedEdge | null): void;
   onLayoutPositioning?(positioning: LayoutPositioning, shown?: Geometry): void;
   /** 文書に埋め込んだフォントのファミリ名。 */
   fontFamilies?: readonly string[];

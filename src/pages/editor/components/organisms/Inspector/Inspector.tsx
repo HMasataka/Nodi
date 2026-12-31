@@ -80,7 +80,7 @@ function ElementSections({ node, shown, shownSize, binding, annotating, annotati
   return <>
     {selectedCount === 1 && onAnnotation && annotationShown && <AnnotationSection node={node} editing={editing} editorRef={annotationRef} onAnnotation={onAnnotation} onClose={onCloseAnnotation} />}
     {!editing && selectedCount > 1 && <SelectionTools {...props} selectedCount={selectedCount} />}
-    <GeometrySection {...props} node={node} shown={shown} shownSize={shownSize} inAutoLayout={props.override ? props.override.inAutoLayout : props.inAutoLayout} />
+    <GeometrySection {...props} pinnable={props.pinnable && !editing} node={node} shown={shown} shownSize={shownSize} inAutoLayout={props.override ? props.override.inAutoLayout : props.inAutoLayout} />
     <KindSections {...props} node={node} binding={binding} onOpenSubScreen={onOpenSubScreen} />
     <EffectsSection {...props} node={node} />
     <AnimationsSection {...props} node={node} editing={editing} />

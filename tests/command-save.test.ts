@@ -118,7 +118,7 @@ const single = <T>(values: readonly T[]): [T][] => values.map((value) => [value]
 
 type Commands = typeof commands;
 // 編集しない関数。文書を読むだけのものと、文書を受け取らないもの。
-const READ_ONLY = ["createDocument", "findNode", "findParent", "inheritedTheme", "measureSelectionSpacing", "measureTextIconAlignment", "nextThemeName", "nextVariableName"] as const;
+const READ_ONLY = ["createDocument", "findNode", "findParent", "inheritedTheme", "isScreenChild", "measureSelectionSpacing", "measureTextIconAlignment", "nextThemeName", "nextVariableName"] as const;
 type EditingCommand = Exclude<keyof Commands, (typeof READ_ONLY)[number]>;
 type ArgumentsOf<K extends EditingCommand> = Parameters<Commands[K]> extends [Document, ...infer Rest] ? Rest : never;
 
@@ -215,6 +215,7 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   setInteractions: combinations(ids, [{ click: null }, { click: go("screen") }, { click: go("missing") }, { hover: size("m") }, { hover: { type: "none" as const } }]),
   setBlur: ids.map((id) => [id, 4]),
   setFlip: ids.map((id) => [id, { flipX: true, flipY: true }]),
+  setPinnedEdge: combinations(ids, [null, "top", "bottom"] as const),
   setLayoutPositioning: combinations(ids, ["auto", "absolute"] as const),
   setMask: ids.map((id) => [id, true]),
   setNodeGeometry: ids.map((id) => [id, { x: 1, y: 2, width: 3, height: 4 }]),

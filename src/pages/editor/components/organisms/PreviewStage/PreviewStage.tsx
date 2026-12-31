@@ -9,6 +9,7 @@ import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { isComposingKey } from "@/pages/editor/composingKey.ts";
 import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
+import { splitPinned } from "@/document/pinned.ts";
 import type { SwitchedVariants } from "@/document/instances.ts";
 import { usePreviewAnimations } from "@/pages/editor/hooks/usePreviewAnimations.ts";
 import { usePreviewVariants } from "@/pages/editor/hooks/usePreviewVariants.ts";
@@ -65,6 +66,7 @@ function PreviewScreen({ design, frame, width, height, onNavigate }: { design: D
       if (action.type === "variant") variants.click(pressed.id, action); else onNavigate(action);
     },
   };
+  const { scrolled, pinned } = height === null ? { scrolled: animations.shown, pinned: null } : splitPinned(animations.shown, height);
   return <div className="preview-canvas">
     <div className="preview-artboard" style={{ width, height: height ?? resolved.height }}>
       <span className="preview-caption">{frame.name} · {Math.round(width)}{height === null ? "" : ` × ${Math.round(height)}`} px</span>
@@ -72,7 +74,10 @@ function PreviewScreen({ design, frame, width, height, onNavigate }: { design: D
         const distance = currentTarget.scrollHeight - currentTarget.clientHeight;
         setScrollProgress(distance > 0 ? currentTarget.scrollTop / distance : 0);
       }}>
-      <CanvasNode node={animations.shown} selectedId={null} interaction={interaction} />
+        <div className="preview-content" style={{ height: resolved.height }}>
+          <CanvasNode node={scrolled} selectedId={null} interaction={interaction} />
+          {pinned && <div className="preview-pinned"><CanvasNode node={pinned} selectedId={null} interaction={interaction} /></div>}
+        </div>
       </div>
     </div>
   </div>;

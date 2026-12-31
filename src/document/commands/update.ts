@@ -4,7 +4,7 @@ import { childNodes } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
-import { type Document, type DocumentNode, type Geometry, type Interactions, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
+import { type Document, type DocumentNode, type Geometry, type Interactions, PINNED_EDGES, type PinnedEdge, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, placeNodes, updateNode } from "@/document/commands/tree.ts";
 import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
 import { isNonNegative, isRatio } from "@/document/numbers.ts";
@@ -226,6 +226,22 @@ export function setLayoutPositioning(document: Document, id: string, positioning
     } : {};
     return { ...node, ...placed, layoutPositioning: "absolute" as const };
   });
+}
+
+/** プレビューでスクロールしても画面の端からの距離を保つようにする。null で外す。固定できるのは、最上位のフレームの直接の子だけ。 */
+export function setPinnedEdge(document: Document, id: string, edge: PinnedEdge | null): Result.Result<Document, Error> {
+  if (edge !== null && !PINNED_EDGES.includes(edge)) return Result.fail(new Error("固定する端は top か bottom で指定してください"));
+  if (edge !== null && findNode(document, id) && !isScreenChild(document, id)) return Result.fail(new Error("画面に固定できるのは、最上位のフレームの直接の子だけです"));
+  return updateNode(document, id, (node) => {
+    if ((node.pinnedEdge ?? null) === edge) return node;
+    const { pinnedEdge: _removed, ...rest } = node;
+    return (edge === null ? rest : { ...rest, pinnedEdge: edge }) as typeof node;
+  });
+}
+
+/** 最上位のフレームの直接の子か。 */
+export function isScreenChild(document: Document, id: string): boolean {
+  return document.children.some((screen) => screen.type === "frame" && screen.children.some((child) => child.id === id));
 }
 
 /** 影が正しくなければ、その理由を返す。 */

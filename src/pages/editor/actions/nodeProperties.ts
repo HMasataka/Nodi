@@ -1,6 +1,6 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import { Result } from "@praha/byethrow";
-import { bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
+import { bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setPinnedEdge, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
 import type { Document, Geometry, ImageStyle, VariableTarget } from "@/document/types";
 
 type NodeEdit = (document: Document, id: string) => Result.Result<Document, Error>;
@@ -35,6 +35,7 @@ export function nodePropertyActions({ applyDocument, previewEdit }: DocumentStor
       if (result) previewEdit(result);
     },
     onLayoutPositioning: (positioning: LayoutPositioning, shown?: Geometry) => apply((document, id) => setLayoutPositioning(document, id, positioning, shown)),
+    onPinnedEdge: change(setPinnedEdge),
     onSizeConstraint: (axis: SizeAxis, patch: SizeConstraintPatch, shown?: { width: number; height: number }) =>
       apply((document, id) => setNodeSizeConstraint(document, id, axis, patch, shown)),
     onFlip: (axis: "x" | "y") => apply((document, id) => toggleFlip(document, [id], axis)),

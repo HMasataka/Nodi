@@ -65,6 +65,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_interactions: edits("ID で要素に、プレビューで操作したときに起きることを付ける。変えるきっかけ（hover・click）だけを渡し、null で外す。click は navigate（frameId のフレームへ画面を切り替える）・back（前の画面に戻る）・variant（コンポーネントの状態を values の組み合わせに切り替える）・none（インスタンスで定義の指定を打ち消す）、hover は variant・none。インスタンスの中の要素は set_instance_override の interactions で上書きする"),
   set_annotation: edits("ID で要素に注記（デザインの意図や実装の注意を書く文字列）を付ける。null で外す。見た目には影響しない。メモには付けられない。インスタンスの中の要素の注記は set_instance_override の annotation で上書きする"),
   set_visible: edits("要素を表示するか隠すかを切り替える。隠した要素は描画・PNG 書き出し・自動レイアウトから外れ、レイヤー一覧には残る"),
+  set_pinned_edge: edits("最上位のフレームの直接の子を、プレビューでスクロールしても画面の同じ位置に残す。edge は top（画面の上端からの距離を保つ）・bottom（下端からの距離を保つ）で、null で外す。編集画面と PNG は置いた位置のまま描く"),
   set_layout_positioning: edits("自動レイアウトのフレームの子を、並びに従う（auto）か、並びから外して親基準の x・y に置く（absolute）かを切り替える。absolute の子は親の並びと hug の大きさの計算に入らない（バッジ・重ねるメニューなど）。absolute にするときは並びで決まっていた位置と大きさに置く"),
   set_opacity: edits("要素全体の不透明度を0〜1で設定"),
   set_shadows: edits(`要素の影を配列でまとめて置き換える（空の配列で影をなくす）。各影は kind（outer: 外側、inner: 内側、既定 ${DEFAULT_SHADOW_KIND}）・color（直接HEXまたはパレット参照）・offsetX・offsetY・blur（ぼかしの半径）・spread（広げる量、負で縮める、既定 ${DEFAULT_SHADOW_SPREAD}）。前の影ほど上に描く`),
