@@ -6,7 +6,7 @@ import { parseDocument } from "../src/persistence/format.ts";
 import { RENDER_COLORS } from "../src/rendering/colors.ts";
 import { renderFramePng } from "../src/export/framePng.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
-import { savePng } from "../src/export/savePng.ts";
+import { saveExport } from "../src/export/saveExport.ts";
 import { corners, failure, ellipse as makeEllipse, frame as makeFrame, image as makeImage, rectangle as makeRectangle, text as makeText, nodeOf, success } from "./support/factories.ts";
 
 type Call = [method: string, ...values: unknown[]];
@@ -319,10 +319,11 @@ test("PNG の保存・キャンセル・書き込み失敗を区別する", asyn
   const blob = new Blob(["png"], { type: "image/png" });
   const writes: { path: string; bytes: number[] }[] = [];
   const access = { pickSave: async (name: string) => { assert.equal(name, "画面.png"); return "/tmp/画面.png"; }, write: async (path: string, bytes: Uint8Array) => { writes.push({ path, bytes: [...bytes] }); } };
-  assert.equal(success(await savePng(access, blob, "画面.png")), "/tmp/画面.png");
+  assert.equal(success(await saveExport("png", access, blob, "画面.png")), "/tmp/画面.png");
   assert.deepEqual(writes, [{ path: "/tmp/画面.png", bytes: [112, 110, 103] }]);
-  assert.equal(success(await savePng({ ...access, pickSave: async () => null }, blob, "画面.png")), null);
+  assert.equal(success(await saveExport("png", { ...access, pickSave: async () => null }, blob, "画面.png")), null);
   assert.equal(writes.length, 1);
-  const failed = await savePng({ ...access, write: async () => Promise.reject(new Error("ディスクエラー")) }, blob, "画面.png");
+  const failed = await saveExport("png", { ...access, write: async () => Promise.reject(new Error("ディスクエラー")) }, blob, "画面.png");
   assert.match(failure(failed).message, /ディスクエラー/);
+  assert.equal(failure(await saveExport("svg", access, blob, "画面.svg")).message, "SVG データが不正です");
 });

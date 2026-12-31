@@ -4,7 +4,7 @@ import { noteText } from "@/document/notes.ts";
 import { paintGrain } from "@/export/paintGrain.ts";
 import { paintImage } from "@/export/paintImage.ts";
 import { paintText } from "@/export/paintText.ts";
-import type { PngRenderEnvironment } from "@/export/renderEnvironment.ts";
+import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import type { ThemedColorResolver } from "@/document/colorRef.ts";
 import { boxShape, ellipseShape, tracePath, vectorShape } from "@/document/shapePath.ts";
@@ -13,7 +13,7 @@ import { hasBlendedChild, maskGroups, maskPath, maskRule, maskText } from "@/doc
 import { paintBorder, paintIcon, paintShape } from "@/export/paintShapes.ts";
 
 /** 要素とその子孫を、不透明度・ぼかし・影・ノイズ・描画モード・回転・反転を含めて描く。 */
-export async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, inherited: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+export async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: RenderEnvironment, inherited: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   // テーマを指定したフレームは、自身と子孫の色参照をそのテーマで解決する（編集画面と同じ規則）。
   const resolve = node.type === "frame" ? inherited.withTheme(node.theme) : inherited;
   if (node.opacity === 0) return Result.succeed();
@@ -32,7 +32,7 @@ function orientContext(ctx: CanvasRenderingContext2D, node: DocumentNode) {
   ctx.translate(-node.width / 2, -node.height / 2);
 }
 
-async function paintInPlace(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+async function paintInPlace(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   ctx.save();
   orientContext(ctx, node);
   try {
@@ -43,7 +43,7 @@ async function paintInPlace(ctx: CanvasRenderingContext2D, node: DocumentNode, e
 }
 
 // 不透明度・ぼかし・影・ノイズ・描画モードのある要素と、中で色を混ぜるフレームを、別のキャンバスに描いてから重ねる。
-async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   // 描画済みのグループに粒を重ね、ぼかしてから影を付け、最後に透明度を一度だけ掛け、下の色と混ぜる。
   // 画面外の投影元やぼかしの縁が失われないように余白を設ける。
   const shadowReach = Math.max(0, ...node.shadows.map((shadow) => Math.abs(shadow.offsetX) + Math.abs(shadow.offsetY) + shadow.blur * 1.5 + Math.max(0, shadow.spread)));
@@ -81,7 +81,7 @@ async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNod
 }
 
 // 種類ごとの描画。要素の左上を原点にして呼ぶ。
-async function paintContents(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+async function paintContents(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   switch (node.type) {
     case "frame": return paintFrame(ctx, node, environment, resolve);
     case "image": return paintImage(ctx, node, environment);
@@ -108,7 +108,7 @@ async function paintContents(ctx: CanvasRenderingContext2D, node: DocumentNode, 
   return Result.succeed();
 }
 
-async function paintFrame(ctx: CanvasRenderingContext2D, node: FrameNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+async function paintFrame(ctx: CanvasRenderingContext2D, node: FrameNode, environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   const shape = boxShape(node.width, node.height, node.style, resolve);
   const shaped = paintShape(ctx, shape, node.width, node.height, environment);
   if (Result.isFailure(shaped)) return shaped;
@@ -123,7 +123,7 @@ async function paintFrame(ctx: CanvasRenderingContext2D, node: FrameNode, enviro
 }
 
 // 編集画面の札と同じ地と角丸に、本文をテキストと同じ描き方で重ねる。
-async function paintNote(ctx: CanvasRenderingContext2D, node: NoteNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+async function paintNote(ctx: CanvasRenderingContext2D, node: NoteNode, environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   ctx.beginPath();
   ctx.roundRect(0, 0, node.width, node.height, NOTE_STYLE.cornerRadius);
   ctx.fillStyle = NOTE_STYLE.background;
@@ -133,7 +133,7 @@ async function paintNote(ctx: CanvasRenderingContext2D, node: NoteNode, environm
 }
 
 /** 文字の形で切り抜いて描く。下の色と混ぜる要素は、編集画面と同じく1つずつ切り抜いてから混ぜる。 */
-async function paintInsideText(ctx: CanvasRenderingContext2D, mask: TextNode, nodes: DocumentNode[], environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+async function paintInsideText(ctx: CanvasRenderingContext2D, mask: TextNode, nodes: DocumentNode[], environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   const layer = () => {
     const canvas = environment.createCanvas();
     canvas.width = ctx.canvas.width;
@@ -166,7 +166,7 @@ async function paintInsideText(ctx: CanvasRenderingContext2D, mask: TextNode, no
   return Result.succeed();
 }
 
-async function paintChildren(ctx: CanvasRenderingContext2D, nodes: DocumentNode[], environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+async function paintChildren(ctx: CanvasRenderingContext2D, nodes: DocumentNode[], environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   for (const group of maskGroups(nodes)) {
     if (group.mask?.type === "text") {
       const painted = await paintInsideText(ctx, group.mask, group.children, environment, resolve);

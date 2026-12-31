@@ -1,3 +1,4 @@
+import type { ExportFormat } from "@/export/saveExport.ts";
 import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import { type BlendMode, type ComponentDefinition, type ComponentVariant, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type ImageStyle, type InstanceOverride, type Page, type PathFillRule, type PinnedEdge, type RectangleStyle, Repeat, type Shadow, type ShapeOperation, type SharedTextStyle, type SpacingToken, type TextMarkRangeEdit, type TextStylePatch, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
 
@@ -103,11 +104,11 @@ export interface InspectorProps {
   combinable?: boolean;
   onCombine?(operation: ShapeOperation): void;
   onDistribute?(axis: SpacingAxis, mode: "equal" | number): void;
-  onExportFrame(): void;
+  onExportFrame(format: ExportFormat): void;
   onCopyId(id: string): void;
   onOpenAnimation(id: string): void;
   onAddAnimation(): void;
-  isExporting: boolean;
+  exporting: ExportFormat | null;
   onCreateComponent(): void;
   onGoToDefinition(): void;
   componentName?: string;

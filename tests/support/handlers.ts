@@ -34,6 +34,6 @@ export const inspectorHandlers = {
   onRename: noOperation, onGeometry: noOperation, onRotation: noOperation, onOpacity: noOperation, onBlendMode: noOperation, onGrain: noOperation, onShadows: noOperation, onBlur: noOperation, onMask: noOperation,
   onTextContent: noOperation, onTextStyle: noOperation, onTextMarkRange: noOperation, onShapeStyle: noOperation, onFrameStyle: noOperation, onFrameLayout: noOperation,
   onSizeConstraint: noOperation, onImageStyle: noOperation, onImageStylePreview: noOperation, onPreviewEnd: noOperation, onPath: noOperation,
-  onDuplicate: noOperation, onDelete: noOperation, onReorder: noOperation, onExportFrame: noOperation, isExporting: false, onCopyId: noOperation,
+  onDuplicate: noOperation, onDelete: noOperation, onReorder: noOperation, onExportFrame: noOperation, exporting: null, onCopyId: noOperation,
   onOpenAnimation: noOperation, onAddAnimation: noOperation, onCreateComponent: noOperation, onGoToDefinition: noOperation, onSetOverride: noOperation, onDetach: noOperation,
 };

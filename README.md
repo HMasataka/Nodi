@@ -16,7 +16,7 @@ Nodi は、Web サイトやアプリの画面をデザインするデスクト�
 1. [studio.nodi](samples/studio.nodi) を GitHub の「Download raw file」で保存し、Nodi の「開く」から選びます。
 2. 「Studio / ホームページ」フレームを選び、目のアイコンでプレビューを開きます。幅を 1440 から 1024 に変えると、横に並んだカードが画面幅に合わせて縮みます。
 3. `Esc` で編集に戻り、パレットの「アクセント」の色を変えます。見出しの「moves」とボタンの色が一緒に変わります。
-4. 画面を画像で共有するには、フレームを選び、プロパティのメニューから「PNG に書き出す」を選びます。
+4. 画面を画像で共有するには、フレームを選び、プロパティのメニューから「PNG に書き出す」か「SVG に書き出す」を選びます。
 
 [サンプル一覧](samples/README.md)には、同じ設定画面をライト・ダークで並べた例や、SVG を編集可能なパスとして取り込む例もあります。
 
@@ -29,7 +29,7 @@ Nodi は、Web サイトやアプリの画面をデザインするデスクト�
 
 `.nodi` は [JSON 形式の文書](docs/document-format.md)です。異常終了後に復元データが残っている場合は、次回起動時に「編集を復元」を選べます。復元した文書は未保存の状態で開くので、保存先を選び直してください。
 
-[ショートカット](docs/shortcuts.md) · [複数選択](docs/multi-selection.md) · [PNG 書き出し](docs/export-png.md) · [編集履歴](docs/revision-history.md) · [保存と復元](docs/recovery.md)
+[ショートカット](docs/shortcuts.md) · [複数選択](docs/multi-selection.md) · [PNG 書き出し](docs/export-png.md) · [SVG 書き出し](docs/export-svg.md) · [編集履歴](docs/revision-history.md) · [保存と復元](docs/recovery.md)
 
 ## AI クライアントから操作する
 
