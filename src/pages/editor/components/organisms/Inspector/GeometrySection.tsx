@@ -8,10 +8,13 @@ import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Section } from "@/pages/editor/components/organisms/Inspector/Section.tsx";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 import { SizeConstraintEditor } from "@/pages/editor/components/molecules/SizeConstraintEditor";
-import type { DocumentNode, Geometry, PinnedEdge } from "@/document/types";
+import { BLEND_MODES, type BlendMode, type DocumentNode, type Geometry, type PinnedEdge } from "@/document/types";
 
-// 位置と大きさ、並びから外すか、回転・不透明度・反転の節。
-export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props }: Pick<InspectorProps, "onGeometry" | "onSizeConstraint" | "onLayoutPositioning" | "onPinnedEdge" | "pinnable" | "onRotation" | "onOpacity" | "onFlip">
+const BLEND_LABELS: Record<BlendMode, string> = { multiply: "乗算", screen: "スクリーン", overlay: "オーバーレイ", darken: "比較（暗）", lighten: "比較（明）" };
+const BLEND_OPTIONS = [{ value: "normal" as const, label: "通常" }, ...BLEND_MODES.map((mode) => ({ value: mode, label: BLEND_LABELS[mode] }))];
+
+// 位置と大きさ、並びから外すか、回転・不透明度・描画モード・反転の節。
+export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props }: Pick<InspectorProps, "onGeometry" | "onSizeConstraint" | "onLayoutPositioning" | "onPinnedEdge" | "pinnable" | "onRotation" | "onOpacity" | "onBlendMode" | "onFlip">
   & { node: DocumentNode; shown: Geometry; shownSize?: Geometry; inAutoLayout?: boolean }) {
   return <Section id="geometry" title="位置とサイズ">
     <GeometryEditor node={{ ...node, ...shown }} onChange={(geometry) => props.onGeometry(geometry, shown)} />
@@ -31,6 +34,9 @@ export function GeometrySection({ node, shown, shownSize, inAutoLayout, ...props
         <NumberField className="is-wider-label" label={OVERRIDE_LABELS.opacity} percent range={{ min: 0, max: 100 }} value={node.opacity} onCommit={props.onOpacity} />
       </Overridable>
     </div>
+    <Overridable paths={["blendMode"]}>
+      <SelectField<BlendMode | "normal"> label={OVERRIDE_LABELS.blendMode} value={node.blendMode ?? "normal"} options={BLEND_OPTIONS} onChange={props.onBlendMode} />
+    </Overridable>
     {props.onFlip && <div className="field-pair">
       <Overridable paths={["flipX"]}>
         <button type="button" className="flip-toggle" aria-pressed={Boolean(node.flipX)} onClick={() => props.onFlip?.("x")}>

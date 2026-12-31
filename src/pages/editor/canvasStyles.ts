@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 import type { CanvasCamera } from "@/pages/editor/camera.ts";
+import { hasBlendedChild } from "@/document/masks.ts";
 import { imageObjectPosition } from "@/document/imagePlacement.ts";
 import { normalizeRadii } from "@/document/shapePath.ts";
 import type { Point } from "@/pages/editor/geometry.ts";
@@ -91,6 +92,7 @@ function nodeBoxStyle(node: NodeGeometry, shadowFilterId?: string): CSSPropertie
   const shadows = node.shadows.length > 0 && shadowFilterId !== undefined;
   return { left: node.x, top: node.y, width: node.width, height: node.height,
     ...(node.opacity === 1 ? {} : { opacity: node.opacity }),
+    ...(node.blendMode ? { mixBlendMode: node.blendMode } : {}),
     ...(node.blur > 0 || shadows ? { filter: [
       ...(node.blur > 0 ? [`blur(${node.blur}px)`] : []),
       ...(shadows ? [`url(#${shadowFilterId})`] : []),
@@ -99,7 +101,8 @@ function nodeBoxStyle(node: NodeGeometry, shadowFilterId?: string): CSSPropertie
 }
 
 export function frameNodeStyle(node: FrameNode, shadowFilterId?: string): CSSProperties {
-  return { ...nodeBoxStyle(node, shadowFilterId), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
+  // 中の要素が、フレームの外に描いたものと混ざらないようにする。
+  return { ...nodeBoxStyle(node, shadowFilterId), ...(hasBlendedChild(node) ? { isolation: "isolate" as const } : {}), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
 }
 
 export function frameContentsStyle(node: FrameNode): CSSProperties {

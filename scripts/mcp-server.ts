@@ -70,6 +70,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_layout_positioning: edits("自動レイアウトのフレームの子を、並びに従う（auto）か、並びから外して親基準の x・y に置く（absolute）かを切り替える。absolute の子は親の並びと hug の大きさの計算に入らない（バッジ・重ねるメニューなど）。absolute にするときは並びで決まっていた位置と大きさに置く"),
   set_opacity: edits("要素全体の不透明度を0〜1で設定"),
   set_shadows: edits(`要素の影を配列でまとめて置き換える（空の配列で影をなくす）。各影は kind（outer: 外側、inner: 内側、既定 ${DEFAULT_SHADOW_KIND}）・color（直接HEXまたはパレット参照）・offsetX・offsetY・blur（ぼかしの半径）・spread（広げる量、負で縮める、既定 ${DEFAULT_SHADOW_SPREAD}）。前の影ほど上に描く`),
+  set_blend_mode: edits("要素を下の色と混ぜて描く。mode は normal（混ぜない）・multiply（乗算）・screen（スクリーン）・overlay（オーバーレイ）・darken（比較・暗）・lighten（比較・明）。混ざるのは、同じ親の中で先に描いたものと親のフレームの塗りだけ"),
   set_blur: edits("要素全体のぼかし量をpxで設定"),
   set_shape_style: edits(`矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線。パスの線だけ cap（${STROKE_CAPS.join("・")}、既定 ${DEFAULT_STROKE_CAP}）と join（${STROKE_JOINS.join("・")}、既定 ${DEFAULT_STROKE_JOIN}）で端と角の形を指定できる。stroke は丸ごと置き換える`),
   set_path: edits("パスの命令列と塗り規則を変更"),

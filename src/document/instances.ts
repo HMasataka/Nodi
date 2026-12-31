@@ -156,6 +156,8 @@ function placeInstance(resolved: DocumentNode, instance: InstanceNode): Document
     widthConstraint: isPlainFixed(instance.widthConstraint) ? resolved.widthConstraint : instance.widthConstraint,
     heightConstraint: isPlainFixed(instance.heightConstraint) ? resolved.heightConstraint : instance.heightConstraint,
     ...(instance.layoutPositioning ? { layoutPositioning: instance.layoutPositioning } : {}),
+    // どちらにも混ぜ方があれば、インスタンス自身の指定を使う（なければ base に定義のルートの指定が残る）。
+    ...(instance.blendMode ? { blendMode: instance.blendMode } : {}),
     ...(instance.pinnedEdge ? { pinnedEdge: instance.pinnedEdge } : {}),
     ...(flipX ? { flipX: true as const } : {}), ...(flipY ? { flipY: true as const } : {}),
     // インスタンス自身の注記があればそれを、なければ定義のルートの注記を使う。

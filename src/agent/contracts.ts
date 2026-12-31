@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, PATH_FILL_RULES, PINNED_EDGES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS } from "../document/types.ts";
+import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, PATH_FILL_RULES, PINNED_EDGES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
@@ -105,6 +105,7 @@ export const agentInputs = {
   set_opacity: z.strictObject({ id, opacity: z.number().finite().min(0).max(1) }),
   set_shadows: z.strictObject({ id, shadows: z.array(z.strictObject({ kind: z.enum(SHADOW_KINDS).optional(), color, offsetX: z.number().finite(), offsetY: z.number().finite(),
     blur: z.number().finite().nonnegative(), spread: z.number().finite().optional() })) }),
+  set_blend_mode: z.strictObject({ id, mode: z.enum(["normal", ...BLEND_MODES]) }),
   set_blur: z.strictObject({ id, blur: z.number().finite().nonnegative() }),
   set_mask: z.strictObject({ id, isMask: z.boolean() }),
   set_visible: z.strictObject({ id, visible: z.boolean() }),

@@ -8,15 +8,20 @@ import { Result } from "@praha/byethrow";
 import type { ThemedColorResolver } from "@/document/colorRef.ts";
 import { boxShape, ellipseShape, tracePath, vectorShape } from "@/document/shapePath.ts";
 import { type DocumentNode, type FrameNode, NOTE_STYLE, type NoteNode } from "@/document/types.ts";
-import { maskGroups, maskPath } from "@/document/masks.ts";
+import { hasBlendedChild, maskGroups, maskPath } from "@/document/masks.ts";
 import { paintBorder, paintIcon, paintShape } from "@/export/paintShapes.ts";
 
-/** 要素とその子孫を、不透明度・ぼかし・影・回転・反転を含めて描く。 */
+/** 要素とその子孫を、不透明度・ぼかし・影・描画モード・回転・反転を含めて描く。 */
 export async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, inherited: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   // テーマを指定したフレームは、自身と子孫の色参照をそのテーマで解決する（編集画面と同じ規則）。
   const resolve = node.type === "frame" ? inherited.withTheme(node.theme) : inherited;
   if (node.opacity === 0) return Result.succeed();
-  if (node.opacity < 1 || node.shadows.length > 0 || node.blur > 0) return paintWithEffects(ctx, node, environment, resolve);
+  const blended = node.blendMode !== undefined || (node.type === "frame" && hasBlendedChild(node));
+  if (node.opacity < 1 || node.shadows.length > 0 || node.blur > 0 || blended) return paintWithEffects(ctx, node, environment, resolve);
+  return paintInPlace(ctx, node, environment, resolve);
+}
+
+async function paintInPlace(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   ctx.save();
   ctx.translate(node.x, node.y);
   // 編集画面と同じく、中心を軸に裏返してから回す（nodeTransform と同じ順）。
@@ -33,9 +38,9 @@ export async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNod
   }
 }
 
-// 不透明度・ぼかし・影のある要素を、別のキャンバスに描いてから重ねる。
+// 不透明度・ぼかし・影・描画モードのある要素と、中で色を混ぜるフレームを、別のキャンバスに描いてから重ねる。
 async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
-  // 描画済みのグループをぼかしてから影を付け、最後に透明度を一度だけ掛ける。
+  // 描画済みのグループをぼかしてから影を付け、最後に透明度を一度だけ掛け、下の色と混ぜる。
   // 画面外の投影元やぼかしの縁が失われないように余白を設ける。
   const shadowReach = Math.max(0, ...node.shadows.map((shadow) => Math.abs(shadow.offsetX) + Math.abs(shadow.offsetY) + shadow.blur * 1.5 + Math.max(0, shadow.spread)));
   const padding = Math.ceil(node.blur * 3 + shadowReach + (node.blur > 0 || node.shadows.length > 0 ? 2 : 0));
@@ -46,7 +51,7 @@ async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNod
   if (!layerContext) return Result.fail(new Error("不透明度の描画領域を作成できません"));
   const transform = ctx.getTransform();
   layerContext.setTransform(transform.a, transform.b, transform.c, transform.d, transform.e + padding, transform.f + padding);
-  const painted = await paintNode(layerContext, { ...node, opacity: 1, shadows: [], blur: 0 }, environment, resolve);
+  const painted = await paintInPlace(layerContext, node, environment, resolve);
   if (Result.isFailure(painted)) return painted;
   if (node.blur > 0) {
     const pixels = layerContext.getImageData(0, 0, layer.width, layer.height);
@@ -59,6 +64,7 @@ async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNod
   try {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= node.opacity;
+    if (node.blendMode) ctx.globalCompositeOperation = node.blendMode;
     ctx.drawImage(composed.value, -padding, -padding);
   } finally {
     ctx.restore();
