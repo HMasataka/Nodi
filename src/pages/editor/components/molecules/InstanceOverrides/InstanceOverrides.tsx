@@ -11,7 +11,7 @@ export interface OverrideTarget { key: string; label: string; node: DocumentNode
 
 // 上書きできる要素を集める。入れ子のインスタンスの中は `インスタンスID/子のID` のキーで指し、名前を「Legend › ラベル」のように出す。
 // 入れ子のインスタンス自身の上書きは、その中の要素の既定値（inner）として扱う。
-function overrideTargets(node: DocumentNode, components: readonly ComponentDefinition[], prefix = "", labels: string[] = [],
+export function overrideTargets(node: DocumentNode, components: readonly ComponentDefinition[], prefix = "", labels: string[] = [],
   inner: Record<string, InstanceOverride> = {}, stack: ReadonlySet<string> = new Set(), inAutoLayout = false): OverrideTarget[] {
   const self: OverrideTarget = { key: prefix + node.id, label: [...labels, node.name].join(" › "), node, inner: inner[node.id], inAutoLayout };
   if (node.type === "frame") {

@@ -8,16 +8,17 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Repeat, REPEAT_ATTRIBUTES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, mapDocumentOverrides, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { definitionInteractionPlaces, destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
-import { findVariant, variantValuesText } from "@/document/instances.ts";
 import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
 import { MAX_PATH_COMMANDS, MIN_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
+import { repeatCells, repeatIssue, rowVariant } from "@/document/repeat.ts";
 import { VARIABLE_TARGET_RULES, variableTargetsOf } from "@/document/variables.ts";
+import { variantSelectionIssue, variantValuesText } from "@/document/instances.ts";
 
 const id = z.string().refine((value) => value.trim().length > 0, "ID は空にできません");
 // 要素の ID は、入れ子のインスタンスを指すオーバーライドのパスの区切りと紛れないよう `/` を含められない。
@@ -43,6 +44,9 @@ const blur = z.number().finite().nonnegative();
 const sizeMode = z.enum(SIZE_MODES);
 const sizeConstraint = z.strictObject({ mode: sizeMode, min: dimension.optional(), max: dimension.optional() })
   .refine((value) => value.min === undefined || value.max === undefined || value.min <= value.max, "最小値は最大値以下にしてください");
+// 繰り返し。値が入れ先の属性に合うかは、上書きと同じ検証で確かめる。
+const repeat = z.strictObject({ componentRef: id, fields: z.array(z.strictObject({ name, target: id.optional(), attribute: z.enum(REPEAT_ATTRIBUTES) })),
+  rows: z.array(z.record(z.string(), z.union([z.string(), z.boolean(), z.lazy(() => fill), z.record(z.string(), z.string())]))) });
 const layoutMode = z.enum(LAYOUT_MODES);
 const layoutAlignment = z.enum(LAYOUT_ALIGNMENTS);
 const layoutJustify = z.enum(LAYOUT_JUSTIFIES);
@@ -196,7 +200,7 @@ export type WireNode = WireCommonFields & (
   | { type: "text"; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
   | { type: "instance"; componentRef: string; overrides?: Record<string, Record<string, unknown>>; slots?: Record<string, WireNode[]>; variant?: Record<string, string> }
   | { type: "note"; content: string; exportable?: true }
-  | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; children: WireNode[] } & WireFrameLayout)
+  | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; repeat?: Repeat; children: WireNode[] } & WireFrameLayout)
 );
 export interface WireComponentDefinition { id: string; name: string; node: WireNode; properties?: z.infer<typeof componentProperty>[]; variants?: z.infer<typeof wireComponentVariant>[] }
 
@@ -208,7 +212,7 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
     z.strictObject({ id: nodeId, name, type: z.literal("image"), ...wireGeometry, style: imageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
     z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...wireGeometry, library: iconLibrary, icon: iconName, style: iconStyle.optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...wireGeometry, style: boxStyle, clipContent: z.boolean().optional(),
-      layoutMode: layoutMode.optional(), padding: wireLayoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.literal(true).optional(), rowGap: layoutGap.optional(), gridColumns: gridColumns.optional(), gridRowHeight: dimension.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
+      layoutMode: layoutMode.optional(), padding: wireLayoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.literal(true).optional(), rowGap: layoutGap.optional(), gridColumns: gridColumns.optional(), gridRowHeight: dimension.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), repeat: repeat.optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
       children: z.array(nodeSchema) }),
     z.strictObject({ id: nodeId, name, type: z.literal("text"), ...wireGeometry, content: z.string(), style: textStyle, marks: z.array(textMark).optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), wireInstanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional(), variant: variantValues.optional() }),
@@ -283,7 +287,7 @@ function walkDocument<N extends AnyNode & TreeNode<N>, C extends { node: N }>(do
 /** 上書きの1つ。`target` は指した要素、`root` は定義のルートを指しているか（組み合わせの差分はルートも指せるので、常に false）。 */
 interface OverrideEntry<N> { key: string; override: InstanceOverride; path: IssuePath; target: N | undefined; root: boolean }
 
-/** インスタンスの上書きと、コンポーネントの組み合わせの差分をたどる。定義のないインスタンスの上書きは飛ばす。 */
+/** インスタンスの上書きと、繰り返しの行の値と、コンポーネントの組み合わせの差分をたどる。定義のないインスタンスの上書きは飛ばす。 */
 function walkOverrides<N extends AnyNode & TreeNode<N>, C extends { id: string; node: N; variants?: { overrides?: Record<string, InstanceOverride> }[] }>(
   document: { children: N[]; components?: C[] }, visit: (entry: OverrideEntry<N>) => void) {
   const components = new Map((document.components ?? []).map((component) => [component.id, component.node]));
@@ -296,6 +300,9 @@ function walkOverrides<N extends AnyNode & TreeNode<N>, C extends { id: string; 
   };
   walkDocument<N, C>(document, {
     leave({ node, path }) {
+      if (node.type === "frame" && node.repeat) {
+        for (const { row, name, ...cell } of repeatCells<N>(node.repeat, definitionOf)) visit({ ...cell, path: [...path, "repeat", "rows", row, name], root: false });
+      }
       if (node.type !== "instance") return;
       const definition = definitionOf(node.componentRef);
       if (definition) visitAll(definition, node.overrides, [...path, "overrides"], false);
@@ -401,11 +408,19 @@ function checkVariants(document: CheckedDocument, context: Issues) {
   } });
 }
 
-/** インスタンスが選んだ組み合わせが定義になければ、その理由を返す。選んでいないときと、定義がないときは確かめない。 */
-function variantSelectionIssue(definition: ComponentLike | undefined, selection: Record<string, string> | undefined): string | null {
-  if (!definition || selection === undefined) return null;
-  if (definition.variants === undefined) return `組み合わせを持たないコンポーネントです: ${definition.id}`;
-  return findVariant(definition.variants, selection) ? null : `組み合わせが見つかりません: ${variantValuesText(selection)}`;
+// 繰り返しの項目は定義の中の要素を指し、行の値は項目の名前で引く。
+function checkRepeats(document: CheckedDocument, context: Issues) {
+  const components = new Map((document.components ?? []).map((component) => [component.id, component]));
+  walkDocument(document, { leave({ node, path }) {
+    if (node.type !== "frame" || !node.repeat) return;
+    const { repeat: value } = node;
+    const issue = repeatIssue<AnyNode>(value, (ref) => components.get(ref)?.node);
+    if (issue) context.addIssue({ code: "custom", path: [...path, "repeat", ...issue.path], message: issue.message });
+    value.rows.forEach((row, index) => {
+      const variantIssue = variantSelectionIssue(components.get(value.componentRef), rowVariant(value, row));
+      if (variantIssue) context.addIssue({ code: "custom", path: [...path, "repeat", "rows", index], message: variantIssue });
+    });
+  } });
 }
 
 // メモはデザインの要素ではないので、文書の最上位にだけ置ける（フレーム・コンポーネント・slot の中には置けない）。
@@ -554,7 +569,8 @@ function checkComponentReferences(document: CheckedDocument, context: Issues) {
   for (const component of components) graph.set(component.id, new Set());
   for (const component of components) {
     walkNode({ node: component.node, path: [], inDefinition: true }, { enter({ node }) {
-      if (node.type === "instance" && graph.has(node.componentRef)) graph.get(component.id)!.add(node.componentRef);
+      const reference = "componentRef" in node ? node.componentRef : "repeat" in node && node.repeat?.componentRef;
+      if (reference && graph.has(reference)) graph.get(component.id)!.add(reference);
     } });
   }
   const visiting = new Set<string>();
@@ -642,7 +658,7 @@ function checkPaletteReferences(document: CheckedDocument, context: Issues) {
 
 // 保存形式と内部モデルの両方に掛ける検証。報告する問題はこの順に並ぶ。
 const DOCUMENT_CHECKS: readonly ((document: CheckedDocument, context: Issues) => void)[] = [
-  checkThemes, checkVariables, checkFonts, checkIcons, checkNotes, checkInteractions, checkOverrideKeys, checkVariants, checkSlots,
+  checkThemes, checkVariables, checkFonts, checkIcons, checkNotes, checkInteractions, checkOverrideKeys, checkVariants, checkSlots, checkRepeats,
   checkChildren, checkUniquePaletteIds, checkDefinitions, checkComponentReferences, checkPaletteReferences, checkSpacingReferences,
 ];
 
@@ -659,7 +675,7 @@ const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("path"), ...internalGeometry, commands: vectorCommands, fillRule, style: normalizedPathStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("image"), ...internalGeometry, style: normalizedImageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
   z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...internalGeometry, library: iconLibrary, icon: iconName, style: normalizedIconStyle }),
-  z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.boolean(), rowGap: layoutGap.optional(), gridColumns: gridColumns.optional(), gridRowHeight: dimension.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
+  z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.boolean(), rowGap: layoutGap.optional(), gridColumns: gridColumns.optional(), gridRowHeight: dimension.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), repeat: repeat.optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
   z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional(), variant: variantValues.optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("note"), ...internalGeometry, content: z.string(), exportable: z.boolean() }),
@@ -934,6 +950,7 @@ function compactNode(node: DocumentNode): WireNode {
       ...(node.gridRowHeight === undefined ? {} : { gridRowHeight: node.gridRowHeight }),
       ...(node.theme === undefined ? {} : { theme: node.theme }),
       ...(node.slot ? { slot: true as const } : {}),
+      ...(node.repeat ? { repeat: node.repeat } : {}),
       ...(node.alignItems === DEFAULT_LAYOUT_ALIGNMENT ? {} : { alignItems: node.alignItems }),
       ...(node.justifyContent === DEFAULT_LAYOUT_JUSTIFY ? {} : { justifyContent: node.justifyContent }),
       children: node.children.map(compactNode),
@@ -950,7 +967,10 @@ function compactNode(node: DocumentNode): WireNode {
 
 /** 子の並びと入れ子の上書き・slot の中身を除いた、要素そのもの。 */
 function withoutContents(node: DocumentNode): DocumentNode {
-  if (node.type === "frame") return { ...node, children: [] };
+  if (node.type === "frame") {
+    const { repeat: _repeat, ...frame } = node;
+    return { ...frame, children: [] };
+  }
   if (node.type !== "instance") return node;
   const { slots: _slots, ...rest } = node;
   return { ...rest, overrides: {} };

@@ -988,6 +988,9 @@ button {
 }
 /* 上書きの行：名前・値・戻すを1行に並べる。上書きした値は濃く出す。 */
 .override-rows { display: flex; flex-direction: column; gap: var(--space-4); }
+/* 繰り返しの編集欄。行ごとに値の欄をまとめ、行の間は少し広く空ける。 */
+.repeat-editor, .repeat-row { display: flex; flex-direction: column; gap: var(--space-8); }
+.repeat-row { padding-top: var(--space-4); }
 /* インスタンスの「上書き」の行。名前、上書きしている属性の名前、右端の矢印を並べ、押すと要素を上書きの状態で開く。 */
 .override-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 16px; width: 100%; }
 .override-row .icon { color: var(--text-label); }

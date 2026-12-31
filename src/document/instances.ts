@@ -2,8 +2,9 @@ import { documentNodes } from "@/document/documentNodes.ts";
 import { normalizeRotation } from "@/document/transform.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { applyOverride, documentOverrides, mergeOverrides, type OverridePlace } from "@/document/overrides.ts";
-import type { ComponentDefinition, ComponentVariant, Document, DocumentNode, InstanceNode, InstanceOverride, SizeConstraint } from "@/document/types.ts";
+import { type ComponentDefinition, type ComponentVariant, type Document, type DocumentNode, type FrameNode, type InstanceNode, type InstanceOverride, newNodeAttributes, type SizeConstraint } from "@/document/types.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, scopedOverrides } from "@/document/overridePath.ts";
+import { repeatCells, rowVariant } from "@/document/repeat.ts";
 
 type Slots = Record<string, DocumentNode[]>;
 
@@ -52,6 +53,28 @@ export function variantSize(component: ComponentDefinition, variant: ComponentVa
   return { width: typeof root?.width === "number" ? root.width : component.node.width, height: typeof root?.height === "number" ? root.height : component.node.height };
 }
 
+/** インスタンスが選んだ組み合わせが定義になければ、その理由を返す。選んでいないときと、定義がないときは確かめない。 */
+export function variantSelectionIssue(definition: { id: string; variants?: readonly { values: Record<string, string> }[] } | undefined, selection: Record<string, string> | undefined): string | null {
+  if (!definition || selection === undefined) return null;
+  if (definition.variants === undefined) return `組み合わせを持たないコンポーネントです: ${definition.id}`;
+  return findVariant(definition.variants, selection) ? null : `組み合わせが見つかりません: ${variantValuesText(selection)}`;
+}
+
+/** フレームの繰り返しを、行の値を上書きに持つインスタンスとして並べる。 */
+export function repeatedInstances(frame: FrameNode, document: Document): InstanceNode[] {
+  const { repeat } = frame;
+  const component = repeat && document.components.find((item) => item.id === repeat.componentRef);
+  if (!repeat || !component) return [];
+  const cells = repeatCells<DocumentNode>(repeat, (ref) => document.components.find((item) => item.id === ref)?.node);
+  const overrides = repeat.rows.map((): Record<string, InstanceOverride> => ({}));
+  for (const { row, key, override } of cells) overrides[row][key] = mergeOverrides(overrides[row][key] ?? {}, override);
+  return repeat.rows.map((row, index) => {
+    const variant = rowVariant(repeat, row);
+    return { ...newNodeAttributes(), id: `${frame.id}${OVERRIDE_PATH_SEPARATOR}${index + 1}`, name: `${component.name} ${index + 1}`, type: "instance", componentRef: component.id,
+      overrides: overrides[index], ...(variant ? { variant } : {}), x: 0, y: 0, ...variantSize(component, findVariant(component.variants, variant)) };
+  });
+}
+
 /** 上書きが、コンポーネント `componentId` の入れ子のインスタンスに選んだ組み合わせ。選んでいなければ undefined。 */
 export function overriddenVariant(document: Document, componentId: string, override: InstanceOverride, { definition, key }: OverridePlace): Record<string, string> | undefined {
   if (override.variant === undefined || !definition) return undefined;
@@ -64,7 +87,7 @@ export function variantUsage(document: Document, componentId: string, values: Re
   const definition = document.components.find((component) => component.id === componentId);
   const target = findVariant(definition?.variants, values);
   if (!definition || !target) return 0;
-  const instances = documentNodes(document).filter((node) =>
+  const instances = documentNodes(document).flatMap((node) => node.type === "frame" ? repeatedInstances(node, document) : [node]).filter((node) =>
     node.type === "instance" && node.componentRef === componentId && findVariant(definition.variants, node.variant) === target);
   const selections = documentOverrides(document).filter(({ override, ...place }) => {
     const selected = overriddenVariant(document, componentId, override, place);
@@ -113,8 +136,9 @@ function resolveNode(node: DocumentNode, resolving: Resolving, overrides?: Recor
   const replaced = base.slot ? slots?.[base.id] : undefined;
   const children = replaced
     ? replaced.map((child) => resolveNode(child, { ...resolving, stack: new Set() }))
-    : base.children.map((child) => resolveNode(child, resolving, overrides, slots));
-  return { ...base, id, children };
+    : [...base.children.map((child) => resolveNode(child, resolving, overrides, slots)), ...repeatedInstances(base, resolving.document).map((row) => resolveNode(row, resolving))];
+  const { repeat: _expanded, ...frame } = base;
+  return { ...frame, id, children };
 }
 
 function resolveInstance(instance: InstanceNode, { document, stack, scope }: Resolving): DocumentNode {

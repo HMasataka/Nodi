@@ -1,8 +1,8 @@
-import type { DocumentNode } from "@/document/types.ts";
+import type { DocumentNode, Repeat } from "@/document/types.ts";
 
 /** 木をたどるのに要る項目だけを持つ要素。保存形式（省略あり）と内部モデルのどちらの要素も当てはまる。 */
 export type TreeNode<N> =
-  | { id: string; type: "frame"; children: N[] }
+  | { id: string; type: "frame"; children: N[]; repeat?: Repeat }
   | { id: string; type: "instance"; componentRef: string; slots?: Record<string, N[]> }
   | { id: string; type: Exclude<DocumentNode["type"], "frame" | "instance"> };
 
