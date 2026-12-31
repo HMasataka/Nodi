@@ -425,6 +425,8 @@ export interface TextMark {
   fontFamily?: TextStyle["fontFamily"];
   underline?: true;
   strikethrough?: true;
+  /** 範囲の文字に振るルビ。範囲はひとまとまりで、途中では装飾を分けない。 */
+  ruby?: string;
   code?: true;
 }
 
@@ -435,6 +437,7 @@ export interface TextMarkPatch {
   fontFamily?: TextStyle["fontFamily"] | null;
   underline?: boolean;
   strikethrough?: boolean;
+  ruby?: string | null;
   code?: boolean;
 }
 

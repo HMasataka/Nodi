@@ -1,10 +1,10 @@
-import type { Document } from "@/document/types.ts";
 import { documentNodes } from "@/document/documentNodes.ts";
 import { errorMessage } from "@/document/errors.ts";
 import { fontTables } from "@/document/fontFile.ts";
 import { JOYO_KANJI } from "@/document/joyoKanji.ts";
 import { readCharacters } from "@/document/fontCharacters.ts";
 import { Result } from "@praha/byethrow";
+import type { Document, TextMark } from "@/document/types.ts";
 import { documentOverrides, valueAt } from "@/document/overrides.ts";
 
 /** フォントを、指定した文字（コードポイント）の字形だけにする関数。 */
@@ -20,8 +20,9 @@ const KEPT_RANGES = [
 export function keptCharacters(document: Document): Set<number> {
   const characters = new Set<number>();
   for (const [start, end] of KEPT_RANGES) for (let code = start; code <= end; code += 1) characters.add(code);
-  const contents = [...documentNodes(document).map((node) => node.type === "text" ? node.content : ""),
-    ...documentOverrides(document).map(({ override }) => valueAt(override, "content")).filter((content) => typeof content === "string")];
+  const rubies = (marks: unknown) => Array.isArray(marks) ? marks.map((mark: TextMark) => mark.ruby) : [];
+  const contents = [...documentNodes(document).flatMap((node) => node.type === "text" ? [node.content, ...rubies(node.marks)] : []),
+    ...documentOverrides(document).flatMap(({ override }) => [valueAt(override, "content"), ...rubies(override.marks)])].filter((content) => typeof content === "string");
   for (const text of [JOYO_KANJI, ...contents]) for (const character of text) characters.add(character.codePointAt(0)!);
   return characters;
 }

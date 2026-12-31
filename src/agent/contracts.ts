@@ -170,7 +170,7 @@ export const agentInputs = {
     textAlign: z.enum(TEXT_ALIGNS).optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional(), maxLines: z.number().int().positive().nullable().optional(), fontFeatures: z.array(z.enum(FONT_FEATURES)).nullable().optional(), fontFamily: z.string().min(1).optional(),
     fontWeight: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_text_marks: z.strictObject({ id, marks: z.array(z.strictObject({ start: z.number(), end: z.number(), color: color.optional(),
-    fontWeight: z.number().optional(), fontSize: z.number().optional(), fontFamily: z.string().min(1).optional(), underline: z.literal(true).optional(), strikethrough: z.literal(true).optional(), code: z.literal(true).optional() })) }),
+    fontWeight: z.number().optional(), fontSize: z.number().optional(), fontFamily: z.string().min(1).optional(), underline: z.literal(true).optional(), strikethrough: z.literal(true).optional(), ruby: z.string().min(1).optional(), code: z.literal(true).optional() })) }),
   batch: z.strictObject({ operations: z.array(z.strictObject({ method: z.string().min(1), args: z.record(z.string(), z.unknown()).optional() })).min(1).max(MAX_BATCH_OPERATIONS) }),
   combine_shapes: z.strictObject({ ids: z.array(id).min(2), operation: z.enum(SHAPE_OPERATIONS) }),
   delete_element: idInput,

@@ -1,5 +1,5 @@
 import type { TextNode } from "@/document/types";
-import { layoutTextLines, type TextLine } from "@/rendering/textLayout";
+import { layoutTextLines, placedRubies, type PlacedRuby, type TextLine } from "@/rendering/textLayout";
 import { layoutVerticalText, type VerticalText } from "@/rendering/verticalLayout.ts";
 
 let measurementContext: CanvasRenderingContext2D | null = null;
@@ -13,6 +13,12 @@ function textContext(): CanvasRenderingContext2D | null {
 /** 縦書きのテキストを、画面に描くとおりに並べた文字。 */
 export function visibleVerticalText(node: TextNode): VerticalText {
   return layoutVerticalText(textContext(), node, node.height);
+}
+
+/** 画面に描くルビの位置。 */
+export function visibleRubies(node: TextNode, lines: readonly TextLine[]): PlacedRuby[] {
+  const context = lines.some(({ fragments }) => fragments.some(({ ruby }) => ruby)) ? textContext() : null;
+  return context ? placedRubies(context, node, lines) : [];
 }
 
 /** テキストを、画面に描くとおりに折り返した行。文字を測れない環境では、改行だけで分ける。 */

@@ -1,3 +1,4 @@
+import { Field } from "@/pages/editor/components/atoms/Field";
 import { type MouseEvent, useMemo, useState } from "react";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -43,6 +44,8 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
   const strikethrough = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => mark?.strikethrough === true);
   const code = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => mark?.code === true);
   const first = marks.find((mark) => mark.start <= selection.start && mark.end > selection.start);
+  // ルビはひとまとまりの範囲に付くので、選択範囲に最初にかかる範囲のルビを出す。
+  const ruby = canStyle ? marks.find((mark) => mark.ruby !== undefined && mark.start < selection.end && selection.start < mark.end)?.ruby ?? "" : "";
   // 選択範囲でそろっている値。そろっていなければ本文の値を出す。
   function rangeValue<Key extends "color" | "fontSize" | "fontFamily">(key: Key): TextStyle[Key] {
     const base = node.style[key];
@@ -91,6 +94,10 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
           onClick={() => apply({ strikethrough: !strikethrough })} />
         <IconButton icon="code" label="コード" pressed={code} disabled={!canStyle} {...keepSelection}
           onClick={() => apply({ code: !code })} />
+      </div>
+      <div className="text-mark-field">
+        <Field key={`${selection.start}:${selection.end}:${ruby}`} className="is-wide-label" label="ルビ" value={ruby} disabled={!canStyle} onCommit={(value) => apply({ ruby: value.trim() || null })} />
+        <IconButton icon="reset" label="選択範囲のルビを外す" disabled={!canStyle} {...keepSelection} onClick={() => apply({ ruby: null })} />
       </div>
       <div className="text-mark-field">
         <FontPickerField label="書体" value={rangeValue("fontFamily")} families={fontFamilies} disabled={!canStyle} onChange={(fontFamily) => apply({ fontFamily })} />

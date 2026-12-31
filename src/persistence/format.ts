@@ -148,7 +148,7 @@ const textStyleBase = { fontSize: z.number().finite().positive(), color, textAli
   fontFeatures: z.array(z.enum(FONT_FEATURES)).min(1).refine((value) => FONT_FEATURES.filter((feature) => value.includes(feature)).join() === value.join(), `字形の機能は ${FONT_FEATURES.join("・")} の順に、重ねずに指定してください`).optional() };
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
   fontWeight: fontWeight.optional(), fontSize: z.number().finite().positive().optional(), fontFamily: fontFamily.optional(),
-  underline: z.literal(true).optional(), strikethrough: z.literal(true).optional(), code: z.literal(true).optional() });
+  underline: z.literal(true).optional(), strikethrough: z.literal(true).optional(), ruby: z.string().min(1).optional(), code: z.literal(true).optional() });
 const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional() });
 const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate, writingMode: z.enum(WRITING_MODES), verticalAlign: z.enum(VERTICAL_ALIGNS) });
 const intensity = z.number().finite().min(0).max(1);

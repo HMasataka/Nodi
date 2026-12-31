@@ -1,5 +1,5 @@
 import { decodeFontSource, fontTables } from "@/document/fontFile.ts";
-import type { EmbeddedFont, TextNode } from "@/document/types.ts";
+import type { EmbeddedFont, TextMark, TextNode } from "@/document/types.ts";
 
 // 埋め込んだフォントは書き換えないので、フォントごとに一度だけ読む。
 const cache = new WeakMap<EmbeddedFont, ReadonlySet<number> | null>();
@@ -89,17 +89,21 @@ const INVISIBLE = /[\s\p{Cc}\p{Cf}\p{Variation_Selector}]/u;
 /** テキストの文字のうち、埋め込んだフォントに字形がなく、組み込みの既定の書体で描かれる文字。重複は除く。 */
 export function missingCharacters(node: TextNode, fonts: readonly EmbeddedFont[] | undefined): string {
   if (!fonts || fonts.length === 0) return "";
+  const embedded = fonts;
   const missing = new Set<string>();
   let offset = 0;
-  for (const character of node.content) {
-    const position = offset;
-    offset += character.length;
-    if (INVISIBLE.test(character)) continue;
-    const mark = node.marks?.find((item) => item.start <= position && position < item.end);
+  function check(character: string, mark: TextMark | undefined) {
+    if (INVISIBLE.test(character)) return;
     const family = mark?.fontFamily ?? (mark?.code ? "monospace" : node.style.fontFamily);
-    const font = matchingFont(fonts, family, mark?.fontWeight ?? node.style.fontWeight);
+    const font = matchingFont(embedded, family, mark?.fontWeight ?? node.style.fontWeight);
     const characters = font && fontCharacters(font);
     if (characters && !characters.has(character.codePointAt(0)!)) missing.add(character);
   }
+  for (const character of node.content) {
+    const position = offset;
+    offset += character.length;
+    check(character, node.marks?.find((item) => item.start <= position && position < item.end));
+  }
+  for (const mark of node.marks ?? []) for (const character of mark.ruby ?? "") check(character, mark);
   return [...missing].join("");
 }
