@@ -5,9 +5,9 @@ import { maskGroups } from "@/document/masks.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { resolveDocumentLayout } from "@/document/layout.ts";
 import { Result } from "@praha/byethrow";
-import { TEXT_PADDING } from "@/document/textLayout.ts";
 import { composeTransform, cornersAabb, IDENTITY_TRANSFORM, nodeTransform, type Transform, transformedCorners } from "@/document/transform.ts";
 import type { Document, DocumentNode, FrameNode, Geometry, TextNode } from "@/document/types.ts";
+import { TEXT_PADDING, verticalAlignOffset } from "@/document/textLayout.ts";
 
 /** 検査で見つけた要素。`id` は、インスタンスの中の要素では「インスタンスの ID/上書きのキー」になる。 */
 export interface CheckedElement { id: string; name: string }
@@ -40,10 +40,11 @@ function measuredText(node: TextNode, measure: LayoutMeasure) {
   const height = Math.min(size.height, node.height);
   const vertical = node.style.writingMode === "vertical";
   const spare = vertical ? node.height - height : node.width - width;
+  const before = verticalAlignOffset(node.style.verticalAlign, vertical ? node.width - width : node.height - height);
   const offset = { left: 0, center: spare / 2, right: spare }[node.style.textAlign];
   return {
-    // 縦書きは右端の行から並ぶ。
-    area: { x: (vertical ? node.width - width : offset) + TEXT_PADDING, y: (vertical ? offset : 0) + TEXT_PADDING,
+    // 縦書きは右から左へ並ぶ。
+    area: { x: (vertical ? node.width - width - before : offset) + TEXT_PADDING, y: (vertical ? offset : before) + TEXT_PADDING,
       width: Math.max(0, width - TEXT_PADDING * 2), height: Math.max(0, height - TEXT_PADDING * 2) },
     // 端の余白まで使って描けるので、余白の分は切れたと数えない。
     hiddenWidth: Math.max(0, size.width - TEXT_PADDING - node.width),

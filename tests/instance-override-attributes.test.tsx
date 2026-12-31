@@ -46,7 +46,7 @@ test("上書きは要素と同じ形の差分で、style などは属性ごと�
   assert.deepEqual(solid.type === "frame" ? solid.style.stroke : undefined, { color: "#000000", width: 1 });
   const label = applyOverride(text({ style: { color: "#000000" } }), { style: { fontSize: 20, fontWeight: 700, fontFamily: "serif", lineHeight: 1.2, letterSpacing: 1, textAlign: "center", color: "#ff0000" } });
   assert.deepEqual(label.type === "text" ? label.style : undefined,
-    { fontSize: 20, color: "#ff0000", textAlign: "center", fontFamily: "serif", fontWeight: 700, lineHeight: 1.2, letterSpacing: 1, writingMode: "horizontal" });
+    { fontSize: 20, color: "#ff0000", textAlign: "center", fontFamily: "serif", fontWeight: 700, lineHeight: 1.2, letterSpacing: 1, writingMode: "horizontal", verticalAlign: "top" });
   const picture = applyOverride(image(), { style: { cornerRadii: corners(4) } });
   assert.deepEqual(picture.type === "image" ? picture.style.cornerRadii : undefined, corners(4));
   // 上書きでは既定値も明示する。並びに従う指定と裏返さない向きは、要素では属性を持たないことで表す。

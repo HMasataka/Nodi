@@ -5,7 +5,7 @@ import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validFill } from "@/document/fill.ts";
 import { valueAt } from "@/document/overrides.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type VectorPathCommand, WRITING_MODES } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
@@ -223,12 +223,14 @@ export function setTextStyle(document: Document, id: string, patch: Partial<Text
     lineHeight: patch.lineHeight ?? node.style.lineHeight,
     letterSpacing: patch.letterSpacing ?? node.style.letterSpacing,
     writingMode: patch.writingMode ?? node.style.writingMode,
+    verticalAlign: patch.verticalAlign ?? node.style.verticalAlign,
   };
   if (!isPositive(style.fontSize)) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
   if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
   const colorIssue = paletteReferenceIssue(document, style.color, node);
   if (colorIssue) return Result.fail(new Error(colorIssue));
   if (!TEXT_ALIGNS.includes(style.textAlign)) return Result.fail(new Error("文字揃えが不正です"));
+  if (!VERTICAL_ALIGNS.includes(style.verticalAlign)) return Result.fail(new Error(`行の位置は ${VERTICAL_ALIGNS.join("・")} で指定してください`));
   if (!WRITING_MODES.includes(style.writingMode)) return Result.fail(new Error(`組み方向は ${WRITING_MODES.join("・")} で指定してください`));
   if (typeof style.fontFamily !== "string" || !knownFontFamily(document.fonts, style.fontFamily)) return Result.fail(new Error(`書体が見つかりません: ${String(style.fontFamily)}（組み込みの ${TEXT_FONT_FAMILIES.join("・")} か、埋め込んだフォントのファミリ名）`));
   if (!isFontWeight(style.fontWeight)) return Result.fail(new Error(FONT_WEIGHT_ISSUE));

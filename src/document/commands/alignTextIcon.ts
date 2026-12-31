@@ -2,11 +2,11 @@ import { Result } from "@praha/byethrow";
 
 import { iconBounds } from "@/document/iconBounds.ts";
 import { largestFontSize } from "@/document/textMarks.ts";
-import { TEXT_PADDING } from "@/document/textLayout.ts";
 import type { Document, TextNode } from "@/document/types.ts";
 import { findNode, placeNodes, selectionParents } from "@/document/commands/tree.ts";
 import { invertTransform, transformPoint, transformVector } from "@/document/transform.ts";
 import { type LocatedNode, locateSelection } from "@/document/geometry.ts";
+import { TEXT_PADDING, verticalAlignOffset } from "@/document/textLayout.ts";
 
 export interface TextIconAlignment { textY: number; iconY: number; offset: number; fromX: number; toX: number }
 export type TextLineCounter = (node: TextNode) => number;
@@ -41,7 +41,7 @@ export function measureTextIconAlignment(document: Document, ids: string[], coun
   if (Result.isFailure(result)) return result;
   const { text, icon } = result.value;
   const lineHeight = largestFontSize(text.node) * text.node.style.lineHeight;
-  const textY = transformPoint(text.world, { x: text.node.width / 2, y: TEXT_PADDING + lineHeight / 2 }).y;
+  const textY = transformPoint(text.world, { x: text.node.width / 2, y: verticalAlignOffset(text.node.style.verticalAlign, text.node.height - lineHeight - TEXT_PADDING * 2) + TEXT_PADDING + lineHeight / 2 }).y;
   const bounds = iconBounds(icon.node, icon.world, icon.absolute);
   const iconY = bounds.y + bounds.height / 2;
   return Result.succeed({ textY, iconY, offset: textY - iconY,

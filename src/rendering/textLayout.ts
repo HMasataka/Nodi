@@ -1,7 +1,7 @@
 import type { LayoutMeasure } from "@/document/layout.ts";
 import { layoutVerticalText } from "@/rendering/verticalLayout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
-import { graphemeSegments, TEXT_PADDING, type TextUnit, wrapTextUnits } from "@/document/textLayout.ts";
+import { graphemeSegments, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 
 export interface TextFragment { text: string; mark: TextMark | null; width: number }
@@ -51,6 +51,12 @@ export function textLineFont(node: TextNode, { fragments }: Pick<TextLine, "frag
 
 export function textLineHeight(node: TextNode, line: Pick<TextLine, "fragments">): number {
   return textLineFont(node, line).fontSize * node.style.lineHeight;
+}
+
+/** 枠の上端から最初の行の上端までの距離。 */
+export function textLinesTop(node: TextNode, lines: readonly Pick<TextLine, "fragments">[]): number {
+  const height = lines.reduce((sum, line) => sum + textLineHeight(node, line), 0);
+  return TEXT_PADDING + verticalAlignOffset(node.style.verticalAlign, node.height - TEXT_PADDING * 2 - height);
 }
 
 export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = node.width) {
@@ -104,7 +110,7 @@ export function measureTextSize(ctx: CanvasRenderingContext2D, node: TextNode, w
   const { lines } = layoutTextLines(ctx, node, wrapWidth);
   const width = lines.reduce((max, line) => Math.max(max, line.width), 0) + TEXT_PADDING * 2;
   const height = lines.reduce((sum, line) => sum + textLineHeight(node, line), 0) + TEXT_PADDING * 2;
-  return { width, height, baseline: TEXT_PADDING + textLineBaseline(ctx, node, lines[0]) };
+  return { width, height, baseline: textLinesTop(node, lines) + textLineBaseline(ctx, node, lines[0]) };
 }
 
 /** テキストだけを内容サイズで測り、それ以外は格納サイズを返す座標解決用の measure。 */

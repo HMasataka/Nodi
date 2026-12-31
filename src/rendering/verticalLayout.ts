@@ -1,5 +1,5 @@
 import { canvasFont, markOf, textFragmentStyle } from "@/rendering/textLayout.ts";
-import { graphemeSegments, TEXT_PADDING, type TextUnit, wrapTextUnits } from "@/document/textLayout.ts";
+import { graphemeSegments, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 import { type VerticalCell, verticalCells } from "@/document/verticalText.ts";
 
@@ -55,7 +55,8 @@ export function layoutVerticalText(ctx: CanvasRenderingContext2D | null, node: T
   });
   const glyphs: VerticalGlyph[] = [];
   const runs: VerticalRun[] = [];
-  let right = node.width - TEXT_PADDING;
+  const width = lines.reduce((sum, { thickness }) => sum + thickness, 0) + TEXT_PADDING * 2;
+  let right = node.width - TEXT_PADDING - verticalAlignOffset(node.style.verticalAlign, node.width - width);
   for (const { cells, length, thickness } of lines) {
     const center = right - thickness / 2;
     right -= thickness;
@@ -72,8 +73,7 @@ export function layoutVerticalText(ctx: CanvasRenderingContext2D | null, node: T
       top += advance;
     }
   }
-  return { glyphs, runs, width: lines.reduce((sum, { thickness }) => sum + thickness, 0) + TEXT_PADDING * 2,
-    height: Math.max(0, ...lines.map(({ length }) => length)) + TEXT_PADDING * 2 };
+  return { glyphs, runs, width, height: Math.max(0, ...lines.map(({ length }) => length)) + TEXT_PADDING * 2 };
 }
 
 /** 下線の位置。文字の枠の右側に引く。 */

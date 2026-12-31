@@ -1,8 +1,16 @@
+import type { VerticalAlign } from "@/document/types.ts";
+
 const words = new Intl.Segmenter(undefined, { granularity: "word" });
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /** 文字の枠の内側に、上下左右に空ける幅。計測・編集画面・PNG で同じ値を使う。 */
 export const TEXT_PADDING = 2;
+
+/** 枠の余り `spare` のうち、行のまとまりの前に空ける量。枠に収まらないときは空けず、先頭の行が必ず見えるようにする。 */
+export function verticalAlignOffset(align: VerticalAlign, spare: number): number {
+  const room = Math.max(0, spare);
+  return { top: 0, middle: room / 2, bottom: room }[align];
+}
 
 export function graphemeSegments(text: string): string[] {
   return Array.from(graphemes.segment(text), ({ segment }) => segment);
