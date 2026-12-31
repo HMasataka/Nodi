@@ -180,11 +180,14 @@ function cornerRadiiCss(radii: CornerRadii): string {
   return `${radii.topLeft}px ${radii.topRight}px ${radii.bottomRight}px ${radii.bottomLeft}px`;
 }
 
+const imageRadii = (node: ImageNode) => cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height));
+
 export function imageNodeStyle(node: ImageNode, shadowFilterId?: string): CSSProperties {
-  return { ...nodeBoxStyle(node, shadowFilterId), borderRadius: cornerRadiiCss(normalizeRadii(node.style.cornerRadii, node.width, node.height)) };
+  return { ...nodeBoxStyle(node, shadowFilterId), borderRadius: imageRadii(node) };
 }
 
 export function imageContentStyle(node: ImageNode): CSSProperties {
   return { objectFit: node.style.fit, objectPosition: imageObjectPosition(node.style),
-    ...(hasImageFilters(node.style.filters) ? { filter: cssImageFilter(node.style.filters) } : {}) };
+    // WebKit は、filter を付けた画像を外側の SVG の clipPath で切り抜かないので、画像そのものも切り抜く。
+    ...(hasImageFilters(node.style.filters) ? { filter: cssImageFilter(node.style.filters), clipPath: `inset(0 round ${imageRadii(node)})` } : {}) };
 }
