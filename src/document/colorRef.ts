@@ -73,6 +73,7 @@ export function createColorResolver(palette: readonly PaletteColor[], theme?: st
   return resolver;
 }
 
+function mapFill<F extends Fill>(fill: F, map: (color: Color) => Color): F;
 function mapFill(fill: Fill, map: (color: Color) => Color): Fill {
   if (fill === null) return null;
   if (typeof fill === "string" || fill.type === "palette") return map(fill);
@@ -134,7 +135,7 @@ function mapBoxStyle(style: BoxStyle, map: (color: Color) => Color): BoxStyle {
 }
 
 function mapTextStyle(style: TextStyle, map: (color: Color) => Color): TextStyle {
-  const color = map(style.color);
+  const color = mapFill(style.color, map);
   const stroke = mapStroke(style.stroke, map);
   return color === style.color && stroke === style.stroke ? style : { ...style, color, stroke };
 }

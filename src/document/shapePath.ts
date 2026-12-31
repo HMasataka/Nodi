@@ -1,4 +1,4 @@
-import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin, type TextColor, type VectorPathCommand } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -107,6 +107,8 @@ export function patternLines({ pattern, spacing, size, angle }: PatternFill, wid
   return pattern === "grid" ? [...family(angle), ...family(angle + 90)] : family(angle);
 }
 
+export function resolveFill(fill: TextColor, resolve: ColorResolver, width: number, height: number): string | ResolvedLinearFill | ResolvedRadialFill;
+export function resolveFill(fill: Fill, resolve: ColorResolver, width: number, height: number): ResolvedFill;
 export function resolveFill(fill: Fill, resolve: ColorResolver, width: number, height: number): ResolvedFill {
   if (fill === null) return null;
   if (typeof fill === "string" || fill.type === "palette") return resolve(fill);

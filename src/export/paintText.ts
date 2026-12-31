@@ -1,8 +1,10 @@
+import { canvasGradient } from "@/export/paintShapes.ts";
 import { lineAlign } from "@/rendering/justify.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
+import { resolveFill } from "@/document/shapePath.ts";
 import { rubyFontSize } from "@/rendering/ruby.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
-import type { BorderEdge, Color, TextNode } from "@/document/types.ts";
+import type { BorderEdge, Color, TextColor, TextNode } from "@/document/types.ts";
 import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, placedRubies, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textOutline, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 import { layoutVerticalText, verticalUnderlineX } from "@/rendering/verticalLayout.ts";
@@ -29,8 +31,17 @@ function alignedLeft(align: CanvasTextAlign, x: number, width: number): number {
 /** 描く層。縁取りのある文字は、すべての線を描いてから塗りを重ねる。 */
 type TextLayer = "stroke" | "fill";
 
+type TextPaint = string | CanvasGradient;
+
+/** 文字の色を、描く色かグラデーションにする。縦書きで回した文字では `origin` に回転の中心を渡し、回った座標から見たグラデーションにする。 */
+function textPaint(ctx: CanvasRenderingContext2D, node: TextNode, color: TextColor, resolve: (color: Color) => string, origin?: { x: number; y: number }): TextPaint {
+  const fill = resolveFill(color, resolve, node.width, node.height);
+  if (typeof fill === "string") return fill;
+  return canvasGradient(ctx, fill, node.width, node.height, origin && (({ x, y }) => ({ x: y - origin.y, y: origin.x - x })));
+}
+
 /** `color` は塗りの色。線の色と太さは、呼び出し側が先に設定する。 */
-function drawText(ctx: CanvasRenderingContext2D, layer: TextLayer, color: string, text: string, x: number, y: number) {
+function drawText(ctx: CanvasRenderingContext2D, layer: TextLayer, color: TextPaint, text: string, x: number, y: number) {
   if (layer === "stroke") { ctx.strokeText(text, x, y); return; }
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
@@ -43,7 +54,7 @@ function setTextStroke(ctx: CanvasRenderingContext2D, { color, width }: BorderEd
   ctx.lineJoin = "round";
 }
 
-function drawSpacedText(ctx: CanvasRenderingContext2D, layer: TextLayer, color: string, text: string, x: number, y: number, spacing: number, align: CanvasTextAlign) {
+function drawSpacedText(ctx: CanvasRenderingContext2D, layer: TextLayer, color: TextPaint, text: string, x: number, y: number, spacing: number, align: CanvasTextAlign) {
   const characters = graphemeSegments(text);
   const width = ctx.measureText(text).width + characters.length * spacing;
   const left = alignedLeft(align, x, width);
@@ -73,13 +84,13 @@ function paintVerticalText(ctx: CanvasRenderingContext2D, node: TextNode, resolv
       ctx.beginPath();
       ctx.moveTo(x, run.top);
       ctx.lineTo(x, run.top + run.length);
-      ctx.strokeStyle = resolve(color);
+      ctx.strokeStyle = textPaint(ctx, node, color, resolve);
       ctx.lineWidth = 1;
       ctx.stroke();
     }
     if (strikethrough && layer === "fill") {
       const width = strikethroughWidth(fontSize);
-      ctx.fillStyle = resolve(color);
+      ctx.fillStyle = textPaint(ctx, node, color, resolve);
       ctx.fillRect(run.center - width / 2, run.top, width, run.length);
     }
   }
@@ -92,7 +103,7 @@ function paintVerticalText(ctx: CanvasRenderingContext2D, node: TextNode, resolv
     const spacing = rotated && !ruby ? letterSpacing : 0;
     ctx.font = canvasFont(appearance, ruby ? rubyFontSize(appearance.fontSize) : appearance.fontSize);
     if (nativeSpacing) ctx.letterSpacing = `${spacing}px`;
-    const color = resolve(appearance.color);
+    const color = textPaint(ctx, node, appearance.color, resolve, rotated ? { x, y } : undefined);
     if (!rotated) { drawText(ctx, layer, color, text, x, y); continue; }
     ctx.save();
     ctx.translate(x, y);
@@ -133,7 +144,7 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
     // 編集画面と同じ余白と行高の行ボックスに文字を置く。
     const y = top + textLineBaseline(ctx, node, line);
     top += textLineHeight(node, line);
-    const base = resolve(node.style.color);
+    const base = textPaint(ctx, node, node.style.color, resolve);
     ctx.textAlign = align;
     if (line.fragments.length === 0) { drawText(ctx, layer, base, "", x, y); continue; }
     if (line.fragments.length === 1 && !line.fragments[0].mark && !line.fragments[0].spacing) {
@@ -157,7 +168,7 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
         ctx.fillStyle = RENDER_COLORS.codeBackground;
         ctx.fill();
       }
-      const color = resolve(appearance.color);
+      const color = textPaint(ctx, node, appearance.color, resolve);
       const spacing = letterSpacing + (fragment.spacing ?? 0);
       if (nativeSpacing) ctx.letterSpacing = `${spacing}px`;
       if (nativeSpacing || spacing === 0) drawText(ctx, layer, color, fragment.text, left, y);
@@ -181,7 +192,7 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
   for (const { text, x: left, y, fontSize, spacing, mark } of placedRubies(ctx, node, lines)) {
     const appearance = textFragmentStyle(node, mark);
     ctx.font = canvasFont(appearance, fontSize);
-    const color = resolve(appearance.color);
+    const color = textPaint(ctx, node, appearance.color, resolve);
     ctx.textAlign = "left";
     if (nativeSpacing) ctx.letterSpacing = `${spacing}px`;
     if (nativeSpacing || spacing === 0) drawText(ctx, layer, color, text, left, y);

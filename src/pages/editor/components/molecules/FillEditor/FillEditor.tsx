@@ -2,7 +2,7 @@ import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
 import { formatPercent } from "@/pages/editor/percent.ts";
 import { type Color, type Fill, type FillStop, type LinearFill, MIN_PATTERN_SPACING, type PatternFill, type PatternKind, type RadialFill } from "@/document/types.ts";
-import { DEFAULT_LINEAR_FILL, DEFAULT_PATTERN_FILL, DEFAULT_RADIAL_FILL } from "@/document/fill.ts";
+import { DEFAULT_LINEAR_FILL, DEFAULT_PATTERN_FILL, DEFAULT_RADIAL_FILL, gradientOf } from "@/document/fill.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -18,10 +18,6 @@ type Gradient = LinearFill | RadialFill;
 const KINDS: readonly { value: FillKind; label: string }[] = [{ value: "solid", label: "単色" }, { value: "linear", label: "線形" }, { value: "radial", label: "放射状" }, { value: "pattern", label: "模様" }];
 const PATTERNS: readonly { value: PatternKind; label: string }[] = [{ value: "lines", label: "線" }, { value: "grid", label: "格子" }, { value: "dots", label: "水玉" }];
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
-
-export function gradientOf(fill: Fill): Gradient | null {
-  return fill !== null && typeof fill === "object" && (fill.type === "linear" || fill.type === "radial") ? fill : null;
-}
 
 export function patternOf(fill: Fill): PatternFill | null {
   return fill !== null && typeof fill === "object" && fill.type === "pattern" ? fill : null;
@@ -123,8 +119,8 @@ function PatternFields({ fill, onChange }: { fill: PatternFill; onChange(fill: P
   </>;
 }
 
-// 塗りの中身。単色・線形・放射状・模様を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。
-export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onChange(fill: Fill): void }) {
+// 塗りの中身。単色・線形・放射状・模様を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。文字は模様で塗れないので、`patterns` で模様を外す。
+export function FillEditor({ fill, patterns = true, onChange }: { fill: Exclude<Fill, null>; patterns?: boolean; onChange(fill: Exclude<Fill, null>): void }) {
   const gradient = gradientOf(fill);
   const pattern = patternOf(fill);
   const [selected, setSelected] = useState(0);
@@ -138,7 +134,7 @@ export function FillEditor({ fill, onChange }: { fill: Exclude<Fill, null>; onCh
   }
   const stop = gradient?.stops[current];
   return <div className="fill-editor">
-    <Segmented<FillKind> label="塗りの種類" value={gradient?.type ?? pattern?.type ?? "solid"} options={KINDS} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
+    <Segmented<FillKind> label="塗りの種類" value={gradient?.type ?? pattern?.type ?? "solid"} options={patterns ? KINDS : KINDS.filter(({ value }) => value !== "pattern")} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
     {pattern && <PatternFields fill={pattern} onChange={onChange} />}
     {!gradient && !pattern && <ColorField label="色" value={fill as Color} fallback="#ffffff" onChange={onChange} />}
     {gradient && stop && <>

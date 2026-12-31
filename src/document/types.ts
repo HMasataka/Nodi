@@ -171,6 +171,8 @@ export type PatternKind = (typeof PATTERN_KINDS)[number];
 export interface PatternFill { type: "pattern"; pattern: PatternKind; spacing: number; size: number; angle: number; color: Color; background: Color | null }
 /** 間隔の下限（px）。大きな要素に細かい模様を敷いても、引く線の数が増えすぎないようにする。 */
 export const MIN_PATTERN_SPACING = 1;
+/** 文字の色。グラデーションの範囲は、テキストの枠に合わせる。 */
+export type TextColor = Color | LinearFill | RadialFill;
 export type Fill = Color | LinearFill | RadialFill | PatternFill | null;
 export interface ShapeStyle { fill: Fill; stroke: Stroke | null }
 export interface BoxStyle extends ShapeStyle { cornerRadii: CornerRadii; border: Border }
@@ -387,7 +389,7 @@ export type WritingMode = (typeof WRITING_MODES)[number];
 
 export interface TextStyle {
   fontSize: number;
-  color: Color;
+  color: TextColor;
   /** 文字の輪郭の外側に付ける線。すべての文字の線を先に描き、その上に文字を重ねる。 */
   stroke: BorderEdge | null;
   /** 行の中での揃え。justify は折り返した行の両端を枠にそろえ、justify-all は段落の最後の行もそろえる。縦書きでは、left・center・right を上・中央・下の揃えとして扱う。 */

@@ -1,3 +1,4 @@
+import { FillEditor } from "@/pages/editor/components/molecules/FillEditor";
 import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { useMemo } from "react";
@@ -9,8 +10,8 @@ import { missingCharacters } from "@/document/fontCharacters.ts";
 import { Overridable } from "@/pages/editor/components/atoms/Overridable";
 import { Section } from "@/pages/editor/components/organisms/Inspector/Section.tsx";
 import { TextAppearance } from "@/pages/editor/components/molecules/TextAppearance";
-import type { TextNode } from "@/document/types";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
+import type { TextColor, TextNode } from "@/document/types";
 
 // テキストの、本文と文字の見た目、文字色と縁取りの節。
 export function TextSections({ node, binding, ...props }: Pick<InspectorProps, "fontFamilies" | "fonts" | "onTextContent" | "onTextStyle" | "onTextMarkRange"> & { node: TextNode; binding?: VariableBindings }) {
@@ -23,7 +24,7 @@ export function TextSections({ node, binding, ...props }: Pick<InspectorProps, "
     </Section>
     <Section id="textcolor" title="文字色">
       <Overridable paths={["style.color"]} label="文字色">
-        <ColorField label="色" value={node.style.color} fallback="#222222" onChange={(color) => props.onTextStyle({ color })} />
+        <FillEditor fill={node.style.color} patterns={false} onChange={(color) => props.onTextStyle({ color: color as TextColor })} />
       </Overridable>
     </Section>
     <Section id="stroke" title={OVERRIDE_LABELS["style.stroke"]} action={stroke

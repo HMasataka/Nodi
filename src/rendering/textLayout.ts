@@ -152,24 +152,30 @@ export function textLineLeft(node: TextNode, width: number): number {
   return { left: TEXT_PADDING, center: (node.width - width) / 2, right: node.width - TEXT_PADDING - width }[lineAlign(node)];
 }
 
+/** 横書きの文字の並びの位置。`x`・`y` は、要素の左上から見た、書き始めの基準線の点。`length` は文字と下線の幅。 */
+export interface PlacedFragment extends TextFragment { x: number; y: number; length: number }
+
+export function placedFragments(ctx: CanvasRenderingContext2D, node: TextNode, lines: readonly TextLine[]): PlacedFragment[] {
+  const placed: PlacedFragment[] = [];
+  let top = textLinesTop(node, lines);
+  for (const line of lines) {
+    const y = top + textLineBaseline(ctx, node, line);
+    let left = textLineLeft(node, line.width);
+    for (const fragment of line.fragments) {
+      placed.push({ ...fragment, x: left + (fragment.shift ?? 0), y, length: fragment.width - (fragment.after ?? 0) });
+      left += fragment.width;
+    }
+    top += textLineHeight(node, line);
+  }
+  return placed;
+}
+
 export interface PlacedRuby extends FragmentRuby { x: number; y: number; mark: TextMark | null }
 
 /** ルビを描く位置。`x`・`y` は、要素の左上から見た、書き始めの基準線の点。編集画面と PNG の両方がこの位置に描く。 */
 export function placedRubies(ctx: CanvasRenderingContext2D, node: TextNode, lines: readonly TextLine[]): PlacedRuby[] {
-  const rubies: PlacedRuby[] = [];
-  let top = textLinesTop(node, lines);
-  for (const line of lines) {
-    let left = textLineLeft(node, line.width);
-    for (const { ruby, mark, width } of line.fragments) {
-      if (ruby) {
-        const y = top + textLineBaseline(ctx, node, line) - EM_ASCENT * textFragmentStyle(node, mark).fontSize - (1 - EM_ASCENT) * ruby.fontSize;
-        rubies.push({ ...ruby, x: left + ruby.start, y, mark });
-      }
-      left += width;
-    }
-    top += textLineHeight(node, line);
-  }
-  return rubies;
+  return placedFragments(ctx, node, lines).flatMap(({ ruby, mark, x, y, shift = 0 }) => ruby ? [{ ...ruby, mark, x: x - shift + ruby.start,
+    y: y - EM_ASCENT * textFragmentStyle(node, mark).fontSize - (1 - EM_ASCENT) * ruby.fontSize }] : []);
 }
 
 /** 行の上端からベースラインまでの距離。編集画面の行ボックスと同じく、行の高さの余りを上下に等しく分ける。 */

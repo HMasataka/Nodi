@@ -1,6 +1,6 @@
 import { isRatio } from "@/document/numbers.ts";
 import { validColor } from "@/document/colorRef.ts";
-import { type Fill, type LinearFill, MIN_PATTERN_SPACING, PATTERN_KINDS, type PatternFill, type RadialFill } from "@/document/types.ts";
+import { type Color, type Fill, type LinearFill, MIN_PATTERN_SPACING, PATTERN_KINDS, type PatternFill, type RadialFill, type TextColor } from "@/document/types.ts";
 
 export const DEFAULT_LINEAR_FILL: LinearFill = {
   type: "linear", start: { x: 0, y: 0 }, end: { x: 1, y: 0 },
@@ -12,6 +12,19 @@ export const DEFAULT_RADIAL_FILL: RadialFill = {
 };
 
 export const DEFAULT_PATTERN_FILL: PatternFill = { type: "pattern", pattern: "lines", spacing: 16, size: 1, angle: 0, color: "#000000", background: null };
+
+export function gradientOf(fill: Fill): LinearFill | RadialFill | null {
+  return fill !== null && typeof fill === "object" && (fill.type === "linear" || fill.type === "radial") ? fill : null;
+}
+
+/** 1色しか使えない所で、文字の色の代わりに使う色。グラデーションでは最初の色。 */
+export function solidTextColor(color: TextColor): Color {
+  return typeof color === "object" && color.type !== "palette" ? color.stops[0].color : color;
+}
+
+export function validTextColor(value: unknown): value is TextColor {
+  return validFill(value) && value !== null && (validColor(value) || gradientOf(value) !== null);
+}
 
 const point = (value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value) &&
   Object.keys(value).length === 2 && isRatio((value as Record<string, unknown>).x) && isRatio((value as Record<string, unknown>).y);

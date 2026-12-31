@@ -2,7 +2,6 @@ import { Result } from "@praha/byethrow";
 
 import { sameValue } from "@/document/sameValue.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
-import { validFill } from "@/document/fill.ts";
 import { valueAt } from "@/document/overrides.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { type Border, type CornerRadii, type Document, type DocumentNode, FONT_FEATURES, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
@@ -13,6 +12,7 @@ import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fon
 import { isNonNegative, isPositive, isRatio } from "@/document/numbers.ts";
 import { markFontFamilies, patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
+import { validFill, validTextColor } from "@/document/fill.ts";
 
 function matchesPatch(current: object, patch: object): boolean {
   return Object.entries(patch).every(([key, value]) => {
@@ -234,7 +234,7 @@ export function setTextStyle(document: Document, id: string, patch: TextStylePat
   };
   if (maxLines !== undefined && !(Number.isInteger(maxLines) && maxLines > 0)) return Result.fail(new Error("最大行数は 1 以上の整数で指定してください"));
   if (!isPositive(style.fontSize)) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
-  if (!validColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、またはパレット参照で指定してください"));
+  if (!validTextColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、パレット参照、線形か放射状のグラデーションで指定してください"));
   if (style.stroke !== null && !isLine(style.stroke, ["color", "width"])) return Result.fail(new Error("文字の線の色と幅が不正です"));
   const colorIssue = paletteReferenceIssue(document, { color: style.color, stroke: style.stroke }, node);
   if (colorIssue) return Result.fail(new Error(colorIssue));

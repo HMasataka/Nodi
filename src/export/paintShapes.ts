@@ -1,7 +1,7 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import type { Border, Color, IconNode } from "@/document/types.ts";
-import { borderPaths, type ResolvedPatternFill, type ShapePaths, tracePath } from "@/document/shapePath.ts";
+import { borderPaths, type ResolvedLinearFill, type ResolvedPatternFill, type ResolvedRadialFill, type ShapePaths, tracePath } from "@/document/shapePath.ts";
 
 function paintPattern(ctx: CanvasRenderingContext2D, shape: ShapePaths, fill: ResolvedPatternFill) {
   const rule = shape.fillRule ?? "nonzero";
@@ -23,20 +23,27 @@ function paintPattern(ctx: CanvasRenderingContext2D, shape: ShapePaths, fill: Re
   ctx.restore();
 }
 
+/** グラデーションの塗り。`toLocal` は、描く先の座標がずれているか回っているときに、要素の左上から見た点を描く先の座標へ移す。 */
+export function canvasGradient(ctx: CanvasRenderingContext2D, fill: ResolvedLinearFill | ResolvedRadialFill, width: number, height: number,
+  toLocal: (point: { x: number; y: number }) => { x: number; y: number } = (point) => point): CanvasGradient {
+  const at = ({ x, y }: { x: number; y: number }) => toLocal({ x: x * width, y: y * height });
+  let gradient: CanvasGradient;
+  if (fill.type === "linear") {
+    const [start, end] = [at(fill.start), at(fill.end)];
+    gradient = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
+  } else {
+    const center = at(fill.center);
+    gradient = ctx.createRadialGradient(center.x, center.y, 0, center.x, center.y, fill.radius * Math.min(width, height));
+  }
+  fill.stops.forEach((stop) => gradient.addColorStop(stop.position, stop.color));
+  return gradient;
+}
+
 export function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: number, height: number) {
   if (shape.fillColor !== null && typeof shape.fillColor !== "string" && shape.fillColor.type === "pattern") paintPattern(ctx, shape, shape.fillColor);
   else if (shape.fillColor !== null) {
     tracePath(ctx, shape.fill);
-    if (typeof shape.fillColor === "string") ctx.fillStyle = shape.fillColor;
-    else {
-      const fill = shape.fillColor;
-      const gradient = fill.type === "linear"
-        ? ctx.createLinearGradient(fill.start.x * width, fill.start.y * height, fill.end.x * width, fill.end.y * height)
-        : ctx.createRadialGradient(fill.center.x * width, fill.center.y * height, 0,
-          fill.center.x * width, fill.center.y * height, fill.radius * Math.min(width, height));
-      fill.stops.forEach((stop) => gradient.addColorStop(stop.position, stop.color));
-      ctx.fillStyle = gradient;
-    }
+    ctx.fillStyle = typeof shape.fillColor === "string" ? shape.fillColor : canvasGradient(ctx, shape.fillColor, width, height);
     ctx.fill(shape.fillRule ?? "nonzero");
   }
   if (shape.stroke) {
