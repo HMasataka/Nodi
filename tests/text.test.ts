@@ -38,7 +38,7 @@ test("文字のサイズ・色・揃えは保存・Undo / Redo で維持され�
   const history = commit(createHistory(created.document), styled);
   assert.equal(nodeOf(findNode(undo(history).present, created.node.id), "text").style.fontSize, 16);
   assert.equal(nodeOf(findNode(redo(undo(history)).present, created.node.id), "text").style.textAlign, "center");
-  for (const patch of [{ fontSize: 0 }, { color: "red" }, { textAlign: "justify" }]) {
+  for (const patch of [{ fontSize: 0 }, { color: "red" }, { textAlign: "diagonal" }]) {
     assert.equal(setTextStyle(created.document, created.node.id, mistyped(patch)).type, "Failure");
   }
 });

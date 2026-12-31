@@ -2,10 +2,12 @@ import type { LayoutMeasure } from "@/document/layout.ts";
 import { layoutVerticalText } from "@/rendering/verticalLayout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
+import { gapWidth, isJustified, justifiedGaps } from "@/rendering/justify.ts";
 import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 
-export interface TextFragment { text: string; mark: TextMark | null; width: number }
+/** 同じ書式で続けて描く文字。`spacing` は、両端をそろえるために1文字ごとに足す字間。 */
+export interface TextFragment { text: string; mark: TextMark | null; width: number; spacing?: number }
 export interface TextLine { fragments: TextFragment[]; width: number }
 
 /** コードの装飾の背景の角丸。 */
@@ -75,26 +77,32 @@ function layoutLines(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth: n
   const letterSpacing = node.style.letterSpacing;
   const nativeSpacing = "letterSpacing" in ctx;
   if (nativeSpacing) ctx.letterSpacing = `${letterSpacing}px`;
-  function fragments(units: TextUnit[]): TextFragment[] {
-    const groups: Array<{ text: string; mark: TextMark | null }> = [];
-    for (const unit of units) {
+  function fragments(units: TextUnit[], gaps: boolean[] = []): (TextFragment & { spaced: boolean })[] {
+    const groups: Array<{ text: string; mark: TextMark | null; spaced: boolean }> = [];
+    for (const [index, unit] of units.entries()) {
       const mark = markOf(node, unit);
+      const spaced = gaps[index] ?? false;
       const last = groups[groups.length - 1];
-      if (last?.mark === mark) last.text += unit.text;
-      else groups.push({ text: unit.text, mark });
+      if (last?.mark === mark && last.spaced === spaced) last.text += unit.text;
+      else groups.push({ text: unit.text, mark, spaced });
     }
-    return groups.map(({ text, mark }) => {
+    return groups.map(({ text, mark, spaced }) => {
       const style = textFragmentStyle(node, mark);
       ctx.font = canvasFont(style, style.fontSize);
-      return { text, mark, width: ctx.measureText(text).width + (nativeSpacing ? 0 : graphemeSegments(text).length * letterSpacing) };
+      return { text, mark, spaced, width: ctx.measureText(text).width + (nativeSpacing ? 0 : graphemeSegments(text).length * letterSpacing) };
     });
   }
   const available = wrapWidth - TEXT_PADDING * 2;
-  const measure = (units: TextUnit[]) => fragments(units).reduce((width, fragment) => width + fragment.width, 0);
+  const widthOf = (parts: TextFragment[]) => parts.reduce((width, fragment) => width + fragment.width, 0);
+  const measure = (units: TextUnit[]) => widthOf(fragments(units));
   const lines: TextLine[] = limitLines(wrapTextUnits(node.content, available, measure), node.style.maxLines, (units) => measure(units) <= available)
-    .map((units) => {
-      const parts = fragments(units);
-      return { fragments: parts, width: parts.reduce((width, fragment) => width + fragment.width, 0) };
+    .map((units, index, all) => {
+      const gaps = isJustified(node, units, all[index + 1]) ? justifiedGaps(units.map((unit) => unit.text)) : [];
+      const natural = fragments(units, gaps);
+      const gap = gapWidth(available - widthOf(natural), gaps.filter(Boolean).length);
+      const parts = natural.map(({ spaced, ...fragment }): TextFragment => spaced && gap > 0
+        ? { ...fragment, spacing: gap, width: fragment.width + gap * graphemeSegments(fragment.text).length } : fragment);
+      return { fragments: parts, width: widthOf(parts) };
     });
   ctx.font = baseFont;
   return { lines, nativeSpacing, letterSpacing };

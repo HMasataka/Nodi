@@ -14,8 +14,9 @@ type FontFamily = TextStyle["fontFamily"];
 
 export const WEIGHT_OPTIONS = FONT_WEIGHTS.map((weight) => ({ value: String(weight), label: String(weight) }));
 const WEIGHTS = WEIGHT_OPTIONS;
-const ALIGNS: readonly { value: TextAlign; label: string }[] = [{ value: "left", label: "左" }, { value: "center", label: "中央" }, { value: "right", label: "右" }];
-const VERTICAL_ALIGNS: typeof ALIGNS = [{ value: "left", label: "上" }, { value: "center", label: "中央" }, { value: "right", label: "下" }];
+const JUSTIFIES: readonly { value: TextAlign; label: string }[] = [{ value: "justify", label: "両端" }, { value: "justify-all", label: "均等" }];
+const ALIGNS: typeof JUSTIFIES = [{ value: "left", label: "左" }, { value: "center", label: "中央" }, { value: "right", label: "右" }, ...JUSTIFIES];
+const VERTICAL_ALIGNS: typeof ALIGNS = [{ value: "left", label: "上" }, { value: "center", label: "中央" }, { value: "right", label: "下" }, ...JUSTIFIES];
 const POSITIONS: readonly { value: VerticalAlign; label: string }[] = [{ value: "top", label: "上" }, { value: "middle", label: "中央" }, { value: "bottom", label: "下" }];
 const VERTICAL_POSITIONS: typeof POSITIONS = [{ value: "top", label: "右" }, { value: "middle", label: "中央" }, { value: "bottom", label: "左" }];
 const FEATURES: readonly { value: FontFeature; label: string }[] = [{ value: "tnum", label: "等幅数字" }, { value: "palt", label: "文字詰め" }];

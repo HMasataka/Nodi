@@ -1,5 +1,6 @@
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
 import { canvasFont, markOf, textFragmentStyle } from "@/rendering/textLayout.ts";
+import { gapWidth, isJustified, justifiedGaps, lineAlign } from "@/rendering/justify.ts";
 import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 import { type VerticalCell, verticalCells } from "@/document/verticalText.ts";
@@ -28,7 +29,7 @@ export function layoutVerticalText(ctx: CanvasRenderingContext2D | null, node: T
 }
 
 function layoutLines(ctx: CanvasRenderingContext2D | null, node: TextNode, limit: number): VerticalText {
-  const { letterSpacing, lineHeight, textAlign } = node.style;
+  const { letterSpacing, lineHeight } = node.style;
   function measure(text: string, mark: TextMark | null, spaced: boolean): number {
     const style = textFragmentStyle(node, mark);
     if (!ctx) return graphemeSegments(text).length * style.fontSize * ESTIMATED_HALF_WIDTH;
@@ -56,8 +57,11 @@ function layoutLines(ctx: CanvasRenderingContext2D | null, node: TextNode, limit
   const lengthOf = (cells: PlacedCell[]) => cells.reduce((sum, { advance }) => sum + advance, 0);
   const available = limit - TEXT_PADDING * 2;
   const measureLine = (units: TextUnit[]) => lengthOf(place(units));
-  const lines = limitLines(wrapTextUnits(node.content, available, measureLine), node.style.maxLines, (units) => measureLine(units) <= available).map((units) => {
-    const cells = place(units);
+  const lines = limitLines(wrapTextUnits(node.content, available, measureLine), node.style.maxLines, (units) => measureLine(units) <= available).map((units, index, all) => {
+    const natural = place(units);
+    const gaps = isJustified(node, units, all[index + 1]) ? justifiedGaps(natural.map(({ text }) => text)) : [];
+    const gap = gapWidth(available - lengthOf(natural), gaps.filter(Boolean).length);
+    const cells = natural.map((placed, position) => gaps[position] ? { ...placed, advance: placed.advance + gap } : placed);
     return { cells, length: lengthOf(cells), thickness: Math.max(...(cells.length ? cells.map(({ fontSize }) => fontSize) : [node.style.fontSize])) * lineHeight };
   });
   const glyphs: VerticalGlyph[] = [];
@@ -67,7 +71,7 @@ function layoutLines(ctx: CanvasRenderingContext2D | null, node: TextNode, limit
   for (const { cells, length, thickness } of lines) {
     const center = right - thickness / 2;
     right -= thickness;
-    let top = { left: TEXT_PADDING, center: (node.height - length) / 2, right: node.height - TEXT_PADDING - length }[textAlign];
+    let top = { left: TEXT_PADDING, center: (node.height - length) / 2, right: node.height - TEXT_PADDING - length }[lineAlign(node)];
     const lineStart = runs.length;
     for (const { cell, text, mark, fontSize, width, advance } of cells) {
       if (runs.length === lineStart || runs[runs.length - 1].mark !== mark) runs.push({ mark, center, top, length: 0 });

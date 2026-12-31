@@ -88,8 +88,9 @@ function HorizontalTextView(props: NodeViewProps<TextNode>) {
     <span className="canvas-text-lines" style={{ inset: `${textLinesTop(node, lines)}px ${TEXT_PADDING}px ${TEXT_PADDING}px` }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
       {line.fragments.map((fragment, part) => {
         const mixed = hasMixedFont(line);
-        if (!fragment.mark && !mixed) return fragment.text;
-        return <span key={part} style={textMarkStyle(node, fragment.mark, resolve, mixed)}>{fragment.text}</span>;
+        const spacing = fragment.spacing ? { letterSpacing: `${node.style.letterSpacing + fragment.spacing}px` } : undefined;
+        if (!fragment.mark && !mixed) return spacing ? <span key={part} style={spacing}>{fragment.text}</span> : fragment.text;
+        return <span key={part} style={{ ...textMarkStyle(node, fragment.mark, resolve, mixed), ...spacing }}>{fragment.text}</span>;
       })}
     </span>)}</span>
   </NodeButton>;
