@@ -106,7 +106,7 @@ const descriptions: Record<AgentMethod, string> = {
   search_icons: `アイコン集（今は ${ICON_LIBRARIES.join("・")}）から、名前に語をすべて含むアイコンを探す。add_element の type: "icon" や set_icon に渡す名前を確かめる`,
   set_note: edits("メモの本文 content と、重なるフレームの PNG 書き出しに含めるか exportable を変更"),
   set_icon: edits(`アイコンの名前（同じアイコン集の中）・色・線の太さ（${ICON_VIEWBOX}×${ICON_VIEWBOX} の座標での値、既定 ${DEFAULT_ICON_STYLE.strokeWidth}）を変更。存在しない名前はエラー`),
-  set_border: edits("矩形・フレームの4辺の内側線を置換（省略した辺は線なし、角丸との併用不可。色は直接HEXまたはパレット参照）"),
+  set_border: edits("矩形・フレームの4辺の内側線を置換（省略した辺は線なし。角丸に沿って描く。色は直接HEXまたはパレット参照）"),
   set_image_style: edits("画像のフィット・焦点位置・4隅の角丸を変更"),
   set_image_filters: edits("画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更"),
   set_text_style: edits("テキストの文字サイズ・色（単色か、図形の塗りと同じ形の線形・放射状グラデーション。範囲はテキストの枠）・縁取り（stroke。color と width で輪郭の外側に線を付け、null で外す）・揃え・フォント・太さ・行高・字間・組み方向・行の位置・最大行数・字形の機能を変更（色は直接HEXまたはパレット参照）。writingMode が vertical なら縦書きで、textAlign の left・center・right は上・中央・下になる。textAlign の justify は折り返した行の両端を枠にそろえ、justify-all は最後の行もそろえる（1行の項目名の割り付け）。verticalAlign（top・middle・bottom）は枠の中での行のまとまりの位置で、縦書きでは右・中央・左になる。maxLines は描く行数の上限で、超えたら最後の行の末尾に「…」を付ける（本文は変わらない。null で外す）。fontFeatures は tnum（等幅数字）と palt（文字詰め。横書きだけ）の並びで、渡した並びに置き換える（書体が持たない機能は効かない。null で外す）"),

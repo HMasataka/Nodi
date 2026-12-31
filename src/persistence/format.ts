@@ -124,15 +124,8 @@ const vectorCommands = z.array(vectorCommand).min(MIN_PATH_COMMANDS).max(MAX_PAT
 const fillRule = z.enum(PATH_FILL_RULES);
 const borderEdge = z.strictObject({ color, width: nonnegative });
 const border = z.strictObject(bySide(borderEdge.optional()));
-const compatibleBorder = (style: { border?: z.infer<typeof border>; cornerRadii?: z.infer<typeof cornerRadii> }) =>
-  !style.border || Object.keys(style.border).length === 0 || !style.cornerRadii || Object.values(style.cornerRadii).every((value) => value === 0);
-const boxStyle = z.strictObject({ ...shapeStyle.shape, cornerRadii: cornerRadii.optional(), border: border.optional() }).refine(
-  compatibleBorder,
-  { message: "辺線と角丸は併用できません", path: ["border"] },
-);
-const normalizedBoxStyle = z.strictObject({ ...normalizedShapeStyle.shape, cornerRadii, border }).refine(
-  compatibleBorder, { message: "辺線と角丸は併用できません", path: ["border"] },
-);
+const boxStyle = z.strictObject({ ...shapeStyle.shape, cornerRadii: cornerRadii.optional(), border: border.optional() });
+const normalizedBoxStyle = z.strictObject({ ...normalizedShapeStyle.shape, cornerRadii, border });
 // 組み込みの書体か、文書に埋め込んだフォントのファミリ名。どちらかは checkFonts で確かめる。
 const fontFamily = z.string().min(1);
 const fontWeightRange = z.number().finite().min(1).max(1000);

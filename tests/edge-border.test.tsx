@@ -8,9 +8,10 @@ import { test } from "vitest";
 import { agentEditor } from "./support/agentEditor.ts";
 import { canvasInteraction } from "./support/handlers.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
-import { borderPaths, pathToString } from "../src/document/shapePath.ts";
-import { corners, document, ellipse, failure, frame, mistyped, nodeOf, rectangle, resolveHex, success } from "./support/factories.ts";
-import { documentSchema, parseDocument, serializeDocument } from "../src/persistence/format.ts";
+import { pathToString } from "../src/document/shapePath.ts";
+import { borderClip, borderPaths } from "../src/document/borderPath.ts";
+import { corners, document, ellipse, frame, mistyped, nodeOf, rectangle, resolveHex, success } from "./support/factories.ts";
+import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setBorder, setFrameStyle, setNodeStyle } from "../src/document/commands/index.ts";
 
 const border = {
@@ -19,14 +20,14 @@ const border = {
 };
 
 test("四辺をそれぞれ異なる内側台形にし、省略・幅0の辺は描かない", () => {
-  assert.deepEqual(borderPaths(20, 10, border, resolveHex).map(({ side, color, commands }) => [side, color, pathToString(commands)]), [
+  assert.deepEqual(borderPaths(20, 10, { border, cornerRadii: corners(0) }, resolveHex).map(({ side, color, commands }) => [side, color, pathToString(commands)]), [
     ["top", "#112233", "M 0 0 L 20 0 L 17 2 L 5 2 Z"],
     ["right", "#223344", "M 20 0 L 20 10 L 17 6 L 17 2 Z"],
     ["bottom", "#334455", "M 20 10 L 0 10 L 5 6 L 17 6 Z"],
     ["left", "#445566", "M 0 10 L 0 0 L 5 2 L 5 6 Z"],
   ]);
-  assert.deepEqual(borderPaths(20, 10, { right: border.right, top: { color: "#ffffff", width: 0 } }, resolveHex).map(({ side }) => side), ["right"]);
-  assert.equal(pathToString(borderPaths(10, 10, { top: border.top, bottom: { ...border.bottom, width: 12 } }, resolveHex)[0].commands), "M 0 0 L 10 0 L 10 1.667 L 0 1.667 Z");
+  assert.deepEqual(borderPaths(20, 10, { border: { right: border.right, top: { color: "#ffffff", width: 0 } }, cornerRadii: corners(0) }, resolveHex).map(({ side }) => side), ["right"]);
+  assert.equal(pathToString(borderPaths(10, 10, { border: { top: border.top, bottom: { ...border.bottom, width: 12 } }, cornerRadii: corners(0) }, resolveHex)[0].commands), "M 0 0 L 10 0 L 10 1.667 L 0 1.667 Z");
 });
 
 test("保存時に空の辺線を省略し、片辺と既存の均一線を保持する", () => {
@@ -41,24 +42,33 @@ test("保存時に空の辺線を省略し、片辺と既存の均一線を保�
   assert.deepEqual(nodeOf(success(parseDocument(JSON.stringify({ version: 1, children: [{ ...wire.children[0], style: { fill: null } }] }))).children[0], "frame").style.border, {});
 });
 
-test("楕円・不正な辺・角丸との併用をコマンドと永続化で拒否する", () => {
+test("角丸に沿って描き、線が反対側の角丸に届くときだけ外側の形で切り抜く", () => {
+  const rounded = { border: { top: border.top }, cornerRadii: corners(8) };
+  // 隣の辺に線がないときは、角丸の始まりに向けて細くなる。
+  assert.equal(pathToString(borderPaths(40, 30, rounded, resolveHex)[0].commands), "M 0 8 A 8 8 0 0 1 8 0 L 32 0 A 8 8 0 0 1 40 8 L 40 8 A 8 6 0 0 0 32 2 L 8 2 A 8 6 0 0 0 0 8 Z");
+  // 太さが半径以上なら、内側の角は丸めない。
+  const thick = pathToString(borderPaths(40, 30, { border: { top: { ...border.top, width: 10 }, left: { ...border.left, width: 10 } }, cornerRadii: corners(8) }, resolveHex)[0].commands);
+  assert.match(thick, /L 10 10 Z$/);
+  assert.equal(borderClip(40, 30, rounded), null);
+  assert.equal(borderClip(40, 30, { border: { top: { ...border.top, width: 25 } }, cornerRadii: corners(0) }), null);
+  assert.ok(borderClip(40, 30, { border: { top: { ...border.top, width: 25 } }, cornerRadii: corners(8) }));
+});
+
+test("角丸と辺線を一緒に指定でき、保存と再読込で保たれる", () => {
+  const edited = success(setBorder(document(rectangle({ style: { cornerRadii: corners(6) } }), frame({ id: "frame" })), "rectangle", { top: border.top }));
+  const framed = success(setFrameStyle(success(setBorder(edited, "frame", border)), "frame", { cornerRadii: corners(1) }));
+  assert.deepEqual(success(parseDocument(success(serializeDocument(framed)))), framed);
+});
+
+test("楕円と不正な辺をコマンドと永続化で拒否する", () => {
   const doc = document(rectangle(), frame({ id: "frame" }));
-  assert.match(failure(setBorder(doc, "rectangle", { top: border.top })).message, /角丸/);
   const flat = success(setNodeStyle(doc, "rectangle", { cornerRadii: corners(0) }));
   const edited = success(setBorder(flat, "rectangle", { top: border.top }));
-  assert.equal(setNodeStyle(edited, "rectangle", { cornerRadii: corners(1) }).type, "Failure");
   assert.deepEqual(nodeOf(success(setBorder(edited, "rectangle", {})).children[0], "rectangle").style.border, {});
-  assert.equal(setFrameStyle(success(setBorder(doc, "frame", border)), "frame", { cornerRadii: corners(1) }).type, "Failure");
   for (const invalid of [{ top: { color: "red", width: 2 } }, { left: { color: "#ffffff", width: -1 } }, { top: { color: "#ffffff", width: Infinity } }, { diagonal: border.top }]) {
     assert.equal(setBorder(flat, "rectangle", mistyped(invalid)).type, "Failure");
     assert.equal(parseDocument(JSON.stringify({ version: 1, children: [{ ...flat.children[0], style: { ...nodeOf(flat.children[0], "rectangle").style, border: invalid } }] })).type, "Failure");
   }
-  assert.equal(serializeDocument({ ...edited, children: [{ ...nodeOf(edited.children[0], "rectangle"), style: { ...nodeOf(edited.children[0], "rectangle").style, cornerRadii: corners(1) } }] }).type, "Failure");
-  const roundedBorder = { version: 1, children: [{ ...edited.children[0], style: { ...nodeOf(edited.children[0], "rectangle").style, cornerRadii: corners(1) } }] };
-  assert.equal(parseDocument(JSON.stringify(roundedBorder)).type, "Failure");
-  const parsed = documentSchema.safeParse(roundedBorder);
-  assert.equal(parsed.success, false);
-  if (!parsed.success) assert.ok(parsed.error.issues.some((issue) => issue.message.includes("角丸")));
   const ellipseWire = { ...flat.children[0], type: "ellipse", style: { fill: null, stroke: null, border } };
   assert.equal(setBorder(document(ellipse()), "ellipse", border).type, "Failure");
   assert.equal(setNodeStyle(document(ellipse()), "ellipse", { border }).type, "Failure");
@@ -70,7 +80,7 @@ test("SVG の辺色とパスは PNG と同じ順で、フレームの子要素�
   const root = frame({ width: 20, height: 10, style: { fill: "#ffffff", stroke: { color: "#000000", width: 1 }, border }, children: [child] });
   const svg = renderToStaticMarkup(<CanvasNode node={root} selectedId={null} interaction={canvasInteraction} />);
   assert.ok(svg.indexOf("frame-contents") < svg.lastIndexOf("canvas-border"));
-  for (const edge of borderPaths(20, 10, border, resolveHex)) assert.ok(svg.includes(`d="${pathToString(edge.commands)}" fill="${edge.color}"`));
+  for (const edge of borderPaths(20, 10, { border, cornerRadii: corners(0) }, resolveHex)) assert.ok(svg.includes(`d="${pathToString(edge.commands)}" fill="${edge.color}"`));
   const calls: unknown[][] = [];
   const { environment } = fakeCanvas({
     moveTo(x: number, y: number) { calls.push(["move", x, y]); },

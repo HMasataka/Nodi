@@ -42,7 +42,7 @@ function FrameView(props: NodeViewProps<FrameNode>) {
         </MirrorContext.Provider>
       </ColorResolverContext.Provider>
     </div>
-    <BorderSvg width={node.width} height={node.height} border={node.style.border} resolve={resolve} />
+    <BorderSvg width={node.width} height={node.height} style={node.style} resolve={resolve} />
     {parts.grain}
     {parts.handles}
   </div>;
@@ -269,7 +269,7 @@ function ShapeView(props: NodeViewProps<RectangleNode | EllipseNode>) {
   const shape = node.type === "rectangle" ? boxShape(node.width, node.height, node.style, resolve) : ellipseShape(node.width, node.height, node.style, resolve);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-node" style={shapeNodeStyle(node, parts.shadowFilterId)}>
     <ShapeSvg shape={shape} gradientId={parts.id} width={node.width} height={node.height} />
-    {node.type === "rectangle" && <BorderSvg width={node.width} height={node.height} border={node.style.border} resolve={resolve} />}
+    {node.type === "rectangle" && <BorderSvg width={node.width} height={node.height} style={node.style} resolve={resolve} />}
   </NodeButton>;
 }
 

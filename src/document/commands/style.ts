@@ -47,7 +47,6 @@ export function setNodeStyle(
   if (node.type !== "path" && hasStrokeShape(patch.stroke)) return Result.fail(new Error(STROKE_SHAPE_ERROR));
   const issue = boxStyleIssue(patch) ?? paletteReferenceIssue(document, patch, node);
   if (issue) return Result.fail(new Error(issue));
-  if (node.type === "rectangle" && borderCornerIssue({ ...node.style, ...patch })) return Result.fail(new Error("辺線と角丸は併用できません"));
   const style = boxStylePatch(patch);
   return updateStyle(document, id, (current) => {
     if (current.type === "rectangle") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
@@ -106,10 +105,6 @@ function cornerRadiiIssue(radii: CornerRadii): boolean {
     ![radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft].every(isNonNegative);
 }
 
-function borderCornerIssue(style: RectangleStyle): boolean {
-  return Object.keys(style.border).length > 0 && Object.values(style.cornerRadii).some((value) => value !== 0);
-}
-
 function boxStylePatch(patch: Partial<RectangleStyle>): Partial<RectangleStyle> {
   return structuredClone({
     ...(patch.fill === undefined ? {} : { fill: fillOf(fillPaints(patch.fill)) }),
@@ -126,7 +121,6 @@ export function setFrameStyle(document: Document, id: string, patch: Partial<Fra
   if (hasStrokeShape(style.stroke)) return Result.fail(new Error(STROKE_SHAPE_ERROR));
   const issue = boxStyleIssue(style) ?? paletteReferenceIssue(document, style, node);
   if (issue) return Result.fail(new Error(issue));
-  if (borderCornerIssue({ ...node.style, ...style })) return Result.fail(new Error("辺線と角丸は併用できません"));
   if (patch.clipContent !== undefined && typeof patch.clipContent !== "boolean") return Result.fail(new Error("はみ出し表示の設定が不正です"));
   const clipContent = clipping ?? node.clipContent;
   const stylePatch = boxStylePatch(style);

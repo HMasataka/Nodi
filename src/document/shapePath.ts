@@ -1,5 +1,5 @@
 import { fillPaints } from "@/document/fill.ts";
-import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type Paint, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, SIDES, type SolidOrGradient, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
+import { type BoxStyle, type Color, type CornerRadii, type Fill, type Paint, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, type SolidOrGradient, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -162,37 +162,6 @@ export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths 
   return { fill: commands, fillColors: resolveFills(node.style.fill, resolve, node.width, node.height), stroke: node.style.stroke?.width ? commands : null,
     strokeColor: resolveFill(node.style.stroke?.color ?? "#000000", resolve, node.width, node.height), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
     strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };
-}
-
-export interface BorderPath { side: keyof Border; color: string; commands: PathCommand[] }
-
-export function borderPaths(width: number, height: number, border: Border, resolve: ColorResolver): BorderPath[] {
-  const top = Math.min(border.top?.width ?? 0, height);
-  const right = Math.min(border.right?.width ?? 0, width);
-  const bottom = Math.min(border.bottom?.width ?? 0, height);
-  const left = Math.min(border.left?.width ?? 0, width);
-  const horizontalScale = left + right > width ? width / (left + right) : 1;
-  const verticalScale = top + bottom > height ? height / (top + bottom) : 1;
-  const innerLeft = left * horizontalScale;
-  const innerRight = width - right * horizontalScale;
-  const innerTop = top * verticalScale;
-  const innerBottom = height - bottom * verticalScale;
-  const corners = {
-    top: [[0, 0], [width, 0], [innerRight, innerTop], [innerLeft, innerTop]],
-    right: [[width, 0], [width, height], [innerRight, innerBottom], [innerRight, innerTop]],
-    bottom: [[width, height], [0, height], [innerLeft, innerBottom], [innerRight, innerBottom]],
-    left: [[0, height], [0, 0], [innerLeft, innerTop], [innerLeft, innerBottom]],
-  };
-  return SIDES.flatMap((side) => {
-    const edge = border[side];
-    if (!edge || edge.width === 0) return [];
-    const [first, ...rest] = corners[side];
-    return [{ side, color: resolve(edge.color), commands: [
-      { kind: "move" as const, x: first[0], y: first[1] },
-      ...rest.map(([x, y]) => ({ kind: "line" as const, x, y })),
-      { kind: "close" as const },
-    ] }];
-  });
 }
 
 export function boxShape(width: number, height: number, style: BoxStyle, resolve: ColorResolver): ShapePaths {
