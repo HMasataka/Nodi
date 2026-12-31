@@ -127,6 +127,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - `cornerRadii` は `topLeft`・`topRight`・`bottomRight`・`bottomLeft` の4隅のオブジェクト。各値は 0 以上の有限値。オブジェクト全体の省略時は全隅 0 に補完する。指定する場合は4隅とも必須。単一値の `cornerRadius` は廃止し、同梱サンプルの旧角丸は全隅同値で再生成した。
 - フレームの `clipContent` はノード直下の真偽値。省略時は `true` に補完する。`true` なら子要素をフレームの輪郭で切り取り、`false` ならはみ出しを表示する（書き出し対象フレーム自体の外は PNG に含まれない）。
 - フレームの `layoutMode` は `none`（絶対配置）・`horizontal`（横並び）・`vertical`（縦並び）で、省略時は `none` に補完する。自動レイアウト（`horizontal` / `vertical`）のフレームでは `padding`（内側の余白、既定 0）、`gap`（子同士の間隔、同）、`alignItems`（交差軸の整列 `start`・`center`・`end`・`baseline`、既定 `start`）、`justifyContent`（主軸の分配 `start`・`center`・`end`・`space-between`、既定 `start`）を指定できる。これらは既定値を保存時に省略し、既存の絶対配置文書は `layoutMode: "none"` として読み込み、自動レイアウトへ強制変換しない。`baseline` は横並びの子を文字のベースラインでそろえる。複数行のテキストと、中に文字のあるフレームは最初の行（自由配置のフレームは一番上の行）、文字を持たない子は下端を基準にする。高さが `fill` の子は始点に置き、縦並びでは `start` と同じに扱う。
+- 横並びのフレームは `layoutWrap: true` で、幅に入らない子を次の行へ折り返す。行どうしの間隔は `rowGap`（0 以上）で指定し、省略時は `gap` と同じにする。`fill` の子は最小の幅（`min`、なければ 0）で入る行を決め、その行の余った幅まで伸ばす。最後の行の `fill` の子は、ほかの行より広くなることがある。行の高さは、その行で一番高い子に合わせる。`alignItems` は行の中の子と、行のまとまり全体の両方に効く。高さが `fill` の子は行の高さまで伸ばし、そうした子だけの行は余った高さを分ける。幅を内容に合わせるフレームは、`max` を超えるまで1行に並べる。縦並びでは折り返さない。
   - `padding` は全辺共通の数値か、辺ごとの `{ "top", "right", "bottom", "left" }`（4辺とも必須、各 0 以上の有限値）で書く。内部では常に4辺に補完し、保存時は4辺が同じなら数値に畳み、すべて 0 なら省略する。数値だけの既存文書はそのまま読める。
   - 主軸の並びは始点側の余白（横並びは `left`、縦並びは `top`）から、交差軸の揃えは `top`（横並び）・`left`（縦並び）から測り、内寸は向かい合う2辺を引いて決める。
   - 共通余白の参照 `paddingRef` は4辺まとめての値として解く。`padding` を直接指定すると（辺ごとの値でも）参照を外す。
@@ -181,7 +182,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
   - 属性の集まりのオブジェクト `style`・`style.stroke`・`style.border`・`style.filters`・`variableRefs` は、中の属性ごとに重ねる。上書きに書いた属性だけが変わる。
   - それ以外の値は丸ごと置き換える。配列（`shadows`・`animations`・`marks`・`commands`・`style.stroke.dash`）、塗り（単色・グラデーション）、`style.cornerRadii`、`padding`、`widthConstraint`・`heightConstraint`、`style.focalPoint` などがこれに当たる。
   - 値は内部モデルの形で書き、保存時に省く既定値も上書きでは明示する（定義の値を既定に戻すため）。例：`flipX: false`、`clipContent: true`、`layoutPositioning: "auto"`（上書きだけで使う、並びに従う指定）、`style.stroke: null`（線なし）。値の書き方の省略（`padding` の4辺が同じなら数値にするなど）は要素と同じ。
-  - 定義にある省略可能な指定は `null` で外す：`theme`（親のテーマに従う）、`annotation`（注記なし）、`paddingRef`・`gapRef`、`variableRefs` の各属性、`style.stroke.dash`（実線）、`style.border` の各辺。
+  - 定義にある省略可能な指定は `null` で外す：`theme`（親のテーマに従う）、`annotation`（注記なし）、`paddingRef`・`gapRef`、`rowGap`（`gap` と同じ）、`variableRefs` の各属性、`style.stroke.dash`（実線）、`style.border` の各辺。
   - テキストの `content` を上書きして `marks` を上書きしないときは、定義の `marks` を外す（装飾範囲は本文に結び付くため）。
   - 重ねた結果は、要素の内部モデルの検証をそのまま通らなければならない（範囲・組み合わせの規則は要素と同じ。例：辺線と角丸は併用できない、パス以外の線に `cap`・`join` は持てない、宣言していないテーマや変数・アイコン集にない名前は拒否する）。検証に通らない上書きは、編集時も保存・読み込み時もエラーにする。
 - 変数と共通余白の参照
@@ -223,7 +224,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 
 - `parseDocument`: JSON を読み取り、Zod で検証してから、子孫も含めて既定値を補完する。
 - `serializeDocument`: 正規化済みの内部モデルをWireとは別のスキーマで検証し、既定値を除去したWire形式を再検証してJSONを生成する。入力の文書は変更しない。内部で必須の `isMask: false` はWireでは省略し、Wireに明示された `false` は拒否する。
-- 保存時に除去する値は、`stroke: null`、全隅 0 の `cornerRadii`、`clipContent: true`、`layoutMode: "none"`・`padding: 0`（4辺とも 0）・`gap: 0`・`alignItems: "start"`・`justifyContent: "start"`、`widthConstraint`・`heightConstraint` の `{ "mode": "fixed" }`（`min`・`max` なし）、文字の `fontFamily: "default"`・`fontWeight: 400`・`lineHeight: 1.4`・`letterSpacing: 0`、空の `animations`、アニメーションの `delay: 0`・`repeat: 1`・キーフレームの `easing: "linear"`。
+- 保存時に除去する値は、`stroke: null`、全隅 0 の `cornerRadii`、`clipContent: true`、`layoutMode: "none"`・`padding: 0`（4辺とも 0）・`gap: 0`・`layoutWrap: false`・`alignItems: "start"`・`justifyContent: "start"`、`widthConstraint`・`heightConstraint` の `{ "mode": "fixed" }`（`min`・`max` なし）、文字の `fontFamily: "default"`・`fontWeight: 400`・`lineHeight: 1.4`・`letterSpacing: 0`、空の `animations`、アニメーションの `delay: 0`・`repeat: 1`・キーフレームの `easing: "linear"`。
 - `fill: null` は塗りなしを表す必須値なので保存する。画像の `style: {}` も保存する。
 - ルート・ノード・スタイル・線・角丸・文字装飾は `z.strictObject` で未知項目を拒否する。省略可能な項目でも不正な値を既定値に置き換えることはない。
 

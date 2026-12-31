@@ -7,12 +7,12 @@ import { resolvedGap, resolvedPadding } from "@/document/spacing.ts";
 import { samePadding, toPadding } from "@/document/padding.ts";
 
 /** 余白は全辺共通の数値か4辺で指定できる。 */
-export type FrameLayoutPatch = Partial<Pick<FrameNode, "layoutMode" | "gap" | "alignItems" | "justifyContent">> &
-  { padding?: number | Padding; paddingRef?: string | null; gapRef?: string | null };
+export type FrameLayoutPatch = Partial<Pick<FrameNode, "layoutMode" | "gap" | "layoutWrap" | "alignItems" | "justifyContent">> &
+  { padding?: number | Padding; paddingRef?: string | null; gapRef?: string | null; rowGap?: number | null };
 export type SizeConstraintPatch = Partial<SizeConstraint>;
 export type SizeAxis = "width" | "height";
 
-const LAYOUT_KEYS = ["layoutMode", "padding", "gap", "paddingRef", "gapRef", "alignItems", "justifyContent"] as const;
+const LAYOUT_KEYS = ["layoutMode", "padding", "gap", "paddingRef", "gapRef", "layoutWrap", "rowGap", "alignItems", "justifyContent"] as const;
 
 /** 並べ方の指定が正しくなければ、その理由を返す。 */
 function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string | null {
@@ -21,6 +21,8 @@ function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string |
   if (patch.layoutMode !== undefined && !LAYOUT_MODES.includes(patch.layoutMode)) return "レイアウト方向が不正です";
   if (patch.padding !== undefined && toPadding(patch.padding) === null) return "余白は 0 以上の有限値（全辺共通）か、top・right・bottom・left の4辺で指定してください";
   if (patch.gap !== undefined && !isNonNegative(patch.gap)) return "間隔は 0 以上の有限値で指定してください";
+  if (patch.layoutWrap !== undefined && typeof patch.layoutWrap !== "boolean") return "折り返しは true か false で指定してください";
+  if (patch.rowGap !== undefined && patch.rowGap !== null && !isNonNegative(patch.rowGap)) return "行の間隔は 0 以上の有限値で指定してください";
   for (const [value, ref] of [[patch.padding, patch.paddingRef], [patch.gap, patch.gapRef]]) {
     if (ref === undefined || ref === null) continue;
     if (value !== undefined) return "直接値と共通値を同時に指定できません";
@@ -33,14 +35,15 @@ function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string |
 
 /** 並べ方の指定をフレームに重ねる。直接値を指定すると共通値の参照を外し、参照だけを外すと（`null`）見えていた値を直接値として残す。 */
 function withFrameLayout(document: Document, frame: FrameNode, patch: FrameLayoutPatch): FrameNode {
-  const { paddingRef: previousPaddingRef, gapRef: previousGapRef, ...rest } = frame;
-  const { paddingRef: _paddingRef, gapRef: _gapRef, padding, ...values } = patch;
+  const { paddingRef: previousPaddingRef, gapRef: previousGapRef, rowGap: previousRowGap, ...rest } = frame;
+  const { paddingRef: _paddingRef, gapRef: _gapRef, rowGap: _rowGap, padding, ...values } = patch;
+  const rowGap = patch.rowGap === null ? undefined : patch.rowGap ?? previousRowGap;
   const paddingRef = padding !== undefined || patch.paddingRef === null ? undefined : patch.paddingRef ?? previousPaddingRef;
   const gapRef = patch.gap !== undefined || patch.gapRef === null ? undefined : patch.gapRef ?? previousGapRef;
   return { ...rest, ...values, ...(padding === undefined ? {} : { padding: toPadding(padding)! }),
     ...(patch.paddingRef === null && padding === undefined ? { padding: resolvedPadding(document, frame) } : {}),
     ...(patch.gapRef === null && patch.gap === undefined ? { gap: resolvedGap(document, frame) } : {}),
-    ...(paddingRef === undefined ? {} : { paddingRef }), ...(gapRef === undefined ? {} : { gapRef }) };
+    ...(paddingRef === undefined ? {} : { paddingRef }), ...(gapRef === undefined ? {} : { gapRef }), ...(rowGap === undefined ? {} : { rowGap }) };
 }
 
 export function setFrameLayout(document: Document, id: string, patch: FrameLayoutPatch): Result.Result<Document, Error> {

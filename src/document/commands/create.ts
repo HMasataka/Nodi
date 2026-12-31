@@ -44,7 +44,7 @@ function newNode(input: AddNodeInput, id: string, name: string): DocumentNode {
   const common = { id, name, x: input.x, y: input.y, width: input.width, height: input.height, ...newNodeAttributes() };
   switch (input.type) {
     case "frame": return { ...common, type: "frame", style: structuredClone(DEFAULT_FRAME_STYLE), clipContent: true,
-      layoutMode: DEFAULT_LAYOUT_MODE, padding: { ...DEFAULT_LAYOUT_PADDING }, gap: DEFAULT_LAYOUT_GAP, alignItems: DEFAULT_LAYOUT_ALIGNMENT, justifyContent: DEFAULT_LAYOUT_JUSTIFY, children: [] };
+      layoutMode: DEFAULT_LAYOUT_MODE, padding: { ...DEFAULT_LAYOUT_PADDING }, gap: DEFAULT_LAYOUT_GAP, layoutWrap: false, alignItems: DEFAULT_LAYOUT_ALIGNMENT, justifyContent: DEFAULT_LAYOUT_JUSTIFY, children: [] };
     case "rectangle": return { ...common, type: "rectangle", isMask: false, style: structuredClone(DEFAULT_RECTANGLE_STYLE) };
     case "ellipse": return { ...common, type: "ellipse", isMask: false, style: { fill: DEFAULT_RECTANGLE_STYLE.fill, stroke: structuredClone(DEFAULT_RECTANGLE_STYLE.stroke) } };
     case "text": return { ...common, type: "text", content: input.content ?? "テキスト", style: { ...DEFAULT_TEXT_STYLE } };

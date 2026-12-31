@@ -93,6 +93,10 @@ function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasur
   if (node.type === "note") return measure ? Math.ceil(measure(noteText(node, width), width - NOTE_STYLE.padding * 2).height) + NOTE_STYLE.padding * 2 : node.height;
   if (node.type !== "frame" || node.layoutMode === "none") return node.height;
   const sized = { ...node, width, children: node.children.filter(inFlow) };
+  if (wrapsLines(sized)) {
+    const rows = wrapRows(sized, measure);
+    return rowHeights(rows, measure).reduce((sum, height) => sum + height, 0) + rowGapOf(node) * Math.max(0, rows.length - 1) + node.padding.top + node.padding.bottom;
+  }
   const widths = childWidths(sized, measure);
   const heights = sized.children.map((child, index) => clampTo(child, "height", naturalHeight(child, widths[index], sized, measure)));
   const gaps = node.gap * Math.max(0, heights.length - 1);
@@ -154,7 +158,83 @@ function childWidths(frame: FrameNode, measure?: LayoutMeasure): number[] {
   return children.map((child, index) => clampTo(child, "width", fills[index] ? fillWidth : naturals[index]));
 }
 
+/** 子を次の行へ折り返すか。折り返しは横並びだけに効く。 */
+function wrapsLines(frame: FrameNode): boolean {
+  return frame.layoutMode === "horizontal" && frame.layoutWrap;
+}
+
+function rowGapOf(frame: FrameNode): number {
+  return frame.rowGap ?? frame.gap;
+}
+
+/** 行の余った幅を「伸縮」の子に等しく分ける。最小・最大に当たった子はその幅に決め、残りをほかの子で分け直す。 */
+function shareRowWidth(children: DocumentNode[], fills: boolean[], widths: number[], available: number): number[] {
+  const result = [...widths];
+  let open = children.flatMap((_, index) => fills[index] ? [index] : []);
+  while (open.length > 0) {
+    const used = result.reduce((sum, size, index) => sum + (open.includes(index) ? 0 : size), 0);
+    const share = Math.max(0, available - used) / open.length;
+    for (const index of open) result[index] = clampTo(children[index], "width", share);
+    const limited = open.filter((index) => result[index] > share);
+    const settled = limited.length > 0 ? limited : open.filter((index) => result[index] < share);
+    if (settled.length === 0) break;
+    open = open.filter((index) => !settled.includes(index));
+  }
+  return result;
+}
+
+/** 折り返した行ごとのフレーム。「伸縮」の子は最小の幅で入る行を決め、その行で伸ばした幅に固定しておく。 */
+function wrapRows(frame: FrameNode, measure?: LayoutMeasure): FrameNode[] {
+  const inner = Math.max(0, frame.width - frame.padding.left - frame.padding.right);
+  const rows: { children: DocumentNode[]; widths: number[]; used: number }[] = [];
+  for (const child of frame.children) {
+    const width = clampTo(child, "width", naturalWidth(child, frame, measure));
+    const row = rows[rows.length - 1];
+    // 内容に合わせた幅は小数の和になるので、誤差で折り返さないようにする。
+    if (row && row.used + frame.gap + width <= inner + 0.01) {
+      row.children.push(child);
+      row.widths.push(width);
+      row.used += frame.gap + width;
+    } else rows.push({ children: [child], widths: [width], used: width });
+  }
+  return rows.map(({ children, widths }) => {
+    const fills = children.map((child) => modeIn(child, "width", frame) === "fill");
+    const shared = shareRowWidth(children, fills, widths, inner - frame.gap * (children.length - 1));
+    return { ...frame, layoutWrap: false,
+      children: children.map((child, index) => fills[index] ? { ...child, width: shared[index], widthConstraint: { mode: "fixed" } } : child) };
+  });
+}
+
+/** 行ごとの、子の高さから決まる高さ。 */
+function rowHeights(rows: FrameNode[], measure?: LayoutMeasure): number[] {
+  return rows.map((row) => contentHeight(row, row.width, measure) - row.padding.top - row.padding.bottom);
+}
+
+/** 折り返した行を上から積み、行の中は1行の横並びとして解決する。 */
+function resolveWrappedChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
+  const rows = wrapRows(frame, measure);
+  const heights = rowHeights(rows, measure);
+  const inner = frame.height - frame.padding.top - frame.padding.bottom;
+  const free = inner - heights.reduce((sum, height) => sum + height, 0) - rowGapOf(frame) * Math.max(0, rows.length - 1);
+  // 高さを「伸縮」にした子だけの行は、余った高さを分けて伸ばす。
+  const stretched = rows.map((row) => row.children.every((child) => modeIn(child, "height", frame) === "fill"));
+  const stretchCount = stretched.filter(Boolean).length;
+  let top = 0;
+  // 1行に収まるときに折り返さない並びと同じ位置になるよう、揃えは行のまとまり全体にも効かせる。
+  if (stretchCount === 0 && frame.alignItems === "center") top = free / 2;
+  else if (stretchCount === 0 && frame.alignItems === "end") top = free;
+  const constraints = new Map(frame.children.map((child) => [child.id, child.widthConstraint]));
+  return rows.flatMap((row, index) => {
+    const height = heights[index] + (stretched[index] ? Math.max(0, free) / stretchCount : 0);
+    const placed = resolveVisibleChildren({ ...row, height: height + frame.padding.top + frame.padding.bottom }, measure);
+    const offset = top;
+    top += height + rowGapOf(frame);
+    return placed.map((child) => ({ ...child, y: child.y + offset, widthConstraint: constraints.get(child.id)! }));
+  });
+}
+
 function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
+  if (wrapsLines(frame)) return resolveWrappedChildren(frame, measure);
   const horizontal = frame.layoutMode === "horizontal";
   const innerW = Math.max(0, frame.width - frame.padding.left - frame.padding.right);
   const innerH = Math.max(0, frame.height - frame.padding.top - frame.padding.bottom);

@@ -289,6 +289,10 @@ export interface FrameNode extends NodeGeometry {
   gap: number;
   paddingRef?: string;
   gapRef?: string;
+  /** 横並びの子を、幅に入らなければ次の行へ折り返す。 */
+  layoutWrap: boolean;
+  /** 折り返した行どうしの間隔。未指定なら gap と同じ。 */
+  rowGap?: number;
   /** フレーム自身と子孫の色参照を解決するテーマ。未指定なら親に従い、最上位では文書の最初のテーマ。 */
   theme?: string;
   /** コンポーネントの定義の中で、インスタンスごとに中身（子）を差し替えられる場所にする。子は既定の中身。 */

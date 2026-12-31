@@ -57,6 +57,9 @@ export interface ElementReference {
   gap?: number;
   paddingRef?: string;
   gapRef?: string;
+  /** 横並びの子を次の行へ折り返すとき true。 */
+  layoutWrap?: true;
+  rowGap?: number;
   theme?: string;
   source?: string;
   componentRef?: string;
@@ -213,6 +216,7 @@ export function listElements(document: Document, includeImageSource = false, mea
         ...(node.type === "frame" ? { clipContent: node.clipContent, layoutMode: node.layoutMode,
           padding: compactPadding(resolvedPadding(document, node)), gap: resolvedGap(document, node),
           ...(node.paddingRef ? { paddingRef: node.paddingRef } : {}), ...(node.gapRef ? { gapRef: node.gapRef } : {}),
+          ...(node.layoutWrap ? { layoutWrap: true as const } : {}), ...(node.rowGap === undefined ? {} : { rowGap: node.rowGap }),
           ...(node.theme === undefined ? {} : { theme: node.theme }) } : {}),
         ...(node.type === "image" && includeImageSource ? { source: node.source } : {}),
         ...(node.type === "instance" ? { componentRef: node.componentRef, overrides: overridesSnapshot(node.overrides),
