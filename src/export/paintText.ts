@@ -4,7 +4,7 @@ import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveFill } from "@/document/shapePath.ts";
 import { rubyFontSize } from "@/rendering/ruby.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
-import type { BorderEdge, Color, TextColor, TextNode } from "@/document/types.ts";
+import type { BorderEdge, Color, SolidOrGradient, TextNode } from "@/document/types.ts";
 import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, placedRubies, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textOutline, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 import { layoutVerticalText, verticalUnderlineX } from "@/rendering/verticalLayout.ts";
@@ -34,7 +34,7 @@ type TextLayer = "stroke" | "fill";
 type TextPaint = string | CanvasGradient;
 
 /** 文字の色を、描く色かグラデーションにする。縦書きで回した文字では `origin` に回転の中心を渡し、回った座標から見たグラデーションにする。 */
-function textPaint(ctx: CanvasRenderingContext2D, node: TextNode, color: TextColor, resolve: (color: Color) => string, origin?: { x: number; y: number }): TextPaint {
+function textPaint(ctx: CanvasRenderingContext2D, node: TextNode, color: SolidOrGradient, resolve: (color: Color) => string, origin?: { x: number; y: number }): TextPaint {
   const fill = resolveFill(color, resolve, node.width, node.height);
   if (typeof fill === "string") return fill;
   return canvasGradient(ctx, fill, node.width, node.height, origin && (({ x, y }) => ({ x: y - origin.y, y: origin.x - x })));

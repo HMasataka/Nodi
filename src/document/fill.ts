@@ -1,6 +1,6 @@
 import { isRatio } from "@/document/numbers.ts";
 import { validColor } from "@/document/colorRef.ts";
-import { type Color, type ConicFill, type Fill, type LinearFill, MIN_PATTERN_SPACING, type Paint, PATTERN_KINDS, type PatternFill, type RadialFill, type TextColor } from "@/document/types.ts";
+import { type Color, type ConicFill, type Fill, type LinearFill, MIN_PATTERN_SPACING, type Paint, PATTERN_KINDS, type PatternFill, type RadialFill, type SolidOrGradient } from "@/document/types.ts";
 
 export const DEFAULT_LINEAR_FILL: LinearFill = {
   type: "linear", start: { x: 0, y: 0 }, end: { x: 1, y: 0 },
@@ -18,7 +18,7 @@ export const DEFAULT_CONIC_FILL: ConicFill = {
 
 export const DEFAULT_PATTERN_FILL: PatternFill = { type: "pattern", pattern: "lines", spacing: 16, size: 1, angle: 0, color: "#000000", background: null };
 
-export function gradientOf(paint: TextColor): LinearFill | RadialFill | null;
+export function gradientOf(paint: SolidOrGradient): LinearFill | RadialFill | null;
 export function gradientOf(paint: Paint): LinearFill | RadialFill | ConicFill | null;
 export function gradientOf(paint: Paint): LinearFill | RadialFill | ConicFill | null {
   return typeof paint === "object" && (paint.type === "linear" || paint.type === "radial" || paint.type === "conic") ? paint : null;
@@ -35,12 +35,12 @@ export function fillOf(paints: readonly Paint[]): Fill {
   return paints.length > 1 ? [...paints] : paints[0] ?? null;
 }
 
-/** 1色しか使えない所で、文字の色の代わりに使う色。グラデーションでは最初の色。 */
-export function solidTextColor(color: TextColor): Color {
+/** 1色しか使えない所で、線や文字の色の代わりに使う色。グラデーションでは最初の色。 */
+export function solidColor(color: SolidOrGradient): Color {
   return typeof color === "object" && color.type !== "palette" ? color.stops[0].color : color;
 }
 
-export function validTextColor(value: unknown): value is TextColor {
+export function validSolidOrGradient(value: unknown): value is SolidOrGradient {
   if (!validPaint(value)) return false;
   return validColor(value) || value.type === "linear" || value.type === "radial";
 }

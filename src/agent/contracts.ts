@@ -11,14 +11,15 @@ const color = z.union([hexColor, paletteRef]);
 const geometry = { x: z.number(), y: z.number(), width: z.number(), height: z.number() };
 const cornerRadii = z.strictObject({ topLeft: z.number(), topRight: z.number(), bottomRight: z.number(), bottomLeft: z.number() });
 const borderEdge = z.strictObject({ color, width: z.number() });
-const stroke = z.strictObject({ color, width: z.number(), dash: z.array(z.number()).optional() });
-// 端と角はパスの線だけが持てる。ほかの種類へ渡すとアプリ側でエラーにする。
-const shapeStroke = stroke.extend({ cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() });
 const unit = z.number().finite().min(0).max(1);
 const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObject({ x: unit, y: unit }), end: z.strictObject({ x: unit, y: unit }),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const radialGradient = z.strictObject({ type: z.literal("radial"), center: z.strictObject({ x: unit, y: unit }), radius: unit.positive(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
+const solidOrGradient = z.union([color, gradient, radialGradient]);
+const stroke = z.strictObject({ color: solidOrGradient, width: z.number(), dash: z.array(z.number()).optional() });
+// 端と角はパスの線だけが持てる。ほかの種類へ渡すとアプリ側でエラーにする。
+const shapeStroke = stroke.extend({ cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() });
 const conicGradient = z.strictObject({ type: z.literal("conic"), center: z.strictObject({ x: unit, y: unit }), angle: z.number().finite(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const patternFill = z.strictObject({ type: z.literal("pattern"), pattern: z.enum(PATTERN_KINDS), spacing: z.number().finite().min(MIN_PATTERN_SPACING), size: z.number().finite().positive(),
@@ -170,7 +171,7 @@ export const agentInputs = {
   set_image_style: z.strictObject({ id, fit: z.enum(IMAGE_FITS).optional(), focalPoint: focalPoint.optional(),
     cornerRadii: cornerRadii.optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_image_filters: z.strictObject({ id, filters: filters.refine((value) => Object.keys(value).length > 0, "変更するフィルターを指定してください") }),
-  set_text_style: z.strictObject({ id, fontSize: z.number().optional(), color: z.union([color, gradient, radialGradient]).optional(), stroke: borderEdge.nullable().optional(),
+  set_text_style: z.strictObject({ id, fontSize: z.number().optional(), color: solidOrGradient.optional(), stroke: borderEdge.nullable().optional(),
     textAlign: z.enum(TEXT_ALIGNS).optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional(), maxLines: z.number().int().positive().nullable().optional(), fontFeatures: z.array(z.enum(FONT_FEATURES)).nullable().optional(), fontFamily: z.string().min(1).optional(),
     fontWeight: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_text_marks: z.strictObject({ id, marks: z.array(z.strictObject({ start: z.number(), end: z.number(), color: color.optional(),

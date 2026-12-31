@@ -1,5 +1,5 @@
 import { Field } from "@/pages/editor/components/atoms/Field";
-import { solidTextColor } from "@/document/fill.ts";
+import { solidColor } from "@/document/fill.ts";
 import { type MouseEvent, useMemo, useState } from "react";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -110,7 +110,7 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
         <IconButton icon="reset" label="選択範囲のサイズを戻す" disabled={!canStyle} {...keepSelection} onClick={() => apply({ fontSize: null })} />
       </div>
       <div className="text-mark-field">
-        <ColorField key={`${selection.start}:${selection.end}`} label="文字色" value={solidTextColor(rangeValue("color"))} fallback={solidTextColor(node.style.color)}
+        <ColorField key={`${selection.start}:${selection.end}`} label="文字色" value={solidColor(rangeValue("color"))} fallback={solidColor(node.style.color)}
           disabled={!canStyle} onChange={(value) => apply({ color: value })} />
         <IconButton icon="reset" label="選択範囲の文字色を戻す" disabled={!canStyle} {...keepSelection} onClick={() => apply({ color: null })} />
       </div>

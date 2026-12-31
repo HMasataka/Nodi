@@ -51,10 +51,13 @@ function PaintSvg({ shape, fill, id, width, height }: { shape: ShapePaths; fill:
 
 /** 塗りと線を描く SVG。`gradientId` は、画面の中で重ならない ID。塗りを重ねるときは、2つ目から番号を付ける。 */
 export function ShapeSvg({ shape, gradientId, width, height }: { shape: ShapePaths; gradientId: string; width: number; height: number }) {
+  const strokeId = `${gradientId}-stroke`;
+  const strokeGradient = shape.stroke && typeof shape.strokeColor !== "string" ? shape.strokeColor : null;
   return (
     <svg className="canvas-shape" aria-hidden="true">
+      {strokeGradient && <GradientDefinition gradient={strokeGradient} id={strokeId} width={width} height={height} />}
       {shape.fillColors.map((fill, index) => <PaintSvg key={index} shape={shape} fill={fill} id={index === 0 ? gradientId : `${gradientId}-${index}`} width={width} height={height} />)}
-      {shape.stroke && <path d={pathToString(shape.stroke)} fill="none" stroke={shape.strokeColor} strokeWidth={shape.strokeWidth}
+      {shape.stroke && <path d={pathToString(shape.stroke)} fill="none" stroke={typeof shape.strokeColor === "string" ? shape.strokeColor : `url(#${strokeId})`} strokeWidth={shape.strokeWidth}
         strokeLinecap={shape.strokeCap} strokeLinejoin={shape.strokeJoin} strokeMiterlimit={STROKE_MITER_LIMIT} strokeDasharray={shape.strokeDash?.join(" ")} />}
     </svg>
   );

@@ -8,7 +8,7 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { mapDocumentColors } from "../src/document/colorRef.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
-import { solidTextColor } from "../src/document/fill.ts";
+import { solidColor } from "../src/document/fill.ts";
 import { undo } from "../src/document/history.ts";
 import { agentEditor, responseData } from "./support/agentEditor.ts";
 import { document as documentOf, frame, nodeOf, success, text } from "./support/factories.ts";
@@ -66,6 +66,6 @@ test("MCP・Undo・保存と再読込で保たれ、模様は拒否する", () =
   assert.equal(nodeOf(undo(editor.history).present.children[0], "text").style.color, "#111111");
   assert.equal(request({ type: "pattern", pattern: "lines", spacing: 8, size: 1, angle: 0, color: "#000000", background: null }).ok, false);
   assert.equal(request({ ...gradient, end: gradient.start }).ok, false);
-  assert.equal(solidTextColor(gradient), "#ff0000");
-  assert.deepEqual(solidTextColor({ type: "palette", id: "pc" }), { type: "palette", id: "pc" });
+  assert.equal(solidColor(gradient), "#ff0000");
+  assert.deepEqual(solidColor({ type: "palette", id: "pc" }), { type: "palette", id: "pc" });
 });
