@@ -1151,6 +1151,7 @@ button {
 .frame-contents > * { pointer-events: auto; }
 .canvas-text { position: absolute; border: 0; background: transparent; color: var(--ink); text-align: left; overflow: hidden; font: 16px/1.4 "Avenir Next", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; cursor: grab; touch-action: none; user-select: none; }
 .canvas-text-lines { position: absolute; }
+.canvas-text-layers { position: absolute; inset: 0; }
 .canvas-text-line { display: block; white-space: pre; }
 .canvas-image { position: absolute; border: 0; padding: 0; background: none; cursor: grab; touch-action: none; user-select: none; }
 .canvas-image img { width: 100%; height: 100%; pointer-events: none; user-select: none; }

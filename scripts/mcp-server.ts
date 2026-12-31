@@ -109,7 +109,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_border: edits("矩形・フレームの4辺の内側線を置換（省略した辺は線なし、角丸との併用不可。色は直接HEXまたはパレット参照）"),
   set_image_style: edits("画像のフィット・焦点位置・4隅の角丸を変更"),
   set_image_filters: edits("画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更"),
-  set_text_style: edits("テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間・組み方向・行の位置・最大行数・字形の機能を変更（色は直接HEXまたはパレット参照）。writingMode が vertical なら縦書きで、textAlign の left・center・right は上・中央・下になる。textAlign の justify は折り返した行の両端を枠にそろえ、justify-all は最後の行もそろえる（1行の項目名の割り付け）。verticalAlign（top・middle・bottom）は枠の中での行のまとまりの位置で、縦書きでは右・中央・左になる。maxLines は描く行数の上限で、超えたら最後の行の末尾に「…」を付ける（本文は変わらない。null で外す）。fontFeatures は tnum（等幅数字）と palt（文字詰め。横書きだけ）の並びで、渡した並びに置き換える（書体が持たない機能は効かない。null で外す）"),
+  set_text_style: edits("テキストの文字サイズ・色・縁取り（stroke。color と width で輪郭の外側に線を付け、null で外す）・揃え・フォント・太さ・行高・字間・組み方向・行の位置・最大行数・字形の機能を変更（色は直接HEXまたはパレット参照）。writingMode が vertical なら縦書きで、textAlign の left・center・right は上・中央・下になる。textAlign の justify は折り返した行の両端を枠にそろえ、justify-all は最後の行もそろえる（1行の項目名の割り付け）。verticalAlign（top・middle・bottom）は枠の中での行のまとまりの位置で、縦書きでは右・中央・左になる。maxLines は描く行数の上限で、超えたら最後の行の末尾に「…」を付ける（本文は変わらない。null で外す）。fontFeatures は tnum（等幅数字）と palt（文字詰め。横書きだけ）の並びで、渡した並びに置き換える（書体が持たない機能は効かない。null で外す）"),
   set_text_marks: edits("テキスト本文の装飾範囲を指定・置換（色・太さ・下線・取り消し線・ルビ・インラインコード。色は直接HEXまたはパレット参照）"),
   batch: edits(`複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（${MAX_BATCH_OPERATIONS} 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の "$0" は 0 番目の操作の結果の id、"$0.x" は結果の x を指す（"$$" で始めると $ を1つ外した文字列）。${BATCH_EXCLUDED_METHODS.join("・")} は入れられない。結果の要素の情報には resolved を含めない`),
   combine_shapes: edits("同じ親の矩形・楕円・パスを2つ以上、1つのパスに置き換える。operation: union（合体）・subtract（型抜き。一番下の図形から、上の図形を抜く）・intersect（交差）。塗り・線・効果は一番下の図形を引き継ぎ、元の図形は残らない"),

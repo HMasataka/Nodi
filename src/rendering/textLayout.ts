@@ -2,10 +2,10 @@ import type { LayoutMeasure } from "@/document/layout.ts";
 import { layoutVerticalText } from "@/rendering/verticalLayout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
+import type { BorderEdge, TextMark, TextNode } from "@/document/types.ts";
 import { EM_ASCENT, fitRuby, isInsideRuby, rubyFontSize, rubyFor } from "@/rendering/ruby.ts";
 import { gapWidth, isJustified, justifiedGaps, lineAlign } from "@/rendering/justify.ts";
 import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
-import type { TextMark, TextNode } from "@/document/types.ts";
 
 /** 親文字の上に置くルビ。`start` は、文字の並びの左端から書き始めまでの距離。 */
 export interface FragmentRuby { text: string; fontSize: number; spacing: number; start: number }
@@ -30,6 +30,11 @@ export function canvasFont({ fontWeight, fontFamily }: { fontWeight: number; fon
 export function textVerticalMetrics(ctx: CanvasRenderingContext2D, fontSize: number): { ascent: number; descent: number } {
   const metrics = ctx.measureText("Mg");
   return { ascent: metrics.fontBoundingBoxAscent ?? fontSize, descent: metrics.fontBoundingBoxDescent ?? fontSize * 0.35 };
+}
+
+/** 描く縁取り。太さが 0 なら描かない。 */
+export function textOutline({ style }: TextNode): BorderEdge | null {
+  return style.stroke && style.stroke.width > 0 ? style.stroke : null;
 }
 
 /** 取り消し線の太さ。WebKit が編集画面に描く線と同じ。 */
