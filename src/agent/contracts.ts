@@ -112,7 +112,7 @@ export const agentInputs = {
     min: z.number().finite().positive().nullable().optional(), max: z.number().finite().positive().nullable().optional() })
     .refine((value) => Object.keys(value).some((key) => key !== "id" && key !== "axis"), "変更するサイズモードか最小・最大を指定してください"),
   set_frame_layout: z.strictObject({ id, layoutMode: z.enum(LAYOUT_MODES).optional(), padding: padding.optional(), gap: z.number().finite().nonnegative().optional(),
-    paddingRef: id.nullable().optional(), gapRef: id.nullable().optional(), alignItems: z.enum(LAYOUT_ALIGNMENTS).optional(),
+    paddingRef: id.nullable().optional(), gapRef: id.nullable().optional(), layoutWrap: z.boolean().optional(), rowGap: z.number().finite().nonnegative().nullable().optional(), alignItems: z.enum(LAYOUT_ALIGNMENTS).optional(),
     justifyContent: z.enum(LAYOUT_JUSTIFIES).optional() }).refine(hasChange, "変更するレイアウトを指定してください"),
   add_spacing_token: z.strictObject({ name: z.string().min(1), value: z.number().finite().nonnegative() }),
   rename_spacing_token: z.strictObject({ id, name: z.string().min(1) }),

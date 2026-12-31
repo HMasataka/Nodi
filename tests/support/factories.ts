@@ -57,7 +57,7 @@ export function frame({ style, padding = 0, ...overrides }: Omit<NodeOverrides<F
   return {
     id: "frame", name: "画面", type: "frame", x: 0, y: 0, width: 300, height: 200, ...newNodeAttributes(),
     style: { ...structuredClone(DEFAULT_FRAME_STYLE), ...style }, clipContent: true,
-    layoutMode: "none", padding: typeof padding === "number" ? sides(padding) : padding, gap: 0, alignItems: "start", justifyContent: "start",
+    layoutMode: "none", padding: typeof padding === "number" ? sides(padding) : padding, gap: 0, layoutWrap: false, alignItems: "start", justifyContent: "start",
     children: [], ...overrides,
   };
 }

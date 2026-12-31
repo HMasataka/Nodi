@@ -10,7 +10,7 @@ import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 export function FrameSections({ node, spacingTokens = [], ...props }: Pick<InspectorProps, "spacingTokens" | "onFrameLayout" | "onFrameStyle" | "themes" | "inheritedTheme" | "onFrameTheme"> & { node: FrameNode }) {
   return <>
     <Section id="layout" title="自動レイアウト">
-      <Overridable paths={["layoutMode", "padding", "paddingRef", "gap", "gapRef", "alignItems", "justifyContent", "clipContent"]} label="自動レイアウト">
+      <Overridable paths={["layoutMode", "padding", "paddingRef", "gap", "gapRef", "layoutWrap", "rowGap", "alignItems", "justifyContent", "clipContent"]} label="自動レイアウト">
         <FrameLayoutEditor node={node} tokens={spacingTokens} onChange={props.onFrameLayout} onClipContent={(clipContent) => props.onFrameStyle({ clipContent })} />
       </Overridable>
     </Section>

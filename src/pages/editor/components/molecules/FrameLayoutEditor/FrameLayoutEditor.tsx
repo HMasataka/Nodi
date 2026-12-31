@@ -72,6 +72,10 @@ export function FrameLayoutEditor({ node, tokens = [], onChange, onClipContent }
     <Segmented<LayoutMode> label={OVERRIDE_LABELS.layoutMode} value={node.layoutMode} options={MODES} onChange={(layoutMode) => onChange({ layoutMode })} />
     {node.layoutMode !== "none" && <>
       <SpacingFields node={node} tokens={tokens} onChange={onChange} />
+      {node.layoutMode === "horizontal" && <Checkbox label={OVERRIDE_LABELS.layoutWrap} checked={node.layoutWrap} onChange={(layoutWrap) => onChange({ layoutWrap })} />}
+      {/* 空欄は間隔と同じ値を使う。 */}
+      {node.layoutMode === "horizontal" && node.layoutWrap && <NumberField className="is-wide-label" label={OVERRIDE_LABELS.rowGap} range={{ min: 0 }} value={node.rowGap ?? null}
+        placeholder={String(tokens.find((token) => token.id === node.gapRef)?.value ?? node.gap)} onCommit={(rowGap) => onChange({ rowGap })} onClear={() => onChange({ rowGap: null })} />}
       <Segmented<LayoutAlignment> label={OVERRIDE_LABELS.alignItems} options={node.layoutMode === "horizontal" ? HORIZONTAL_ALIGNMENTS : ALIGNMENTS}
         value={node.layoutMode === "vertical" && node.alignItems === "baseline" ? "start" : node.alignItems} onChange={(alignItems) => onChange({ alignItems })} />
       <Segmented<LayoutJustify> label={OVERRIDE_LABELS.justifyContent} value={node.justifyContent} options={JUSTIFY} onChange={(justifyContent) => onChange({ justifyContent })} />

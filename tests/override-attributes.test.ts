@@ -14,7 +14,7 @@ const OVERRIDABLE: Record<Exclude<keyof typeof OVERRIDE_EXCLUDED_KEYS, "note">, 
   path: [...GEOMETRY, "commands", "fillRule", "style"],
   image: [...GEOMETRY, "style", "source"],
   icon: [...GEOMETRY, "library", "icon", "style"],
-  frame: [...GEOMETRY, "style", "clipContent", "layoutMode", "padding", "gap", "paddingRef", "gapRef", "theme", "alignItems", "justifyContent"],
+  frame: [...GEOMETRY, "style", "clipContent", "layoutMode", "padding", "gap", "paddingRef", "gapRef", "layoutWrap", "rowGap", "theme", "alignItems", "justifyContent"],
   text: [...GEOMETRY, "content", "style", "marks"],
   // 入れ子のインスタンスの組み合わせは、外側のインスタンスから選び直せる。
   instance: [...GEOMETRY, "variant"],

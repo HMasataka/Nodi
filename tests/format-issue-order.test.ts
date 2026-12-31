@@ -141,7 +141,7 @@ test("保存のときに見つかった問題を、決まった順番で返す",
 test("読み込みのときに見つかった問題を、保存のときと同じ順番で返す", () => {
   const original = broken();
   // 保存形式だけが省く項目を外し、内部モデルと同じ内容の JSON にする。
-  const json = JSON.stringify(original, (key, value) => key === "exportable" || key === "isMask" || key === "kind" && value === "outer" ? undefined : value);
+  const json = JSON.stringify(original, (key, value) => key === "exportable" || key === "isMask" || key === "layoutWrap" || key === "kind" && value === "outer" ? undefined : value);
   const saving = lines(serializeDocument(original));
   const loading = lines(parseDocument(json));
   // 上書きを重ねた結果は、読み込みではほかの問題がないときにだけ確かめる。

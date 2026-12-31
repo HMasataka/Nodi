@@ -166,6 +166,8 @@ type WireFrameLayout = {
   gap?: number;
   paddingRef?: string;
   gapRef?: string;
+  layoutWrap?: true;
+  rowGap?: number;
   theme?: string;
   alignItems?: z.infer<typeof layoutAlignment>;
   justifyContent?: z.infer<typeof layoutJustify>;
@@ -191,7 +193,7 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
     z.strictObject({ id: nodeId, name, type: z.literal("image"), ...wireGeometry, style: imageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
     z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...wireGeometry, library: iconLibrary, icon: iconName, style: iconStyle.optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...wireGeometry, style: boxStyle, clipContent: z.boolean().optional(),
-      layoutMode: layoutMode.optional(), padding: wireLayoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
+      layoutMode: layoutMode.optional(), padding: wireLayoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.literal(true).optional(), rowGap: layoutGap.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
       children: z.array(nodeSchema) }),
     z.strictObject({ id: nodeId, name, type: z.literal("text"), ...wireGeometry, content: z.string(), style: textStyle, marks: z.array(textMark).optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), wireInstanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional(), variant: variantValues.optional() }),
@@ -623,7 +625,7 @@ const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("path"), ...internalGeometry, commands: vectorCommands, fillRule, style: normalizedPathStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("image"), ...internalGeometry, style: normalizedImageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
   z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...internalGeometry, library: iconLibrary, icon: iconName, style: normalizedIconStyle }),
-  z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
+  z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.boolean(), rowGap: layoutGap.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
   z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional(), variant: variantValues.optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("note"), ...internalGeometry, content: z.string(), exportable: z.boolean() }),
@@ -720,6 +722,7 @@ function normalizeNode(node: WireNode): DocumentNode {
       layoutMode: node.layoutMode ?? DEFAULT_LAYOUT_MODE,
       padding: normalizePadding(node.padding),
       gap: node.gap ?? DEFAULT_LAYOUT_GAP,
+      layoutWrap: node.layoutWrap ?? false,
       alignItems: node.alignItems ?? DEFAULT_LAYOUT_ALIGNMENT,
       justifyContent: node.justifyContent ?? DEFAULT_LAYOUT_JUSTIFY,
       children: node.children.map(normalizeNode),
@@ -885,6 +888,8 @@ function compactNode(node: DocumentNode): WireNode {
       ...(node.gap === DEFAULT_LAYOUT_GAP ? {} : { gap: node.gap }),
       ...(node.paddingRef === undefined ? {} : { paddingRef: node.paddingRef }),
       ...(node.gapRef === undefined ? {} : { gapRef: node.gapRef }),
+      ...(node.layoutWrap ? { layoutWrap: true as const } : {}),
+      ...(node.rowGap === undefined ? {} : { rowGap: node.rowGap }),
       ...(node.theme === undefined ? {} : { theme: node.theme }),
       ...(node.slot ? { slot: true as const } : {}),
       ...(node.alignItems === DEFAULT_LAYOUT_ALIGNMENT ? {} : { alignItems: node.alignItems }),

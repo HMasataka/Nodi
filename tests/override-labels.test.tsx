@@ -12,7 +12,7 @@ import type { DocumentNode, InstanceOverride } from "../src/document/types.ts";
 import { ellipse, frame, icon, image, instance, path, rectangle, text } from "./support/factories.ts";
 import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
-const NODES = [frame({ layoutMode: "vertical" }), rectangle({ style: { stroke: { color: "#000000", width: 1 } } }), ellipse(), path(), text(), image(), icon(), instance()];
+const NODES = [frame({ layoutMode: "horizontal", layoutWrap: true }), rectangle({ style: { stroke: { color: "#000000", width: 1 } } }), ellipse(), path(), text(), image(), icon(), instance()];
 
 /** その要素で上書きできる属性を1つずつ持つ上書き。 */
 function singleOverrides(node: DocumentNode): [string, InstanceOverride][] {
