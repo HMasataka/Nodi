@@ -54,6 +54,7 @@
 | `src/pages/editor/snapping.ts` | 移動・リサイズ中の吸着とガイドの計算 |
 | `src/pages/editor/geometry.ts`・`viewport.ts`・`camera.ts` | 仮想カメラ、画面座標・ズームからドキュメント座標への変換 |
 | `src/document/types.ts` | ドキュメントの型・既定値と、型・保存形式・MCP が共有する選択肢の一覧 |
+| `src/document/layoutCheck.ts` | 文字の切れ・はみ出し・文字同士の重なりの検査（MCP の `check_layout`） |
 | `src/document/geometry.ts` | 親フレームのアフィン変換を含む絶対座標・AABB走査と、マスク／クリップを加味した表示領域AABBの問い合わせ |
 | `src/document/documentNodes.ts` | 文書のすべての要素（slot の中身とコンポーネントの定義の中を含む）をたどる・変える関数 |
 | `src/document/commands/` | 作成・更新・スタイル・構造変更。`index.ts` が公開操作の入口 |

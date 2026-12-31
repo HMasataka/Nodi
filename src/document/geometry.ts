@@ -51,7 +51,8 @@ export function locateSelection(document: Document, ids: Set<string>): LocatedNo
   return located;
 }
 
-function intersection(first: Geometry | undefined | null, second: Geometry): Geometry | null {
+/** 2つの範囲の重なり。`first` が undefined なら制限なし、null なら何も見えない範囲とする。重ならなければ null。 */
+export function intersection(first: Geometry | undefined | null, second: Geometry): Geometry | null {
   if (first === null) return null;
   if (first === undefined) return second;
   const x = Math.max(first.x, second.x);

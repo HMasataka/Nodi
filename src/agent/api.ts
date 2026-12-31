@@ -2,6 +2,7 @@ import { BATCH_EXCLUDED_METHODS } from "@/agent/contracts.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 
+import { checkLayout } from "@/document/layoutCheck.ts";
 import { childNodes } from "@/document/childGroups.ts";
 import { compactPadding } from "@/document/padding.ts";
 import { fontByteLength } from "@/document/fonts.ts";
@@ -345,6 +346,10 @@ export function createAgentApi(port: EditorPort) {
     measureElements(revisionId: string, firstId: string, secondId: string) {
       const result = measureRelativeAtRevision(port.getHistory(), revisionId, firstId, secondId);
       return Result.isFailure(result) ? result : Result.succeed({ ...result.value, ...coordinates });
+    },
+    checkLayout(frameId: string, ignoreIds?: string[]) {
+      if (!port.measure) return Result.fail(new Error("文字を測れません"));
+      return checkLayout(port.getDocument(), frameId, port.measure, ignoreIds);
     },
     add(input: AddNodeInput): Result.Result<ElementReference, Error> {
       return applyNewNode(addNode(port.getDocument(), input));

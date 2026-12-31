@@ -79,6 +79,7 @@ export const agentInputs = {
   list_revisions: z.strictObject({}),
   get_revision_element: z.strictObject({ revisionId: id, elementId: id }),
   compare_revisions: z.strictObject({ fromRevisionId: id, toRevisionId: id, elementId: id }),
+  check_layout: z.strictObject({ frameId: id, ignoreIds: z.array(id).optional() }),
   measure_elements: z.strictObject({ revisionId: id, firstId: id, secondId: id }),
   add_element: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("rectangle"), name: z.string().optional(), parentId: id.optional(), ...geometry }),

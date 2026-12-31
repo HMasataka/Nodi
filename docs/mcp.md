@@ -85,6 +85,12 @@ get_state {}
 - `get_revision_element`: `revisionId` と `elementId` で、指定時点の要素の親基準座標とドキュメント基準の四辺・中心を取得。
 - `compare_revisions`: `fromRevisionId`、`toRevisionId`、`elementId` で、同じ要素の2時点の座標・寸法差分を取得。
 - `measure_elements`: `revisionId`、`firstId`、`secondId` で、2要素の方向、中心差、軸ごとの間隔と重なりを取得。
+- `check_layout`: `frameId` のフレームの中を調べ、見つけた問題を一覧する。文書と履歴は変わらない。
+  - `clippedTexts`: 文字が自分の枠に収まらず、切れて描かれるテキスト。`hiddenWidth`・`hiddenHeight` は切れた量。
+  - `overflows`: 親のフレームからはみ出した要素。`overflow` に `top`・`right`・`bottom`・`left` ごとのはみ出した量が入る。テキストは枠ではなく、文字のある範囲で調べる。
+  - `overlappingTexts`: 文字のある範囲が重なったテキストの組。`width`・`height` は重なった大きさ。回転したテキストは、回転後の文字を囲む四角で調べる。
+  - 隠した要素は調べない。意図したはみ出しや重なりは、その要素の ID を `ignoreIds` に渡して外す。例えばダイアログのフレームを渡すと、ダイアログの文字と背景の画面の文字との重なりは出ず、ダイアログの中の問題は出る。
+  - インスタンスの中の要素の `id` は、`インスタンスの ID/子の ID` になる。`/` より後ろは `set_instance_override` の `childId` に使える。
 - `add_element`: `type`（`frame`・`rectangle`・`ellipse`・`text`）、`name`、`x`、`y`、`width`、`height`（必要なら `parentId`）を指定して追加。テキストの場合は `content` も必須。
 - `rename_element`: ID と新しい名前で改名。
 - `move_element`: ID と親基準の X・Y で移動。
