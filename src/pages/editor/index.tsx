@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { absoluteGeometry } from "@/document/geometry.ts";
 import { activeAssets } from "@/document/deletedAssets.ts";
 import { cameraWorldPoint } from "@/pages/editor/camera.ts";
 import { Canvas } from "@/pages/editor/components/organisms/Canvas";
@@ -99,6 +100,8 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const resolvedSelected = selectedId ? findNode(resolvedDesign, selectedId) : undefined;
   const shownGeometry = resolvedSelected ? { x: resolvedSelected.x, y: resolvedSelected.y, width: resolvedSelected.width, height: resolvedSelected.height } : undefined;
   const selectedParent = selectedId ? findParent(design, selectedId) : undefined;
+  const click = selectedIds.length === 1 ? resolvedSelected?.interactions?.click : undefined;
+  const navigation = click?.type === "navigate" && selectedId ? { from: absoluteGeometry(shownDesign, selectedId), to: absoluteGeometry(shownDesign, click.frameId) } : undefined;
   const inAutoLayout = selectedParent?.type === "frame" && selectedParent.layoutMode !== "none";
   const themes = design.themes ?? [];
   const fontFamilies = embeddedFontFamilies(design.fonts);
@@ -167,7 +170,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       </div>}
       <div className="editor-center">
         <div className="canvas-stage">
-          <Canvas design={shownDesign} slotOutlines={slotOutlines} focusBounds={overrideBounds} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
+          <Canvas design={shownDesign} slotOutlines={slotOutlines} focusBounds={overrideBounds} navigation={navigation} selectedId={selectedId} selectedIds={selectedIds} spacing={spacing} textIcon={textIcon} zoom={zoom} viewportRef={viewportRef}
             drawTool={drawTool} selectable={selectable} camera={camera} {...interaction.preview} {...interaction.handlers} {...triggers.handlers}
             onImageError={(id) => setError(`画像を表示できません: ${id}`)} />
           <FileChip fileName={fileName} filePath={filePath} isDirty={isDirty} isBusy={isBusy} canUndo={canUndo} canRedo={canRedo}
@@ -194,6 +197,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
         {...actions.inspector}
         {...overrideEditing}
         variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
+        destinations={design.children.filter((node) => node.type === "frame")}
         themes={themes} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={source?.definition.name} componentNode={source?.node} components={design.components}
         componentDefinition={source?.definition.variants ? source.definition : undefined}

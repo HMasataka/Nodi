@@ -102,6 +102,7 @@ get_state {}
 - `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width, dash? }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。`dash` は線と隙間の長さ（px）を交互に並べた 1〜8 個の配列で、省略すると実線（[文書形式](document-format.md)の `stroke`）。
 - `set_mask`: 矩形・楕円の `isMask` を真偽値で切り替える。マスクは後続の同じ親の兄弟を、次のマスクまでクリップする。未選択時のマスクはレイヤー一覧から選択する。
 - `set_visible`: 要素の表示 `visible` を真偽値で切り替える。隠した要素は編集画面・PNG 書き出しに描かず、範囲選択・スナップ・自動レイアウトの計算からも外す。レイヤー一覧と `get_state` の要素一覧には残る。隠したマスクは兄弟を切り抜かない。
+- `set_interactions`: `id` と、変えるきっかけ `hover`・`click`（`null` で外す）で、プレビューで操作したときに起きることを付ける。形は[文書形式](document-format.md)の `interactions` と同じ。例：`{ "id": "nd_button", "click": { "type": "navigate", "frameId": "nd_home" } }`。文書にない行き先や組み合わせを指すとエラーになる。要素の情報には、要素自身に付けた指定があるときだけ `interactions` が入る。インスタンスの中の要素は `set_instance_override` の `override` の `interactions` で上書きし、`{ "interactions": { "click": null } }` で定義の指定を外す。
 - `set_annotation`: `id` と `annotation`（空でない文字列、`null` で外す）で、要素に注記（デザインの意図や実装の注意）を付け替える。注記は見た目に影響せず、編集画面・プレビュー・PNG 書き出しには出さない。メモには付けられない。要素の情報には、要素自身に付けた注記があるときだけ `annotation` が入る。インスタンスの中の要素の注記は `set_instance_override` の `override` の `annotation` で上書きし、`null` で定義の注記を外す。
 - `set_opacity`: 要素全体の不透明度 `opacity` を0〜1で設定する。フレームは子を含むグループに適用する。
 - `set_shadows`: 要素の影を `shadows`（配列）でまとめて置き換える。空の配列で影をなくす。各影は `kind`（`outer`・`inner`、省略時 `outer`）・`color`・`offsetX`・`offsetY`・`blur`（0 以上）・`spread`（省略時 0、負で縮める）。前の影ほど上に描く。色は6桁／8桁HEXかパレット参照。

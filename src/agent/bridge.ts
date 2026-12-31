@@ -42,6 +42,7 @@ const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method])
   set_mask: (api, { id, isMask }) => api.setMask(id, isMask),
   set_layout_positioning: (api, { id, positioning }) => api.setLayoutPositioning(id, positioning),
   set_visible: (api, { id, visible }) => api.setVisible(id, visible),
+  set_interactions: (api, { id, ...patch }) => api.setInteractions(id, patch),
   set_annotation: (api, { id, annotation }) => api.setAnnotation(id, annotation),
   set_shape_style: (api, { id, ...style }) => api.setShapeStyle(id, style),
   set_path: (api, { id, ...path }) => api.setPath(id, path),

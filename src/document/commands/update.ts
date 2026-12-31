@@ -3,7 +3,8 @@ import { Result } from "@praha/byethrow";
 import { childNodes } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameValue } from "@/document/sameValue.ts";
-import { type Document, type DocumentNode, type Geometry, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
+import { destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
+import { type Document, type DocumentNode, type Geometry, type Interactions, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, placeNodes, updateNode } from "@/document/commands/tree.ts";
 import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
 import { isNonNegative, isRatio } from "@/document/numbers.ts";
@@ -154,6 +155,34 @@ export function setAnnotation(document: Document, id: string, annotation: string
     const { annotation: _previous, ...rest } = current;
     return annotation === null ? rest : { ...rest, annotation };
   });
+}
+
+/** 変えるきっかけだけを渡す。null で指定を外す。 */
+export type InteractionsPatch = { [Trigger in keyof Interactions]?: Interactions[Trigger] | null };
+
+/** 操作で起きることを変える。指す先があるかは確かめないので、画面で選んだものか、別に確かめるものだけを渡す。 */
+export function changeInteractions(document: Document, id: string, patch: InteractionsPatch): Result.Result<Document, Error> {
+  const node = findNode(document, id);
+  if (node?.type === "note") return Result.fail(new Error("メモには操作を付けられません"));
+  return updateNode(document, id, (current) => {
+    const { interactions, ...rest } = current;
+    const next = Object.fromEntries(Object.entries({ ...interactions, ...patch }).filter(([, action]) => action)) as Interactions;
+    if (sameValue(next, interactions ?? {})) return current;
+    return Object.keys(next).length === 0 ? rest : { ...rest, interactions: next };
+  });
+}
+
+/** 操作で起きることを変える。ない画面や組み合わせを指すと失敗する。 */
+export function setInteractions(document: Document, id: string, patch: InteractionsPatch): Result.Result<Document, Error> {
+  const changed = changeInteractions(document, id, patch);
+  if (Result.isFailure(changed)) return changed;
+  const node = findNode(document, id)!;
+  const frameIds = destinationFrameIds(document.children);
+  for (const action of Object.values(patch)) {
+    const issue = action && interactionIssue(action, placedInteraction(node), frameIds, document.components);
+    if (issue) return Result.fail(new Error(issue));
+  }
+  return changed;
 }
 
 /**

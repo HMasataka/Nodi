@@ -1,6 +1,6 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import { Result } from "@praha/byethrow";
-import { bindVariable, type LayoutPositioning, setAnnotation, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
+import { bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
 import type { Document, Geometry, ImageStyle, VariableTarget } from "@/document/types";
 
 type NodeEdit = (document: Document, id: string) => Result.Result<Document, Error>;
@@ -20,6 +20,7 @@ export function nodePropertyActions({ applyDocument, previewEdit }: DocumentStor
     onShadows: change(setShadows),
     onBlur: change(setBlur),
     onAnnotation: change(setAnnotation),
+    onInteractions: change(changeInteractions),
     onTextContent: change(setTextContent),
     onIcon: change(setIcon),
     onTextStyle: change(setTextStyle),

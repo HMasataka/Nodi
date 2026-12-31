@@ -12,6 +12,7 @@ import { ImageAdjustments } from "@/pages/editor/components/molecules/ImageStyle
 import { ImageSections } from "@/pages/editor/components/organisms/Inspector/ImageSections.tsx";
 import type { InspectorProps } from "@/pages/editor/components/organisms/Inspector/inspectorProps.ts";
 import { InstanceSections } from "@/pages/editor/components/organisms/Inspector/InstanceSections.tsx";
+import { InteractionsSection } from "@/pages/editor/components/organisms/Inspector/InteractionsSection.tsx";
 import { NoteSections } from "@/pages/editor/components/organisms/Inspector/NoteSections.tsx";
 import { PathPointEditor } from "@/pages/editor/components/molecules/PathPointEditor";
 import { PathSection } from "@/pages/editor/components/organisms/Inspector/PathSection.tsx";
@@ -83,6 +84,7 @@ function ElementSections({ node, shown, shownSize, binding, annotating, annotati
     <KindSections {...props} node={node} binding={binding} onOpenSubScreen={onOpenSubScreen} />
     <EffectsSection {...props} node={node} />
     <AnimationsSection {...props} node={node} editing={editing} />
+    {selectedCount === 1 && props.onInteractions && <InteractionsSection {...props} node={node} onInteractions={props.onInteractions} />}
   </>;
 }
 

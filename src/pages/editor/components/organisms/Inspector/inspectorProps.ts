@@ -1,4 +1,4 @@
-import type { Alignment, FrameLayoutPatch, IconPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
+import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import type { ComponentDefinition, ComponentVariant, DocumentNode, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, RectangleStyle, Shadow, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
@@ -42,6 +42,10 @@ export interface InspectorProps {
   onFlip?(axis: "x" | "y"): void;
   /** 選んでいる要素の注記を付け替える。null で外す。 */
   onAnnotation?(annotation: string | null): void;
+  /** 操作で起きることを、変えるきっかけだけ渡して変える。null で外す。 */
+  onInteractions?(patch: InteractionsPatch): void;
+  /** 操作の行き先に選べる画面（最上位のフレーム）。 */
+  destinations?: readonly { id: string; name: string }[];
   /** 文書のテーマ名。空ならフレームのテーマの節を出さない。 */
   themes?: readonly string[];
   /** 選んでいる要素が指定しないときに従うテーマ。 */
