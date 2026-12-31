@@ -98,7 +98,9 @@ function sample(): Document {
   };
 }
 
-const original = sample();
+// ページを分けた文書で試し、最上位に置くコマンドがページを付け忘れないことも確かめる。
+const unpaged = sample();
+const original: Document = { ...unpaged, pages: [{ id: "pg_a", name: "A" }, { id: "pg_b", name: "B" }], children: unpaged.children.map((node, index) => ({ ...node, page: index % 2 === 0 ? "pg_a" : "pg_b" })) };
 const subsetter = await createFontSubsetter(readFileSync("node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm"));
 const nodes = collectNodes(original.children);
 const ids = nodes.map((node) => node.id);
@@ -112,6 +114,7 @@ const properties = original.components.flatMap((item) => (item.properties ?? [])
 const themes = original.themes!;
 const paletteIds = original.palette.map((item) => item.id);
 const spacingIds = original.spacing.map((item) => item.id);
+const pageIds = original.pages!.map((item) => item.id);
 const textStyleIds = original.textStyles!.map((item) => item.id);
 const variableIds = original.variables!.map((item) => item.id);
 // 文書にない色も渡し、参照先のない色を置いた文書ができないことを確かめる。
@@ -162,7 +165,7 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   deleteNodes: [[ids], [["box", "card"]]],
   duplicateNode: single(ids),
   reorderNode: combinations(ids, ["front", "backward"]),
-  reparentNode: combinations(ids, [null, ...ids]).flatMap(([id, parentId]) => [[id, { parentId }], [id, { parentId, keep: "local", index: 0 }]]),
+  reparentNode: combinations(ids, [null, ...ids]).flatMap(([id, parentId]) => [[id, { parentId }], [id, { parentId, keep: "local", index: 0 }], [id, { parentId, page: "pg_b" }]]),
   setBorder: combinations(ids, [{}, ...colors.map((color) => ({ left: { color, width: 1 } }))]),
   setFrameStyle: combinations(ids, [{ clipContent: false }, ...boxStyles]),
   setImageFilters: [["photo", { brightness: 2 }]],
@@ -214,6 +217,11 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   duplicateTextStyle: single(textStyleIds),
   removeTextStyle: single(textStyleIds),
   updateTextStyle: combinations(textStyleIds, [{ name: "改名" }, { fontSize: 0 }, { fontSize: 30 }, { fontFamily: "missing" }, { variableRefs: { fontSize: null, font: "vr_font" } }, { variableRefs: { fontSize: "vr_zero" } }]),
+  addPage: [[], ["追加"]],
+  moveNodesToPage: combinations(ids, pageIds).map(([id, page]) => [[id], page]),
+  movePage: combinations(pageIds, [0, 1, 9]),
+  removePage: single(pageIds),
+  renamePage: combinations(pageIds, ["改名", ""]),
   addVariable: [[{ type: "number" }], [{ type: "font", family: "unused", weight: 700 }]],
   bindVariable: combinations(combinations(ids, ["cornerRadius", "strokeWidth", "fontSize", "font"] as const), [null, ...variableIds]).map(([[id, target], variableId]) => [id, target, variableId]),
   duplicateVariable: single(variableIds),

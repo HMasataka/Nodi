@@ -4,6 +4,7 @@ import type { EditorSession } from "@/pages/editor/hooks/useEditorDocument";
 import { elementActions } from "@/pages/editor/actions/elements.ts";
 import { fontActions } from "@/pages/editor/actions/fonts.ts";
 import { inspectorActions } from "@/pages/editor/actions/inspector.ts";
+import { pageActions } from "@/pages/editor/actions/pages.ts";
 import { paletteActions } from "@/pages/editor/actions/palette.ts";
 import { spacingActions } from "@/pages/editor/actions/spacing.ts";
 import { textStyleActions } from "@/pages/editor/actions/textStyles.ts";
@@ -20,6 +21,7 @@ export function useEditorActions({ state, editor, agentApi }: Pick<EditorSession
     ...creationActions(editor, agentApi, state),
     ...elements,
     spacingTokens: spacingActions(editor),
+    pages: pageActions(editor),
     palette: paletteActions(editor),
     variables: variableActions(editor),
     textStyles: textStyleActions(editor),

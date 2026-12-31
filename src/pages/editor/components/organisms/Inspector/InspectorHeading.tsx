@@ -1,3 +1,4 @@
+import type { Page } from "@/document/types.ts";
 import { useRef } from "react";
 
 import type { DocumentNode } from "@/document/types";
@@ -19,7 +20,7 @@ const KIND_LABELS: Record<DocumentNode["type"], string> = {
 // 見出しの「⋯」メニュー。編集のたびには使わない操作をまとめる。フレームだけが持つ操作は、ほかの種類では押せなくする。
 export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExporting: boolean, actions: {
   rename(): void; duplicate(): void; remove(): void; reorder(direction: LayerDirection): void; createComponent(): void; exportFrame(): void; copyId(): void; toggleVisible?(): void;
-  flip?(axis: "x" | "y"): void; annotate?(): void;
+  flip?(axis: "x" | "y"): void; annotate?(): void; moveToPage?: { pages: readonly Page[]; move(id: string): void };
 }): MenuEntry[] {
   // メモはデザインの要素ではないので反転しない。
   const canFlip = Boolean(actions.flip) && node.type !== "note";
@@ -39,6 +40,8 @@ export function moreMenuEntries(node: DocumentNode, selectedCount: number, isExp
     { type: "item", label: "左右に反転", shortcut: flipShortcutLabel("x"), disabled: !canFlip, onSelect: () => actions.flip?.("x") },
     { type: "item", label: "上下に反転", shortcut: flipShortcutLabel("y"), disabled: !canFlip, onSelect: () => actions.flip?.("y") },
     { type: "separator" },
+    ...(actions.moveToPage && actions.moveToPage.pages.length > 0
+      ? [...actions.moveToPage.pages.map(({ id, name }): MenuEntry => ({ type: "item", label: `「${name}」へ移す`, onSelect: () => actions.moveToPage?.move(id) })), { type: "separator" } as const] : []),
     { type: "item", label: "コンポーネントを作成", disabled: !isFrame, onSelect: actions.createComponent },
     { type: "item", label: isExporting ? "PNG を生成中…" : "PNG に書き出す", disabled: !isFrame || isExporting, onSelect: actions.exportFrame },
     { type: "separator" },
@@ -68,7 +71,7 @@ export function OverrideHeading({ node, editing }: { node: DocumentNode; editing
   </div>;
 }
 
-type ElementHeadingProps = Pick<InspectorProps, "onRename" | "onDuplicate" | "onDelete" | "onReorder" | "onCreateComponent" | "onExportFrame" | "isExporting" | "onCopyId" | "onToggleVisible" | "onFlip" | "onAnnotation">;
+type ElementHeadingProps = Pick<InspectorProps, "onRename" | "onDuplicate" | "onDelete" | "onReorder" | "onCreateComponent" | "onExportFrame" | "isExporting" | "onCopyId" | "onToggleVisible" | "onFlip" | "onAnnotation" | "moveToPage">;
 
 // 要素の見出し。種類と名前を置き、右端に「⋯」メニューを置く。
 export function ElementHeading({ node, selectedCount, onAnnotate, ...props }: ElementHeadingProps & { node: DocumentNode; selectedCount: number; onAnnotate(): void }) {
@@ -85,7 +88,7 @@ export function ElementHeading({ node, selectedCount, onAnnotate, ...props }: El
       rename: () => { nameRef.current?.focus(); nameRef.current?.select(); },
       duplicate: props.onDuplicate, remove: props.onDelete, reorder: props.onReorder, createComponent: props.onCreateComponent, exportFrame: props.onExportFrame,
       copyId: () => props.onCopyId(node.id), toggleVisible: props.onToggleVisible, flip: props.onFlip,
-      annotate: props.onAnnotation && onAnnotate,
+      annotate: props.onAnnotation && onAnnotate, moveToPage: props.moveToPage,
     })} trigger={(trigger) => <IconButton {...trigger} icon="more" label="要素の操作" />} />
   </div>;
 }

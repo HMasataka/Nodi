@@ -1,4 +1,5 @@
 import { combineIssue, findNode, findParent, inheritedTheme, isScreenChild } from "@/document/commands/index.ts";
+import { documentPages, onPage, topLevelPage } from "@/document/pages.ts";
 import { useMemo, useState } from "react";
 
 import { absoluteGeometry } from "@/document/geometry.ts";
@@ -87,13 +88,15 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   // 上書きの状態で開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
   const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
   const actions = useEditorActions(session, { playhead: playback.playhead, scrollProgress });
-  const { state: { design, selectedId, selectedIds, selected, selectedVariant, error, filePath, isBusy, isDirty }, editor: { setError, selectVariant }, files, recovery, confirmation, isDialogOpen } = session;
+  const { state: { design, pageId, selectedId, selectedIds, selected, selectedVariant, error, filePath, isBusy, isDirty }, editor: { setError, selectVariant }, files, recovery, confirmation, isDialogOpen } = session;
   const { loadedCount, failedIds: failedFontIds } = useEmbeddedFonts(design.fonts, setError);
   // loadedCount は読み込み後に測り直すための依存。
-  const resolvedDesign = useMemo(() => resolveForScreen(design), [design, loadedCount]);
+  const pageDesign = useMemo(() => onPage(design, pageId), [design, pageId]);
+  const resolvedDesign = useMemo(() => resolveForScreen(pageDesign), [pageDesign, loadedCount]);
+  const pages = documentPages(design);
   const shownDesign = applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, triggers.triggersOf), scrollProgress);
   const interaction = useCanvasInteraction(session, drawToolState, { resolved: resolvedDesign, shown: shownDesign });
-  const selectable = useMemo(() => selectableIds(design), [design]);
+  const selectable = useMemo(() => selectableIds(pageDesign), [pageDesign]);
   const overrideKey = overrideTarget && selected?.type === "instance" && overrideTarget.instanceId === selected.id ? overrideTarget.key : null;
   const slotOutlines = useMemo(() => selected?.type === "instance" ? slotAreas(design, resolvedDesign, new Set([selected.id])).map(({ bounds }) => bounds) : [], [design, resolvedDesign, selected]);
   const overrideBounds = useMemo(() => overrideKey && selectedId ? instanceChildGeometry(resolvedDesign, selectedId, overrideKey) : null, [overrideKey, selectedId, resolvedDesign]);
@@ -155,7 +158,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
           <Segmented<LeftPanelTab> label="左パネル" value={leftTab} onChange={setLeftTab} options={LEFT_PANEL_TABS} />
         </div>
         {leftTab === "layers"
-          ? <LayersPanel nodes={design.children} selectedId={selectedId} selectedIds={selectedIds}
+          ? <LayersPanel pages={{ ...actions.pages, pages, pageId, onSelect: (id) => { setDrawTool("select"); actions.pages.onSelect(id); }, onAdd: () => { setDrawTool("select"); actions.pages.onAdd(); } }} nodes={pageDesign.children} selectedId={selectedId} selectedIds={selectedIds}
             onSelect={actions.selectLayer} onReorder={actions.reorderLayer} onToggleVisible={actions.toggleLayerVisible}
             slotsOf={(node) => { const definition = node.type === "instance" ? design.components.find((component) => component.id === node.componentRef) : undefined; return definition ? definitionSlots(definition.node) : []; }}
             onFillSlot={actions.components.onFillSlot} />
@@ -199,7 +202,11 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
         {...actions.inspector}
         {...overrideEditing}
         variables={design.variables ?? []} textStyles={design.textStyles} recentIcons={recentIcons} onUseIcon={rememberIcon}
-        destinations={design.children.filter((node) => node.type === "frame")}
+        moveToPage={{ pages: pages.filter((page) => page.id !== pageId), move: actions.pages.onMoveSelected }}
+        destinations={design.children.filter((node) => node.type === "frame").map((node) => {
+          const page = topLevelPage(node) === pageId ? undefined : pages.find(({ id }) => id === topLevelPage(node));
+          return { id: node.id, name: page ? `${page.name} / ${node.name}` : node.name };
+        })}
         themes={themes} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={source?.definition.name} componentNode={source?.node} components={design.components}
         componentDefinition={source?.definition.variants ? source.definition : undefined}

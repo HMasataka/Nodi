@@ -2,6 +2,7 @@ import { BATCH_EXCLUDED_METHODS } from "@/agent/contracts.ts";
 import { isMaskable } from "@/document/masks.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
+import { documentPages, pageOf, topLevelPage } from "@/document/pages.ts";
 
 import { checkLayout } from "@/document/layoutCheck.ts";
 import { childNodes } from "@/document/childGroups.ts";
@@ -13,7 +14,7 @@ import { missingCharacters } from "@/document/fontCharacters.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameGeometry } from "@/document/geometry.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPaletteColor, addSpacingToken, addTextStyle, addVariable, type AddVariableInput, applyTextStyle, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePaletteColor, removeSpacingToken, removeTextStyle, removeVariable, renameComponent, renameNode, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SharedTextStylePatch, type SizeAxis, subsetFont, updateComponentProperty, updateTextStyle } from "@/document/commands/index.ts";
+import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPage, addPaletteColor, addSpacingToken, addTextStyle, addVariable, type AddVariableInput, applyTextStyle, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, movePage, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePage, removePaletteColor, removeSpacingToken, removeTextStyle, removeVariable, renameComponent, renameNode, renamePage, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SharedTextStylePatch, type SizeAxis, subsetFont, updateComponentProperty, updateTextStyle } from "@/document/commands/index.ts";
 import { type BlendMode, type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type PinnedEdge, type RectangleStyle, type Repeat, type Shadow, type ShapeOperation, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStylePatch, type TextStyleUse, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -22,6 +23,8 @@ import { type LayoutMeasure, resolveDocumentLayout } from "@/document/layout.ts"
 import { resolvedGap, resolvedPadding } from "@/document/spacing.ts";
 
 export interface ElementReference {
+  /** 要素のあるページの ID。ページを分けた文書だけに入る。 */
+  page?: string;
   id: string;
   name: string;
   path: string;
@@ -112,6 +115,8 @@ export interface EditorPort {
   getDocument(): Document;
   getHistory(): DocumentHistory;
   getSelectedId(): string | null;
+  /** 画面に表示しているページ。省略時は、最上位に足す要素を先頭のページに置く。 */
+  getPage?(): string;
   apply(document: Document): void;
   canEdit?(): Result.Result<void, Error>;
   focus?(id: string): Result.Result<FocusedViewport, Error>;
@@ -205,11 +210,11 @@ function resolvedGeometries(document: Document, measure?: LayoutMeasure): Map<st
   return map;
 }
 
-interface ElementPlace { path: string[]; parentId: string | null }
+interface ElementPlace { path: string[]; parentId: string | null; page?: string }
 
-function elementReference(document: Document, node: DocumentNode, { path, parentId }: ElementPlace, includeImageSource: boolean, geometry: Geometry | undefined): ElementReference {
+function elementReference(document: Document, node: DocumentNode, { path, parentId, page }: ElementPlace, includeImageSource: boolean, geometry: Geometry | undefined): ElementReference {
   return {
-    id: node.id, name: node.name, path: path.join(" › "), parentId, type: node.type,
+    id: node.id, name: node.name, path: path.join(" › "), parentId, type: node.type, ...(document.pages && page !== undefined ? { page } : {}),
     x: node.x, y: node.y, width: node.width, height: node.height, rotation: node.rotation,
     ...(node.flipX ? { flipX: true as const } : {}), ...(node.flipY ? { flipY: true as const } : {}),
     ...(node.annotation !== undefined ? { annotation: node.annotation } : {}),
@@ -252,11 +257,11 @@ function elementReference(document: Document, node: DocumentNode, { path, parent
 export function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure): ElementReference[] {
   const elements: ElementReference[] = [];
   const resolved = resolvedGeometries(document, measure);
-  function visit(nodes: DocumentNode[], names: string[], parentId: string | null) {
+  function visit(nodes: DocumentNode[], names: string[], parentId: string | null, page?: string) {
     for (const node of nodes) {
       const path = [...names, node.name];
-      elements.push(elementReference(document, node, { path, parentId }, includeImageSource, resolved.get(node.id)));
-      visit(childNodes(node), path, node.id);
+      elements.push(elementReference(document, node, { path, parentId, page: page ?? topLevelPage(node) }, includeImageSource, resolved.get(node.id)));
+      visit(childNodes(node), path, node.id, page ?? topLevelPage(node));
     }
   }
   visit(document.children, [], null);
@@ -279,7 +284,7 @@ export function createAgentApi(port: EditorPort) {
     const located = locateElement(document.children, id);
     if (!located) return Result.fail(new Error(`要素が見つかりません: ${id}`));
     const geometry = port.resolveGeometry === false ? undefined : resolvedGeometries(document, port.measure).get(id);
-    return Result.succeed({ ...elementReference(document, located.node, located.place, true, geometry), palette: paletteSnapshot(document) });
+    return Result.succeed({ ...elementReference(document, located.node, { ...located.place, page: pageOf(document, id) }, true, geometry), palette: paletteSnapshot(document) });
   }
 
   /** 編集の結果を文書へ反映する。編集が失敗したときと、今は編集できないときは反映しない。文書が変わらなければ、履歴に積まないよう反映を省く。 */
@@ -290,6 +295,21 @@ export function createAgentApi(port: EditorPort) {
     const next: Document = "document" in edited.value ? edited.value.document : edited.value;
     if (next !== port.getDocument()) port.apply(next);
     return respond(edited.value);
+  }
+
+  // 表示しているページ。まとめて実行の途中で消えていれば、先頭のページにする。
+  function shownPage(): string {
+    const pages = documentPages(port.getDocument());
+    return (pages.find((page) => page.id === port.getPage?.()) ?? pages[0]).id;
+  }
+
+  /** ページの指定がなければ、最上位に足す要素を表示中のページに置く。 */
+  function onShownPage<T extends { parentId?: string; page?: string }>(input: T): T {
+    return input.parentId !== undefined || input.page !== undefined ? input : { ...input, page: shownPage() };
+  }
+
+  function applyPages(edited: Result.Result<Document, Error>) {
+    return applyEdit(edited, (document) => Result.succeed({ pages: structuredClone(documentPages(document)) }));
   }
 
   function applyToElement(id: string, edited: Result.Result<Document, Error>): Result.Result<ElementReference, Error> {
@@ -336,6 +356,7 @@ export function createAgentApi(port: EditorPort) {
       // 埋め込んだフォントのデータは大きいので、文書からは外して fonts にバイト数だけ返す。
       const { fonts, ...rest } = document;
       return Result.succeed({ document: structuredClone(rest), palette: paletteSnapshot(document), themes: [...(document.themes ?? [])],
+        pages: structuredClone(documentPages(document)), shownPage: shownPage(),
         fonts: (fonts ?? []).map(fontReference), selected, elements });
     },
     getElement,
@@ -366,10 +387,10 @@ export function createAgentApi(port: EditorPort) {
       return checkLayout(port.getDocument(), frameId, port.measure, ignoreIds);
     },
     add(input: AddNodeInput): Result.Result<ElementReference, Error> {
-      return applyNewNode(addNode(port.getDocument(), input));
+      return applyNewNode(addNode(port.getDocument(), onShownPage(input)));
     },
     importSvg(input: { icon: SvgIcon; name: string; x: number; y: number; parentId?: string }) {
-      return applyNewNode(importSvgIcon(port.getDocument(), input));
+      return applyNewNode(importSvgIcon(port.getDocument(), onShownPage(input)));
     },
     combineShapes(ids: string[], operation: ShapeOperation) {
       return applyNewNode(combineShapes(port.getDocument(), ids, operation));
@@ -517,6 +538,21 @@ export function createAgentApi(port: EditorPort) {
     applyTextStyle(id: string, textStyleId: string | null) {
       return applyToElement(id, applyTextStyle(port.getDocument(), id, textStyleId));
     },
+    listPages() {
+      return Result.succeed({ pages: structuredClone(documentPages(port.getDocument())), shownPage: shownPage() });
+    },
+    addPage(name?: string) {
+      return applyEdit(addPage(port.getDocument(), name), ({ page }) => Result.succeed(page));
+    },
+    renamePage(id: string, name: string) {
+      return applyPages(renamePage(port.getDocument(), id, name));
+    },
+    movePage(id: string, index: number) {
+      return applyPages(movePage(port.getDocument(), id, index));
+    },
+    removePage(id: string) {
+      return applyPages(removePage(port.getDocument(), id));
+    },
     listThemes() {
       return Result.succeed({ themes: [...(port.getDocument().themes ?? [])] });
     },
@@ -609,7 +645,7 @@ export function createAgentApi(port: EditorPort) {
       return applyEdit(duplicateComponent(port.getDocument(), id), ({ component }) => Result.succeed({ id: component.id, name: component.name }));
     },
     addInstance(input: CreateInstanceInput) {
-      return applyNewNode(createInstance(port.getDocument(), input));
+      return applyNewNode(createInstance(port.getDocument(), onShownPage(input)));
     },
     setInstanceOverride(id: string, childId: string, patch: InstanceOverridePatch) {
       return applyToElement(id, setInstanceOverride(port.getDocument(), id, childId, patch, overrideValueIssues));
@@ -670,7 +706,7 @@ export function createAgentApi(port: EditorPort) {
       const original = port.getDocument();
       let working = original;
       const scratch = createAgentApi({
-        getDocument: () => working, getHistory: () => port.getHistory(), getSelectedId: () => port.getSelectedId(),
+        getDocument: () => working, getHistory: () => port.getHistory(), getSelectedId: () => port.getSelectedId(), getPage: port.getPage && shownPage,
         apply: (next) => { working = next; }, measure: port.measure, resolveGeometry: false,
       });
       const results: unknown[] = [];

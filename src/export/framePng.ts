@@ -11,6 +11,7 @@ import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts"
 import { browserEnvironment, type PngRenderEnvironment } from "@/export/renderEnvironment.ts";
 import type { Document, FrameNode } from "@/document/types.ts";
 import { findNode, inheritedTheme } from "@/document/commands/index.ts";
+import { onPage, pageOf } from "@/document/pages.ts";
 
 export interface PngRenderOptions {
   timeMs?: number;
@@ -45,7 +46,7 @@ export async function renderFramePng(document: Document, frameId: string, enviro
     const painted = await paintNode(ctx, animated, environment, resolve);
     if (Result.isFailure(painted)) return painted;
     // メモはアニメーションしないので、解決した位置のまま最前面に描く。
-    for (const note of exportableNotes(resolved, bounds)) {
+    for (const note of exportableNotes(onPage(resolved, pageOf(document, frameId)!), bounds)) {
       const paintedNote = await paintNode(ctx, note, environment, resolve);
       if (Result.isFailure(paintedNote)) return paintedNote;
     }

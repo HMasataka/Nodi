@@ -80,6 +80,9 @@ export type VariableTarget = (typeof VARIABLE_TARGETS)[number];
 export const DEFAULT_NUMBER_VARIABLE_VALUE = 0;
 export type VariableRefs = Partial<Record<VariableTarget, string>>;
 
+/** 画面や部品を分けて置くページ。色やコンポーネントなどは全ページで共有する。 */
+export interface Page { id: string; name: string }
+
 /** 文字スタイルがまとめて決める、テキストの書式の項目。 */
 export const TEXT_STYLE_FIELDS = ["fontFamily", "fontWeight", "fontSize", "lineHeight", "letterSpacing"] as const;
 export type TextStyleField = (typeof TEXT_STYLE_FIELDS)[number];
@@ -137,6 +140,8 @@ export interface NodeGeometry extends RotatedGeometry {
    * 最上位のフレームの直接の子でだけ効き、編集画面と PNG は置いた位置のまま描く。
    */
   pinnedEdge?: PinnedEdge;
+  /** 最上位の要素を置いているページの ID。ページを分けた文書の最上位の要素だけが持つ。 */
+  page?: string;
   /** 属性ごとに参照する変数の ID。 */
   variableRefs?: VariableRefs;
   /** 注記。デザインの意図や実装の注意を書く空でない文字列。見た目には影響しない。注記がなければ持たない。 */
@@ -560,6 +565,8 @@ export interface Document {
   palette: PaletteColor[];
   spacing: SpacingToken[];
   components: ComponentDefinition[];
+  /** 順に並べたページ。未指定ならページを分けていない。`children` は全ページの最上位の要素を持ち、どのページかは要素の `page` で決まる。 */
+  pages?: Page[];
   /** テーマ名の一覧。最初のテーマが既定。空または未指定ならテーマを持たない。 */
   themes?: string[];
   /** 埋め込んだフォント。空または未指定なら組み込みの書体だけを使う。 */

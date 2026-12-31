@@ -6,8 +6,10 @@ import { type Color, DEFAULT_FRAME_STYLE, DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STY
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { iconIssue, iconStyleIssue, validateGeometry, validateName } from "@/document/commands/validation.ts";
 import { numberedName, uniqueId, usedNodeIds } from "@/document/commands/naming.ts";
+import { pageIssue, placedOnPage } from "@/document/pages.ts";
 
-export type AddNodeInput = Geometry & { parentId?: string; name?: string } & (
+/** `page` は最上位に置くページで、省くと先頭のページ。 */
+export type AddNodeInput = Geometry & { parentId?: string; page?: string; name?: string } & (
   | { type: "frame" | "rectangle" | "ellipse" }
   | { type: "text"; content?: string }
   | { type: "image"; source: string }
@@ -67,6 +69,9 @@ export function addNode(
   if (input.parentId !== undefined && parent?.type !== "frame") {
     return Result.fail(new Error(`親フレームが見つかりません: ${input.parentId}`));
   }
+  if (input.page !== undefined && input.parentId !== undefined) return Result.fail(new Error("ページは最上位に置くときだけ指定できます"));
+  const placeIssue = pageIssue(document, input.page);
+  if (placeIssue) return Result.fail(new Error(placeIssue));
   if (input.type === "note" && input.parentId !== undefined) return Result.fail(new Error("メモは文書の最上位にだけ置けます"));
 
   const name = input.name ?? numberedName(BASE_NAMES[input.type], collectNodes(document.children).map((node) => node.name));
@@ -77,7 +82,8 @@ export function addNode(
 
   const node = newNode(input, uniqueId("nd_", usedNodeIds(document)), name);
   if (parent === undefined) {
-    return Result.succeed({ document: { ...document, children: [...document.children, node] }, node });
+    const placed = placedOnPage(document, node, input.page);
+    return Result.succeed({ document: { ...document, children: [...document.children, placed] }, node: placed });
   }
   const updated = updateNode(document, parent.id, (current) =>
     current.type === "frame" ? { ...current, children: [...current.children, node] } : current,

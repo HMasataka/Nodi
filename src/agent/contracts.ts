@@ -10,6 +10,8 @@ const sharedTextStylePatch = { name: z.string().min(1).optional(), fontFamily: z
 const hexColor = z.string().regex(HEX_COLOR_PATTERN);
 const paletteRef = z.strictObject({ type: z.literal("palette"), id });
 const color = z.union([hexColor, paletteRef]);
+// 置く場所。parentId を省くと最上位で、そのときだけ page を指定できる。
+const parent = { parentId: id.optional(), page: id.optional() };
 const geometry = { x: z.number(), y: z.number(), width: z.number(), height: z.number() };
 const cornerRadii = z.strictObject({ topLeft: z.number(), topRight: z.number(), bottomRight: z.number(), bottomLeft: z.number() });
 const borderEdge = z.strictObject({ color, width: z.number() });
@@ -60,7 +62,7 @@ const variantAction = z.strictObject({ type: z.literal("variant"), values: varia
 const noAction = z.strictObject({ type: z.literal("none") });
 
 /** 追加する画像の名前・親・位置・大きさ。大きさは省略できる。 */
-export const imagePlacement = { name: z.string().min(1).optional(), parentId: id.optional(), x: z.number(), y: z.number(),
+export const imagePlacement = { name: z.string().min(1).optional(), ...parent, x: z.number(), y: z.number(),
   width: z.number().positive().optional(), height: z.number().positive().optional() };
 
 /** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 */
@@ -92,21 +94,21 @@ export const agentInputs = {
   check_layout: z.strictObject({ frameId: id, ignoreIds: z.array(id).optional() }),
   measure_elements: z.strictObject({ revisionId: id, firstId: id, secondId: id }),
   add_element: z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("rectangle"), name: z.string().optional(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("ellipse"), name: z.string().optional(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("frame"), name: z.string().optional(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("text"), name: z.string().min(1), content: z.string(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("path"), name: z.string().optional(), parentId: id.optional(), ...geometry,
+    z.strictObject({ type: z.literal("rectangle"), name: z.string().optional(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("ellipse"), name: z.string().optional(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("frame"), name: z.string().optional(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("text"), name: z.string().min(1), content: z.string(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("path"), name: z.string().optional(), ...parent, ...geometry,
       commands: pathCommands, fillRule: pathFillRule.optional() }),
-    z.strictObject({ type: z.literal("icon"), name: z.string().optional(), parentId: id.optional(), ...geometry,
+    z.strictObject({ type: z.literal("icon"), name: z.string().optional(), ...parent, ...geometry,
       icon: z.string().min(1), library: iconLibrary.optional(), color: color.optional(), strokeWidth: iconStrokeWidth.optional() }),
     // メモは最上位にだけ置けるので parentId を受け取らない。高さは本文に合わせるので省略できる。
-    z.strictObject({ type: z.literal("note"), name: z.string().optional(), content: z.string(), x: z.number(), y: z.number(),
+    z.strictObject({ type: z.literal("note"), name: z.string().optional(), content: z.string(), page: id.optional(), x: z.number(), y: z.number(),
       width: z.number().optional(), height: z.number().optional(), exportable: z.boolean().optional() }),
   ]),
   rename_element: z.strictObject({ id, name: z.string() }),
   move_element: z.strictObject({ id, x: z.number(), y: z.number() }),
-  reparent_element: z.strictObject({ id, parentId: id.nullable(), index: z.number().int().nonnegative().optional(), keep: z.enum(["visual", "local"]).optional() }),
+  reparent_element: z.strictObject({ id, parentId: id.nullable(), page: id.optional(), index: z.number().int().nonnegative().optional(), keep: z.enum(["visual", "local"]).optional() }),
   reorder_element: z.strictObject({ id, direction: z.enum(["front", "back", "forward", "backward"]) }),
   set_text_content: z.strictObject({ id, content: z.string() }),
   set_element_geometry: z.strictObject({ id, ...geometry }),
@@ -166,6 +168,11 @@ export const agentInputs = {
   update_text_style: z.strictObject({ id, ...sharedTextStylePatch }).refine(hasChange, "変更する属性を指定してください"),
   remove_text_style: idInput,
   apply_text_style: z.strictObject({ id, textStyleId: id.nullable() }),
+  list_pages: z.strictObject({}),
+  add_page: z.strictObject({ name: z.string().min(1).optional() }),
+  rename_page: z.strictObject({ id, name: z.string().min(1) }),
+  move_page: z.strictObject({ id, index: z.number().int().nonnegative() }),
+  remove_page: idInput,
   list_themes: z.strictObject({}),
   set_themes: z.strictObject({ themes: z.array(z.string().trim().min(1)) }),
   rename_theme: z.strictObject({ from: z.string().min(1), to: z.string().trim().min(1) }),
@@ -192,7 +199,7 @@ export const agentInputs = {
   rename_component: z.strictObject({ id, name: z.string().min(1) }),
   remove_component: idInput,
   duplicate_component: idInput,
-  add_instance: z.strictObject({ componentRef: id, variant: variantValues.optional(), name: z.string().optional(), parentId: id.optional(), x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
+  add_instance: z.strictObject({ componentRef: id, variant: variantValues.optional(), name: z.string().optional(), ...parent, x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
   set_instance_override: z.strictObject({ id, childId: id, override: overrideDiff }),
   reset_instance_override: z.strictObject({ id, childId: id, paths: overridePaths }),
   detach_instance: idInput,

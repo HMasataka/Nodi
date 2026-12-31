@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { documentPages, FIRST_PAGE, pageOf } from "@/document/pages.ts";
 
 import { createStore } from "@/pages/editor/store.ts";
 import type { Document } from "@/document/types.ts";
@@ -22,6 +23,8 @@ interface DocumentState {
   /** ドラッグなど、値を動かしている途中の文書。動かしていなければ null。 */
   preview: Document | null;
   selectedIds: string[];
+  /** 表示しているページの ID。消えたページを指していれば、先頭のページを表示する。 */
+  pageId: string;
   /** アセットで選んだ組み合わせ。要素を選んでいない間だけ持ち、右のプロパティでその組み合わせの差分を編集する。 */
   selectedVariant: VariantSelection | null;
   file: OpenedFile | null;
@@ -36,10 +39,14 @@ interface DocumentState {
 
 export const shownDocument = (state: DocumentState): Document => state.preview ?? state.history.present;
 export const selectedIdOf = (state: DocumentState): string | null => state.selectedIds[state.selectedIds.length - 1] ?? null;
+export const shownPageId = (state: DocumentState): string => {
+  const pages = documentPages(shownDocument(state));
+  return (pages.find((page) => page.id === state.pageId) ?? pages[0]).id;
+};
 export const isStateDirty = (state: DocumentState): boolean => isDirty(state.history, shownDocument(state));
 
 function initialState(): DocumentState {
-  return { history: createHistory(createDocument(), true), preview: null, selectedIds: [], selectedVariant: null, file: null,
+  return { history: createHistory(createDocument(), true), preview: null, selectedIds: [], pageId: FIRST_PAGE.id, selectedVariant: null, file: null,
     documentSessionId: crypto.randomUUID(), revision: 0, isBusy: false, error: null };
 }
 
@@ -54,7 +61,20 @@ export function createDocumentStore() {
   function setSelectedIds(next: string[] | ((ids: string[]) => string[])) {
     const { selectedIds: current, selectedVariant } = store.get();
     const selectedIds = typeof next === "function" ? next(current) : next;
-    update({ selectedIds, selectedVariant: selectedIds.length > 0 ? null : selectedVariant });
+    update({ selectedIds, pageId: selectionPage(design(), selectedIds), selectedVariant: selectedIds.length > 0 ? null : selectedVariant });
+  }
+
+  // 選んだ要素のあるページ。選んだ要素が必ず見えるよう、選択や文書を変えるたびに表示するページを合わせる。
+  function selectionPage(document: Document, selectedIds: readonly string[]): string {
+    const id = selectedIds[selectedIds.length - 1];
+    return (id && pageOf(document, id)) ?? store.get().pageId;
+  }
+
+  // 選択を変えずに、表示するページだけを替える。
+  function viewPage(pageId: string) { update({ pageId }); }
+
+  function showPage(pageId: string) {
+    if (!reportFailure(ensureEditable())) update({ pageId, selectedIds: [] });
   }
 
   function selectVariant(selectedVariant: VariantSelection) { update({ selectedIds: [], selectedVariant }); }
@@ -75,9 +95,9 @@ export function createDocumentStore() {
   // 編集を履歴に残す。ドラッグ中などで受け付けなかったときは、理由を表示して false を返す。
   function recordDocument(document: Document): boolean {
     if (reportFailure(ensureEditable())) return false;
-    const { history, revision } = store.get();
+    const { history, revision, selectedIds } = store.get();
     if (document === history.present) setError(null);
-    else update({ history: commit(history, document), revision: revision + 1, error: null });
+    else update({ history: commit(history, document), pageId: selectionPage(document, selectedIds), revision: revision + 1, error: null });
     return true;
   }
 
@@ -113,12 +133,13 @@ export function createDocumentStore() {
     const { history, preview, selectedIds, revision } = store.get();
     const next = direction === "undo" ? undo(history) : redo(history);
     if (next === history) return;
-    update({ history: next, preview: preview && next.present, selectedIds: selectedIds.filter((id) => !!findNode(next.present, id)), revision: revision + 1, error: null });
+    const remaining = selectedIds.filter((id) => !!findNode(next.present, id));
+    update({ history: next, preview: preview && next.present, selectedIds: remaining, pageId: selectionPage(next.present, remaining), revision: revision + 1, error: null });
   }
 
   // 別の文書に替える。画面は文書ごとに作り直すので、前の文書のドラッグはここで終わる。
   function replace(history: DocumentHistory, file: { path: string; contents: string } | null) {
-    update({ history, preview: null, selectedIds: [], selectedVariant: null, file: file && { path: file.path, onDiskContents: file.contents, baseContents: file.contents },
+    update({ history, preview: null, selectedIds: [], pageId: documentPages(history.present)[0].id, selectedVariant: null, file: file && { path: file.path, onDiskContents: file.contents, baseContents: file.contents },
       documentSessionId: crypto.randomUUID(), revision: store.get().revision + 1, error: null });
   }
 
@@ -144,6 +165,8 @@ export function createDocumentStore() {
     get: store.get,
     subscribe: store.subscribe,
     design,
+    pageId: () => shownPageId(store.get()),
+    viewPage, showPage,
     sessionInfo(ready = true) {
       const { documentSessionId, file } = store.get();
       return documentSessionInfo({ documentSessionId, filePath: file?.path ?? null }, ready);
