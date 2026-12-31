@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, PATH_FILL_RULES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS } from "../document/types.ts";
+import { bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, PATH_FILL_RULES, SHADOW_KINDS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
@@ -26,6 +26,8 @@ const padding = z.union([z.number().finite().nonnegative(), z.strictObject(bySid
 const filters = z.strictObject({ brightness: z.number().finite().nonnegative().optional(), contrast: z.number().finite().nonnegative().optional(),
   saturate: z.number().finite().nonnegative().optional(), grayscale: z.number().finite().min(0).max(1).optional(),
   sepia: z.number().finite().min(0).max(1).optional(), hueRotate: z.number().finite().optional() });
+const gridColumn = z.discriminatedUnion("mode", [z.strictObject({ mode: z.literal("fixed"), size: z.number().finite().positive() }),
+  z.strictObject({ mode: z.literal("fill"), size: z.number().finite().positive().optional() }), z.strictObject({ mode: z.literal("hug") })]);
 const boxStyle = { fill: z.union([color, gradient, radialGradient]).nullable().optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
 const pathCommands = z.array(z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("move"), x: z.number(), y: z.number() }),
@@ -112,7 +114,8 @@ export const agentInputs = {
     min: z.number().finite().positive().nullable().optional(), max: z.number().finite().positive().nullable().optional() })
     .refine((value) => Object.keys(value).some((key) => key !== "id" && key !== "axis"), "変更するサイズモードか最小・最大を指定してください"),
   set_frame_layout: z.strictObject({ id, layoutMode: z.enum(LAYOUT_MODES).optional(), padding: padding.optional(), gap: z.number().finite().nonnegative().optional(),
-    paddingRef: id.nullable().optional(), gapRef: id.nullable().optional(), layoutWrap: z.boolean().optional(), rowGap: z.number().finite().nonnegative().nullable().optional(), alignItems: z.enum(LAYOUT_ALIGNMENTS).optional(),
+    paddingRef: id.nullable().optional(), gapRef: id.nullable().optional(), layoutWrap: z.boolean().optional(), rowGap: z.number().finite().nonnegative().nullable().optional(),
+    gridColumns: z.array(gridColumn).min(1).max(MAX_GRID_COLUMNS).nullable().optional(), gridRowHeight: z.number().finite().positive().nullable().optional(), alignItems: z.enum(LAYOUT_ALIGNMENTS).optional(),
     justifyContent: z.enum(LAYOUT_JUSTIFIES).optional() }).refine(hasChange, "変更するレイアウトを指定してください"),
   add_spacing_token: z.strictObject({ name: z.string().min(1), value: z.number().finite().nonnegative() }),
   rename_spacing_token: z.strictObject({ id, name: z.string().min(1) }),

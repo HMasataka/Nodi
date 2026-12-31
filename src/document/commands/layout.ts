@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 
-import { type Document, type FrameNode, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, type Padding, SIZE_MODES, type SizeConstraint } from "@/document/types.ts";
+import { sameValue } from "@/document/sameValue.ts";
+import { type Document, type FrameNode, type GridColumn, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRID_COLUMNS, type Padding, SIZE_MODES, type SizeConstraint } from "@/document/types.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { isNonNegative, isPositive } from "@/document/numbers.ts";
 import { resolvedGap, resolvedPadding } from "@/document/spacing.ts";
@@ -8,11 +9,19 @@ import { samePadding, toPadding } from "@/document/padding.ts";
 
 /** 余白は全辺共通の数値か4辺で指定できる。 */
 export type FrameLayoutPatch = Partial<Pick<FrameNode, "layoutMode" | "gap" | "layoutWrap" | "alignItems" | "justifyContent">> &
-  { padding?: number | Padding; paddingRef?: string | null; gapRef?: string | null; rowGap?: number | null };
+  { padding?: number | Padding; paddingRef?: string | null; gapRef?: string | null; rowGap?: number | null; gridColumns?: GridColumn[] | null; gridRowHeight?: number | null };
 export type SizeConstraintPatch = Partial<SizeConstraint>;
 export type SizeAxis = "width" | "height";
 
-const LAYOUT_KEYS = ["layoutMode", "padding", "gap", "paddingRef", "gapRef", "layoutWrap", "rowGap", "alignItems", "justifyContent"] as const;
+const LAYOUT_KEYS = ["layoutMode", "padding", "gap", "paddingRef", "gapRef", "layoutWrap", "rowGap", "gridColumns", "gridRowHeight", "alignItems", "justifyContent"] as const;
+
+/** グリッドの列の指定が正しくなければ、その理由を返す。 */
+function gridColumnsIssue(columns: unknown): string | null {
+  if (!Array.isArray(columns) || columns.length === 0 || columns.length > MAX_GRID_COLUMNS) return `グリッドの列は 1〜${MAX_GRID_COLUMNS} 列で指定してください`;
+  const valid = columns.every((column: GridColumn) => column && Object.keys(column).every((key) => key === "mode" || key === "size") &&
+    (column.mode === "hug" ? !("size" in column) : (column.mode === "fill" && column.size === undefined) || ((column.mode === "fixed" || column.mode === "fill") && isPositive(column.size))));
+  return valid ? null : "グリッドの列は、固定なら正の幅、割合なら正の割合で指定してください";
+}
 
 /** 並べ方の指定が正しくなければ、その理由を返す。 */
 function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string | null {
@@ -23,6 +32,11 @@ function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string |
   if (patch.gap !== undefined && !isNonNegative(patch.gap)) return "間隔は 0 以上の有限値で指定してください";
   if (patch.layoutWrap !== undefined && typeof patch.layoutWrap !== "boolean") return "折り返しは true か false で指定してください";
   if (patch.rowGap !== undefined && patch.rowGap !== null && !isNonNegative(patch.rowGap)) return "行の間隔は 0 以上の有限値で指定してください";
+  if (patch.gridColumns !== undefined && patch.gridColumns !== null) {
+    const issue = gridColumnsIssue(patch.gridColumns);
+    if (issue) return issue;
+  }
+  if (patch.gridRowHeight !== undefined && patch.gridRowHeight !== null && !isPositive(patch.gridRowHeight)) return "グリッドの行の高さは正の有限値で指定してください";
   for (const [value, ref] of [[patch.padding, patch.paddingRef], [patch.gap, patch.gapRef]]) {
     if (ref === undefined || ref === null) continue;
     if (value !== undefined) return "直接値と共通値を同時に指定できません";
@@ -35,15 +49,18 @@ function frameLayoutIssue(document: Document, patch: FrameLayoutPatch): string |
 
 /** 並べ方の指定をフレームに重ねる。直接値を指定すると共通値の参照を外し、参照だけを外すと（`null`）見えていた値を直接値として残す。 */
 function withFrameLayout(document: Document, frame: FrameNode, patch: FrameLayoutPatch): FrameNode {
-  const { paddingRef: previousPaddingRef, gapRef: previousGapRef, rowGap: previousRowGap, ...rest } = frame;
-  const { paddingRef: _paddingRef, gapRef: _gapRef, rowGap: _rowGap, padding, ...values } = patch;
+  const { paddingRef: previousPaddingRef, gapRef: previousGapRef, rowGap: previousRowGap, gridColumns: previousColumns, gridRowHeight: previousRowHeight, ...rest } = frame;
+  const { paddingRef: _paddingRef, gapRef: _gapRef, rowGap: _rowGap, gridColumns: _gridColumns, gridRowHeight: _gridRowHeight, padding, ...values } = patch;
   const rowGap = patch.rowGap === null ? undefined : patch.rowGap ?? previousRowGap;
+  const gridColumns = patch.gridColumns === null ? undefined : patch.gridColumns ?? previousColumns;
+  const gridRowHeight = patch.gridRowHeight === null ? undefined : patch.gridRowHeight ?? previousRowHeight;
   const paddingRef = padding !== undefined || patch.paddingRef === null ? undefined : patch.paddingRef ?? previousPaddingRef;
   const gapRef = patch.gap !== undefined || patch.gapRef === null ? undefined : patch.gapRef ?? previousGapRef;
   return { ...rest, ...values, ...(padding === undefined ? {} : { padding: toPadding(padding)! }),
     ...(patch.paddingRef === null && padding === undefined ? { padding: resolvedPadding(document, frame) } : {}),
     ...(patch.gapRef === null && patch.gap === undefined ? { gap: resolvedGap(document, frame) } : {}),
-    ...(paddingRef === undefined ? {} : { paddingRef }), ...(gapRef === undefined ? {} : { gapRef }), ...(rowGap === undefined ? {} : { rowGap }) };
+    ...(paddingRef === undefined ? {} : { paddingRef }), ...(gapRef === undefined ? {} : { gapRef }), ...(rowGap === undefined ? {} : { rowGap }),
+    ...(gridColumns === undefined ? {} : { gridColumns: structuredClone(gridColumns) }), ...(gridRowHeight === undefined ? {} : { gridRowHeight }) };
 }
 
 export function setFrameLayout(document: Document, id: string, patch: FrameLayoutPatch): Result.Result<Document, Error> {
@@ -55,7 +72,7 @@ export function setFrameLayout(document: Document, id: string, patch: FrameLayou
   return updateNode(document, id, (current) => {
     if (current.type !== "frame") return current;
     const next = withFrameLayout(document, current, patch);
-    const changed = keys.some((key) => key === "padding" ? !samePadding(current.padding, next.padding) : current[key] !== next[key]);
+    const changed = keys.some((key) => key === "padding" ? !samePadding(current.padding, next.padding) : !sameValue(current[key], next[key]));
     return changed ? next : current;
   });
 }

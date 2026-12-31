@@ -6,7 +6,7 @@ import type { Document, DocumentNode, InstanceOverride } from "@/document/types.
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
-const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["theme", "annotation", "paddingRef", "gapRef", "rowGap", "style.stroke.dash"]);
+const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["theme", "annotation", "paddingRef", "gapRef", "rowGap", "gridColumns", "gridRowHeight", "style.stroke.dash"]);
 
 /** `null` で外す、省略可能な指定の属性パス。 */
 function removable(path: string): boolean {

@@ -1,7 +1,7 @@
 import { noteText } from "@/document/notes.ts";
 import { resolveDocumentSpacing } from "@/document/spacing.ts";
 import { resolveDocumentVariables } from "@/document/variables.ts";
-import { type Document, type DocumentNode, type FrameNode, NOTE_STYLE } from "@/document/types.ts";
+import { DEFAULT_GRID_COLUMNS, type Document, type DocumentNode, type FrameNode, type GridColumn, NOTE_STYLE } from "@/document/types.ts";
 
 /**
  * テキストなど内容から必要なサイズを測る関数。`wrapWidth` を渡すと、その幅で折り返した
@@ -56,6 +56,10 @@ function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
   if (node.type === "text") return measure ? measure(node).width : node.width;
   if (node.type !== "frame" || node.layoutMode === "none") return node.width;
   const children = node.children.filter(inFlow);
+  if (node.layoutMode === "grid") {
+    const columns = columnWidths({ ...node, children }, measure);
+    return columns.reduce((sum, size) => sum + size, 0) + node.gap * (columns.length - 1) + node.padding.left + node.padding.right;
+  }
   const widths = children.map((child) => clampTo(child, "width", naturalWidth(child, node, measure)));
   const gaps = node.gap * Math.max(0, children.length - 1);
   const inner = node.layoutMode === "horizontal" ? widths.reduce((sum, size) => sum + size, 0) + gaps : Math.max(0, ...widths);
@@ -64,7 +68,7 @@ function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
 
 /** 子を文字のベースラインでそろえるか。縦並びではそろえる向きがないので、始点にそろえる。 */
 function alignsBaseline(frame: FrameNode): boolean {
-  return frame.layoutMode === "horizontal" && frame.alignItems === "baseline";
+  return frame.layoutMode !== "vertical" && frame.alignItems === "baseline";
 }
 
 /** 中まで解決した要素の、上端から最初の行のベースラインまでの距離。文字を持たなければ undefined。 */
@@ -93,8 +97,8 @@ function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasur
   if (node.type === "note") return measure ? Math.ceil(measure(noteText(node, width), width - NOTE_STYLE.padding * 2).height) + NOTE_STYLE.padding * 2 : node.height;
   if (node.type !== "frame" || node.layoutMode === "none") return node.height;
   const sized = { ...node, width, children: node.children.filter(inFlow) };
-  if (wrapsLines(sized)) {
-    const rows = wrapRows(sized, measure);
+  const rows = rowsOf(sized, measure);
+  if (rows) {
     return rowHeights(rows, measure).reduce((sum, height) => sum + height, 0) + rowGapOf(node) * Math.max(0, rows.length - 1) + node.padding.top + node.padding.bottom;
   }
   const widths = childWidths(sized, measure);
@@ -200,29 +204,67 @@ function wrapRows(frame: FrameNode, measure?: LayoutMeasure): FrameNode[] {
   return rows.map(({ children, widths }) => {
     const fills = children.map((child) => modeIn(child, "width", frame) === "fill");
     const shared = shareRowWidth(children, fills, widths, inner - frame.gap * (children.length - 1));
-    return { ...frame, layoutWrap: false,
+    return { ...frame, layoutWrap: false, gridRowHeight: undefined,
       children: children.map((child, index) => fills[index] ? { ...child, width: shared[index], widthConstraint: { mode: "fixed" } } : child) };
   });
 }
 
-/** 行ごとの、子の高さから決まる高さ。 */
-function rowHeights(rows: FrameNode[], measure?: LayoutMeasure): number[] {
-  return rows.map((row) => contentHeight(row, row.width, measure) - row.padding.top - row.padding.bottom);
+/** グリッドの列の幅。幅を内容に合わせるフレームでは分ける余りがないので、割合の列は、割合を保ったまま内容が収まる幅にする。 */
+function columnWidths(frame: FrameNode, measure?: LayoutMeasure): number[] {
+  const columns = frame.gridColumns ?? DEFAULT_GRID_COLUMNS;
+  const contents = columns.map((_, column) => Math.max(0, ...frame.children.filter((_child, index) => index % columns.length === column)
+    .map((child) => clampTo(child, "width", naturalWidth(child, frame, measure)))));
+  const weightOf = (column: GridColumn) => column.mode === "fill" ? column.size ?? 1 : 0;
+  const settled = columns.map((column, index) => {
+    if (column.mode === "fixed") return column.size;
+    return column.mode === "hug" ? contents[index] : 0;
+  });
+  const weights = columns.reduce((sum, column) => sum + weightOf(column), 0);
+  const inner = frame.width - frame.padding.left - frame.padding.right - frame.gap * (columns.length - 1);
+  const unit = hugsContent(frame, "width") ? Math.max(0, ...columns.map((column, index) => column.mode === "fill" ? contents[index] / weightOf(column) : 0))
+    : Math.max(0, inner - settled.reduce((sum, size) => sum + size, 0)) / weights;
+  return columns.map((column, index) => column.mode === "fill" ? unit * weightOf(column) : settled[index]);
 }
 
-/** 折り返した行を上から積み、行の中は1行の横並びとして解決する。 */
-function resolveWrappedChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
-  const rows = wrapRows(frame, measure);
+/** グリッドの行ごとのフレーム。「伸縮」の子は、列の幅に固定しておく。 */
+function gridRows(frame: FrameNode, measure?: LayoutMeasure): FrameNode[] {
+  const columns = frame.gridColumns ?? DEFAULT_GRID_COLUMNS;
+  const widths = columnWidths(frame, measure);
+  const cells = frame.children.map((child, index): DocumentNode => {
+    const column = index % columns.length;
+    const stretches = child.widthConstraint.mode === "fill" && (columns[column].mode === "fixed" || !hugsContent(frame, "width"));
+    return stretches ? { ...child, width: clampTo(child, "width", widths[column]), widthConstraint: { mode: "fixed" } } : child;
+  });
+  return Array.from({ length: Math.ceil(cells.length / columns.length) }, (_, row) => ({ ...frame, layoutMode: "horizontal", layoutWrap: false, gap: 0, justifyContent: "start",
+    // 行の高さが決まっていれば、フレームの高さを内容に合わせるときも、子をその高さまで伸ばせる。
+    ...(frame.gridRowHeight === undefined ? {} : { heightConstraint: { mode: "fixed" } }),
+    children: cells.slice(row * columns.length, (row + 1) * columns.length) }));
+}
+
+/** 子を複数の行に並べるフレームの、行ごとのフレーム。1列に並べるフレームでは null。 */
+function rowsOf(frame: FrameNode, measure?: LayoutMeasure): FrameNode[] | null {
+  if (frame.layoutMode === "grid") return gridRows(frame, measure);
+  return wrapsLines(frame) ? wrapRows(frame, measure) : null;
+}
+
+/** 行ごとの、子の高さから決まる高さ。 */
+function rowHeights(rows: FrameNode[], measure?: LayoutMeasure): number[] {
+  return rows.map((row) => row.gridRowHeight ?? contentHeight(row, row.width, measure) - row.padding.top - row.padding.bottom);
+}
+
+/** 行を上から積み、行の中は1行の横並びとして解決する。 */
+function resolveRows(frame: FrameNode, rows: FrameNode[], measure?: LayoutMeasure): DocumentNode[] {
   const heights = rowHeights(rows, measure);
   const inner = frame.height - frame.padding.top - frame.padding.bottom;
   const free = inner - heights.reduce((sum, height) => sum + height, 0) - rowGapOf(frame) * Math.max(0, rows.length - 1);
   // 高さを「伸縮」にした子だけの行は、余った高さを分けて伸ばす。
-  const stretched = rows.map((row) => row.children.every((child) => modeIn(child, "height", frame) === "fill"));
+  const stretched = rows.map((row) => row.gridRowHeight === undefined && row.children.every((child) => modeIn(child, "height", frame) === "fill"));
   const stretchCount = stretched.filter(Boolean).length;
   let top = 0;
   // 1行に収まるときに折り返さない並びと同じ位置になるよう、揃えは行のまとまり全体にも効かせる。
-  if (stretchCount === 0 && frame.alignItems === "center") top = free / 2;
-  else if (stretchCount === 0 && frame.alignItems === "end") top = free;
+  const alignsRows = frame.layoutMode === "horizontal" && stretchCount === 0;
+  if (alignsRows && frame.alignItems === "center") top = free / 2;
+  else if (alignsRows && frame.alignItems === "end") top = free;
   const constraints = new Map(frame.children.map((child) => [child.id, child.widthConstraint]));
   return rows.flatMap((row, index) => {
     const height = heights[index] + (stretched[index] ? Math.max(0, free) / stretchCount : 0);
@@ -233,8 +275,26 @@ function resolveWrappedChildren(frame: FrameNode, measure?: LayoutMeasure): Docu
   });
 }
 
+/** 行に並べた子を、列の中の `justifyContent` の位置へ移す。均等に配る相手がいないので、`space-between` は始点に置く。 */
+function placeInColumns(frame: FrameNode, children: DocumentNode[], measure?: LayoutMeasure): DocumentNode[] {
+  const widths = columnWidths(frame, measure);
+  const lefts = widths.map((_, column) => frame.padding.left + widths.slice(0, column).reduce((sum, width) => sum + width + frame.gap, 0));
+  return children.map((child, index) => {
+    const column = index % widths.length;
+    const free = widths[column] - child.width;
+    let offset = 0;
+    if (frame.justifyContent === "center") offset = free / 2;
+    else if (frame.justifyContent === "end") offset = free;
+    return { ...child, x: lefts[column] + offset };
+  });
+}
+
 function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): DocumentNode[] {
-  if (wrapsLines(frame)) return resolveWrappedChildren(frame, measure);
+  const rows = rowsOf(frame, measure);
+  if (rows) {
+    const stacked = resolveRows(frame, rows, measure);
+    return frame.layoutMode === "grid" ? placeInColumns(frame, stacked, measure) : stacked;
+  }
   const horizontal = frame.layoutMode === "horizontal";
   const innerW = Math.max(0, frame.width - frame.padding.left - frame.padding.right);
   const innerH = Math.max(0, frame.height - frame.padding.top - frame.padding.bottom);

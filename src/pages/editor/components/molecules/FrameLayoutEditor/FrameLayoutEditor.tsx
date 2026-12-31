@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { FrameLayoutPatch } from "@/document/commands/index.ts";
-import type { FrameNode, LayoutAlignment, LayoutJustify, LayoutMode, Padding, SpacingToken } from "@/document/types";
+import { DEFAULT_GRID_COLUMNS, type FrameNode, type GridColumn, type LayoutAlignment, type LayoutJustify, type LayoutMode, MAX_GRID_COLUMNS, type Padding, type SpacingToken } from "@/document/types";
 import { uniformPadding, uniformPaddingValue } from "@/document/padding.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
@@ -11,10 +11,11 @@ import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 
-const MODES: readonly { value: LayoutMode; label: string }[] = [{ value: "none", label: "なし" }, { value: "vertical", label: "縦" }, { value: "horizontal", label: "横" }];
+const MODES: readonly { value: LayoutMode; label: string }[] = [{ value: "none", label: "なし" }, { value: "vertical", label: "縦" }, { value: "horizontal", label: "横" }, { value: "grid", label: "グリッド" }];
 const ALIGNMENTS = [{ value: "start", label: "始点" }, { value: "center", label: "中央" }, { value: "end", label: "終点" }] as const;
-const HORIZONTAL_ALIGNMENTS = [...ALIGNMENTS, { value: "baseline", label: "文字" }] as const;
+const TEXT_ALIGNMENTS = [...ALIGNMENTS, { value: "baseline", label: "文字" }] as const;
 const JUSTIFY: readonly { value: LayoutJustify; label: string }[] = [...ALIGNMENTS, { value: "space-between", label: "均等" }];
+const COLUMN_MODES: readonly { value: GridColumn["mode"]; label: string }[] = [{ value: "fixed", label: "固定" }, { value: "fill", label: "割合" }, { value: "hug", label: "内容" }];
 // 4辺は上の行に上・下、下の行に左・右を並べ、縦と横の余白を行で見分けられるようにする。
 const SIDE_ROWS = [[["top", "上"], ["bottom", "下"]], [["left", "左"], ["right", "右"]]] as const;
 
@@ -64,6 +65,25 @@ function SpacingFields({ node, tokens, onChange }: { node: FrameNode; tokens: Sp
   </>;
 }
 
+// グリッドの列と行の高さ。列は数を入れて増減し、増えた列は最後の列と同じ幅にする。
+function GridFields({ node, onChange }: { node: FrameNode; onChange(patch: FrameLayoutPatch): void }) {
+  const columns = node.gridColumns ?? DEFAULT_GRID_COLUMNS;
+  const setColumn = (index: number, column: GridColumn) => onChange({ gridColumns: columns.map((item, at) => at === index ? column : item) });
+  return <>
+    <NumberField className="is-wide-label" label="列数" range={{ min: 1, max: MAX_GRID_COLUMNS, integer: true }} value={columns.length}
+      onCommit={(count) => onChange({ gridColumns: Array.from({ length: count }, (_, index) => columns[index] ?? columns[columns.length - 1]) })} />
+    {columns.map((column, index) => <div key={index} className="field-pair">
+      <SelectField className="is-wide-label" label={`列${index + 1}`} aria-label={`列${index + 1}の幅の決め方`} value={column.mode} options={COLUMN_MODES}
+        onChange={(mode) => setColumn(index, mode === "fixed" ? { mode, size: 100 } : { mode })} />
+      {column.mode !== "hug" && <NumberField label={column.mode === "fixed" ? "px" : "比"} aria-label={`列${index + 1}の${column.mode === "fixed" ? "幅" : "割合"}`} range={{ above: 0 }}
+        value={column.size ?? 1} onCommit={(size) => setColumn(index, { mode: column.mode, size })} />}
+    </div>)}
+    {/* 空欄は行ごとに内容に合わせる。 */}
+    <NumberField className="is-wide-label" label={OVERRIDE_LABELS.gridRowHeight} range={{ above: 0 }} value={node.gridRowHeight ?? null} placeholder="内容"
+      onCommit={(gridRowHeight) => onChange({ gridRowHeight })} onClear={() => onChange({ gridRowHeight: null })} />
+  </>;
+}
+
 // フレームの節。自動レイアウトの向き、間隔と余白、揃えと配分、はみ出しを隠すを並べる。向きが「なし」のときは並べ方の設定を出さない。
 export function FrameLayoutEditor({ node, tokens = [], onChange, onClipContent }: {
   node: FrameNode; tokens?: SpacingToken[]; onChange(patch: FrameLayoutPatch): void; onClipContent?(clip: boolean): void;
@@ -74,11 +94,13 @@ export function FrameLayoutEditor({ node, tokens = [], onChange, onClipContent }
       <SpacingFields node={node} tokens={tokens} onChange={onChange} />
       {node.layoutMode === "horizontal" && <Checkbox label={OVERRIDE_LABELS.layoutWrap} checked={node.layoutWrap} onChange={(layoutWrap) => onChange({ layoutWrap })} />}
       {/* 空欄は間隔と同じ値を使う。 */}
-      {node.layoutMode === "horizontal" && node.layoutWrap && <NumberField className="is-wide-label" label={OVERRIDE_LABELS.rowGap} range={{ min: 0 }} value={node.rowGap ?? null}
+      {(node.layoutMode === "grid" || node.layoutMode === "horizontal" && node.layoutWrap) && <NumberField className="is-wide-label" label={OVERRIDE_LABELS.rowGap} range={{ min: 0 }} value={node.rowGap ?? null}
         placeholder={String(tokens.find((token) => token.id === node.gapRef)?.value ?? node.gap)} onCommit={(rowGap) => onChange({ rowGap })} onClear={() => onChange({ rowGap: null })} />}
-      <Segmented<LayoutAlignment> label={OVERRIDE_LABELS.alignItems} options={node.layoutMode === "horizontal" ? HORIZONTAL_ALIGNMENTS : ALIGNMENTS}
+      {node.layoutMode === "grid" && <GridFields node={node} onChange={onChange} />}
+      <Segmented<LayoutAlignment> label={OVERRIDE_LABELS.alignItems} options={node.layoutMode === "vertical" ? ALIGNMENTS : TEXT_ALIGNMENTS}
         value={node.layoutMode === "vertical" && node.alignItems === "baseline" ? "start" : node.alignItems} onChange={(alignItems) => onChange({ alignItems })} />
-      <Segmented<LayoutJustify> label={OVERRIDE_LABELS.justifyContent} value={node.justifyContent} options={JUSTIFY} onChange={(justifyContent) => onChange({ justifyContent })} />
+      <Segmented<LayoutJustify> label={OVERRIDE_LABELS.justifyContent} options={node.layoutMode === "grid" ? ALIGNMENTS : JUSTIFY}
+        value={node.layoutMode === "grid" && node.justifyContent === "space-between" ? "start" : node.justifyContent} onChange={(justifyContent) => onChange({ justifyContent })} />
     </>}
     {onClipContent && <Checkbox label={OVERRIDE_LABELS.clipContent} checked={node.clipContent} onChange={onClipContent} />}
   </div>;
