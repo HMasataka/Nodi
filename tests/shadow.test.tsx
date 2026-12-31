@@ -132,3 +132,15 @@ test("PNG は影を要素とは別に作り、外側の影・要素・内側の�
   assert.deepEqual(group, ["255,0,0", "0,0,255", "", "0,255,0"], "後ろの外側の影から順に、要素、内側の影");
   assert.ok(calls.some((call) => call.canvas === 1 && call.kind === "draw" && call.alpha === 0.5));
 });
+
+test("ぼかした影は、平均の幅が偶数でも奇数でも上下左右に同じ濃さで広がる", () => {
+  for (const sigma of [1, 1.5, 4]) {
+    const size = 41;
+    const blurred = outerShadowAlpha(dot(size), size, size, sigma, 0);
+    const middle = (size - 1) / 2;
+    for (const distance of [1, 2, 5]) {
+      const [left, right, up, down] = [[-distance, 0], [distance, 0], [0, -distance], [0, distance]].map(([dx, dy]) => blurred[(middle + dy) * size + middle + dx]);
+      for (const other of [right, up, down]) assert.ok(Math.abs(left - other) < 1e-6, `標準偏差 ${sigma}、距離 ${distance}: ${left} と ${other}`);
+    }
+  }
+});
