@@ -14,10 +14,6 @@ export async function paintImage(ctx: CanvasRenderingContext2D, node: ImageNode,
   const height = image.naturalHeight;
   if (width === 0 || height === 0) return Result.fail(new Error(`画像を描画できません: ${node.name}`));
   const { sx, sy, sw, sh, dx, dy, dw, dh } = imagePlacement(width, height, node.width, node.height, node.style);
-  if (node.style.fit === "contain") {
-    ctx.fillStyle = "#eeeeee";
-    ctx.fillRect(0, 0, node.width, node.height);
-  }
   if (hasImageFilters(node.style.filters)) {
     const filtered = environment.createCanvas();
     filtered.width = Math.max(1, Math.round(node.width));

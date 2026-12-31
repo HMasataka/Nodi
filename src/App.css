@@ -90,7 +90,6 @@
 
   /* 面 */
   --surface-muted: var(--grey-050);
-  --image-placeholder: var(--grey-100);
 
   /* 線 */
   --field-border: var(--grey-100);
@@ -1135,7 +1134,7 @@ button {
 .frame-contents > * { pointer-events: auto; }
 .canvas-text { position: absolute; border: 0; background: transparent; color: var(--ink); text-align: left; overflow: hidden; font: 16px/1.4 "Avenir Next", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; cursor: grab; touch-action: none; user-select: none; }
 .canvas-text-line { display: block; white-space: pre; }
-.canvas-image { position: absolute; border: 0; padding: 0; background: var(--image-placeholder); cursor: grab; touch-action: none; user-select: none; }
+.canvas-image { position: absolute; border: 0; padding: 0; background: none; cursor: grab; touch-action: none; user-select: none; }
 .canvas-image img { width: 100%; height: 100%; pointer-events: none; user-select: none; }
 /* メモの札。本文は札の余白の内側に、テキストと同じ折り返しで描く。 */
 .canvas-note { overflow: hidden; }

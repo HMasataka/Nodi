@@ -100,7 +100,7 @@ test("contain は画像全体を保ったまま余白位置を焦点に揃え、
   assert.deepEqual(imageContentStyle(image({ style })), { objectFit: "contain", objectPosition: "25% 100%" });
 });
 
-test("PNG は DOM と同じ焦点配置を用い、contain の余白を背景色で描く", async () => {
+test("PNG は DOM と同じ焦点配置を用い、どのフィットでも下地を塗らない", async () => {
   for (const fit of ["cover", "contain", "fill"] as const) {
     const node = image({ width: 100, height: 100, style: { fit, focalPoint: { x: 0.25, y: 1 } } });
     const calls: unknown[][] = [];
@@ -116,7 +116,7 @@ test("PNG は DOM と同じ焦点配置を用い、contain の余白を背景色
     const placement = imagePlacement(400, 200, 100, 100, node.style);
     assert.deepEqual(calls.find(([method]) => method === "drawImage"),
       ["drawImage", picture, placement.sx, placement.sy, placement.sw, placement.sh, placement.dx, placement.dy, placement.dw, placement.dh]);
-    assert.deepEqual(calls.filter(([method]) => method === "fillRect"), fit === "contain" ? [["fillRect", 0, 0, 100, 100]] : []);
+    assert.deepEqual(calls.filter(([method]) => method === "fillRect"), []);
   }
 });
 
