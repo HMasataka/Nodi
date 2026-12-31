@@ -84,6 +84,7 @@ const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method])
   set_text_style: (api, { id, ...style }) => api.setTextStyle(id, style),
   set_text_marks: (api, { id, marks }) => api.setTextMarks(id, marks),
   batch: (api, { operations }) => api.batch(operations, dispatchAgentRequest),
+  combine_shapes: (api, { ids, operation }) => api.combineShapes(ids, operation),
   delete_element: (api, { id }) => api.delete(id),
   duplicate_element: (api, { id }) => api.duplicate(id),
   list_components: (api) => api.listComponents(),

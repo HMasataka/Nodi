@@ -121,7 +121,7 @@ const single = <T>(values: readonly T[]): [T][] => values.map((value) => [value]
 
 type Commands = typeof commands;
 // 編集しない関数。文書を読むだけのものと、文書を受け取らないもの。
-const READ_ONLY = ["createDocument", "findNode", "findParent", "inheritedTheme", "isScreenChild", "measureSelectionSpacing", "measureTextIconAlignment", "nextThemeName", "nextVariableName"] as const;
+const READ_ONLY = ["combineIssue", "createDocument", "findNode", "findParent", "inheritedTheme", "isScreenChild", "measureSelectionSpacing", "measureTextIconAlignment", "nextThemeName", "nextVariableName"] as const;
 type EditingCommand = Exclude<keyof Commands, (typeof READ_ONLY)[number]>;
 type ArgumentsOf<K extends EditingCommand> = Parameters<Commands[K]> extends [Document, ...infer Rest] ? Rest : never;
 
@@ -129,6 +129,7 @@ type ArgumentsOf<K extends EditingCommand> = Parameters<Commands[K]> extends [Do
 const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   alignNodes: single(["left", "centerX", "right", "top", "centerY", "bottom"] as const).map(([alignment]) => [["box", "box-2"], alignment]),
   alignTextIcon: [[["label", "house"], () => 1]],
+  combineShapes: (["union", "subtract", "intersect"] as const).map((operation) => [["box", "box-2"], operation]),
   distributeNodes: [[["box", "box-2", "box-3"], "x", "equal"]],
   addAnimation: ids.map((id) => [id, { name: "動き", trigger: "hover" }]),
   removeAnimation: [["line", "an_1"]],

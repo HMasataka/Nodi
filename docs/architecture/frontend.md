@@ -66,6 +66,7 @@
 | `src/document/iconLibrary.ts`・`icons/` | アイコン集のデータと検索・描く形の取得。データは `scripts/build-lucide-icons.ts` で作る |
 | `src/document/animation.ts` | キーフレーム・遅延・緩急・繰り返しから時刻 `t` の属性値を計算する純粋関数 |
 | `src/persistence/` | 保存形式の検証・JSON 変換、ファイル選択・読み書き、復元データの検証 |
+| `src/document/commands/combine.ts` | 図形の合体・型抜き・交差（交点の計算は path-bool を使う） |
 | `src/document/fontSubset.ts`・`fontCharacters.ts`・`joyoKanji.ts` | 埋め込んだフォントの文字の絞り込み（harfbuzz の WebAssembly を使う）と、字形のある文字の読み取り |
 | `src/rendering/` | 編集画面と PNG 書き出しが使う描画処理（文字の折り返しと計測・埋め込みフォントの読み込み・影の画素計算・描画色） |
 | `src/agent/` | ドキュメント操作を MCP 用の参照・要求・応答へ変換 |

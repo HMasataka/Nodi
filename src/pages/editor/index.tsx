@@ -1,3 +1,4 @@
+import { combineIssue, findNode, findParent, inheritedTheme, isScreenChild } from "@/document/commands/index.ts";
 import { useMemo, useState } from "react";
 
 import { absoluteGeometry } from "@/document/geometry.ts";
@@ -31,7 +32,6 @@ import { applyAnimations, applyScrollAnimations } from "@/document/animation.ts"
 import { ColorResolverContext, PaletteContext } from "@/pages/editor/colorContext.ts";
 import { definitionSlots, findVariant, variantUsage } from "@/document/instances.ts";
 import { type EditorSession, useEditorDocument } from "@/pages/editor/hooks/useEditorDocument";
-import { findNode, findParent, inheritedTheme, isScreenChild } from "@/document/commands/index.ts";
 import { Inspector, type OverrideEditing } from "@/pages/editor/components/organisms/Inspector";
 import { instanceSource, overriddenElement, selectionSpacing, selectionTextIcon } from "@/pages/editor/selectionDetails.ts";
 import "@/App.css";
@@ -117,6 +117,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
     actions.components.overrideInspector(selected.id, overrideKey, overridden.node), () => setOverrideTarget(null)) : undefined;
   const spacing = selectionSpacing(design, selectedIds);
   const textIcon = selectionTextIcon(design, selectedIds);
+  const combinable = combineIssue(design, selectedIds) === null;
   const { drawTool, setDrawTool, stepHistory, canUndo, canRedo, viewport: { camera, zoom, zoomBy, zoomTo, fitAll, viewportRef } } = interaction;
   useFontFileDrop(viewportRef, actions.fonts.onImport);
   useEditorShortcuts({
@@ -193,7 +194,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
         {panels.layout.timeline && <Timeline node={selected} playback={playback} scrollProgress={scrollProgress} onScrollProgress={setScrollProgress} {...actions.timeline}
           activeAnimationId={activeAnimationId} onSelectAnimation={setActiveAnimationId} onClose={() => panels.toggle("timeline")} />}
       </div>
-      {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} pinnable={selected && isScreenChild(design, selected.id)} fontFamilies={fontFamilies} fonts={design.fonts} selectedCount={selectedIds.length} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
+      {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} pinnable={selected && isScreenChild(design, selected.id)} fontFamilies={fontFamilies} fonts={design.fonts} selectedCount={selectedIds.length} combinable={combinable} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         {...overrideEditing}
         variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}

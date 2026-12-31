@@ -1,6 +1,7 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import type { EditorSelection } from "@/pages/editor/hooks/useEditorDocument";
-import { deleteNode, deleteNodes, duplicateNode, type LayerDirection, moveNodes, reorderNode, toggleFlip, toggleVisibility } from "@/document/commands/index.ts";
+import type { ShapeOperation } from "@/document/types.ts";
+import { combineShapes, deleteNode, deleteNodes, duplicateNode, type LayerDirection, moveNodes, reorderNode, toggleFlip, toggleVisibility } from "@/document/commands/index.ts";
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
 /** 選択中の要素とレイヤーの操作。 */
@@ -18,6 +19,11 @@ export function elementActions({ design, applyDocument, applyEdit, setSelectedId
     const created = applyEdit(duplicateNode(design(), selectedId));
     if (created) setSelectedId(created.node.id);
     return true;
+  }
+
+  function combineSelected(operation: ShapeOperation) {
+    const created = applyEdit(combineShapes(design(), selectedIds, operation));
+    if (created) setSelectedId(created.node.id);
   }
 
   // 表示の切り換え。複数を選んでいれば、1つでも表示中なら全部を隠し、全部が隠れていれば全部を表示する。
@@ -55,7 +61,7 @@ export function elementActions({ design, applyDocument, applyEdit, setSelectedId
     // レイヤーの目のボタン。選択には関わらず、押した行の要素だけを切り換える。
     toggleLayerVisible: (id: string) => { toggleVisible([id]); },
     edit: {
-      deleteSelected, duplicateSelected, nudgeSelected,
+      deleteSelected, duplicateSelected, nudgeSelected, combineSelected,
       selectAll: () => setSelectedIds(selectAllIds(design(), selectedIds)),
       clearSelection: (): boolean => { if (selectedIds.length === 0) return false; setSelectedIds([]); return true; },
       toggleSelectedVisible: (): boolean => toggleVisible(selectedIds),
