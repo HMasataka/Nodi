@@ -78,8 +78,8 @@ export function LayersPanel({ pages, nodes, selectedId, selectedIds = selectedId
           {onToggleVisible && <button type="button" className={`layer-visibility${node.visible ? "" : " is-hidden"}${selectedIds.includes(node.id) ? " is-selected" : ""}`}
             aria-label={node.visible ? `${label}を隠す` : `${label}を表示する`} title={node.visible ? "隠す" : "表示する"}
             onClick={() => onToggleVisible(node.id)}><Icon name={node.visible ? "eye" : "eyeOff"} /></button>}
-          <button type="button" className="layer-order" aria-label={`${label}を前へ`} title="前へ" disabled={index === siblings.length - 1} onClick={() => onReorder(node.id, "forward")}>↑</button>
-          <button type="button" className="layer-order" aria-label={`${label}を後ろへ`} title="後ろへ" disabled={index === 0} onClick={() => onReorder(node.id, "backward")}>↓</button>
+          <button type="button" className="layer-order" aria-label={`${label}を前へ`} title="前へ" disabled={index === siblings.length - 1} onClick={() => onReorder(node.id, "forward")}><Icon name="chevronUp" /></button>
+          <button type="button" className="layer-order" aria-label={`${label}を後ろへ`} title="後ろへ" disabled={index === 0} onClick={() => onReorder(node.id, "backward")}><Icon name="chevronDown" /></button>
         </div>
         {node.type === "frame" && [...node.children].reverse().map((child) => renderLayer(child, node.children, depth + 1))}
         {node.type === "instance" && renderSlots(node, depth + 1)}
