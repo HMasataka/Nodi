@@ -1,5 +1,5 @@
 import { geometryWithFixedCorner } from "@/pages/editor/geometry.ts";
-import { composeTransform, invertTransform, nodeTransform, transformPoint, transformVector } from "@/document/transform.ts";
+import { composeTransform, invertTransform, isSkewed, nodeTransform, transformPoint, transformVector } from "@/document/transform.ts";
 import type { Document, Geometry } from "@/document/types.ts";
 import { locateSelection, walkVisibleNodes } from "@/document/geometry.ts";
 
@@ -135,9 +135,9 @@ export function snapResize(document: Document, id: string, geometry: Geometry, z
   const selected = locateSelection(document, new Set([id]))[0];
   if (!selected) return { geometry, guides: [] as SnapGuide[] };
 
-  // 回転・反転した要素や、回転・反転した親の中では、つまみの位置を世界座標に直してから合わせる。
+  // 回転・傾斜・反転した要素や、そのような親の中では、つまみの位置を世界座標に直してから合わせる。
   const { node, parent } = selected;
-  const nodeTurned = node.rotation !== 0 || node.flipX || node.flipY;
+  const nodeTurned = node.rotation !== 0 || isSkewed(node) || node.flipX || node.flipY;
   const parentTurned = parent.b !== 0 || parent.c !== 0 || parent.a < 0 || parent.d < 0;
   if (nodeTurned || parentTurned) {
     const orientation = composeTransform(selected.parent, nodeTransform({ ...selected.node, ...geometry }));

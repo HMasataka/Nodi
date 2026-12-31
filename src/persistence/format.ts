@@ -4,7 +4,6 @@ import { z } from "zod";
 import { canonicalStroke } from "@/document/stroke.ts";
 import { errorMessage } from "@/document/errors.ts";
 import { hasIcon } from "@/document/iconLibrary.ts";
-import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
@@ -14,6 +13,7 @@ import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { definitionInteractionPlaces, destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
 import { FONT_WEIGHT_ISSUE, fontFamilyNameIssue, isBuiltinFontFamily, isFontWeight } from "@/document/fonts.ts";
+import { isSkewAngle, isSkewed, normalizeRotation, skewAttributes } from "@/document/transform.ts";
 import { MAX_PATH_COMMANDS, MIN_PATH_COMMANDS, vectorPathIssue } from "@/document/vectorPath.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, pointsToDefinitionRoot } from "@/document/overridePath.ts";
 import { repeatCells, repeatIssue, rowVariant } from "@/document/repeat.ts";
@@ -76,6 +76,7 @@ const normalizedAnimation = z.strictObject({ id, name, trigger: animationTrigger
 const variableRefs = z.strictObject(Object.fromEntries(VARIABLE_TARGETS.map((target) => [target, id.optional()])) as Record<VariableTarget, z.ZodOptional<typeof id>>);
 // 反転は裏返した向きだけを true で持つ。false は書かない（既定値の表し方を1つにする）。
 const flip = z.literal(true).optional();
+const skew = z.number().refine((value) => isSkewAngle(value) && value !== 0, "傾斜は -90 より大きく 90 より小さい、0 以外の角度で指定してください").optional();
 // 注記は空でない文字列。注記がなければ属性ごと省く（空文字で「なし」を表さない）。
 const annotation = z.string().min(1, "注記に空文字は指定できません");
 // 組み合わせがあるか、行き先のフレームがあるかは checkInteractions で確かめる。
@@ -87,7 +88,7 @@ const interactions = z.strictObject({
 }).refine((value) => value.hover !== undefined || value.click !== undefined, "きっかけを1つ以上指定してください");
 const backdropBlur = z.number().finite().positive();
 const grain = z.strictObject({ size: z.number().min(MIN_GRAIN_SIZE).max(MAX_GRAIN_SIZE), amount: z.number().positive().max(1) });
-const wireGeometry = { ...geometry, page: id.optional(), flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
+const wireGeometry = { ...geometry, page: id.optional(), skewX: skew, skewY: skew, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), variableRefs: variableRefs.optional(), visible: z.boolean().optional(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), shadows: z.array(wireShadow).optional(), blur: blur.optional(), widthConstraint: sizeConstraint.optional(), heightConstraint: sizeConstraint.optional(), animations: z.array(animation).optional() };
 const unit = z.number().finite().min(0).max(1);
 const point = z.strictObject({ x: unit, y: unit });
 const stop = z.strictObject({ position: unit, color });
@@ -435,6 +436,7 @@ function checkNotes(document: CheckedDocument, context: Issues) {
     // 最上位の要素の位置は ["children", 番号]。
     if (path.length > 2) context.addIssue({ code: "custom", path, message: `メモは文書の最上位にだけ置けます: ${node.name}` });
     if (node.flipX || node.flipY) context.addIssue({ code: "custom", path, message: `メモは反転できません: ${node.name}` });
+    if (isSkewed({ ...node, rotation: 0 })) context.addIssue({ code: "custom", path, message: `メモは傾けられません: ${node.name}` });
     if (node.annotation !== undefined) context.addIssue({ code: "custom", path, message: `メモには注記を付けられません: ${node.name}` });
     if (node.interactions) context.addIssue({ code: "custom", path, message: `メモには操作を付けられません: ${node.name}` });
   } });
@@ -714,7 +716,7 @@ function checkDocument(document: CheckedDocument, context: Issues) {
 
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), pages: z.array(page).min(1).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional(), textStyles: z.array(sharedTextStyle).optional() }).superRefine(checkDocument);
 
-const internalGeometry = { page: id.optional(), variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
+const internalGeometry = { page: id.optional(), variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, skewX: skew, skewY: skew, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
 const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, backdropBlur: backdropBlur.optional(), isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, backdropBlur: backdropBlur.optional(), isMask: z.boolean(), style: normalizedShapeStyle }),
@@ -871,6 +873,7 @@ function compactCommonFields(node: DocumentNode): WireCommonFields {
     ...(node.page === undefined ? {} : { page: node.page }),
     ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: node.variableRefs } : {}),
     ...(rotation === 0 ? {} : { rotation }),
+    ...skewAttributes(node.skewX ?? 0, node.skewY ?? 0),
     ...(node.flipX ? { flipX: true as const } : {}),
     ...(node.flipY ? { flipY: true as const } : {}),
     ...(node.annotation !== undefined ? { annotation: node.annotation } : {}),

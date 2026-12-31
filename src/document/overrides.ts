@@ -84,10 +84,11 @@ function applyPatch(target: Record<string, unknown>, patch: InstanceOverride, pa
   for (const [key, value] of Object.entries(patch)) {
     const at = join(path, key);
     if (value === null && removable(at)) delete result[key];
-    // 上書きでは既定値も明示する。並びに従う・混ぜずに重ねる・裏返さない向きは、要素では属性を持たないことで表す。
+    // 上書きでは既定値も明示する。並びに従う・混ぜずに重ねる・裏返さない・傾けない向きは、要素では属性を持たないことで表す。
     else if (at === "layoutPositioning" && value === "auto") delete result[key];
     else if (at === "blendMode" && value === "normal") delete result[key];
     else if ((at === "flipX" || at === "flipY") && value === false) delete result[key];
+    else if ((at === "skewX" || at === "skewY") && value === 0) delete result[key];
     else if (MERGED_OVERRIDE_PATHS.has(at) && isPlainObject(value)) {
       const merged = applyPatch(isPlainObject(result[key]) ? result[key] as Record<string, unknown> : {}, value, at);
       if ((at === "variableRefs" || at === "interactions") && Object.keys(merged).length === 0) delete result[key];
@@ -162,6 +163,7 @@ function removedValue(path: string): unknown {
   if (path === "layoutPositioning") return "auto";
   if (path === "blendMode") return "normal";
   if (path === "flipX" || path === "flipY") return false;
+  if (path === "skewX" || path === "skewY") return 0;
   // 装飾範囲は空の並びで「装飾なし」を表す。
   if (path === "marks") return [];
   return undefined;

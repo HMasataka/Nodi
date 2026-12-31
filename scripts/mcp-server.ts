@@ -62,6 +62,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_text_content: edits("ID でテキスト本文を変更"),
   set_element_geometry: edits("ID で要素の親基準 x・y・width・height を変更（px）。hug の向きの大きさを変えるとその向きは fixed になる"),
   set_rotation: edits("ID で要素を中心基準で時計回りに回転（度）"),
+  set_skew: edits("ID で要素を中心基準で横（skewX）・縦（skewY）に傾ける。角度は度で、-90 より大きく 90 より小さい値。0 で外し、指定しなかった向きは変えない。正の skewX は下の辺を右へ、正の skewY は右の辺を下へずらす。反転・縦の傾斜・横の傾斜・回転の順に掛かり、x・y・width・height は変わらない。メモは傾けられない"),
   set_flip: edits("ID で要素を中心基準で左右（flipX）・上下（flipY）に反転する。true で裏返し、false で元の向きに戻す。指定しなかった向きは変えない。反転は回転より先に掛かる。メモは反転できない"),
   set_mask: edits("矩形・楕円・パス・テキストをマスクに設定または解除"),
   set_interactions: edits("ID で要素に、プレビューで操作したときに起きることを付ける。変えるきっかけ（hover・click）だけを渡し、null で外す。click は navigate（frameId のフレームへ画面を切り替える）・back（前の画面に戻る）・variant（コンポーネントの状態を values の組み合わせに切り替える）・none（インスタンスで定義の指定を打ち消す）、hover は variant・none。インスタンスの中の要素は set_instance_override の interactions で上書きする"),

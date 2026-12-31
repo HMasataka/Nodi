@@ -251,6 +251,7 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   setBlur: ids.map((id) => [id, 4]),
   setBlurs: ids.map((id) => [id, { blur: 4, backdropBlur: 4 }]),
   setBackdropBlur: combinations(ids, [4, 0]),
+  setSkew: ids.map((id) => [id, { skewX: 20, skewY: -10 }]),
   setFlip: ids.map((id) => [id, { flipX: true, flipY: true }]),
   setPinnedEdge: combinations(ids, [null, "top", "bottom"] as const),
   setLayoutPositioning: combinations(ids, ["auto", "absolute"] as const),

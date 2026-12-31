@@ -3,7 +3,7 @@ import { mapChildGroups } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { Result } from "@praha/byethrow";
 import { collectNodes, mapPreserving } from "@/document/documentNodes.ts";
-import { composeTransform, IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformPoint } from "@/document/transform.ts";
+import { composeTransform, IDENTITY_TRANSFORM, invertTransform, orientationFrom, skewAttributes, transformPoint } from "@/document/transform.ts";
 import { copyName, usedNodeIds } from "@/document/commands/naming.ts";
 import { copyTree, findNode, findParent } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode } from "@/document/types.ts";
@@ -83,21 +83,18 @@ function keepingAppearance(document: Document, node: DocumentNode, parentId: str
   const current = located.find((entry) => entry.node.id === node.id);
   const parentWorld = parentId === null ? IDENTITY_TRANSFORM : located.find((entry) => entry.node.id === parentId)?.world;
   if (!current || !parentWorld) return node;
-  // 新しい親から見た変換。回転と反転は線形部分、位置は中心が移る先から求める（nodeTransform の逆）。
+  // 新しい親から見た変換。回転・傾斜・反転は線形部分、位置は中心が移る先から求める（nodeTransform の逆）。
   const local = composeTransform(invertTransform(parentWorld), current.world);
   const { width, height } = current.node;
   const center = transformPoint(local, { x: width / 2, y: height / 2 });
-  // 線形部分は R(rotation)·diag(scaleX, scaleY) で、行列式の符号は scaleX·scaleY。上下の反転は今のまま保ち、
-  // 裏返り（行列式が負）になるかどうかから左右の反転を決める。1列目は scaleX·(cos, sin) なので回転はそこから求める。
-  const mirrored = local.a * local.d - local.b * local.c < 0;
-  const flipX = mirrored !== Boolean(node.flipY);
-  const scaleX = flipX ? -1 : 1;
-  const rotation = normalizeRotation(Math.atan2(local.b * scaleX, local.a * scaleX) * 180 / Math.PI);
+  const { rotation, skewX, skewY, flipX } = orientationFrom(local, node);
   const round = (value: number) => Number(value.toFixed(6));
   const moved: DocumentNode = { ...node, x: round(center.x - width / 2), y: round(center.y - height / 2), rotation: round(rotation),
     ...(node.widthConstraint.mode === "hug" ? {} : { width }), ...(node.heightConstraint.mode === "hug" ? {} : { height }) };
   delete moved.flipX;
-  return flipX ? { ...moved, flipX: true } : moved;
+  delete moved.skewX;
+  delete moved.skewY;
+  return { ...moved, ...skewAttributes(round(skewX), round(skewY)), ...(flipX ? { flipX: true as const } : {}) };
 }
 
 /** 移した結果が、親も兄弟の中の位置も見た目の値も今と同じか。 */
@@ -107,7 +104,7 @@ function staysInPlace(document: Document, node: DocumentNode, moved: DocumentNod
   const siblings = parent?.type === "frame" ? parent.children : document.children.filter((item) => item.page === node.page);
   const currentIndex = siblings.findIndex((item) => item.id === node.id);
   const targetIndex = index === undefined ? siblings.length - 1 : Math.min(index, siblings.length - 1);
-  return currentIndex === targetIndex && (["x", "y", "width", "height", "rotation", "flipX", "flipY"] as const).every((key) => moved[key] === node[key]);
+  return currentIndex === targetIndex && (["x", "y", "width", "height", "rotation", "skewX", "skewY", "flipX", "flipY"] as const).every((key) => moved[key] === node[key]);
 }
 
 /** 要素を元の場所（フレームの子・slot の中身・最上位）から外し、移す先に入れる。 */

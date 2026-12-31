@@ -101,6 +101,7 @@ get_state {}
 - `reorder_element`: `id` の要素の重なり順を、同じ親の中で `direction`（`front`・`back`・`forward`・`backward`）に変える。
 - `set_text_content`: ID と本文でテキストを変更。
 - `set_element_geometry`: ID と親基準の `x`・`y`・`width`・`height`（px）で位置と寸法を変更。サイズモードが `hug` の向きの大きさを変えると、その向きは `fixed` になる（変えたかどうかは解決後の大きさと比べる）。
+- `set_skew`: `id` と `skewX`・`skewY`（度、-90 より大きく 90 より小さい値、少なくとも一方）で、要素を中心を軸に横・縦へ傾ける。0 で外し、指定しなかった向きは変えない。反転のあと、回転の前に掛かり、位置と大きさは変わらない。メモは傾けられない。要素の情報には傾けているときだけ `skewX`・`skewY` が入る。
 - `set_flip`: `id` と `flipX`・`flipY`（真偽値、少なくとも一方）で、要素を中心を軸に左右・上下へ裏返す。`true` で裏返し、`false` で元の向きに戻し、指定しなかった向きは変えない。反転は回転より先に掛かり、位置と大きさは変わらない。メモは反転できない。要素の情報には裏返しているときだけ `flipX: true`・`flipY: true` が入る。
 - `set_layout_positioning`: `id` と `positioning`（`auto`・`absolute`）で、自動レイアウトのフレームの子を並びから外して親基準の `x`・`y` に置くか切り替える。`absolute` にするときは、並びで決まっていた位置と大きさに置く。要素の情報には `layoutPositioning: "absolute"` が入る。
 - `set_pinned_edge`: `id` と `edge`（`top`・`bottom`、`null` で外す）で、最上位のフレームの直接の子を、プレビューでスクロールしても画面の同じ位置に残す。ほかの場所の要素に指定するとエラーになる。要素の情報には `pinnedEdge` が入る。

@@ -69,12 +69,14 @@ export function distanceStyle(guide: SnapGuide): CSSProperties {
 }
 
 /**
- * 回転と反転の CSS。nodeTransform と同じく、中心を軸に裏返してから回す（transform は右から順に掛かる）。
- * 回転も反転もないときは transform を持たない。
+ * 回転・傾斜・反転の CSS。nodeTransform と同じ順で、中心を軸に掛ける（transform は右から順に掛かる）。
+ * どれもないときは transform を持たない。
  */
 export function orientationStyle(node: Orientation): CSSProperties {
   const parts = [
     ...(node.rotation === 0 ? [] : [`rotate(${node.rotation}deg)`]),
+    ...(node.skewX ? [`skewX(${node.skewX}deg)`] : []),
+    ...(node.skewY ? [`skewY(${node.skewY}deg)`] : []),
     ...(node.flipX || node.flipY ? [`scale(${node.flipX ? -1 : 1}, ${node.flipY ? -1 : 1})`] : []),
   ];
   return parts.length === 0 ? {} : { transform: parts.join(" "), transformOrigin: "center center" };

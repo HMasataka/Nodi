@@ -1,5 +1,6 @@
 import type { BackdropNode } from "@/document/backdrop.ts";
 import { blurPixels } from "@/document/blur.ts";
+import { invertTransform } from "@/document/transform.ts";
 import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import { tracePath } from "@/document/shapePath.ts";
@@ -12,9 +13,9 @@ export function paintBackdrop(ctx: CanvasRenderingContext2D, node: BackdropNode,
   region.height = Math.ceil(node.height);
   const context = region.getContext("2d");
   if (!context) return Result.fail(new Error("背景ぼかしの描画領域を作成できません"));
-  // 編集画面と同じく、要素の向きに合わせた枠の中だけを写してぼかす。変換は回転・反転・移動だけなので、転置で逆にできる。
-  const { a, b, c, d, e, f } = ctx.getTransform();
-  context.setTransform(a, c, b, d, -(a * e + b * f), -(c * e + d * f));
+  // 編集画面と同じく、要素の向きに合わせた枠の中だけを写してぼかす。
+  const { a, b, c, d, e, f } = invertTransform(ctx.getTransform());
+  context.setTransform(a, b, c, d, e, f);
   for (const canvas of [...environment.beneath ?? [], ctx.canvas]) context.drawImage(canvas, 0, 0);
   const pixels = context.getImageData(0, 0, region.width, region.height);
   pixels.data.set(blurPixels(pixels.data, region.width, region.height, sigma, "inside"));

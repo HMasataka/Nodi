@@ -1,8 +1,8 @@
 import { documentNodes } from "@/document/documentNodes.ts";
-import { normalizeRotation } from "@/document/transform.ts";
 import { sameValue } from "@/document/sameValue.ts";
 import { applyOverride, documentOverrides, layerOverrides, type OverridePlace } from "@/document/overrides.ts";
 import { type ComponentDefinition, type ComponentVariant, type Document, type DocumentNode, type FrameNode, type InstanceNode, type InstanceOverride, newNodeAttributes, type SizeConstraint } from "@/document/types.ts";
+import { composeTransform, isSkewed, normalizeRotation, orientationFrom, orientationTransform, skewAttributes } from "@/document/transform.ts";
 import { OVERRIDE_PATH_SEPARATOR, overrideTarget, scopedOverrides } from "@/document/overridePath.ts";
 import { repeatCells, rowVariant } from "@/document/repeat.ts";
 
@@ -160,16 +160,20 @@ function resolveInstance(instance: InstanceNode, { document, stack, scope }: Res
  * 向きと見た目は、定義のルートをインスタンスの中に入れて描いたのと同じ結果になるよう重ねる。インスタンスの既定値（回転 0、不透明度 1、影なし、ぼかし 0）では定義のルートのままになる。
  */
 function placeInstance(resolved: DocumentNode, instance: InstanceNode): DocumentNode {
-  const { flipX: _flipX, flipY: _flipY, layoutPositioning: _layoutPositioning, pinnedEdge: _pinnedEdge, ...base } = resolved;
-  const flipX = Boolean(resolved.flipX) !== Boolean(instance.flipX);
+  const { flipX: _flipX, flipY: _flipY, skewX: _skewX, skewY: _skewY, layoutPositioning: _layoutPositioning, pinnedEdge: _pinnedEdge, ...base } = resolved;
+  const mirroredX = Boolean(resolved.flipX) !== Boolean(instance.flipX);
   const flipY = Boolean(resolved.flipY) !== Boolean(instance.flipY);
   // 片方の軸だけ裏返すと、内側の回転は逆向きに見える（両方の軸を裏返すのは 180° 回転と同じなので向きは変わらない）。
   const mirrored = Boolean(instance.flipX) !== Boolean(instance.flipY);
+  const turned = { rotation: normalizeRotation(instance.rotation + (mirrored ? -resolved.rotation : resolved.rotation)), skewX: 0, skewY: 0, flipX: mirroredX };
+  const { rotation, skewX, skewY, flipX } = !isSkewed(instance) && !isSkewed(resolved) ? turned
+    : orientationFrom(composeTransform(orientationTransform(instance), orientationTransform(resolved)),
+      { ...turned, flipY, skewX: (instance.skewX ?? 0) + (resolved.skewX ?? 0), skewY: (instance.skewY ?? 0) + (resolved.skewY ?? 0) });
   const interactions = { ...resolved.interactions, ...instance.interactions };
   return {
     ...base,
     id: instance.id, name: instance.name, x: instance.x, y: instance.y, width: instance.width, height: instance.height, visible: instance.visible,
-    rotation: normalizeRotation(instance.rotation + (mirrored ? -resolved.rotation : resolved.rotation)),
+    rotation, ...skewAttributes(skewX, skewY),
     opacity: instance.opacity * resolved.opacity,
     // インスタンスの影を前に置き、定義の影より上に描く。
     shadows: [...instance.shadows, ...resolved.shadows],

@@ -36,6 +36,7 @@ const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method])
   set_text_content: (api, { id, content }) => api.setTextContent(id, content),
   set_element_geometry: (api, { id, ...geometry }) => api.setGeometry(id, geometry),
   set_rotation: (api, { id, rotation }) => api.setRotation(id, rotation),
+  set_skew: (api, { id, ...patch }) => api.setSkew(id, patch),
   set_flip: (api, { id, ...patch }) => api.setFlip(id, patch),
   set_opacity: (api, { id, opacity }) => api.setOpacity(id, opacity),
   set_shadows: (api, { id, shadows }) => api.setShadows(id, shadows.map((shadow) => ({ kind: shadow.kind ?? DEFAULT_SHADOW_KIND, spread: shadow.spread ?? DEFAULT_SHADOW_SPREAD, ...shadow }))),

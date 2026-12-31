@@ -8,7 +8,7 @@ import { sameValue } from "@/document/sameValue.ts";
 import { BLEND_MODES, type BlendMode, type Document, type DocumentNode, type Geometry, type Grain, type Interactions, MAX_GRAIN_SIZE, MIN_GRAIN_SIZE, PINNED_EDGES, type PinnedEdge, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
 import { findNode, placeNodes, updateNode } from "@/document/commands/tree.ts";
-import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
+import { IDENTITY_TRANSFORM, invertTransform, isSkewAngle, normalizeRotation, skewAttributes, transformVector } from "@/document/transform.ts";
 import { isNonNegative, isRatio } from "@/document/numbers.ts";
 import { listLocatedNodes, locateSelection, sameGeometry } from "@/document/geometry.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
@@ -87,6 +87,21 @@ export function setRotation(document: Document, id: string, rotation: number): R
   if (!Number.isFinite(rotation)) return Result.fail(new Error("回転角は有限の数値で指定してください"));
   const normalized = normalizeRotation(rotation);
   return updateNode(document, id, (node) => node.rotation === normalized ? node : { ...node, rotation: normalized });
+}
+
+/** 横（skewX）・縦（skewY）の傾斜を度で指定する。0 で外し、指定しなかった向きは変えない。メモは傾けられない。 */
+export interface SkewPatch { skewX?: number; skewY?: number }
+export function setSkew(document: Document, id: string, patch: SkewPatch): Result.Result<Document, Error> {
+  const angles = [patch.skewX, patch.skewY].filter((angle) => angle !== undefined);
+  if (angles.length === 0) return Result.fail(new Error("skewX か skewY を指定してください"));
+  if (!angles.every(isSkewAngle)) return Result.fail(new Error("傾斜は -90 より大きく 90 より小さい角度で指定してください"));
+  const node = findNode(document, id);
+  if (node?.type === "note") return Result.fail(new Error("メモは傾けられません"));
+  return updateNode(document, id, (current) => {
+    const { skewX = 0, skewY = 0, ...rest } = current;
+    const next = { skewX: patch.skewX ?? skewX, skewY: patch.skewY ?? skewY };
+    return next.skewX === skewX && next.skewY === skewY ? current : { ...rest, ...skewAttributes(next.skewX, next.skewY) } as DocumentNode;
+  });
 }
 
 export interface FlipPatch { flipX?: boolean; flipY?: boolean }

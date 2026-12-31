@@ -1,6 +1,6 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import { Result } from "@praha/byethrow";
-import { applyTextStyle, bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlendMode, setBlurs, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setPinnedEdge, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
+import { applyTextStyle, bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlendMode, setBlurs, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setPinnedEdge, setRotation, setShadows, setSkew, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
 import type { Document, Geometry, ImageStyle, VariableTarget } from "@/document/types";
 
 type NodeEdit = (document: Document, id: string) => Result.Result<Document, Error>;
@@ -16,6 +16,7 @@ export function nodePropertyActions({ applyDocument, previewEdit }: DocumentStor
   return {
     onGeometry: (value: Geometry, shown: Geometry) => apply((document, id) => setNodeGeometry(document, id, value, shown)),
     onRotation: change(setRotation),
+    onSkew: change(setSkew),
     onOpacity: change(setOpacity),
     onShadows: change(setShadows),
     onBlurs: change(setBlurs),
