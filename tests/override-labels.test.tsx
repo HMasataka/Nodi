@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { canBlurBackdrop } from "../src/document/backdrop.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 
@@ -44,7 +45,7 @@ test("上書きの一覧の名前は、上書きの状態のプロパティに�
   const withoutField = ["name", "visible", "library", "variant", "content", "marks"];
   // 並べ方ごとに出る欄が違うフレームは、どれかの並べ方で出ていればよい。
   const shownByType = new Map<string, string[]>();
-  const decorated = NODES.map((plain) => ({ ...plain, blur: 2, grain: { size: 1, amount: 0.2 }, shadows: [{ kind: "outer", color: "#000000", offsetX: 0, offsetY: 0, blur: 1, spread: 0 }] }) as DocumentNode);
+  const decorated = NODES.map((plain) => ({ ...plain, blur: 2, ...(canBlurBackdrop(plain) ? { backdropBlur: 3 } : {}), grain: { size: 1, amount: 0.2 }, shadows: [{ kind: "outer", color: "#000000", offsetX: 0, offsetY: 0, blur: 1, spread: 0 }] }) as DocumentNode);
   for (const node of decorated) {
     const editing: OverrideEditing = { instanceName: "Inst", node, override: {}, inAutoLayout: true, onBack: noOperation, onResetAll: noOperation, onReset: noOperation };
     const shown = visibleText(renderToStaticMarkup(<Inspector {...handlers} selected={instance()} override={editing} />));

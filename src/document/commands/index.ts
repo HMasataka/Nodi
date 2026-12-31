@@ -20,6 +20,6 @@ export { addFont, removeFont, subsetFont } from "@/document/commands/font.ts";
 export { importSvgIcon } from "@/document/commands/svgImport.ts";
 export { addTheme, inheritedTheme, nextThemeName, removeTheme, renameTheme, setFrameTheme, setPaletteThemeColor, setThemes } from "@/document/commands/theme.ts";
 export { findNode, findParent } from "@/document/commands/tree.ts";
-export { changeInteractions, type FlipAxis, type FlipPatch, type InteractionsPatch, isScreenChild, type LayoutPositioning, moveNode, moveNodes, renameNode, setAnnotation, setBlendMode, setBlur, setGrain, setFlip, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setOpacity, setPinnedEdge, setRotation, setShadows, setVisible, toggleFlip, toggleVisibility } from "@/document/commands/update.ts";
+export { changeInteractions, type FlipAxis, type FlipPatch, type InteractionsPatch, isScreenChild, type LayoutPositioning, moveNode, moveNodes, renameNode, setAnnotation, setBackdropBlur, setBlendMode, setBlur, setBlurs, type BlurPatch, setGrain, setFlip, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setOpacity, setPinnedEdge, setRotation, setShadows, setVisible, toggleFlip, toggleVisibility } from "@/document/commands/update.ts";
 export { addTextStyle, addTextStyleFrom, applyTextStyle, duplicateTextStyle, removeTextStyle, type SharedTextStylePatch, updateTextStyle } from "@/document/commands/textStyle.ts";
 export { addPage, moveNodesToPage, movePage, removePage, renamePage } from "@/document/commands/page.ts";

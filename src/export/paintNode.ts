@@ -7,9 +7,11 @@ import { paintText } from "@/export/paintText.ts";
 import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import type { ThemedColorResolver } from "@/document/colorRef.ts";
+import { blursBackdrop, canBlurBackdrop } from "@/document/backdrop.ts";
 import { boxShape, ellipseShape, tracePath, vectorShape } from "@/document/shapePath.ts";
-import { type DocumentNode, type FrameNode, NOTE_STYLE, type NoteNode, type TextNode } from "@/document/types.ts";
-import { hasBlendedChild, maskGroups, maskPath, maskRule, maskText } from "@/document/masks.ts";
+import { type DocumentNode, type FrameNode, NOTE_STYLE, type NoteNode } from "@/document/types.ts";
+import { hasBlendedChild, maskGroups, type MaskNode, maskPath, maskRule, maskText } from "@/document/masks.ts";
+import { layerEnvironment, paintBackdrop } from "@/export/paintBackdrop.ts";
 import { paintBorder, paintIcon, paintShape } from "@/export/paintShapes.ts";
 
 /** 要素とその子孫を、不透明度・ぼかし・影・ノイズ・描画モード・回転・反転を含めて描く。 */
@@ -17,6 +19,13 @@ export async function paintNode(ctx: CanvasRenderingContext2D, node: DocumentNod
   // テーマを指定したフレームは、自身と子孫の色参照をそのテーマで解決する（編集画面と同じ規則）。
   const resolve = node.type === "frame" ? inherited.withTheme(node.theme) : inherited;
   if (node.opacity === 0) return Result.succeed();
+  if (canBlurBackdrop(node) && node.backdropBlur !== undefined) {
+    ctx.save();
+    orientContext(ctx, node);
+    const blurred = paintBackdrop(ctx, node, node.backdropBlur, environment);
+    ctx.restore();
+    if (Result.isFailure(blurred)) return blurred;
+  }
   const blended = node.blendMode !== undefined || (node.type === "frame" && hasBlendedChild(node));
   if (node.opacity < 1 || node.shadows.length > 0 || node.blur > 0 || node.grain || blended) return paintWithEffects(ctx, node, environment, resolve);
   return paintInPlace(ctx, node, environment, resolve);
@@ -55,7 +64,7 @@ async function paintWithEffects(ctx: CanvasRenderingContext2D, node: DocumentNod
   if (!layerContext) return Result.fail(new Error("不透明度の描画領域を作成できません"));
   const transform = ctx.getTransform();
   layerContext.setTransform(transform.a, transform.b, transform.c, transform.d, transform.e + padding, transform.f + padding);
-  const painted = await paintInPlace(layerContext, node, environment, resolve);
+  const painted = await paintInPlace(layerContext, node, layerEnvironment(ctx, node, environment), resolve);
   if (Result.isFailure(painted)) return painted;
   if (node.grain) {
     const grained = paintGrain(layer, layerContext, node.grain, environment, (context) => orientContext(context, node));
@@ -132,8 +141,8 @@ async function paintNote(ctx: CanvasRenderingContext2D, node: NoteNode, environm
   return paintNode(ctx, noteText(node), environment, resolve);
 }
 
-/** 文字の形で切り抜いて描く。下の色と混ぜる要素は、編集画面と同じく1つずつ切り抜いてから混ぜる。 */
-async function paintInsideText(ctx: CanvasRenderingContext2D, mask: TextNode, nodes: DocumentNode[], environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+/** 切り抜く中身を別のキャンバスに描いてから、マスクの形を残して重ねる。Canvas の clip にできない文字と、マスクの外をぼかす背景に含めない要素に使う。下の色と混ぜる要素は、編集画面と同じく1つずつ切り抜いてから混ぜる。 */
+async function paintInsideMask(ctx: CanvasRenderingContext2D, mask: MaskNode, nodes: DocumentNode[], environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   const layer = () => {
     const canvas = environment.createCanvas();
     canvas.width = ctx.canvas.width;
@@ -144,14 +153,19 @@ async function paintInsideText(ctx: CanvasRenderingContext2D, mask: TextNode, no
   };
   const silhouette = layer();
   if (!silhouette) return Result.fail(new Error("マスクの描画領域を作成できません"));
-  orientContext(silhouette.context, mask);
-  paintText(silhouette.context, maskText(mask), resolve);
+  if (mask.type === "text") {
+    orientContext(silhouette.context, mask);
+    paintText(silhouette.context, maskText(mask), resolve);
+  } else {
+    tracePath(silhouette.context, maskPath(mask));
+    silhouette.context.fill(maskRule(mask));
+  }
   const groups = nodes.some((node) => node.blendMode) ? nodes.map((node) => [node]) : [nodes];
   for (const group of groups) {
     const contents = layer();
     if (!contents) return Result.fail(new Error("マスクの描画領域を作成できません"));
     for (const node of group) {
-      const painted = await paintNode(contents.context, { ...node, blendMode: undefined }, environment, resolve);
+      const painted = await paintNode(contents.context, { ...node, blendMode: undefined }, { ...environment, beneath: [] }, resolve);
       if (Result.isFailure(painted)) return painted;
     }
     contents.context.setTransform(1, 0, 0, 1, 0, 0);
@@ -168,8 +182,8 @@ async function paintInsideText(ctx: CanvasRenderingContext2D, mask: TextNode, no
 
 async function paintChildren(ctx: CanvasRenderingContext2D, nodes: DocumentNode[], environment: RenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   for (const group of maskGroups(nodes)) {
-    if (group.mask?.type === "text") {
-      const painted = await paintInsideText(ctx, group.mask, group.children, environment, resolve);
+    if (group.mask && (group.mask.type === "text" || group.children.some(blursBackdrop))) {
+      const painted = await paintInsideMask(ctx, group.mask, group.children, environment, resolve);
       if (Result.isFailure(painted)) return painted;
       continue;
     }

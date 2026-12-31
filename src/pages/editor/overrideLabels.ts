@@ -20,7 +20,7 @@ export const OVERRIDE_LABELS: Record<OverridePath, string> = {
   source: "画像", "style.fit": "フィット", "style.focalPoint": "焦点", "style.filters": "色調整",
   commands: "点", fillRule: "塗りの規則", variant: "組み合わせ",
   "style.fill": "塗り", "style.stroke": "線", "style.border": "線", "style.cornerRadii": "角丸",
-  shadows: "影", blur: "全体ぼかし", grain: "ノイズ", animations: "アニメーション", interactions: "操作",
+  shadows: "影", blur: "全体ぼかし", backdropBlur: "背景ぼかし", grain: "ノイズ", animations: "アニメーション", interactions: "操作",
   // 参照の名前は、参照する欄に合わせる。フォントの変数は書体と太さの組を指す。
   "variableRefs.cornerRadius": "角丸", "variableRefs.strokeWidth": "線", "variableRefs.fontSize": "サイズ", "variableRefs.font": "書体",
 };

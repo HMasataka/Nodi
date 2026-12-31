@@ -8,7 +8,7 @@ import { editedVariableTargets, TEXT_VARIABLE_FIELDS, withChangedFields, withCha
 import { mapRepeatCells, repeatCells } from "@/document/repeat.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
-const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["grain", "textStyle", "theme", "annotation", "paddingRef", "gapRef", "rowGap", "gridColumns", "gridRowHeight", "style.stroke.dash", "style.stroke.align", "style.maxLines", "style.fontFeatures"]);
+const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["grain", "backdropBlur", "textStyle", "theme", "annotation", "paddingRef", "gapRef", "rowGap", "gridColumns", "gridRowHeight", "style.stroke.dash", "style.stroke.align", "style.maxLines", "style.fontFeatures"]);
 
 /** `null` で外す、省略可能な指定の属性パス。 */
 function removable(path: string): boolean {

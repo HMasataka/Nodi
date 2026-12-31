@@ -1,4 +1,5 @@
 import { BATCH_EXCLUDED_METHODS } from "@/agent/contracts.ts";
+import { canBlurBackdrop } from "@/document/backdrop.ts";
 import { isMaskable } from "@/document/masks.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
@@ -14,7 +15,7 @@ import { missingCharacters } from "@/document/fontCharacters.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameGeometry } from "@/document/geometry.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPage, addPaletteColor, addSpacingToken, addTextStyle, addVariable, type AddVariableInput, applyTextStyle, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, movePage, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePage, removePaletteColor, removeSpacingToken, removeTextStyle, removeVariable, renameComponent, renameNode, renamePage, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SharedTextStylePatch, type SizeAxis, subsetFont, updateComponentProperty, updateTextStyle } from "@/document/commands/index.ts";
+import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPage, addPaletteColor, addSpacingToken, addTextStyle, addVariable, type AddVariableInput, applyTextStyle, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, movePage, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePage, removePaletteColor, removeSpacingToken, removeTextStyle, removeVariable, renameComponent, renameNode, renamePage, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBackdropBlur, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SharedTextStylePatch, type SizeAxis, subsetFont, updateComponentProperty, updateTextStyle } from "@/document/commands/index.ts";
 import { type BlendMode, type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type PinnedEdge, type RectangleStyle, type Repeat, type Shadow, type ShapeOperation, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStylePatch, type TextStyleUse, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -46,6 +47,8 @@ export interface ElementReference {
   opacity: number;
   shadows: Shadow[];
   blur: number;
+  /** 背景をぼかしているときだけ入る。 */
+  backdropBlur?: number;
   blendMode?: BlendMode;
   grain?: Grain;
   isMask?: boolean;
@@ -222,6 +225,7 @@ function elementReference(document: Document, node: DocumentNode, { path, parent
     visible: node.visible, opacity: node.opacity,
     shadows: node.shadows.map((shadow) => ({ ...shadow })),
     blur: node.blur,
+    ...(canBlurBackdrop(node) && node.backdropBlur !== undefined ? { backdropBlur: node.backdropBlur } : {}),
     ...(node.blendMode ? { blendMode: node.blendMode } : {}),
     ...(node.grain ? { grain: node.grain } : {}),
     ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: { ...node.variableRefs } } : {}),
@@ -432,6 +436,9 @@ export function createAgentApi(port: EditorPort) {
     },
     setBlur(id: string, blur: number) {
       return applyToElement(id, setBlur(port.getDocument(), id, blur));
+    },
+    setBackdropBlur(id: string, blur: number) {
+      return applyToElement(id, setBackdropBlur(port.getDocument(), id, blur));
     },
     setLayoutPositioning(id: string, positioning: LayoutPositioning) {
       // 絶対位置にするときは、並びで決まっていた位置と大きさに置いて見た目を保つ。

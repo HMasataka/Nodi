@@ -1,9 +1,12 @@
+import { blursBackdrop } from "@/document/backdrop.ts";
 import { embeddedFontCssName } from "@/document/fonts.ts";
 import { errorMessage } from "@/document/errors.ts";
+import { paintNode } from "@/export/paintNode.ts";
 import { Result } from "@praha/byethrow";
+import type { ThemedColorResolver } from "@/document/colorRef.ts";
 import { browserEnvironment, type RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { createDefinitions, escapeXml, svgElement } from "@/export/svgMarkup.ts";
-import type { Document, EmbeddedFont } from "@/document/types.ts";
+import type { Document, EmbeddedFont, FrameNode } from "@/document/types.ts";
 import { type FrameMoment, resolveExportedFrame } from "@/export/exportedFrame.ts";
 import { nodeSvg, placeSvg } from "@/export/nodeSvg.ts";
 
@@ -12,6 +15,19 @@ function fontFaces(fonts: readonly EmbeddedFont[], families: ReadonlySet<string>
   const rules = fonts.filter((font) => [...families].some((family) => family.includes(`"${embeddedFontCssName(font.family)}"`))).map(({ family, weight, style, source }) =>
     `@font-face { font-family: "${embeddedFontCssName(family)}"; font-weight: ${weight[0] === weight[1] ? weight[0] : weight.join(" ")}; font-style: ${style}; src: url("${source}"); }`);
   return rules.length > 0 ? svgElement("style", {}, escapeXml(rules.join("\n"))) : "";
+}
+
+/** 背景をぼかす要素の、ぼかした背景の画像。フレームを PNG と同じ処理で描きながら集める。 */
+async function blurredBackdrops(frame: FrameNode, resolve: ThemedColorResolver, environment: RenderEnvironment): Promise<Result.Result<string[], Error>> {
+  const backdrops: string[] = [];
+  if (!blursBackdrop(frame)) return Result.succeed(backdrops);
+  const canvas = environment.createCanvas();
+  canvas.width = Math.round(frame.width);
+  canvas.height = Math.round(frame.height);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Result.fail(new Error("背景ぼかしの描画領域を作成できません"));
+  const painted = await paintNode(ctx, frame, { ...environment, onBackdrop: (blurred) => { backdrops.push(blurred.toDataURL("image/png")); } }, resolve);
+  return Result.isFailure(painted) ? painted : Result.succeed(backdrops);
 }
 
 /** 文書の中のフレームを、ほかのファイルを参照しない SVG にする。文字は文字のまま残す。 */
@@ -24,9 +40,11 @@ export async function renderFrameSvg(document: Document, frameId: string, enviro
     const { frame, notes, resolve } = exported.value;
     const definitions = createDefinitions(`nodi-${frameId.replace(/[^\w-]/g, "")}`);
     const families = new Set<string>();
+    const backdrops = await blurredBackdrops(frame, resolve, environment);
+    if (Result.isFailure(backdrops)) return backdrops;
     const parts: string[] = [];
     for (const node of [frame, ...notes]) {
-      const drawn = await nodeSvg({ measure, environment, definitions, families }, node, resolve);
+      const drawn = await nodeSvg({ measure, environment, definitions, families, backdrops: backdrops.value }, node, resolve);
       if (Result.isFailure(drawn)) return drawn;
       parts.push(placeSvg(drawn.value));
     }

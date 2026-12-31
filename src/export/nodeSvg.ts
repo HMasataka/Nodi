@@ -1,3 +1,4 @@
+import { canBlurBackdrop } from "@/document/backdrop.ts";
 import { canvasGradient } from "@/export/paintShapes.ts";
 import { iconShape } from "@/document/iconLibrary.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
@@ -14,7 +15,7 @@ import { type ColorMatrix, imageFilterMatrices } from "@/document/imageFilters.t
 import { type DocumentNode, type FrameNode, type Grain, type IconNode, type ImageNode, NOTE_STYLE, type Shadow } from "@/document/types.ts";
 import { drawGrainTile, GRAIN_TILE_SIZE } from "@/rendering/grain.ts";
 import { gradientRecorder, paintAttributes, type RecordedGradient, type SvgDefinitions, svgElement } from "@/export/svgMarkup.ts";
-import { hasBlendedChild, maskGroups, type MaskNode, maskPath, maskRule, maskText } from "@/document/masks.ts";
+import { hasBlendedChild, maskGroups, type MaskNode, maskOutline, maskPath, maskRule, maskText } from "@/document/masks.ts";
 import { nodeTransform, transformPoint } from "@/document/transform.ts";
 
 /** 円錐グラデーションを画像にするときの、要素の座標に対する倍率と、1辺の上限（px）。 */
@@ -28,11 +29,13 @@ export interface SvgContext {
   definitions: SvgDefinitions;
   /** 文字に使った書体の指定。 */
   families: Set<string>;
+  /** 背景ぼかしの画像。PNG と SVG は要素を同じ順に描くので、前から順に使う。 */
+  backdrops: string[];
 }
 
 interface Area { left: number; top: number; right: number; bottom: number }
-/** 描いた要素。描画モードは、切り抜く枠の外側で掛けるので、まだ付けずに持つ。 */
-interface Painted { markup: string; blendMode?: string }
+/** 描いた要素。描画モードは、切り抜く枠の外側で掛けるので、まだ付けずに持つ。`backdrop` は要素の下に敷く、ぼかした背景で、下の色と混ぜない。 */
+interface Painted { markup: string; blendMode?: string; backdrop?: string }
 type Painting = Promise<Result.Result<Painted, Error>>;
 
 const areaAttributes = ({ left, top, right, bottom }: Area) => ({ x: left, y: top, width: right - left, height: bottom - top });
@@ -219,11 +222,11 @@ function withGrain({ definitions, environment }: SvgContext, node: DocumentNode,
   return Result.succeed(svgElement("g", { id: copied }, body) + svgElement("rect", { ...area, fill: reference(pattern), mask: reference(mask) }));
 }
 
-export const placeSvg = ({ markup, blendMode }: Painted) => blendMode ? svgElement("g", { style: `mix-blend-mode: ${blendMode}` }, markup) : markup;
+export const placeSvg = ({ markup, blendMode, backdrop = "" }: Painted) => backdrop + (blendMode ? svgElement("g", { style: `mix-blend-mode: ${blendMode}` }, markup) : markup);
 
 /** 切り抜く枠に入れる。枠の中と外は混ざらないので、混ぜて描く要素があれば1つずつ枠に入れ、枠のほうを混ぜる。 */
 function clipped(items: Painted[], attributes: { "clip-path": string } | { mask: string }): Painted[] {
-  if (items.some((item) => item.blendMode)) return items.map(({ markup, blendMode }) => ({ blendMode, markup: svgElement("g", attributes, markup) }));
+  if (items.some((item) => item.blendMode)) return items.map(({ markup, blendMode, backdrop }) => ({ blendMode, markup: svgElement("g", attributes, markup), backdrop: backdrop && svgElement("g", attributes, backdrop) }));
   return [{ markup: svgElement("g", attributes, items.map(placeSvg).join("")) }];
 }
 
@@ -283,15 +286,24 @@ function transformAttribute(node: DocumentNode): string | undefined {
   return `matrix(${a} ${b} ${c} ${d} ${e} ${f})`;
 }
 
+/** 要素の下に敷く、ぼかした背景。SVG には後ろに描いたものをぼかす機能がないので、PNG の描画で作った画像を使う。 */
+function backdropSvg(context: SvgContext, node: DocumentNode): string | undefined {
+  if (!canBlurBackdrop(node) || node.backdropBlur === undefined) return undefined;
+  const image = svgElement("image", { width: Math.ceil(node.width), height: Math.ceil(node.height), "xlink:href": context.backdrops.shift() });
+  return svgElement("g", { transform: transformAttribute(node), opacity: node.opacity === 1 ? undefined : node.opacity },
+    svgElement("g", { "clip-path": clipReference(context, maskOutline(node), maskRule(node)) }, image));
+}
+
 /** 要素とその子孫を SVG にする。粒・ぼかし・影・不透明度の順に掛け、描画モードは呼び出し側が `placeSvg` で付ける。 */
 export async function nodeSvg(context: SvgContext, node: DocumentNode, inherited: ThemedColorResolver): Painting {
   const resolve = node.type === "frame" ? inherited.withTheme(node.theme) : inherited;
   if (node.opacity === 0) return Result.succeed({ markup: "" });
+  const backdrop = backdropSvg(context, node);
   const contents = await contentsSvg(context, node, resolve);
   if (Result.isFailure(contents)) return contents;
   const body = node.grain ? withGrain(context, node, node.grain, contents.value) : contents;
   if (Result.isFailure(body)) return body;
-  return Result.succeed({ blendMode: node.blendMode, markup: svgElement("g", {
+  return Result.succeed({ blendMode: node.blendMode, backdrop, markup: svgElement("g", {
     transform: transformAttribute(node), opacity: node.opacity === 1 ? undefined : node.opacity,
     style: node.type === "frame" && hasBlendedChild(node) ? "isolation: isolate" : undefined,
   }, withEffects(context, node, body.value, resolve)) });
