@@ -72,5 +72,5 @@ test("プレビューのフレームは、インスタンスを中身に置き�
   const resolved = resolvePreviewFrame(design, inner, 100);
   assert.equal(resolved.theme, "Dark");
   const [badge] = resolved.children;
-  assert.deepEqual(badge.type === "frame" && [badge.id, badge.children[0].id], ["inner/badge", "inner/badge/dot"]);
+  assert.deepEqual(badge.type === "frame" && [badge.id, badge.children[0].id], ["badge/", "badge/dot"]);
 });

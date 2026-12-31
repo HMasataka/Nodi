@@ -84,7 +84,7 @@ function ElementSections({ node, shown, shownSize, binding, annotating, annotati
     <KindSections {...props} node={node} binding={binding} onOpenSubScreen={onOpenSubScreen} />
     <EffectsSection {...props} node={node} />
     <AnimationsSection {...props} node={node} editing={editing} />
-    {selectedCount === 1 && props.onInteractions && <InteractionsSection {...props} node={node} onInteractions={props.onInteractions} />}
+    {selectedCount === 1 && props.onInteractions && <InteractionsSection {...props} node={node} editing={editing} onInteractions={props.onInteractions} />}
   </>;
 }
 

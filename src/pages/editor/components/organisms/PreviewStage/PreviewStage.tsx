@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { collectNodes } from "@/document/documentNodes.ts";
+import { childNodes } from "@/document/childGroups.ts";
 import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
 import type { Document, DocumentNode, FrameNode, InteractionAction } from "@/document/types.ts";
 import { findNode, inheritedTheme } from "@/document/commands/index.ts";
@@ -9,49 +9,65 @@ import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { isComposingKey } from "@/pages/editor/composingKey.ts";
 import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
+import type { SwitchedVariants } from "@/document/instances.ts";
 import { usePreviewAnimations } from "@/pages/editor/hooks/usePreviewAnimations.ts";
+import { usePreviewVariants } from "@/pages/editor/hooks/usePreviewVariants.ts";
 
 import { CanvasNode, type NodeInteraction } from "@/pages/editor/components/molecules/CanvasNode";
 
 const noOp = () => {};
 const previewInteraction: NodeInteraction = { onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp };
 
-// 同じコンポーネントのインスタンスが並ぶと中の要素の ID が重なるので、外側の ID を付けて、どれを操作したか分かるようにする。
-function withPathIds<N extends DocumentNode>(node: N, outer = ""): N {
-  const id = `${outer}${node.id}`;
-  return node.type === "frame" ? { ...node, id, children: node.children.map((child) => withPathIds(child, `${id}/`)) } : { ...node, id };
-}
-
 // フレームを指定の幅にして自動レイアウトを解き直す。左上を原点に置き、プレビューの中で位置がずれないようにする。外側のフレームのテーマは引き継ぐ。
-export function resolvePreviewFrame(design: Document, frame: FrameNode, width: number): FrameNode {
+export function resolvePreviewFrame(design: Document, frame: FrameNode, width: number, switched: SwitchedVariants = new Map()): FrameNode {
   const placed = { ...frame, x: 0, y: 0, rotation: 0, width, theme: frame.theme ?? inheritedTheme(design, frame.id) };
-  return withPathIds(resolveForScreen({ ...design, children: [placed] }).children[0] as FrameNode);
+  return resolveForScreen({ ...design, children: [placed] }, switched).children[0] as FrameNode;
 }
 
 const PREVIEW_WIDTHS = [320, 390, 768, 1024, 1440] as const;
 const WIDTH_OPTIONS = PREVIEW_WIDTHS.map((width) => ({ value: String(width), label: String(width) }));
 
-/** 押した要素から外側へたどって、最初に見つかった画面の切り替え。 */
-function pressedNavigation(screen: FrameNode, id: string): ScreenAction | undefined {
-  const pressed = collectNodes([screen]).filter((node) => id === node.id || id.startsWith(`${node.id}/`)).reverse();
-  return pressed.map((node) => node.interactions?.click).find((action): action is ScreenAction => action?.type === "navigate" || action?.type === "back");
-}
-
 type ScreenAction = Extract<InteractionAction, { type: "navigate" | "back" }>;
 
-// 今の画面。切り替えるたびに作り直し、先頭の位置とアニメーションの最初から始める。
+/** 要素 `id` と、その外側の要素を、外側から順に並べる。 */
+function pathTo(node: DocumentNode, id: string): DocumentNode[] {
+  if (node.id === id) return [node];
+  for (const child of childNodes(node)) {
+    const path = pathTo(child, id);
+    if (path.length > 0) return [node, ...path];
+  }
+  return [];
+}
+
+// 今の画面。切り替えるたびに作り直し、先頭の位置と、アニメーション・コンポーネントの状態の最初から始める。
 function PreviewScreen({ design, frame, width, onNavigate }: { design: Document; frame: FrameNode; width: number; onNavigate(action: ScreenAction): void }) {
-  const resolved = useMemo(() => resolvePreviewFrame(design, frame, width), [design, frame, width]);
-  const { shown, handlers } = usePreviewAnimations(resolved);
-  const interaction = { ...previewInteraction, ...handlers, onNodeClick: (id: string) => {
-    handlers.onNodeClick(id);
-    const action = pressedNavigation(resolved, id);
-    if (action) onNavigate(action);
-  } };
+  const variants = usePreviewVariants();
+  const resolved = useMemo(() => resolvePreviewFrame(design, frame, width, variants.switched), [design, frame, width, variants.switched]);
+  const animations = usePreviewAnimations(resolved);
+  const interaction: NodeInteraction = { ...previewInteraction,
+    onNodeEnter: (id) => {
+      animations.handlers.onNodeEnter(id);
+      const action = pathTo(resolved, id).pop()?.interactions?.hover;
+      if (action?.type === "variant") variants.hover(id, action);
+    },
+    onNodeLeave: (id) => {
+      animations.handlers.onNodeLeave(id);
+      if (id === resolved.id) variants.leaveAll(); else variants.leave(id);
+    },
+    // 押した要素から外側へたどり、最初に見つかった1つだけを起こす。
+    onNodeClick: (id) => {
+      const path = pathTo(resolved, id);
+      animations.press(path.map((node) => node.id));
+      const pressed = path.reverse().find((node) => node.interactions?.click && node.interactions.click.type !== "none");
+      const action = pressed?.interactions?.click;
+      if (!pressed || !action || action.type === "none") return;
+      if (action.type === "variant") variants.click(pressed.id, action); else onNavigate(action);
+    },
+  };
   return <div className="preview-canvas">
     <div className="preview-artboard" style={{ width, height: resolved.height }}>
       <span className="preview-caption">{frame.name} · {Math.round(width)} px</span>
-      <CanvasNode node={shown} selectedId={null} interaction={interaction} />
+      <CanvasNode node={animations.shown} selectedId={null} interaction={interaction} />
     </div>
   </div>;
 }
