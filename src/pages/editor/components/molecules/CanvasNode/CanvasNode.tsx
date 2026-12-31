@@ -46,14 +46,15 @@ function TextView(props: NodeViewProps<TextNode>) {
   const resolve = useColorResolver();
   const parts = useNodeParts(props, resolve);
   const lines = useMemo(() => visibleTextLines(node), [node]);
-  return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={{ ...textNodeStyle(node, resolve, parts.shadowFilterId), padding: TEXT_PADDING }}>
-    {lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
+  return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={textNodeStyle(node, resolve, parts.shadowFilterId)}>
+    {/* button は中身を上下の中央に置くので、PNG と同じく上端から並べる枠を中に置く。 */}
+    <span className="canvas-text-lines" style={{ inset: TEXT_PADDING }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
       {line.fragments.map((fragment, part) => {
         const mixed = hasMixedFont(line);
         if (!fragment.mark && !mixed) return fragment.text;
         return <span key={part} style={textMarkStyle(node, fragment.mark, resolve, mixed)}>{fragment.text}</span>;
       })}
-    </span>)}
+    </span>)}</span>
   </NodeButton>;
 }
 

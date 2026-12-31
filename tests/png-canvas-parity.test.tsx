@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test, vi } from "vitest";
 
@@ -153,4 +154,11 @@ test("PNG と編集画面は、大きさと書体の違う文字を同じ書式�
   assert.match(lines[0], /^height:60px;font-family:Georgia.*font-size:40px$/);
   assert.equal(lines[1], "height:30px");
   assert.equal(markup.match(/line-height:0/g)?.length, 2, "大きさの違う文字は、行の高さを広げない");
+});
+
+test("編集画面の文字は、枠が文字より高くても上端から並べる", () => {
+  const markup = renderToStaticMarkup(<CanvasNodes nodes={[text({ height: 200, content: "見出し" })]} selectedId={null} interaction={canvasInteraction} />);
+  // button は中身を上下の中央に置くので、行は、上端に固定した枠の中に入れる。
+  assert.match(markup, /<button[^>]*class="canvas-text"[^>]*><span class="canvas-text-lines" style="inset:2px"><span class="canvas-text-line"/);
+  assert.match(readFileSync(new URL("../src/App.css", import.meta.url), "utf8"), /\.canvas-text-lines \{ position: absolute; \}/);
 });
