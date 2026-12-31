@@ -175,7 +175,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             onOpen={() => { void files.open(); }} onSave={() => { void files.save(); }} onImportSvg={actions.importSvg}
             onUndo={() => stepHistory("undo")} onRedo={() => stepHistory("redo")} />
           {/* 対象のフレームが替わったら作り直し、そのフレームの幅から始める。 */}
-          {preview.frame && <PreviewStage key={preview.frame.id} frame={preview.frame} spacing={design.spacing} onClose={preview.close} closeOnEscape={!isDialogOpen} />}
+          {preview.frame && <PreviewStage key={preview.frame.id} design={design} frame={preview.frame} onClose={preview.close} closeOnEscape={!isDialogOpen} />}
           <ActionChip zoom={zoom} rightPanelOpen={panels.layout.right} onToggleRightPanel={() => panels.toggle("right")}
             previewing={!!preview.frame} canPreview={preview.canOpen} onTogglePreview={preview.toggle} />
           {!preview.frame && <FloatingTools drawTool={drawTool} onDrawToolChange={setDrawTool} onImportImage={actions.importImage}
