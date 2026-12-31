@@ -2,6 +2,7 @@ import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, textLineBaseline, textLineHeight, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import type { Color, TextNode } from "@/document/types.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
+import { layoutVerticalText, verticalUnderlineX } from "@/rendering/verticalLayout.ts";
 
 /** 行を揃える基準の位置。 */
 function alignmentX({ width, style }: TextNode): number {
@@ -33,11 +34,52 @@ function drawSpacedText(ctx: CanvasRenderingContext2D, text: string, x: number, 
   });
 }
 
+/** 縦書きの文字を、編集画面と同じ位置と向きに1つずつ描く。 */
+function paintVerticalText(ctx: CanvasRenderingContext2D, node: TextNode, resolve: (color: Color) => string) {
+  const { glyphs, runs } = layoutVerticalText(ctx, node, node.height);
+  const { letterSpacing } = node.style;
+  for (const run of runs) {
+    const { fontSize, color, code, underline } = textFragmentStyle(node, run.mark);
+    if (code) {
+      ctx.beginPath();
+      ctx.roundRect(run.center - fontSize / 2, run.top, fontSize, run.length, CODE_CORNER_RADIUS);
+      ctx.fillStyle = RENDER_COLORS.codeBackground;
+      ctx.fill();
+    }
+    if (underline) {
+      const x = verticalUnderlineX(node, run);
+      ctx.beginPath();
+      ctx.moveTo(x, run.top);
+      ctx.lineTo(x, run.top + run.length);
+      ctx.strokeStyle = resolve(color);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  const nativeSpacing = "letterSpacing" in ctx;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  for (const { text, x, y, rotated, mark } of glyphs) {
+    const appearance = textFragmentStyle(node, mark);
+    ctx.font = canvasFont(appearance, appearance.fontSize);
+    if (nativeSpacing) ctx.letterSpacing = `${rotated ? letterSpacing : 0}px`;
+    ctx.fillStyle = resolve(appearance.color);
+    if (!rotated) { ctx.fillText(text, x, y); continue; }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI / 2);
+    if (nativeSpacing || letterSpacing === 0) ctx.fillText(text, 0, 0);
+    else drawSpacedText(ctx, text, 0, 0, letterSpacing, "left");
+    ctx.restore();
+  }
+}
+
 /** テキストを、編集画面と同じ折り返しと装飾で描く。はみ出した分は切る。 */
 export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve: (color: Color) => string) {
   ctx.beginPath();
   ctx.rect(0, 0, node.width, node.height);
   ctx.clip();
+  if (node.style.writingMode === "vertical") { paintVerticalText(ctx, node, resolve); return; }
   const { lines, nativeSpacing, letterSpacing } = layoutTextLines(ctx, node);
   ctx.textAlign = node.style.textAlign;
   ctx.textBaseline = "alphabetic";

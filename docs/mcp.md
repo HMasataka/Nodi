@@ -127,7 +127,7 @@ get_state {}
 - `set_frame_style`: フレームの `fill`・`stroke`・`cornerRadii` と `clipContent` を変更。スタイルの形式は矩形と共通。
 - `add_image`: `path` に PNG・JPEG・WEBP・SVG のファイル（5 MB まで）を指定し、文書に埋め込んだ画像要素を追加する。`x`・`y` は必須で、`name`・`parentId`・`width`・`height` は省略できる。`width`・`height` を両方省くと元の画像の大きさ、片方だけ省くと元の縦横比を保った大きさになる。ファイルは `add_font` と同じく MCP サーバーが読み、形式は拡張子ではなく中身で見分ける。対応しない形式・大きすぎるファイル・表示できない画像はエラーになり、文書は変わらない。結果は要素の情報と、元の大きさ `naturalWidth`・`naturalHeight`。
 - `set_image_filters`: 画像の `filters` に明るさ・コントラスト・彩度・グレースケール・セピア・色相の変更項目を指定。未指定の項目は維持される。
-- `set_text_style`: テキストの `fontSize`・`color`・`textAlign`・`fontFamily`（`default`・`system`・`serif`・`monospace`）・`fontWeight`（100〜900 の 100 刻み）・`lineHeight`（倍率）・`letterSpacing`（px、負値も可）を変更。
+- `set_text_style`: テキストの `fontSize`・`color`・`textAlign`・`fontFamily`（`default`・`system`・`serif`・`monospace`）・`fontWeight`（100〜900 の 100 刻み）・`lineHeight`（倍率）・`letterSpacing`（px、負値も可）・`writingMode`（`horizontal`・`vertical`）を変更。縦書きでは `textAlign` の `left`・`center`・`right` が上・中央・下になる。
 - `set_text_marks`: テキスト本文の UTF-16 範囲 `start`・`end` と、その範囲の `color`・`fontWeight`・`fontSize`・`fontFamily`・`underline: true`・`code: true` を配列で指定して置換。範囲は昇順・非重複で文字境界に揃える。
 - `delete_element` / `duplicate_element`: ID で削除・複製。フレームの子孫も対象に含み、複製した全要素の ID を再生成。
 - `list_palette`: 文書のカラーパレット一覧（`id`・`name`・6/8桁HEX の `color`）を取得。
@@ -252,7 +252,7 @@ get_state {}
 
 要素参照（`ElementReference`）は `id`・`name`・`path`・`parentId`・`type`・座標・寸法・表示（`visible`）と、種別ごとの `style` を返す。文字の `content`・`marks`、フレームの `clipContent`、画像の `source` はノード直下にある。画像の `source` は `get_element` で取得でき、要素一覧では省略する。
 
-応答は既定値補完済み。たとえば線なしは `style.stroke: null`、角丸なしは4隅とも 0、標準の文字は `style.fontFamily: "default"`・`fontWeight: 400`・`lineHeight: 1.4`・`letterSpacing: 0` を返す。保存用 JSON ではこれらを省略するが、MCP の応答では省略しない。
+応答は既定値補完済み。たとえば線なしは `style.stroke: null`、角丸なしは4隅とも 0、標準の文字は `style.fontFamily: "default"`・`fontWeight: 400`・`lineHeight: 1.4`・`letterSpacing: 0`・`writingMode: "horizontal"` を返す。保存用 JSON ではこれらを省略するが、MCP の応答では省略しない。
 
 スタイル変更ツールの引数は `id` と変更するスタイル項目を直接指定する。`stroke` と `cornerRadii` は、それぞれオブジェクト全体を置換する。
 

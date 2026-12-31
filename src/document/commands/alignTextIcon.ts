@@ -12,7 +12,7 @@ export interface TextIconAlignment { textY: number; iconY: number; offset: numbe
 export type TextLineCounter = (node: TextNode) => number;
 
 function singleLine(node: TextNode, countLines?: TextLineCounter): boolean {
-  if (!node.content.trim() || /[\r\n]/.test(node.content)) return false;
+  if (node.style.writingMode === "vertical" || !node.content.trim() || /[\r\n]/.test(node.content)) return false;
   if (node.height < largestFontSize(node) * node.style.lineHeight + TEXT_PADDING * 2) return false;
   if (countLines) return countLines(node) === 1;
   // Conservative fallback for non-DOM clients; the editor supplies its renderer's Canvas measurement.
@@ -32,7 +32,7 @@ function selection(document: Document, ids: string[], countLines?: TextLineCount
   if (!text || !icon || ("isMask" in icon.node && icon.node.isMask)) {
     return Result.fail(new Error("テキストと図形・パス・画像・アイコンを1つずつ選択してください"));
   }
-  if (!singleLine(text.node, countLines)) return Result.fail(new Error("折り返しのない1行のテキストを選択してください"));
+  if (!singleLine(text.node, countLines)) return Result.fail(new Error("折り返しのない、横書きの1行のテキストを選択してください"));
   return Result.succeed({ text, icon });
 }
 

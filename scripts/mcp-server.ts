@@ -108,7 +108,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_border: edits("矩形・フレームの4辺の内側線を置換（省略した辺は線なし、角丸との併用不可。色は直接HEXまたはパレット参照）"),
   set_image_style: edits("画像のフィット・焦点位置・4隅の角丸を変更"),
   set_image_filters: edits("画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更"),
-  set_text_style: edits("テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間を変更（色は直接HEXまたはパレット参照）"),
+  set_text_style: edits("テキストの文字サイズ・色・揃え・フォント・太さ・行高・字間・組み方向を変更（色は直接HEXまたはパレット参照）。writingMode が vertical なら縦書きで、textAlign の left・center・right は上・中央・下になる"),
   set_text_marks: edits("テキスト本文の装飾範囲を指定・置換（色・太さ・下線・インラインコード。色は直接HEXまたはパレット参照）"),
   batch: edits(`複数の編集を1回の呼び出しでまとめて実行する。operations は { method: ツール名, args: そのツールの引数 } の配列（${MAX_BATCH_OPERATIONS} 件まで）。全部成功したときだけ反映し、Undo の1回でまとめて戻る。途中で失敗したら何も変えず、何番目のどの操作で失敗したかを返す。args の中の "$0" は 0 番目の操作の結果の id、"$0.x" は結果の x を指す（"$$" で始めると $ を1つ外した文字列）。${BATCH_EXCLUDED_METHODS.join("・")} は入れられない。結果の要素の情報には resolved を含めない`),
   delete_element: edits("ID で要素とその子孫を削除"),
