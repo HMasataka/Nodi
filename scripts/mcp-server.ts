@@ -52,6 +52,7 @@ const descriptions: Record<AgentMethod, string> = {
   get_revision_element: "指定時点の要素の親基準座標・回転角・ドキュメント基準の四隅と境界を取得",
   compare_revisions: "同じ要素の2時点の座標・寸法・回転角の符号付き差分を取得",
   measure_elements: "指定時点の2要素間のドキュメント基準の距離・方向・重なりを px で取得",
+  check_layout: "frameId のフレームの中を調べ、文字の切れ（clippedTexts）・親フレームからのはみ出し（overflows）・文字同士の重なり（overlappingTexts）を、要素の ID・名前と px の量で一覧する。隠した要素は調べない。意図したはみ出しや重なり（飾り、重ねて出すダイアログなど）は、その要素の ID を ignoreIds に渡して外す。文書は変更しない",
   add_element: edits(`名前付き要素を追加。type: "icon" はアイコン集（library、既定 ${DEFAULT_ICON_LIBRARY}）の名前 icon で置き、存在しない名前はエラー。type: "note" はキャンバスに置くメモ（付箋）で、最上位にだけ置ける（parentId なし）。幅の既定は ${DEFAULT_NOTE_WIDTH}、高さは本文に合わせる。exportable: true で重なるフレームの PNG 書き出しにも描く（既定は描かない）`),
   rename_element: edits("ID で要素を改名"),
   move_element: edits("ID で要素を移動"),

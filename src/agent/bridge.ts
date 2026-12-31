@@ -24,6 +24,7 @@ const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method])
   list_revisions: (api) => api.listRevisions(),
   get_revision_element: (api, { revisionId, elementId }) => api.getRevisionElement(revisionId, elementId),
   compare_revisions: (api, { fromRevisionId, toRevisionId, elementId }) => api.compareRevisions(fromRevisionId, toRevisionId, elementId),
+  check_layout: (api, { frameId, ignoreIds }) => api.checkLayout(frameId, ignoreIds),
   measure_elements: (api, { revisionId, firstId, secondId }) => api.measureElements(revisionId, firstId, secondId),
   add_element: (api, input) => api.add(input.type === "note"
       ? { ...input, width: input.width ?? DEFAULT_NOTE_WIDTH, height: input.height ?? DEFAULT_NOTE_HEIGHT }
