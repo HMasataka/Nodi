@@ -8,7 +8,7 @@ import { verticalUnderlineX } from "@/rendering/verticalLayout.ts";
 import { BorderSvg, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
 import { boxShape, ellipseShape, pathToString, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
-import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle } from "@/rendering/textLayout.ts";
+import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle, textLinesTop } from "@/rendering/textLayout.ts";
 import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
@@ -83,8 +83,8 @@ function HorizontalTextView(props: NodeViewProps<TextNode>) {
   const parts = useNodeParts(props, resolve);
   const lines = useMemo(() => visibleTextLines(node), [node]);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={textNodeStyle(node, resolve, parts.shadowFilterId)}>
-    {/* button は中身を上下の中央に置くので、PNG と同じく上端から並べる枠を中に置く。 */}
-    <span className="canvas-text-lines" style={{ inset: TEXT_PADDING }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
+    {/* button は中身を上下の中央に置くので、PNG と同じ高さから行を並べる枠を中に置く。 */}
+    <span className="canvas-text-lines" style={{ inset: `${textLinesTop(node, lines)}px ${TEXT_PADDING}px ${TEXT_PADDING}px` }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
       {line.fragments.map((fragment, part) => {
         const mixed = hasMixedFont(line);
         if (!fragment.mark && !mixed) return fragment.text;

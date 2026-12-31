@@ -8,7 +8,7 @@ import { normalizeRotation } from "@/document/transform.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
-import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Repeat, REPEAT_ATTRIBUTES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
+import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, BLEND_MODES, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, type GridColumn, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MAX_IMAGE_SOURCE_LENGTH, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, type Padding, type PaletteColor, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, type Repeat, REPEAT_ATTRIBUTES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, VERTICAL_ALIGNS, WRITING_MODES, ZERO_CORNER_RADII } from "@/document/types.ts";
 import { applyOverride, excludedOverrideKeys, mapDocumentOverrides, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
@@ -148,8 +148,8 @@ const textStyleBase = { fontSize: z.number().finite().positive(), color, textAli
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
   fontWeight: fontWeight.optional(), fontSize: z.number().finite().positive().optional(), fontFamily: fontFamily.optional(),
   underline: z.literal(true).optional(), code: z.literal(true).optional() });
-const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional(), writingMode: z.enum(WRITING_MODES).optional() });
-const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate, writingMode: z.enum(WRITING_MODES) });
+const textStyle = z.strictObject({ ...textStyleBase, fontFamily: fontFamily.optional(), fontWeight: fontWeight.optional(), lineHeight: lineHeight.optional(), letterSpacing: coordinate.optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional() });
+const normalizedTextStyle = z.strictObject({ ...textStyleBase, fontFamily, fontWeight, lineHeight, letterSpacing: coordinate, writingMode: z.enum(WRITING_MODES), verticalAlign: z.enum(VERTICAL_ALIGNS) });
 const intensity = z.number().finite().min(0).max(1);
 const filterFields = { brightness: nonnegative, contrast: nonnegative, saturate: nonnegative, grayscale: intensity, sepia: intensity, hueRotate: coordinate };
 const imageFilters = z.strictObject({ brightness: nonnegative.optional(), contrast: nonnegative.optional(), saturate: nonnegative.optional(), grayscale: intensity.optional(), sepia: intensity.optional(), hueRotate: coordinate.optional() });
@@ -750,6 +750,7 @@ function normalizeNode(node: WireNode): DocumentNode {
         lineHeight: node.style.lineHeight ?? DEFAULT_TEXT_STYLE.lineHeight,
         letterSpacing: node.style.letterSpacing ?? DEFAULT_TEXT_STYLE.letterSpacing,
         writingMode: node.style.writingMode ?? DEFAULT_TEXT_STYLE.writingMode,
+        verticalAlign: node.style.verticalAlign ?? DEFAULT_TEXT_STYLE.verticalAlign,
       },
     };
     case "icon": return {
@@ -901,13 +902,14 @@ function compactImageStyle(style: z.infer<typeof normalizedImageStyle>): z.infer
 }
 
 function compactTextStyle(style: z.infer<typeof normalizedTextStyle>): z.infer<typeof textStyle> {
-  const { fontFamily, fontWeight, lineHeight, letterSpacing, writingMode, ...required } = style;
+  const { fontFamily, fontWeight, lineHeight, letterSpacing, writingMode, verticalAlign, ...required } = style;
   return { ...required,
       ...(fontFamily === DEFAULT_TEXT_STYLE.fontFamily ? {} : { fontFamily }),
       ...(fontWeight === DEFAULT_TEXT_STYLE.fontWeight ? {} : { fontWeight }),
       ...(lineHeight === DEFAULT_TEXT_STYLE.lineHeight ? {} : { lineHeight }),
       ...(letterSpacing === DEFAULT_TEXT_STYLE.letterSpacing ? {} : { letterSpacing }),
       ...(writingMode === DEFAULT_TEXT_STYLE.writingMode ? {} : { writingMode }),
+      ...(verticalAlign === DEFAULT_TEXT_STYLE.verticalAlign ? {} : { verticalAlign }),
   };
 }
 

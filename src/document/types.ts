@@ -372,6 +372,9 @@ export interface FrameNode extends NodeGeometry {
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
+export const VERTICAL_ALIGNS = ["top", "middle", "bottom"] as const;
+export type VerticalAlign = (typeof VERTICAL_ALIGNS)[number];
+
 export const WRITING_MODES = ["horizontal", "vertical"] as const;
 export type WritingMode = (typeof WRITING_MODES)[number];
 
@@ -380,6 +383,8 @@ export interface TextStyle {
   color: Color;
   /** 行の中での揃え。縦書きでは、left・center・right を上・中央・下の揃えとして扱う。 */
   textAlign: TextAlign;
+  /** 枠の中での行のまとまりの位置。縦書きでは、top・middle・bottom を右・中央・左として扱う。枠に収まらなければ、どれでも先頭の行から描く。 */
+  verticalAlign: VerticalAlign;
   /** 組み方向。縦書きでは行を右から左へ進め、高さで折り返す。 */
   writingMode: WritingMode;
   fontFamily: TextFontFamily;
@@ -392,6 +397,7 @@ export const DEFAULT_TEXT_STYLE: TextStyle = {
   fontSize: 16,
   color: "#272b29",
   textAlign: "left",
+  verticalAlign: "top",
   writingMode: "horizontal",
   fontFamily: DEFAULT_TEXT_FONT_FAMILY,
   fontWeight: DEFAULT_TEXT_FONT_WEIGHT,

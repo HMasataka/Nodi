@@ -159,6 +159,6 @@ test("PNG と編集画面は、大きさと書体の違う文字を同じ書式�
 test("編集画面の文字は、枠が文字より高くても上端から並べる", () => {
   const markup = renderToStaticMarkup(<CanvasNodes nodes={[text({ height: 200, content: "見出し" })]} selectedId={null} interaction={canvasInteraction} />);
   // button は中身を上下の中央に置くので、行は、上端に固定した枠の中に入れる。
-  assert.match(markup, /<button[^>]*class="canvas-text"[^>]*><span class="canvas-text-lines" style="inset:2px"><span class="canvas-text-line"/);
+  assert.match(markup, /<button[^>]*class="canvas-text"[^>]*><span class="canvas-text-lines" style="inset:2px 2px 2px"><span class="canvas-text-line"/);
   assert.match(readFileSync(new URL("../src/App.css", import.meta.url), "utf8"), /\.canvas-text-lines \{ position: absolute; \}/);
 });
