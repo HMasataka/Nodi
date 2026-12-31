@@ -1,5 +1,5 @@
 import { orientPoint } from "@/document/transform.ts";
-import type { PngRenderEnvironment } from "@/export/renderEnvironment.ts";
+import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import { alphaChannel, innerShadowAlpha, opaqueBounds, outerShadowAlpha, tintAlpha } from "@/rendering/shadowPixels.ts";
 import type { Color, DocumentNode, Shadow } from "@/document/types.ts";
@@ -9,7 +9,7 @@ import type { Color, DocumentNode, Shadow } from "@/document/types.ts";
  * 前の影ほど上に重ねる（編集画面の SVG フィルターと同じ順）。影の位置は要素の回転に合わせて回す。
  */
 export function composeShadows(layer: HTMLCanvasElement, layerContext: CanvasRenderingContext2D, node: DocumentNode, transform: DOMMatrix,
-  resolve: (color: Color) => string, environment: PngRenderEnvironment): Result.Result<HTMLCanvasElement, Error> {
+  resolve: (color: Color) => string, environment: RenderEnvironment): Result.Result<HTMLCanvasElement, Error> {
   const pixels = layerContext.getImageData(0, 0, layer.width, layer.height);
   const alpha = alphaChannel(pixels.data);
   const bounds = opaqueBounds(alpha, layer.width, layer.height);

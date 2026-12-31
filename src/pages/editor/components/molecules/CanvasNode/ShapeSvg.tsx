@@ -1,7 +1,8 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
-import type { Border, Color, IconNode } from "@/document/types";
-import { borderPaths, pathToString, type ResolvedConicFill, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
+import { borderClip, borderPaths } from "@/document/borderPath.ts";
+import type { BoxStyle, Color, IconNode } from "@/document/types";
+import { commandBounds, type PathCommand, pathToString, type ResolvedConicFill, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
 
 function fillAttribute(fill: ResolvedFill, gradientId: string): string {
   if (typeof fill !== "string" && fill.type === "pattern") return fill.background ?? "none";
@@ -50,23 +51,37 @@ function PaintSvg({ shape, fill, id, width, height }: { shape: ShapePaths; fill:
 }
 
 /** 塗りと線を描く SVG。`gradientId` は、画面の中で重ならない ID。塗りを重ねるときは、2つ目から番号を付ける。 */
+/** 塗りの形の内側か外側の線だけを残す切り抜き。外側は、形を黒く抜いたマスクで残す。 */
+function StrokeSide({ shape, path, id }: { shape: ShapePaths; path: PathCommand[]; id: string }) {
+  const outline = pathToString(shape.fill);
+  if (shape.strokeSide === "inside") return <clipPath id={id}><path d={outline} clipRule={shape.fillRule} /></clipPath>;
+  const { left, top, right, bottom } = commandBounds(path);
+  // 尖った角は、線の太さの半分の STROKE_MITER_LIMIT 倍まで外へ伸びる。
+  const reach = shape.strokeWidth * STROKE_MITER_LIMIT / 2;
+  const area = { x: left - reach, y: top - reach, width: right - left + reach * 2, height: bottom - top + reach * 2 };
+  return <mask id={id} maskUnits="userSpaceOnUse" {...area}><rect {...area} fill="white" /><path d={outline} fill="black" fillRule={shape.fillRule} /></mask>;
+}
+
 export function ShapeSvg({ shape, gradientId, width, height }: { shape: ShapePaths; gradientId: string; width: number; height: number }) {
   const strokeId = `${gradientId}-stroke`;
+  const sideId = `${gradientId}-side`;
   const strokeGradient = shape.stroke && typeof shape.strokeColor !== "string" ? shape.strokeColor : null;
   return (
     <svg className="canvas-shape" aria-hidden="true">
       {strokeGradient && <GradientDefinition gradient={strokeGradient} id={strokeId} width={width} height={height} />}
       {shape.fillColors.map((fill, index) => <PaintSvg key={index} shape={shape} fill={fill} id={index === 0 ? gradientId : `${gradientId}-${index}`} width={width} height={height} />)}
-      {shape.stroke && <path d={pathToString(shape.stroke)} fill="none" stroke={typeof shape.strokeColor === "string" ? shape.strokeColor : `url(#${strokeId})`} strokeWidth={shape.strokeWidth}
+      {shape.stroke && shape.strokeSide && <defs><StrokeSide shape={shape} path={shape.stroke} id={sideId} /></defs>}
+      {shape.stroke && <path clipPath={shape.strokeSide === "inside" ? `url(#${sideId})` : undefined} mask={shape.strokeSide === "outside" ? `url(#${sideId})` : undefined} d={pathToString(shape.stroke)} fill="none" stroke={typeof shape.strokeColor === "string" ? shape.strokeColor : `url(#${strokeId})`} strokeWidth={shape.strokeWidth}
         strokeLinecap={shape.strokeCap} strokeLinejoin={shape.strokeJoin} strokeMiterlimit={STROKE_MITER_LIMIT} strokeDasharray={shape.strokeDash?.join(" ")} />}
     </svg>
   );
 }
 
 /** 辺ごとの線を描く SVG。 */
-export function BorderSvg({ width, height, border, resolve }: { width: number; height: number; border: Border; resolve: (color: Color) => string }) {
-  const paths = borderPaths(width, height, border, resolve);
-  return paths.length > 0 && <svg className="canvas-shape canvas-border" aria-hidden="true">
+export function BorderSvg({ width, height, style, resolve }: { width: number; height: number; style: BoxStyle; resolve: (color: Color) => string }) {
+  const paths = borderPaths(width, height, style, resolve);
+  const clip = borderClip(width, height, style);
+  return paths.length > 0 && <svg className="canvas-shape canvas-border" aria-hidden="true" style={clip ? { clipPath: `path("${pathToString(clip)}")` } : undefined}>
     {paths.map((edge) => <path key={edge.side} d={pathToString(edge.commands)} fill={edge.color} />)}
   </svg>;
 }

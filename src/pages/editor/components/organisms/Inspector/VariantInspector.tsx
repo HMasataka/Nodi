@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from "react";
 
-import { applyOverride } from "@/document/overrides.ts";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { Section } from "@/pages/editor/components/organisms/Inspector/Section.tsx";
 import { variantLabel } from "@/document/instances.ts";
+import { applyOverride, layerOverrides } from "@/document/overrides.ts";
 import type { InspectorProps, VariantEditing } from "@/pages/editor/components/organisms/Inspector/inspectorProps.ts";
 import { InstanceOverrides, overrideTargetOf } from "@/pages/editor/components/molecules/InstanceOverrides";
 
@@ -21,7 +21,7 @@ export function VariantInspector({ component, variant, components, overrideActio
   if (target) {
     // 差分は、インスタンスの上書きと同じく、ふだんのプロパティを上書きの状態で開いて編集する。見出しの上の行は組み合わせの名前。
     const override = variant.overrides[target.key];
-    const node = applyOverride(applyOverride(target.node, target.inner), override);
+    const node = applyOverride(target.node, layerOverrides(target.inner, override));
     const { onResetAll, onReset, ...handlers } = overrideActions(target.key, node);
     return renderOverride({ ...handlers, selected: node,
       override: { instanceName: name, node, override, inAutoLayout: target.inAutoLayout, onBack: () => setOpenKey(null), onResetAll, onReset } });

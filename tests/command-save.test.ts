@@ -57,6 +57,7 @@ function sample(): Document {
         rectangle({ id: "box", variableRefs: { strokeWidth: "vr_node" }, style: { fill: palette("pc_node") }, interactions: { click: go("next-node") } }),
         rectangle({ id: "box-2", x: 120 }), rectangle({ id: "box-3", x: 400 }),
         text({ id: "label", content: "見出し", variableRefs: { font: "vr_font" }, marks: [{ start: 0, end: 1, color: palette("pc_mark") }] }),
+        text({ id: "styled", textStyle: { id: "ts_used", changed: ["letterSpacing"] }, style: { fontFamily: "text-style", fontWeight: 700, fontSize: 16, lineHeight: 1.2 } }),
         text({ id: "title", variableRefs: { fontSize: "vr_size" }, style: { fontFamily: "node" } }),
         icon({ id: "house" }), image({ id: "photo" }), ellipse({ id: "dot", shadows: [shadow(palette("pc_shadow"))] }),
         path({ id: "line", animations: [{ id: "an_1", name: "動き", trigger: "load", duration: 1000, delay: 0, repeat: 1,
@@ -66,7 +67,7 @@ function sample(): Document {
       instance({ id: "card", componentRef: "cp_card", variant: { size: "m", tone: "light" }, overrides: {
         "card-body": { theme: "override", paddingRef: "sp_override", gapRef: "sp_override" },
         "card-label": { variableRefs: { fontSize: "vr_override" }, style: { fontFamily: "override", color: palette("pc_override") } },
-        "card-tab": { variant: { state: "c" }, interactions: { hover: { type: "variant", values: { state: "d" } }, click: go("next-override") } }, "card-tab/tab-label": { opacity: 0.5 },
+        "card-tab": { variant: { state: "c" }, interactions: { hover: { type: "variant", values: { state: "d" } }, click: go("next-override") } }, "card-tab/tab-label": { opacity: 0.5, textStyle: { id: "ts_override", changed: ["fontWeight"] } },
       }, slots: { "card-slot": [
         frame({ id: "slotted", theme: "slotted", paddingRef: "sp_slotted", gapRef: "sp_slotted", style: { fill: palette("pc_slotted") } }),
         text({ id: "slotted-label", variableRefs: { fontSize: "vr_slotted" }, style: { fontFamily: "slotted" } }),
@@ -83,8 +84,13 @@ function sample(): Document {
     themes: ["既定", ...places, "未使用"],
     palette: [...places, "repeat", "mark", "shadow", "unused"].map((place) => paletteColor({ id: `pc_${place}`, name: place, themes: { node: "#00ff00" } })),
     spacing: [...places, "unused"].map((place) => ({ id: `sp_${place}`, name: place, value: 12 })),
-    fonts: [...[...places, "variable", "unused"].map((place) => font(`ft_${place}`, place)), { ...font("ft_glyphs", "字形あり"), source: testFontSource({ family: "字形あり", characters: "あ鑿鬱" }) }],
+    fonts: [...[...places, "variable", "text-style", "unused"].map((place) => font(`ft_${place}`, place)), { ...font("ft_glyphs", "字形あり"), source: testFontSource({ family: "字形あり", characters: "あ鑿鬱" }) }],
+    textStyles: [
+      { id: "ts_used", name: "見出し", fontFamily: "text-style", fontWeight: 700, fontSize: 16, lineHeight: 1.2, letterSpacing: 0, variableRefs: { fontSize: "vr_text_style" } },
+      { id: "ts_override", name: "上書き", fontFamily: "default", fontWeight: 400, fontSize: 12, lineHeight: 1.5, letterSpacing: 1 },
+    ],
     variables: [
+      { id: "vr_text_style", name: "文字スタイル", type: "number", value: 16, themes: { node: 18 } },
       ...[...places, "size", "unused"].map((place) => ({ id: `vr_${place}`, name: place, type: "number" as const, value: 16, themes: { node: 20 } })),
       ...["zero", "border"].map((name) => ({ id: `vr_${name}`, name, type: "number" as const, value: 0 })),
       { id: "vr_font", name: "書体", type: "font", family: "variable", weight: 400 },
@@ -92,7 +98,9 @@ function sample(): Document {
   };
 }
 
-const original = sample();
+// ページを分けた文書で試し、最上位に置くコマンドがページを付け忘れないことも確かめる。
+const unpaged = sample();
+const original: Document = { ...unpaged, pages: [{ id: "pg_a", name: "A" }, { id: "pg_b", name: "B" }], children: unpaged.children.map((node, index) => ({ ...node, page: index % 2 === 0 ? "pg_a" : "pg_b" })) };
 const subsetter = await createFontSubsetter(readFileSync("node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm"));
 const nodes = collectNodes(original.children);
 const ids = nodes.map((node) => node.id);
@@ -106,6 +114,8 @@ const properties = original.components.flatMap((item) => (item.properties ?? [])
 const themes = original.themes!;
 const paletteIds = original.palette.map((item) => item.id);
 const spacingIds = original.spacing.map((item) => item.id);
+const pageIds = original.pages!.map((item) => item.id);
+const textStyleIds = original.textStyles!.map((item) => item.id);
 const variableIds = original.variables!.map((item) => item.id);
 // 文書にない色も渡し、参照先のない色を置いた文書ができないことを確かめる。
 const colors: Color[] = ["#112233", palette("pc_unused"), palette("missing")];
@@ -155,7 +165,7 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   deleteNodes: [[ids], [["box", "card"]]],
   duplicateNode: single(ids),
   reorderNode: combinations(ids, ["front", "backward"]),
-  reparentNode: combinations(ids, [null, ...ids]).flatMap(([id, parentId]) => [[id, { parentId }], [id, { parentId, keep: "local", index: 0 }]]),
+  reparentNode: combinations(ids, [null, ...ids]).flatMap(([id, parentId]) => [[id, { parentId }], [id, { parentId, keep: "local", index: 0 }], [id, { parentId, page: "pg_b" }]]),
   setBorder: combinations(ids, [{}, ...colors.map((color) => ({ left: { color, width: 1 } }))]),
   setFrameStyle: combinations(ids, [{ clipContent: false }, ...boxStyles]),
   setImageFilters: [["photo", { brightness: 2 }]],
@@ -201,6 +211,17 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
     ...property.values.map((value): ArgumentsOf<"updateComponentProperty"> => [id, property.name, { values: property.values.filter((item) => item !== value) }])]),
   setIcon: [["house", { icon: "star" }], ...colors.map((color): ArgumentsOf<"setIcon"> => ["house", { color }])],
   setNote: [["memo", { content: "", exportable: true }]],
+  addTextStyle: [[], [{ fontFamily: "unused", variableRefs: { fontSize: "vr_size" } }], [{ fontFamily: "missing" }], [{ variableRefs: { fontSize: "vr_zero" } }], [{ variableRefs: { font: "vr_size" } }]],
+  addTextStyleFrom: single(ids),
+  applyTextStyle: combinations(ids, [null, ...textStyleIds, "missing"]),
+  duplicateTextStyle: single(textStyleIds),
+  removeTextStyle: single(textStyleIds),
+  updateTextStyle: combinations(textStyleIds, [{ name: "改名" }, { fontSize: 0 }, { fontSize: 30 }, { fontFamily: "missing" }, { variableRefs: { fontSize: null, font: "vr_font" } }, { variableRefs: { fontSize: "vr_zero" } }]),
+  addPage: [[], ["追加"]],
+  moveNodesToPage: combinations(ids, pageIds).map(([id, page]) => [[id], page]),
+  movePage: combinations(pageIds, [0, 1, 9]),
+  removePage: single(pageIds),
+  renamePage: combinations(pageIds, ["改名", ""]),
   addVariable: [[{ type: "number" }], [{ type: "font", family: "unused", weight: 700 }]],
   bindVariable: combinations(combinations(ids, ["cornerRadius", "strokeWidth", "fontSize", "font"] as const), [null, ...variableIds]).map(([[id, target], variableId]) => [id, target, variableId]),
   duplicateVariable: single(variableIds),

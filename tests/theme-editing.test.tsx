@@ -52,7 +52,7 @@ test("アセットにテーマの節を置き、既定に札を付け、色の�
   const themes = design.themes!;
   const colors = { ...assetsPanelProps.colors, palette: design.palette };
   const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} themes={{ ...assetsPanelProps.themes, themes }} colors={{ ...colors, themes }} />);
-  assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label), ["コンポーネント", "テーマ", "色", "余白", "数値", "フォント"]);
+  assert.deepEqual([...markup.matchAll(/<section class="asset-section" aria-label="([^"]+)"/g)].map(([, label]) => label), ["コンポーネント", "テーマ", "色", "余白", "数値", "フォント", "文字スタイル"]);
   assert.match(markup, /<span class="asset-row-name">Light<\/span><span class="asset-tag">既定<\/span>/);
   assert.doesNotMatch(markup, /Dark<\/span><span class="asset-tag">/);
   assert.match(markup, /<span class="asset-swatches" aria-hidden="true"><span class="asset-swatch" style="background:#111111"><\/span><span class="asset-swatch" style="background:#eeeeee"><\/span><\/span>/);

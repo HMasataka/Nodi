@@ -8,6 +8,11 @@ const COORDINATE_FIELDS: Record<VectorPathCommand["kind"], readonly string[]> = 
   move: ["x", "y"], line: ["x", "y"], cubic: ["x1", "y1", "x2", "y2", "x", "y"], close: [],
 };
 
+/** すべての部分が閉じているか。 */
+export function isClosedPath(commands: readonly VectorPathCommand[]): boolean {
+  return commands.every((command, index) => command.kind === "close" || (index < commands.length - 1 && commands[index + 1].kind !== "move"));
+}
+
 export function vectorPathIssue(commands: unknown, fillRule: unknown): string | null {
   if (!(PATH_FILL_RULES as readonly unknown[]).includes(fillRule)) return "塗り規則が不正です";
   if (!Array.isArray(commands) || commands.length < MIN_PATH_COMMANDS || commands.length > MAX_PATH_COMMANDS) return `パス命令は${MIN_PATH_COMMANDS}〜${MAX_PATH_COMMANDS}個で指定してください`;

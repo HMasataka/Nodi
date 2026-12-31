@@ -1,5 +1,5 @@
 {
-  "jsPlugins": ["./scripts/no-throw.ts", "./scripts/no-source-text.ts", "./scripts/no-empty-catch.ts"],
+  "jsPlugins": ["./scripts/no-throw.ts", "./scripts/no-source-text.ts", "./scripts/no-empty-catch.ts", "./scripts/no-symbol-layout.ts"],
   "rules": {
     "nodi/no-throw": "error",
     "nodi-catch/no-empty-catch": "error",
@@ -22,6 +22,7 @@
     {
       "files": ["src/**/*.{ts,tsx}"],
       "rules": {
+        "nodi-ui/no-symbol-layout": "error",
         "no-restricted-imports": ["error", {
           "patterns": [{
             "regex": "^\\.\\.?/",

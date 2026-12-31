@@ -15,7 +15,7 @@ import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
 import { validateGeometry, validateName } from "@/document/commands/validation.ts";
 
 // 選んだ要素のうち、祖先が選ばれていないもの。
-function selectionRoots(nodes: DocumentNode[], selected: ReadonlySet<string>): DocumentNode[] {
+export function selectionRoots(nodes: DocumentNode[], selected: ReadonlySet<string>): DocumentNode[] {
   return nodes.flatMap((node) => selected.has(node.id) ? [node] : selectionRoots(childNodes(node), selected));
 }
 

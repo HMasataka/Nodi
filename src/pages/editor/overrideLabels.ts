@@ -5,7 +5,7 @@ type KeysOfEach<T> = T extends unknown ? keyof T : never;
 type OverridableNode = Exclude<DocumentNode, NoteNode>;
 type StyledNode = Extract<OverridableNode, { style: unknown }>;
 /** 上書きできない属性（`OVERRIDE_EXCLUDED_KEYS`）と、中の属性ごとに名前を持つ属性。 */
-type UnlabeledKey = "id" | "type" | "children" | "slot" | "repeat" | "isMask" | "pinnedEdge" | "componentRef" | "overrides" | "slots" | "style" | "variableRefs";
+type UnlabeledKey = "id" | "page" | "type" | "children" | "slot" | "repeat" | "isMask" | "pinnedEdge" | "componentRef" | "overrides" | "slots" | "style" | "variableRefs";
 
 /** 上書きの属性パス。`style` と `variableRefs` は1段下まで。 */
 export type OverridePath = Exclude<KeysOfEach<OverridableNode>, UnlabeledKey> | `style.${KeysOfEach<StyledNode["style"]>}` | `variableRefs.${VariableTarget}`;
@@ -15,7 +15,7 @@ export const OVERRIDE_LABELS: Record<OverridePath, string> = {
   name: "名前", annotation: "注記", visible: "表示", x: "X", y: "Y", width: "W", height: "H", widthConstraint: "幅", heightConstraint: "高さ",
   layoutPositioning: "絶対位置", rotation: "回転", opacity: "不透明度", blendMode: "描画モード", flipX: "左右に反転", flipY: "上下に反転",
   layoutMode: "並べ方", gap: "間隔", gapRef: "間隔", layoutWrap: "折り返す", rowGap: "行間", gridColumns: "列", gridRowHeight: "行の高さ", padding: "余白", paddingRef: "余白", alignItems: "揃え", justifyContent: "配分", clipContent: "はみ出しを隠す", theme: "テーマ",
-  content: "文言", marks: "文言", "style.fontFamily": "書体", "style.fontSize": "サイズ", "style.fontWeight": "太さ", "style.lineHeight": "行高", "style.letterSpacing": "字間", "style.textAlign": "揃え", "style.writingMode": "組み方向", "style.verticalAlign": "行の位置", "style.maxLines": "最大行数", "style.fontFeatures": "字形",
+  content: "文言", marks: "文言", textStyle: "文字スタイル", "style.fontFamily": "書体", "style.fontSize": "サイズ", "style.fontWeight": "太さ", "style.lineHeight": "行高", "style.letterSpacing": "字間", "style.textAlign": "揃え", "style.writingMode": "組み方向", "style.verticalAlign": "行の位置", "style.maxLines": "最大行数", "style.fontFeatures": "字形",
   "style.color": "色", library: "アイコン", icon: "アイコン", "style.strokeWidth": "線の太さ",
   source: "画像", "style.fit": "フィット", "style.focalPoint": "焦点", "style.filters": "色調整",
   commands: "点", fillRule: "塗りの規則", variant: "組み合わせ",

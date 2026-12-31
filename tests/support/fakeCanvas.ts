@@ -1,4 +1,4 @@
-import type { PngRenderEnvironment } from "../../src/export/renderEnvironment.ts";
+import type { RenderEnvironment } from "../../src/export/renderEnvironment.ts";
 
 /** 文字の計測だけができる描画先の代わり。`characterWidth` は、今の書体と字間での 1 文字の幅を返す。 */
 export function textContext(characterWidth: (context: { font: string; letterSpacing: string }) => number = () => 8): CanvasRenderingContext2D {
@@ -25,6 +25,6 @@ export function fakeCanvas(commands: Record<string, unknown> & ThisType<Record<s
   const environment = {
     createCanvas: () => canvas as unknown as HTMLCanvasElement,
     loadImage: async () => ({ naturalWidth: 1, naturalHeight: 1 }) as HTMLImageElement,
-  } satisfies PngRenderEnvironment;
+  } satisfies RenderEnvironment;
   return { canvas, context, environment };
 }

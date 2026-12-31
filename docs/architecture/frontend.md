@@ -16,7 +16,7 @@
 | `src/pages/editor/store.ts` | 画面の状態の置き場所。変えた直後の値を、描き直しを待たずに読める |
 | `src/pages/editor/creation.ts` | 要素の作成初期値 |
 | `src/pages/editor/actions/` | 画面からの編集操作。要素・プロパティ・作成と取り込み・コンポーネント・パレット・変数・フォント・テーマ・余白・タイムラインごとに 1 ファイルで、`src/document/` の操作につなぐ |
-| `src/pages/editor/hooks/useEditorActions.ts`・`useFrameExport.ts` | 編集操作を画面に渡す組にまとめる。選択中のフレームの PNG への書き出し |
+| `src/pages/editor/hooks/useEditorActions.ts`・`useFrameExport.ts` | 編集操作を画面に渡す組にまとめる。選択中のフレームの PNG・SVG への書き出し |
 | `src/pages/editor/components/organisms/Timeline/` | 再生操作とキーフレーム・タイムラインの編集 |
 | `src/pages/editor/components/molecules/FileChip/` | キャンバス左上のファイルのチップとファイルメニュー（開く・保存・SVG 取り込み・元に戻す・やり直す） |
 | `src/pages/editor/components/molecules/ActionChip/` | キャンバス右上の倍率、プレビューの切り換え、右パネルの開閉 |
@@ -70,7 +70,7 @@
 | `src/document/fontSubset.ts`・`fontCharacters.ts`・`joyoKanji.ts` | 埋め込んだフォントの文字の絞り込み（harfbuzz の WebAssembly を使う）と、字形のある文字の読み取り |
 | `src/rendering/` | 編集画面と PNG 書き出しが使う描画処理（文字の折り返しと計測・埋め込みフォントの読み込み・影の画素計算・描画色） |
 | `src/agent/` | ドキュメント操作を MCP 用の参照・要求・応答へ変換 |
-| `src/export/` | フレームの PNG 描画と保存処理。`framePng.ts` が入口で、`paintNode.ts` が要素ごとの重ね方と種類ごとの描き方を決める |
+| `src/export/` | フレームの PNG・SVG への描画と保存処理。`exportedFrame.ts` が書き出すフレームを解決する。PNG は `framePng.ts` が入口で `paintNode.ts` が、SVG は `frameSvg.ts` が入口で `nodeSvg.ts` が、要素ごとの重ね方と種類ごとの描き方を決める。SVG の文字は、`svgText.ts` が PNG の `paintText.ts` の命令を記録して作る |
 | `src/ipc/` | Tauri のダイアログ・コマンド・イベントとブラウザの画像読み込みを扱う境界。MCP の要求の受け取りと応答だけは `useMcpBridge.ts` が直接 Tauri につなぐ |
 
 依存方向は `atoms ← molecules ← organisms ← page`。下位のコンポーネントから上位のコンポーネントを import しない。各コンポーネントは専用フォルダに実装と re-export 専用の `index.ts` を置き、層全体のバレルは作らない。ページ固有の部品はまずそのページの `components/` に置く。

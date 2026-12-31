@@ -41,13 +41,10 @@ export function iconStyleIssue(document: Document, color: unknown, strokeWidth: 
  * 上書きと組み合わせの差分は、定義の要素に重ねた結果で確かめる。
  */
 export function numberVariableIssue(document: Document, variableId: string, value: number): string | null {
+  if (value === 0 && document.textStyles?.some((style) => style.variableRefs?.fontSize === variableId)) return "文字スタイルの文字サイズから参照されている変数は 0 にできません";
   const nodes = [...documentNodes(document), ...overriddenNodes(document)];
   for (const node of nodes) {
-    const bordered = (node.type === "frame" || node.type === "rectangle") && Object.keys(node.style.border).length > 0;
     if (value === 0 && node.variableRefs?.fontSize === variableId) return "文字サイズから参照されている変数は 0 にできません";
-    if (value !== 0 && node.variableRefs?.cornerRadius === variableId && bordered) {
-      return "辺線のある要素の角丸から参照されている変数は 0 以外にできません";
-    }
   }
   return null;
 }

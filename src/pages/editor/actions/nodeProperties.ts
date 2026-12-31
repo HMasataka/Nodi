@@ -1,6 +1,6 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import { Result } from "@praha/byethrow";
-import { bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlendMode, setBlurs, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setPinnedEdge, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
+import { applyTextStyle, bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlendMode, setBlurs, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setPinnedEdge, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
 import type { Document, Geometry, ImageStyle, VariableTarget } from "@/document/types";
 
 type NodeEdit = (document: Document, id: string) => Result.Result<Document, Error>;
@@ -42,6 +42,7 @@ export function nodePropertyActions({ applyDocument, previewEdit }: DocumentStor
       apply((document, id) => setNodeSizeConstraint(document, id, axis, patch, shown)),
     onFlip: (axis: "x" | "y") => apply((document, id) => toggleFlip(document, [id], axis)),
     onBindVariable: (variableTarget: VariableTarget, variableId: string | null) => apply((document, id) => bindVariable(document, id, variableTarget, variableId)),
+    onApplyTextStyle: change(applyTextStyle),
     onFrameTheme: (theme: string | null) => apply((document, id) => setFrameTheme(document, id, theme)),
   };
 }

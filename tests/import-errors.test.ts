@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { creationActions } from "../src/pages/editor/actions/creation.ts";
 import { importSvgPaths } from "../src/document/svgPath.ts";
 import { renderHook } from "./support/renderHook.tsx";
-import { savePng } from "../src/export/savePng.ts";
+import { saveExport } from "../src/export/saveExport.ts";
 import { useEditorDocument } from "../src/pages/editor/hooks/useEditorDocument.ts";
 import { afterEach, test, vi } from "vitest";
 import { decodeImage, validateImageFile } from "../src/ipc/imageFiles.ts";
@@ -41,7 +41,7 @@ test("画像を表示できないときの文は、繰り返しや Error: を含
 test("保存の失敗の理由は、Error と文字列のどちらで届いても Error: を付けずに示す", async () => {
   const png = new Blob([], { type: "image/png" });
   for (const reason of [new Error("書き込めません"), "書き込めません"]) {
-    const saved = await savePng({ pickSave: async () => "/a.png", write: () => Promise.reject(reason) }, png, "a.png");
+    const saved = await saveExport("png", { pickSave: async () => "/a.png", write: () => Promise.reject(reason) }, png, "a.png");
     assert.equal(failure(saved).message, "PNG を保存できません: 書き込めません");
   }
 });

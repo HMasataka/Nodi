@@ -80,6 +80,18 @@ export type VariableTarget = (typeof VARIABLE_TARGETS)[number];
 export const DEFAULT_NUMBER_VARIABLE_VALUE = 0;
 export type VariableRefs = Partial<Record<VariableTarget, string>>;
 
+/** 画面や部品を分けて置くページ。色やコンポーネントなどは全ページで共有する。 */
+export interface Page { id: string; name: string }
+
+/** 文字スタイルがまとめて決める、テキストの書式の項目。 */
+export const TEXT_STYLE_FIELDS = ["fontFamily", "fontWeight", "fontSize", "lineHeight", "letterSpacing"] as const;
+export type TextStyleField = (typeof TEXT_STYLE_FIELDS)[number];
+export type TextStyleRefs = Pick<VariableRefs, "fontSize" | "font">;
+/** 名前を付けて文書で共有する文字の書式。テーマによる違いは、参照する変数で表す。値は既定のテーマでの変数の値にそろえる。 */
+export interface SharedTextStyle extends Pick<TextStyle, TextStyleField> { id: string; name: string; variableRefs?: TextStyleRefs }
+/** テキストが使う文字スタイル。`changed` は要素で直接変えた項目で、文字スタイルに従わない。 */
+export interface TextStyleUse { id: string; changed?: TextStyleField[] }
+
 /** 操作で状態を切り替える先の組み合わせ。ホバーで切り替えた状態は、ホバーをやめると元に戻る。 */
 export interface VariantAction { type: "variant"; values: Record<string, string> }
 /** 何も起こさない。インスタンスで、定義のルートに付けた指定を打ち消すのに使う。 */
@@ -128,6 +140,8 @@ export interface NodeGeometry extends RotatedGeometry {
    * 最上位のフレームの直接の子でだけ効き、編集画面と PNG は置いた位置のまま描く。
    */
   pinnedEdge?: PinnedEdge;
+  /** 最上位の要素を置いているページの ID。ページを分けた文書の最上位の要素だけが持つ。 */
+  page?: string;
   /** 属性ごとに参照する変数の ID。 */
   variableRefs?: VariableRefs;
   /** 注記。デザインの意図や実装の注意を書く空でない文字列。見た目には影響しない。注記がなければ持たない。 */
@@ -155,9 +169,12 @@ export type StrokeCap = (typeof STROKE_CAPS)[number];
 /** 線の角の形。SVG の stroke-linejoin と同じ。 */
 export const STROKE_JOINS = ["miter", "round", "bevel"] as const;
 export type StrokeJoin = (typeof STROKE_JOINS)[number];
-/** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。端 `cap` と角 `join` はパスの線だけが持ち、省略は既定（平らな端と尖った角）。 */
+/** 塗りの形の縁から見た、線の位置。 */
+export const STROKE_ALIGNS = ["inside", "center", "outside"] as const;
+export type StrokeAlign = (typeof STROKE_ALIGNS)[number];
+/** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。端 `cap` と角 `join` はパスの線だけが持ち、省略は既定（平らな端と尖った角）。`align` の省略は、パスなら中央、それ以外は内側。開いたパスでは無視して中央に描く。 */
 /** 線の色のグラデーションの範囲は、塗りと同じく要素の枠に合わせる。 */
-export interface Stroke extends Omit<BorderEdge, "color"> { color: SolidOrGradient; dash?: number[]; cap?: StrokeCap; join?: StrokeJoin }
+export interface Stroke extends Omit<BorderEdge, "color"> { color: SolidOrGradient; dash?: number[]; cap?: StrokeCap; join?: StrokeJoin; align?: StrokeAlign }
 export type Border = Partial<Record<Side, BorderEdge>>;
 export const MAX_STROKE_DASH_LENGTH = 8;
 export interface FillStop { position: number; color: Color }
@@ -477,6 +494,8 @@ export interface TextNode extends NodeGeometry {
   isMask?: true;
   content: string;
   style: TextStyle;
+  /** 使っている文字スタイル。従う項目の値も `style` に入れておく。 */
+  textStyle?: TextStyleUse;
   marks?: TextMark[];
 }
 
@@ -554,10 +573,14 @@ export interface Document {
   palette: PaletteColor[];
   spacing: SpacingToken[];
   components: ComponentDefinition[];
+  /** 順に並べたページ。未指定ならページを分けていない。`children` は全ページの最上位の要素を持ち、どのページかは要素の `page` で決まる。 */
+  pages?: Page[];
   /** テーマ名の一覧。最初のテーマが既定。空または未指定ならテーマを持たない。 */
   themes?: string[];
   /** 埋め込んだフォント。空または未指定なら組み込みの書体だけを使う。 */
   fonts?: EmbeddedFont[];
   /** 数値とフォントの変数。空または未指定なら持たない。 */
   variables?: Variable[];
+  /** 文字スタイル。空または未指定なら持たない。 */
+  textStyles?: SharedTextStyle[];
 }

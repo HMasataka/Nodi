@@ -1,6 +1,7 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import type { EditorSelection } from "@/pages/editor/hooks/useEditorDocument";
 import { nodePropertyActions } from "@/pages/editor/actions/nodeProperties.ts";
+import { onPage } from "@/document/pages.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
 import { addComponentProperty, addComponentVariant, createComponent, createInstance, detachInstance, duplicateComponent, editComponentVariantOverride, editInstanceOverride, expandRepeat, fillSlot, removeComponent, removeComponentProperty, removeComponentVariant, renameComponent, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setComponentSlot, setInstanceOverride, setInstanceVariant, setRepeat, updateComponentProperty } from "@/document/commands/index.ts";
 import type { DocumentNode, InstanceOverride, Repeat } from "@/document/types";
@@ -10,8 +11,9 @@ export function componentActions(editor: DocumentStore, { selected, selectedId }
   const { design, applyDocument, applyEdit, setSelectedId } = editor;
 
   function placeInstance(componentId: string) {
-    const offset = (design().children.length % 6) * 28;
-    const created = applyEdit(createInstance(design(), { componentRef: componentId, x: 80 + offset, y: 80 + offset }));
+    const page = editor.pageId();
+    const offset = (onPage(design(), page).children.length % 6) * 28;
+    const created = applyEdit(createInstance(design(), { componentRef: componentId, page, x: 80 + offset, y: 80 + offset }));
     if (created) setSelectedId(created.node.id);
   }
 

@@ -37,7 +37,7 @@ test("上書きできるすべての属性に、内部の名前ではない表�
   }
 });
 
-const handlers = { ...inspectorHandlers, onLayoutPositioning: noOperation, onFlip: noOperation, onAnnotation: noOperation, onInteractions: noOperation, onFrameTheme: noOperation, themes: ["ライト"] };
+const handlers = { ...inspectorHandlers, onLayoutPositioning: noOperation, onFlip: noOperation, onAnnotation: noOperation, onInteractions: noOperation, onFrameTheme: noOperation, onApplyTextStyle: noOperation, themes: ["ライト"] };
 const visibleText = (markup: string) => [...markup.matchAll(/(?:>|aria-label="|placeholder=")([^<>"]+)/g)].map(([, value]) => value);
 
 test("上書きの一覧の名前は、上書きの状態のプロパティに出る名前と一致する", () => {

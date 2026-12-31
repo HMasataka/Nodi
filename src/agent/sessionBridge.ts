@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import type { z } from "zod";
 
 import type { AgentApi } from "@/agent/api.ts";
 import type { FontSubsetter } from "@/document/fontSubset.ts";
@@ -32,17 +33,26 @@ export function dispatchSessionRequest(api: AgentApi, session: DocumentSessionIn
   return sessionFailure(session, request) ?? dispatchAgentRequest(api, request.method, request.args);
 }
 
-/** 編集画面の撮影。OS の撮影を待つため、ほかの操作と違って非同期に応答する。待つあいだに文書が切り替わったら、撮った画像は返さない。 */
-export async function dispatchCaptureRequest(getSession: () => DocumentSessionInfo, request: SessionRequest,
-  capture: (options: { frameId?: string; includeOverlays?: boolean }) => Promise<Result.Result<unknown, Error>>) {
+/** 画像を返す操作。撮影や描画を待つため、ほかの操作と違って非同期に応答する。待つあいだに文書が切り替わったら、できた画像は返さない。 */
+async function dispatchPictureRequest<Input>(schema: z.ZodType<Input>, getSession: () => DocumentSessionInfo, request: SessionRequest,
+  picture: (input: Input) => Promise<Result.Result<unknown, Error>>) {
   const failure = sessionFailure(getSession(), request);
   if (failure) return failure;
-  const input = parseInput(agentInputs.capture_canvas, request.args);
+  const input = parseInput(schema, request.args);
   if (Result.isFailure(input)) return { ok: false, error: input.error.message } as const;
-  const result = await capture(input.value);
+  const result = await picture(input.value);
   if (Result.isFailure(result)) return { ok: false, error: result.error.message } as const;
   return sessionFailure(getSession(), request) ?? { ok: true, data: result.value } as const;
 }
+
+/** 編集画面の撮影。 */
+export const dispatchCaptureRequest = (getSession: () => DocumentSessionInfo, request: SessionRequest,
+  capture: (options: { frameId?: string; includeOverlays?: boolean }) => Promise<Result.Result<unknown, Error>>) =>
+  dispatchPictureRequest(agentInputs.capture_canvas, getSession, request, capture);
+
+/** フレームの PNG への書き出し。 */
+export const dispatchExportRequest = (getSession: () => DocumentSessionInfo, request: SessionRequest, render: (options: { frameId: string }) => Promise<Result.Result<unknown, Error>>) =>
+  dispatchPictureRequest(agentInputs.export_frame_png, getSession, request, render);
 
 export interface DocumentFileActions {
   save(path?: string): Promise<Result.Result<{ filePath: string; revisionId: string }, Error>>;

@@ -9,6 +9,7 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import type { DocumentNode } from "../src/document/types.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { layerEnvironment } from "../src/export/paintBackdrop.ts";
+import { renderFrameSvg } from "../src/export/frameSvg.ts";
 import { renderSingleFramePng } from "./support/framePng.ts";
 import { setBlurs } from "../src/document/commands/index.ts";
 import { undo } from "../src/document/history.ts";
@@ -70,4 +71,23 @@ test("MCP・Undo・保存と再読込で保たれ、0で外れ、塗りの形の
 test("全体と背景は、1回の編集で入れ替えられる", () => {
   const design = documentOf(rectangle({ id: "box", blur: 5 }));
   assert.deepEqual(success(setBlurs(design, "box", { blur: 0, backdropBlur: 5 })).children[0], rectangle({ id: "box", backdropBlur: 5 }));
+});
+
+test("SVG では、PNG と同じ順に集めたぼかしの画像を要素の下に敷き、要素の形で切り抜く", async () => {
+  let made = 0;
+  const { canvas, environment } = fakeCanvas({
+    globalAlpha: 1,
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+    putImageData: () => {},
+  });
+  Object.assign(canvas, { toDataURL: () => `data:image/png;base64,${made++}` });
+  const design = documentOf(frame({ id: "page", children: [
+    frame({ id: "outside", width: 60, height: 40, backdropBlur: 4, children: [rectangle({ id: "inside", width: 30, height: 20, backdropBlur: 4 })] }),
+    ellipse({ id: "mixed", width: 50, height: 10, opacity: 0.5, blendMode: "multiply", backdropBlur: 4 }),
+  ] }));
+  const svg = await success(await renderFrameSvg(design, "page", environment)).text();
+  const images = [...svg.matchAll(/<image width="(\d+)" height="(\d+)" xlink:href="data:image\/png;base64,(\d)"/g)].map(([, ...values]) => values);
+  assert.deepEqual(images, [["60", "40", "0"], ["30", "20", "1"], ["50", "10", "2"]]);
+  assert.match(svg, /<g [^>]*opacity="0.5"><g clip-path="url\(#[^)]+\)"><image width="50"[^>]*><\/g><\/g><g style="mix-blend-mode: multiply">/);
 });

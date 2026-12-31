@@ -29,7 +29,7 @@ test("見出しに種類と名前と「⋯」を出し、列から操作のボ�
   assert.match(markup, /<span class="inspector-kind">.*フレーム<\/span>/);
   assert.match(markup, /<input id="node-name"[^>]*value="Card"/);
   assert.match(markup, /aria-haspopup="menu"[^>]*aria-label="要素の操作"/);
-  for (const label of ["複製", "最前面へ", "最背面へ", "コンポーネントを作成", "PNG に書き出す", "要素 ID"]) {
+  for (const label of ["複製", "最前面へ", "最背面へ", "コンポーネントを作成", "PNG に書き出す", "SVG に書き出す", "要素 ID"]) {
     assert.ok(!markup.includes(label), label);
   }
   for (const label of [">回転<", ">不透明度<", "効果を追加"]) assert.ok(markup.includes(label), label);
@@ -39,23 +39,23 @@ test("「⋯」メニューから各操作を実行でき、フレームだけ�
   const called: string[] = [];
   const actions = { rename: () => called.push("rename"), duplicate: () => called.push("duplicate"), remove: () => called.push("remove"),
     reorder: (direction: string) => called.push(direction), createComponent: () => called.push("component"),
-    exportFrame: () => called.push("png"), copyId: () => called.push("copy"), toggleVisible: () => called.push("visible"),
+    exportFrame: (format: string) => called.push(format), copyId: () => called.push("copy"), toggleVisible: () => called.push("visible"),
     flip: (axis: string) => called.push(`flip-${axis}`) };
-  const entries = moreMenuEntries(frame({ id: "node_8f3a2c" }), 1, false, actions);
+  const entries = moreMenuEntries(frame({ id: "node_8f3a2c" }), 1, null, actions);
   const items = entries.flatMap((entry) => entry.type === "item" ? [entry] : []);
   assert.deepEqual(items.map((item) => item.label),
-    ["名前を変更", "注記を付ける", "複製", "隠す", "削除", "最前面へ", "最背面へ", "左右に反転", "上下に反転", "コンポーネントを作成", "PNG に書き出す", "ID をコピー"]);
+    ["名前を変更", "注記を付ける", "複製", "隠す", "削除", "最前面へ", "最背面へ", "左右に反転", "上下に反転", "コンポーネントを作成", "PNG に書き出す", "SVG に書き出す", "ID をコピー"]);
   for (const item of items) item.onSelect();
-  assert.deepEqual(called, ["rename", "duplicate", "visible", "remove", "front", "back", "flip-x", "flip-y", "component", "png", "copy"]);
-  const hidden = moreMenuEntries(frame({ visible: false }), 1, false, actions).find((entry) => entry.type === "item" && entry.label === "表示する");
+  assert.deepEqual(called, ["rename", "duplicate", "visible", "remove", "front", "back", "flip-x", "flip-y", "component", "png", "svg", "copy"]);
+  const hidden = moreMenuEntries(frame({ visible: false }), 1, null, actions).find((entry) => entry.type === "item" && entry.label === "表示する");
   assert.ok(hidden?.type === "item" && /H$/.test(hidden.shortcut ?? ""), "隠した要素では「表示する」とショートカットを出す");
   const note = entries.at(-1);
   assert.equal(note?.type, "note");
   assert.match(renderToStaticMarkup(<>{note?.type === "note" ? note.content : null}</>), /node_8f3a2c/);
-  const rect = moreMenuEntries(rectangle(), 2, false, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
-  assert.deepEqual(rect.filter((item) => item.disabled).map((item) => item.label), ["注記を付ける", "コンポーネントを作成", "PNG に書き出す"]);
+  const rect = moreMenuEntries(rectangle(), 2, null, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
+  assert.deepEqual(rect.filter((item) => item.disabled).map((item) => item.label), ["注記を付ける", "コンポーネントを作成", "PNG に書き出す", "SVG に書き出す"]);
   assert.ok(rect.some((item) => item.label === "選択中を削除"));
-  assert.ok(moreMenuEntries(frame(), 1, true, actions).some((item) => item.type === "item" && item.label === "PNG を生成中…" && item.disabled));
+  assert.ok(moreMenuEntries(frame(), 1, "png", actions).some((item) => item.type === "item" && item.label === "PNG を生成中…" && item.disabled));
 });
 
 test("アニメーションの節に名前とトリガーの行を並べ、押した行と＋で足したアニメーションを開く", () => {

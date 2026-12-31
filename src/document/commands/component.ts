@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { withoutPage } from "@/document/pages.ts";
 
 import { documentNodes } from "@/document/documentNodes.ts";
 import { OVERRIDE_PATH_SEPARATOR } from "@/document/overridePath.ts";
@@ -25,7 +26,7 @@ export function createComponent(
   if (!source) return Result.fail(new Error(`要素が見つかりません: ${input.sourceId}`));
   if (source.type !== "frame") return Result.fail(new Error("コンポーネントはフレームと子要素から作成してください"));
   const used = usedNodeIds(document);
-  const component: ComponentDefinition = { id: uniqueId("cp_", used), name: input.name, node: copyTree(source, used) };
+  const component: ComponentDefinition = { id: uniqueId("cp_", used), name: input.name, node: withoutPage(copyTree(source, used)) };
   return Result.succeed({ document: { ...document, components: [...document.components, component] }, component });
 }
 

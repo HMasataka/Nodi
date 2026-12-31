@@ -78,6 +78,7 @@ get_state {}
 - `get_state`: 開いているドキュメント・選択要素・要素一覧。
 - `get_element`: ID で要素を参照。
 - `select_element`: `id` で要素を選択し、全体が見えるように画面をパン・ズーム。名前・親階層、ドキュメント絶対位置、表示後の画面座標と倍率を返す。選択と表示だけなので未保存状態や履歴は変わらない。
+- `export_frame_png`: `frameId` のフレームを PNG 書き出しと同じ処理で描き、MCP の画像として返す。詳しくは「[フレームの PNG 書き出し](#フレームの-png-書き出し)」。
 - `capture_canvas`: 編集画面に今表示しているキャンバス、または `frameId` で指定したフレームを撮り、MCP の画像（PNG）と照合用の数値を返す。詳しくは「[編集画面の撮影](#編集画面の撮影)」。
 - `save_document`: 文書をファイルに保存する。詳しくは「[文書の保存](#文書の保存)」。
 - `new_document`・`open_document`: 空の文書を作る、既存の文書を開く。詳しくは「[文書の新規作成と切り替え](#文書の新規作成と切り替え)」。
@@ -106,7 +107,7 @@ get_state {}
 - `set_size_constraint`: `id`・`axis`（`width`・`height`）と、`mode`（`fixed`・`fill`・`hug`）・`min`・`max`（`null` で外す）でサイズモードを変更。テキストの自動幅は幅も高さも `hug`、幅固定・高さ自動は高さだけ `hug`。自動レイアウトのフレームを `hug` にすると、子・余白・間隔から大きさが決まる。`hug`・`fill` から `fixed` にすると、解決後の大きさを格納する。
 - `set_frame_layout`: `id` と、`layoutMode`（`none`・`vertical`・`horizontal`・`grid`）・`padding`・`gap`・`alignItems`（横並びでは文字のベースラインでそろえる `baseline` も選べる）・`justifyContent`・`layoutWrap`（横並びの子を次の行へ折り返す）・`rowGap`（折り返した行とグリッドの行の間隔、`null` で `gap` と同じに戻す）・`gridColumns`（グリッドの列。`{ mode: "fixed", size }`・`{ mode: "fill", size? }`・`{ mode: "hug" }` の配列、`null` で同じ幅の2列に戻す）・`gridRowHeight`（行の高さ、`null` で内容に合わせる）・`paddingRef`・`gapRef`（共通余白の ID、`null` で外して今の値を残す）でフレームの自動レイアウトを変更。`padding` は全辺共通の数値か `{ top, right, bottom, left }` の4辺で、直接指定すると共通余白の参照を外す。要素の情報の `padding` は、4辺が同じなら数値、違えば4辺で返す（共通余白を参照しているときはその値）。
 - 要素の情報には、既定（`fixed`）以外の `widthConstraint`・`heightConstraint` と、自動レイアウトや内容に合わせたあとの位置と大きさ `resolved`（格納値と違うときだけ）が入る。
-- `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width, dash? }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は均一な内側線。`color` には、`fill` と同じ形の線形・放射状グラデーションも指定できる（`set_border` の辺線は単色だけ）。`dash` は線と隙間の長さ（px）を交互に並べた 1〜8 個の配列で、省略すると実線（[文書形式](document-format.md)の `stroke`）。
+- `set_shape_style`: 矩形・楕円の `fill`（`#RRGGBB` または `null`）・`stroke`（`{ color, width, dash? }` または `null`）、矩形の `cornerRadii`（`topLeft`・`topRight`・`bottomRight`・`bottomLeft`）を変更。線は全辺で同じ太さで、`align`（`inside`・`center`・`outside`）で位置を選ぶ。省略時はパスなら中央、それ以外は内側。`color` には、`fill` と同じ形の線形・放射状グラデーションも指定できる（`set_border` の辺線は単色だけ）。`dash` は線と隙間の長さ（px）を交互に並べた 1〜8 個の配列で、省略すると実線（[文書形式](document-format.md)の `stroke`）。
 - `set_mask`: 矩形・楕円・パス・テキストの `isMask` を真偽値で切り替える。マスクは後続の同じ親の兄弟を、次のマスクまでクリップする。未選択時のマスクはレイヤー一覧から選択する。
 - `set_visible`: 要素の表示 `visible` を真偽値で切り替える。隠した要素は編集画面・PNG 書き出しに描かず、範囲選択・スナップ・自動レイアウトの計算からも外す。レイヤー一覧と `get_state` の要素一覧には残る。隠したマスクは兄弟を切り抜かない。
 - `set_interactions`: `id` と、変えるきっかけ `hover`・`click`（`null` で外す）で、プレビューで操作したときに起きることを付ける。形は[文書形式](document-format.md)の `interactions` と同じ。例：`{ "id": "nd_button", "click": { "type": "navigate", "frameId": "nd_home" } }`。文書にない行き先や組み合わせを指すとエラーになる。要素の情報には、要素自身に付けた指定があるときだけ `interactions` が入る。インスタンスの中の要素は `set_instance_override` の `override` の `interactions` で上書きし、`{ "interactions": { "click": null } }` で定義の指定を外す。
@@ -115,7 +116,7 @@ get_state {}
 - `set_shadows`: 要素の影を `shadows`（配列）でまとめて置き換える。空の配列で影をなくす。各影は `kind`（`outer`・`inner`、省略時 `outer`）・`color`・`offsetX`・`offsetY`・`blur`（0 以上）・`spread`（省略時 0、負で縮める）。前の影ほど上に描く。色は6桁／8桁HEXかパレット参照。
 - `set_blend_mode`: `id` と `mode`（`normal`・`multiply`・`screen`・`overlay`・`darken`・`lighten`）で、下の色との混ぜ方を変える。`normal` で混ぜずに重ねる。要素の情報には、`normal` 以外のときだけ `blendMode` が入る。
 - `set_grain`: 紙の粒やかすれのような、明暗の細かい粒を要素全体に重ねる。`grain` は `size`（粒の大きさ px、0.5〜64）と `amount`（濃さ、0より大きく1以下）で、`null` で外す。
-- `set_backdrop_blur`: フレーム・矩形・楕円・パスの後ろに描いたものを、塗りの形の中だけぼかす。`blur` は標準偏差の px 値で、0で解除する。OS の撮影機能が背景ぼかしを写さないため `capture_canvas` の画像ではぼけない。見た目は `export_png` で確かめる。
+- `set_backdrop_blur`: フレーム・矩形・楕円・パスの後ろに描いたものを、塗りの形の中だけぼかす。`blur` は標準偏差の px 値で、0で解除する。OS の撮影機能が背景ぼかしを写さないため `capture_canvas` の画像ではぼけない。見た目は `export_frame_png` で確かめる。
 - `set_blur`: 要素全体のぼかしの標準偏差 `blur` を0以上のpx値で指定する。0で解除する。画像の色調整フィルターとは別。
 - `set_shape_style`・`set_frame_style` の `fill` は単色や `null` のほか、`type: "linear"`、正規化した `start`・`end`、2個以上の `{ position, color }` の `stops` を持つ線形グラデーションを指定できる。
 - `add_element` は `type: "icon"` と `icon`（アイコン集の中の名前）、省略可能な `library`（既定 `"lucide"`）・`color`・`strokeWidth` に対応する。アイコン集にない名前はエラーになる。
@@ -144,12 +145,21 @@ get_state {}
 - `list_fonts`: 組み込みの書体 `builtin` と、埋め込んだフォント `fonts`（`id`・`family`・`style`・`weight`・`bytes`）を返す。フォントのデータは返さない。
 - `add_font`: `path` に ttf・otf のフォントファイルを指定して文書に埋め込む。ファイルは MCP サーバーが読み、アプリへ data URI で渡す。ファミリ名・太さ（可変フォントは範囲）・斜体はファイルから読む。Google Fonts の「Download family」の zip にある ttf（可変フォントか `static/` の太さごとのファイル）を渡せる。woff・woff2・ttc と、同じファミリ・斜体・太さの重複はエラー。ただし、今のフォントにない文字が増えるファイルなら、絞ったフォントを元に戻す操作として置き換える。
 - `subset_font`: 埋め込んだフォント `id` の文字を、文書で使っている文字と、かな・英数字・記号・常用漢字に絞って容量を減らす。フォントの ID は新しくなり、結果の `id` に入る（元の ID と大きさは `previousId`・`previousBytes`）。フォントが絞り込みを禁じているとき、絞ると見た目が変わる古い形式のとき、小さくならないときはエラーになる。絞った後に範囲外の文字を使うと既定の書体で描かれ、テキストの情報の `missingCharacters` にその文字が入る。
-- `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキストかフォントの変数があればエラーになる。
+- `remove_font`: 埋め込んだフォントを `id` で外す。そのファミリの最後のファイルで、使っているテキスト・フォントの変数・文字スタイルがあればエラーになる。
 - テキストの `fontFamily`（`set_text_style`、`set_instance_override` の `style.fontFamily`）には、組み込みの書体名か埋め込んだフォントのファミリ名を指定する。`get_state` の `document` からはフォントのデータを外し、代わりに `fonts`（`list_fonts` と同じ形）を返す。
 - `list_variables`: 数値とフォントの変数の一覧 `{ variables }` を取得する。
 - `add_variable`: `type: "number"` と省略可能な `name`・`value`（既定 0）、または `type: "font"` と省略可能な `name`・`family`（既定 `default`）・`weight`（既定 400）で変数を追加する。名前を省くと「数値 1」「フォント 1」のように付ける。
 - `update_variable`: `id` と `name`・`value`・`themes`（数値の最初以外のテーマの値。`null` で外す）・`family`・`weight` を変更する。どれかが不正なら何も変えない。
 - `remove_variable`: 変数を削除する。使用中の変数は、パレット色と同じく `deleted: true` を付けて残し、`list_variables` にも返る。変更と新しい参照はエラーになる。
+- `list_pages`: ページの一覧 `pages`（`id`・`name`、並び順）と、画面に表示しているページ `shownPage` を取得する。ページを分けていない文書も、1ページとして返す。
+- `add_page`: 省略可能な `name` でページを末尾に追加する。`rename_page` は `id` の名前を変え、`move_page` は `index` 番目（0 が先頭）へ並べ替える。
+- `remove_page`: ページを、置いている要素ごと削除する。最後の1ページは削除できない。
+- `add_element`・`add_instance`・`add_image` は、最上位に置くときに `page` でページを指定できる。省くと表示中のページに置く。`reparent_element` は `parentId: null` と `page` で要素を別のページへ移す。要素の ID は全ページで重ならないので、ほかの操作はページを指定せずに使える。ページを分けた文書では、要素の情報に `page` が入る。
+- `list_text_styles`: 文字スタイルの一覧 `{ textStyles }` を取得する。
+- `add_text_style`: 省略可能な `name`・`fontFamily`・`fontWeight`・`fontSize`・`lineHeight`・`letterSpacing`・`variableRefs`（`fontSize`・`font` に変数の ID）で文字スタイルを追加する。省いた値は新しいテキストと同じ値、名前は「文字スタイル 1」のように付ける。
+- `update_text_style`: `id` の名前・値・`variableRefs`（`null` で外す）を変える。使っているテキストも変わる。値を直接変えた項目は、変数の参照が外れる。
+- `remove_text_style`: 文字スタイルを削除し、使っていたテキストに同じ値と変数の参照を写す。
+- `apply_text_style`: `id`（テキスト）に `textStyleId` の文字スタイルを当てる。直接変えた項目も文字スタイルの値に戻る。`textStyleId: null` でつながりを外し、今の見た目を残す。要素の情報には `textStyle`（`id` と、直接変えた項目の `changed`）が入る。
 - `bind_variable`: `id`（要素）・`target`（`cornerRadius`・`strokeWidth`・`fontSize`・`font`）・`variableId` で要素の属性から変数を参照する。`variableId: null` で参照を外し、今の値を残す。要素の情報には `variableRefs` が入る。
 - `list_themes`: テーマ名の一覧 `{ themes }` を取得する。最初のテーマが既定。
 - `set_themes`: `themes`（テーマ名の配列）で一覧を置き換える。パレット色の `color` は最初のテーマの値になる。外したテーマと新しい最初のテーマの、パレット色の値は消える。フレームが使っているテーマは外せない。空の配列でテーマをなくす。
@@ -236,6 +246,17 @@ get_state {}
 | `scale` | 文書の 1px が画像の何画素か。文書座標 `(x, y)` は画像の `((x − region.x) × scale, (y − region.y) × scale)` に写る |
 | `downscale` | 長辺を上限に収めるために掛けた倍率。縮小しなければ 1 |
 
+### フレームの PNG 書き出し
+
+`export_frame_png` は、`{ "frameId": "nd_..." }` のフレームを [PNG 書き出し](export-png.md)と同じ処理で描き、画像で返す。書き出した結果を確かめるときに使う。画面に出ている表示を確かめるときは `capture_canvas` を使う。
+
+- パン・ズーム・選択・表示中のページに関係なく、同じ文書なら同じ画像になる。どの OS でも使える。
+- アニメーションは、再生もスクロールもしていない最初の状態で描く。
+- ファイルには保存しない。文書・Undo/Redo 履歴・未保存状態・画面の表示は変えない。
+- 存在しない ID やフレームでない要素はエラーになる。
+
+応答は画像と、`frameId`・`revisionId`（描いた文書のリビジョン ID）・`width`・`height`（画像の画素数）・`scale`（文書の 1px が画像の何画素か）。長辺が 1568px を超えるときだけ縮小し、`scale` が 1 より小さくなる。
+
 ### まとめて実行
 
 `batch` は、複数の編集を1回の呼び出しでまとめて実行する。ノードが多いデザインを移すときなど、呼び出しの回数を減らすのに使う。
@@ -245,7 +266,7 @@ get_state {}
 - 途中で失敗したら何も変えず、`3 番目の操作（move_element）で失敗しました: …` のように、何番目（0 から数える）のどの操作で失敗したかを返す。
 - `args` の中の文字列 `"$0"` は 0 番目の操作の結果の `id`、`"$0.width"` は結果の `width` を指す。まだ実行していない操作や、結果にない値を指すとエラーになる。`"$"` で始まる文字列をそのまま渡すときは `"$$"` で始める（先頭の `$` を1つ外す）。
 - 結果は `{ results, changed }`。`results` は各操作の結果の配列、`changed` は文書が変わったか。途中の結果の要素の情報には `resolved` を含めない（毎回文書全体を解決しないため）。必要なら、あとで `get_element` を呼ぶ。
-- `batch`・`select_element`・`capture_canvas`・`save_document`・`new_document`・`open_document`・`add_font`・`add_image`・`subset_font` は入れられない。
+- `batch`・`select_element`・`capture_canvas`・`export_frame_png`・`save_document`・`new_document`・`open_document`・`add_font`・`add_image`・`subset_font` は入れられない。
 
 ```json
 { "operations": [

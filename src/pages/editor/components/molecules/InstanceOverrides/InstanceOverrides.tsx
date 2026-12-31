@@ -1,4 +1,4 @@
-import { mergeOverrides } from "@/document/overrides.ts";
+import { layerOverrides } from "@/document/overrides.ts";
 import type { ComponentDefinition, DocumentNode, InstanceOverride } from "@/document/types";
 import { OVERRIDE_PATH_SEPARATOR, scopedOverrides } from "@/document/overridePath.ts";
 
@@ -15,14 +15,14 @@ export function overrideTargets(node: DocumentNode, components: readonly Compone
   inner: Record<string, InstanceOverride> = {}, stack: ReadonlySet<string> = new Set(), inAutoLayout = false): OverrideTarget[] {
   const self: OverrideTarget = { key: prefix + node.id, label: [...labels, node.name].join(" › "), node, inner: inner[node.id], inAutoLayout };
   if (node.type === "frame") {
-    const parentLayout = node.layoutMode !== "none";
+    const parentLayout = (inner[node.id]?.layoutMode ?? node.layoutMode) !== "none";
     return [self, ...node.children.flatMap((child) => overrideTargets(child, components, prefix, labels, inner, stack, parentLayout))];
   }
   if (node.type !== "instance" || stack.has(node.componentRef)) return [self];
   const definition = components.find((component) => component.id === node.componentRef);
   if (!definition) return [self];
   const merged: Record<string, InstanceOverride> = { ...node.overrides };
-  for (const [key, value] of Object.entries(scopedOverrides(inner, node.id))) merged[key] = mergeOverrides(merged[key] ?? {}, value);
+  for (const [key, value] of Object.entries(scopedOverrides(inner, node.id))) merged[key] = layerOverrides(merged[key], value);
   return [self, ...overrideTargets(definition.node, components, prefix + node.id + OVERRIDE_PATH_SEPARATOR, [...labels, node.name], merged, new Set([...stack, node.componentRef]))];
 }
 
@@ -69,9 +69,9 @@ export function InstanceOverrides({ node, overrides, components = [], onOpen, in
   </div>;
 }
 
-/** 上書きの状態で開く要素。key・名前・定義の要素・入れ子のインスタンスから受けた値。 */
-export function overrideTargetOf(node: DocumentNode, components: readonly ComponentDefinition[], key: string): OverrideTarget | undefined {
-  return overrideTargets(node, components).find((target) => target.key === key);
+/** 上書きの状態で開く要素。key・名前・定義の要素・入れ子のインスタンスから受けた値。`inner` には、選んだ組み合わせの差分など、先に重ねる上書きを渡す。 */
+export function overrideTargetOf(node: DocumentNode, components: readonly ComponentDefinition[], key: string, inner?: Record<string, InstanceOverride>): OverrideTarget | undefined {
+  return overrideTargets(node, components, "", [], inner).find((target) => target.key === key);
 }
 
 export interface VisibilityTarget { key: string; label: string; base: boolean; visible: boolean; overridden: boolean }

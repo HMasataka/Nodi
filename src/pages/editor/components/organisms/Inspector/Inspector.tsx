@@ -145,7 +145,7 @@ export function Inspector(props: InspectorProps) {
         if (annotationRef.current) annotationRef.current.focus();
         else setAnnotating(node.id);
       }} />}
-      <InspectorBody {...props} node={node} shown={shown} shownSize={shownSize} binding={binding} annotating={annotating === node.id} annotationRef={annotationRef} onCloseAnnotation={() => setAnnotating(null)}
+      <InspectorBody {...props} node={node} shown={shown} shownSize={shownSize} binding={binding} onCreateTextStyle={editing ? undefined : props.onCreateTextStyle} annotating={annotating === node.id} annotationRef={annotationRef} onCloseAnnotation={() => setAnnotating(null)}
         subScreen={subScreen?.id === node.id ? subScreen.kind : null} onOpenSubScreen={(kind) => setSubScreen({ id: node.id, kind })} onCloseSubScreen={() => setSubScreen(null)} />
     </div>
     </OverrideScopeContext.Provider>

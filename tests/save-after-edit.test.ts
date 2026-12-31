@@ -149,12 +149,10 @@ function borderedDocuments(): Document[] {
   ].map(saved);
 }
 
-test("辺線のある要素が角丸で参照する変数は、テーマごとの値も含めて 0 以外にできない", () => {
+test("辺線のある要素が角丸で参照する変数も、テーマごとの値も含めて変えられる", () => {
   for (const original of borderedDocuments()) {
-    const expected = "辺線のある要素の角丸から参照されている変数は 0 以外にできません";
-    assert.equal(failure(setNumberVariable(original, "radius", 8)).message, expected);
-    assert.equal(failure(setNumberVariableTheme(original, "radius", "ダーク", 8)).message, expected);
-    saved(success(setNumberVariableTheme(original, "radius", "ダーク", 0)));
+    saved(success(setNumberVariable(original, "radius", 8)));
+    saved(success(setNumberVariableTheme(original, "radius", "ダーク", 8)));
   }
 });
 
@@ -173,9 +171,8 @@ test("上書きだけが文字サイズで参照する変数は、テーマご�
 });
 
 test("既定のテーマの削除で変数の既定の値が変わるときも、保存できない組み合わせになるなら拒否する", () => {
-  for (const original of borderedDocuments()) {
-    const themed = saved({ ...original, variables: [{ id: "radius", name: "角丸", type: "number", value: 0, themes: { "ダーク": 8 } }] });
-    assert.match(failure(removeTheme(themed, "ライト")).message, /辺線のある要素の角丸から参照されている変数は 0 以外にできません/);
-    saved(success(removeTheme(themed, "ダーク")));
-  }
+  const themed = saved({ ...document(text({ id: "label", variableRefs: { fontSize: "size" } })), themes: ["ライト", "ダーク"], variables: [{ id: "size", name: "文字", type: "number", value: 16, themes: { "ダーク": 20 } }] });
+  const zero = { ...themed, variables: [{ id: "size", name: "文字", type: "number" as const, value: 16, themes: { "ダーク": 0 } }] };
+  assert.match(failure(removeTheme(zero, "ライト")).message, /文字サイズから参照されている変数は 0 にできません/);
+  saved(success(removeTheme(themed, "ダーク")));
 });

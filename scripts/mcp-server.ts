@@ -9,7 +9,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { agentInputs, type AgentMethod, BATCH_EXCLUDED_METHODS, imagePlacement, MAX_BATCH_OPERATIONS, MAX_CAPTURE_EDGE } from "../src/agent/contracts.ts";
 import { createNodiRequest, instanceInputs, type NodiBridgeResponse, type NodiRequest } from "./nodi-instances.ts";
-import { DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_NOTE_WIDTH, DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, ICON_LIBRARIES, ICON_VIEWBOX, MAX_IMAGE_FILE_BYTES, STROKE_CAPS, STROKE_JOINS } from "../src/document/types.ts";
+import { DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_NOTE_WIDTH, DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, ICON_LIBRARIES, ICON_VIEWBOX, MAX_IMAGE_FILE_BYTES, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS } from "../src/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "../src/document/stroke.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS } from "../src/document/overridePath.ts";
 
@@ -45,6 +45,7 @@ const descriptions: Record<AgentMethod, string> = {
   get_element: "ID で要素を取得",
   select_element: "ID で要素を画面上で選択し、境界が見えるようにパン・ズーム。名前・親階層・表示後の座標を返す（ドキュメントは変更しない）",
   capture_canvas: `Nodi の編集画面に今表示しているキャンバスを、OS の WebView の撮影機能で撮って画像で返す（PNG 書き出しとは別の、画面に出ている表示そのもの）。frameId を渡すと、そのフレーム全体が見えるように一時的にパン・ズームしてフレームの範囲だけを撮り、撮り終えたら元の表示に戻す（等倍を超えて拡大しない）。選択枠・つまみ・寸法の札・ガイドは、includeOverlays: true のときだけ画面と同じように写す（既定は写さない）。キャンバスに浮かせたツールバーなどはいつも写さない。画像と一緒に、指定したフレームの frameId・文書のリビジョン revisionId・写っている文書の範囲 region・ズーム倍率 zoom・devicePixelRatio・画像の大きさ width/height・文書の 1px が何画素か scale・長辺を ${MAX_CAPTURE_EDGE}px に収めた縮小の倍率 downscale を返す。文書・履歴・選択・表示位置は変えない。対応する OS は Windows と macOS で、ほかの OS ではエラーを返す`,
+  export_frame_png: `frameId のフレームを PNG 書き出しと同じ処理で描き、画像で返す。書き出した結果を確かめるときに使う（画面に出ている表示は capture_canvas）。パン・ズーム・選択に関係なく同じ画像になり、どの OS でも使える。アニメーションは最初の状態で描く。ファイルには保存しない。画像と一緒に、frameId・描いた文書のリビジョン revisionId・画像の大きさ width/height・文書の 1px が何画素か scale を返す（長辺が ${MAX_CAPTURE_EDGE}px を超えるときだけ縮小する）。文書・履歴・選択・表示位置は変えない`,
   save_document: "開いている文書を .nodi ファイルに保存し、保存先 filePath と保存したリビジョン revisionId を返す。path を省くと今のファイルに上書きする（ほかで変更されていたらエラー）。path を渡すと新しいファイルに保存し、以後はそのファイルを編集する。path は Nodi が動いている OS での絶対パスで、拡張子は .nodi。同じ名前のファイルがあればエラーになり、上書きしない",
   new_document: "空の新しい文書に切り替える。未保存の変更があればエラーになり、切り替えない（先に save_document で保存する）。切り替え後の文書の documentSessionId を返し、選び直さずに続けて操作できる",
   open_document: "path の .nodi ファイルを開いて切り替える。path は Nodi が動いている OS での絶対パス。未保存の変更があるとき、ファイルを読み込めないときはエラーになり、今の文書のまま変わらない。切り替え後の文書の documentSessionId を返し、選び直さずに続けて操作できる",
@@ -53,10 +54,10 @@ const descriptions: Record<AgentMethod, string> = {
   compare_revisions: "同じ要素の2時点の座標・寸法・回転角の符号付き差分を取得",
   measure_elements: "指定時点の2要素間のドキュメント基準の距離・方向・重なりを px で取得",
   check_layout: "frameId のフレームの中を調べ、文字の切れ（clippedTexts）・親フレームからのはみ出し（overflows）・文字同士の重なり（overlappingTexts）を、要素の ID・名前と px の量で一覧する。隠した要素は調べない。意図したはみ出しや重なり（飾り、重ねて出すダイアログなど）は、その要素の ID を ignoreIds に渡して外す。文書は変更しない",
-  add_element: edits(`名前付き要素を追加。type: "icon" はアイコン集（library、既定 ${DEFAULT_ICON_LIBRARY}）の名前 icon で置き、存在しない名前はエラー。type: "note" はキャンバスに置くメモ（付箋）で、最上位にだけ置ける（parentId なし）。幅の既定は ${DEFAULT_NOTE_WIDTH}、高さは本文に合わせる。exportable: true で重なるフレームの PNG 書き出しにも描く（既定は描かない）`),
+  add_element: edits(`名前付き要素を追加。type: "icon" はアイコン集（library、既定 ${DEFAULT_ICON_LIBRARY}）の名前 icon で置き、存在しない名前はエラー。type: "note" はキャンバスに置くメモ（付箋）で、最上位にだけ置ける（parentId なし）。最上位に置くときは page でページを指定でき、省くと表示中のページに置く。幅の既定は ${DEFAULT_NOTE_WIDTH}、高さは本文に合わせる。exportable: true で重なるフレームの PNG 書き出しにも描く（既定は描かない）`),
   rename_element: edits("ID で要素を改名"),
   move_element: edits("ID で要素を移動"),
-  reparent_element: edits("要素を別の親（フレームの ID、null で最上位）へ移し、兄弟の中の位置 index（0 が最背面、省略時は最前面）を決める。同じ親なら重なり順だけ変わる。keep: visual（既定）は見た目の位置・回転を保つよう親基準の座標を直し、local は親基準の x・y・回転をそのまま使う。自分自身や子孫の中、フレームでない要素・インスタンスの中へは移せない（slot の中身は fill_slot）"),
+  reparent_element: edits("要素を別の親（フレームの ID、null で最上位）へ移し、兄弟の中の位置 index（0 が最背面、省略時は最前面）を決める。parentId: null と page で別のページへ移せる（省くと今のページ）。同じ親なら重なり順だけ変わる。keep: visual（既定）は見た目の位置・回転を保つよう親基準の座標を直し、local は親基準の x・y・回転をそのまま使う。自分自身や子孫の中、フレームでない要素・インスタンスの中へは移せない（slot の中身は fill_slot）"),
   reorder_element: edits("要素の重なり順を同じ親の中で変える。direction: front（最前面）・back（最背面）・forward（1つ前）・backward（1つ後ろ）"),
   set_text_content: edits("ID でテキスト本文を変更"),
   set_element_geometry: edits("ID で要素の親基準 x・y・width・height を変更（px）。hug の向きの大きさを変えるとその向きは fixed になる"),
@@ -72,9 +73,9 @@ const descriptions: Record<AgentMethod, string> = {
   set_shadows: edits(`要素の影を配列でまとめて置き換える（空の配列で影をなくす）。各影は kind（outer: 外側、inner: 内側、既定 ${DEFAULT_SHADOW_KIND}）・color（直接HEXまたはパレット参照）・offsetX・offsetY・blur（ぼかしの半径）・spread（広げる量、負で縮める、既定 ${DEFAULT_SHADOW_SPREAD}）。前の影ほど上に描く`),
   set_blend_mode: edits("要素を下の色と混ぜて描く。mode は normal（混ぜない）・multiply（乗算）・screen（スクリーン）・overlay（オーバーレイ）・darken（比較・暗）・lighten（比較・明）。混ざるのは、同じ親の中で先に描いたものと親のフレームの塗りだけ"),
   set_grain: edits("紙の粒やかすれのような、明暗の細かい粒を要素全体に重ねる。grain は size（粒の大きさ px、0.5〜64）と amount（濃さ、0 より大きく 1 以下）。要素が描かれている部分だけに付く。null で外す"),
-  set_backdrop_blur: edits("フレーム・矩形・楕円・パスの後ろに描いたものを、塗りの形の中だけぼかす（すりガラス）。blur は標準偏差のpxで、0で解除。塗りを半透明にして使う。capture_canvas には写らないので、見た目は export_png で確かめる"),
+  set_backdrop_blur: edits("フレーム・矩形・楕円・パスの後ろに描いたものを、塗りの形の中だけぼかす（すりガラス）。blur は標準偏差のpxで、0で解除。塗りを半透明にして使う。capture_canvas には写らないので、見た目は export_frame_png で確かめる"),
   set_blur: edits("要素全体のぼかし量をpxで設定"),
-  set_shape_style: edits(`矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線。パスの線だけ cap（${STROKE_CAPS.join("・")}、既定 ${DEFAULT_STROKE_CAP}）と join（${STROKE_JOINS.join("・")}、既定 ${DEFAULT_STROKE_JOIN}）で端と角の形を指定できる。stroke は丸ごと置き換える`),
+  set_shape_style: edits(`矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線。align（${STROKE_ALIGNS.join("・")}）は線の位置で、省略時はパスなら中央、それ以外は内側（開いたパスは中央だけ）。パスの線だけ cap（${STROKE_CAPS.join("・")}、既定 ${DEFAULT_STROKE_CAP}）と join（${STROKE_JOINS.join("・")}、既定 ${DEFAULT_STROKE_JOIN}）で端と角の形を指定できる。stroke は丸ごと置き換える`),
   set_path: edits("パスの命令列と塗り規則を変更"),
   set_frame_style: edits("フレームの塗り・内側線・角丸と子要素のクリップを変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線"),
   set_size_constraint: edits("要素の幅か高さ（axis）のサイズモードを fixed（固定）・fill（親に合わせて伸縮）・hug（内容に合わせる）にし、min・max を指定する（null で外す）。テキストは幅 hug で1行の長さ、幅 fixed・高さ hug で折り返した高さになり、自動レイアウトのフレームは hug で子・余白・間隔から大きさが決まる。hug・fill から fixed にすると解決後の大きさを保つ"),
@@ -99,6 +100,16 @@ const descriptions: Record<AgentMethod, string> = {
   update_variable: edits("変数の name・value（数値の既定のテーマの値）・themes（数値のほかのテーマの値、null で外す）・family・weight を変更。参照している要素の描画も変わる"),
   remove_variable: edits("変数を削除。参照していた要素の属性は、削除前の値のまま固定する"),
   bind_variable: edits("要素の属性から変数を参照する。target: cornerRadius（フレーム・矩形・画像の4隅）・strokeWidth（フレーム・矩形・楕円・パスの線）・fontSize（テキスト）は数値の変数、font（テキストの書体と太さ）はフォントの変数。variableId: null で参照を外し、今の値を残す。参照した属性を set_* で直接変えると参照は外れる"),
+  list_text_styles: "文字スタイルの一覧を取得。書体・太さ・サイズ・行高・字間に名前を付けて共有する。variableRefs は参照している変数",
+  add_text_style: edits("文字スタイルを追加。fontFamily・fontWeight・fontSize・lineHeight・letterSpacing と、variableRefs（fontSize は数値の変数、font は書体と太さを決めるフォントの変数の ID）を指定できる。省いた項目は新しいテキストと同じ値にする。色は含まない"),
+  update_text_style: edits("文字スタイルの name・値・variableRefs（null で参照を外す）を変更。使っているテキストの描画も変わる。値を直接変えると、その項目の変数の参照は外れる"),
+  remove_text_style: edits("文字スタイルを削除。使っていたテキストには同じ値と変数の参照を写し、見た目を保つ"),
+  apply_text_style: edits("テキストに文字スタイルを当てる。直接変えた項目も文字スタイルの値に戻る。その後 set_text_style などで変えた項目だけが文字スタイルより優先され、要素の textStyle.changed に入る。textStyleId: null でつながりを外し、今の見た目を残す"),
+  list_pages: "文書のページの一覧と、画面に表示しているページ shownPage を取得。色・変数・コンポーネントなどは全ページで共有する",
+  add_page: edits("ページを末尾に追加。画面に表示しているページは変えない"),
+  rename_page: edits("ページの名前を変更"),
+  move_page: edits("ページを index 番目（0 が先頭）に並べ替える"),
+  remove_page: edits("ページを、置いている要素ごと削除。最後の1ページは削除できない"),
   list_themes: "テーマ名の一覧（ライト・ダークなど、最初が既定）を取得",
   set_themes: edits("テーマ名の一覧を置き換える。最初のテーマが既定で、パレットの色の color がその値になる。外したテーマの色の値は消え、フレームが使っているテーマは外せない"),
   rename_theme: edits("テーマの名前を変え、パレットの色の値とフレームのテーマ指定も付け替える"),
@@ -107,7 +118,7 @@ const descriptions: Record<AgentMethod, string> = {
   search_icons: `アイコン集（今は ${ICON_LIBRARIES.join("・")}）から、名前に語をすべて含むアイコンを探す。add_element の type: "icon" や set_icon に渡す名前を確かめる`,
   set_note: edits("メモの本文 content と、重なるフレームの PNG 書き出しに含めるか exportable を変更"),
   set_icon: edits(`アイコンの名前（同じアイコン集の中）・色・線の太さ（${ICON_VIEWBOX}×${ICON_VIEWBOX} の座標での値、既定 ${DEFAULT_ICON_STYLE.strokeWidth}）を変更。存在しない名前はエラー`),
-  set_border: edits("矩形・フレームの4辺の内側線を置換（省略した辺は線なし、角丸との併用不可。色は直接HEXまたはパレット参照）"),
+  set_border: edits("矩形・フレームの4辺の内側線を置換（省略した辺は線なし。角丸に沿って描く。色は直接HEXまたはパレット参照）"),
   set_image_style: edits("画像のフィット・焦点位置・4隅の角丸を変更"),
   set_image_filters: edits("画像の明るさ・コントラスト・彩度・グレースケール・セピア・色相を変更"),
   set_text_style: edits("テキストの文字サイズ・色（単色か、図形の塗りと同じ形の線形・放射状グラデーション。範囲はテキストの枠）・縁取り（stroke。color と width で輪郭の外側に線を付け、null で外す）・揃え・フォント・太さ・行高・字間・組み方向・行の位置・最大行数・字形の機能を変更（色は直接HEXまたはパレット参照）。writingMode が vertical なら縦書きで、textAlign の left・center・right は上・中央・下になる。textAlign の justify は折り返した行の両端を枠にそろえ、justify-all は最後の行もそろえる（1行の項目名の割り付け）。verticalAlign（top・middle・bottom）は枠の中での行のまとまりの位置で、縦書きでは右・中央・左になる。maxLines は描く行数の上限で、超えたら最後の行の末尾に「…」を付ける（本文は変わらない。null で外す）。fontFeatures は tnum（等幅数字）と palt（文字詰め。横書きだけ）の並びで、渡した並びに置き換える（書体が持たない機能は効かない。null で外す）"),
@@ -161,13 +172,15 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
       return { content: response.ok ? toContent(response.data) : textContent({ error: response.error }), isError: !response.ok };
     });
   }
+  // 画像は MCP の画像として返し、照合用の数値を文字で添える。
+  const pictureContent = (data: unknown): ToolContent[] => {
+    const { image, ...details } = data as { image: { mimeType: string; data: string } };
+    return [{ type: "image", data: image.data, mimeType: image.mimeType }, ...textContent(details)];
+  };
   // 引数をそのままアプリへ送り、結果を文字で返すだけではないツール。
   const special: Partial<Record<AgentMethod, { inputSchema?: ToolSchema; call?: Call; toContent?: (data: unknown) => ToolContent[] }>> = {
-    // 撮った画像は MCP の画像として返し、照合用の数値を文字で添える。
-    capture_canvas: { toContent: (data) => {
-      const { image, ...details } = data as { image: { mimeType: string; data: string } };
-      return [{ type: "image", data: image.data, mimeType: image.mimeType }, ...textContent(details)];
-    } },
+    capture_canvas: { toContent: pictureContent },
+    export_frame_png: { toContent: pictureContent },
     // フォントは MCP サーバー側でファイルを読み、data URI にしてアプリへ渡す（アプリはファイルのパスを読まない）。
     add_font: { inputSchema: fileInputs.add_font, call: async (args) => {
       const bytes = await readFile(resolve(args.path as string));

@@ -51,7 +51,7 @@ export function spreadAlpha(alpha: Float32Array, width: number, height: number, 
   return morphAxis(morphAxis(alpha, width, height, radius, true, dilate, outside), width, height, radius, false, dilate, outside);
 }
 
-// 1 方向の幅 `size` の箱型の平均。`shift` は窓の中心のずれ（偶数幅で左右に寄せる）。累積和で半径によらず O(n)。
+// 1 方向の幅 `size` の箱型の平均。偶数幅の窓は中心から半画素ずれるので、`shift` を 1 にすると逆側へ半画素ずれる。累積和で半径によらず O(n)。
 function boxAxis(source: Float32Array, width: number, height: number, size: number, shift: number, horizontal: boolean, outside: number): Float32Array {
   const result = new Float32Array(source.length);
   const length = horizontal ? width : height;
@@ -89,7 +89,7 @@ export function blurAlpha(alpha: Float32Array, width: number, height: number, si
       for (let pass = 0; pass < 3; pass += 1) result = boxAxis(result, width, height, size, 0, horizontal, outside);
     } else {
       result = boxAxis(result, width, height, size, 0, horizontal, outside);
-      result = boxAxis(result, width, height, size, -1, horizontal, outside);
+      result = boxAxis(result, width, height, size, 1, horizontal, outside);
       result = boxAxis(result, width, height, size + 1, 0, horizontal, outside);
     }
   }

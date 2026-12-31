@@ -8,6 +8,7 @@ import { copyName, usedNodeIds } from "@/document/commands/naming.ts";
 import { copyTree, findNode, findParent } from "@/document/commands/tree.ts";
 import type { Document, DocumentNode } from "@/document/types.ts";
 import { type LayoutMeasure, resolveDocumentLayout } from "@/document/layout.ts";
+import { pageIssue, pageOf, placedOnPage, withoutPage } from "@/document/pages.ts";
 
 export type LayerDirection = "front" | "back" | "forward" | "backward";
 
@@ -31,8 +32,11 @@ export function reorderNode(document: Document, id: string, direction: LayerDire
     const index = nodes.findIndex((node) => node.id === id);
     if (index >= 0) {
       found = true;
-      const front = nodes.length - 1;
-      const nextIndex = { front, back: 0, forward: Math.min(front, index + 1), backward: Math.max(0, index - 1) }[direction];
+      // 最上位では、ほかのページの要素を飛ばして、同じページの中の順を変える。
+      const siblings = nodes.flatMap((node, position) => node.page === nodes[index].page ? [position] : []);
+      const front = siblings.length - 1;
+      const current = siblings.indexOf(index);
+      const nextIndex = siblings[{ front, back: 0, forward: Math.min(front, current + 1), backward: Math.max(0, current - 1) }[direction]];
       if (index === nextIndex) return nodes;
       const result = [...nodes];
       result.splice(nextIndex, 0, result.splice(index, 1)[0]);
@@ -49,6 +53,8 @@ export function reorderNode(document: Document, id: string, direction: LayerDire
 export interface ReparentOptions {
   /** 移す先のフレームの ID。null なら最上位。 */
   parentId: string | null;
+  /** 最上位に移すときのページ。省略時は今のページ。 */
+  page?: string;
   /** 移した先の兄弟の中の位置（0 が最背面）。省略時は最前面。 */
   index?: number;
   /** "visual" は見た目の位置と回転を保ち、"local" は親基準の x・y・回転をそのまま使う。既定は "visual"。 */
@@ -58,10 +64,11 @@ export interface ReparentOptions {
 }
 
 /** 要素を指定した先へ移せなければ、その理由を返す。 */
-function reparentIssue(document: Document, node: DocumentNode, { parentId, index, keep = "visual" }: ReparentOptions): string | null {
+function reparentIssue(document: Document, node: DocumentNode, { parentId, page, index, keep = "visual" }: ReparentOptions): string | null {
   if (keep !== "visual" && keep !== "local") return "keep は visual か local で指定してください";
   if (index !== undefined && (!Number.isInteger(index) || index < 0)) return "位置は 0 以上の整数で指定してください";
-  if (parentId === null) return null;
+  if (page !== undefined && parentId !== null) return "ページは最上位へ移すときだけ指定できます";
+  if (parentId === null) return pageIssue(document, page);
   const parent = findNode(document, parentId);
   if (!parent) return `移す先が見つかりません: ${parentId}`;
   if (collectNodes([node]).some((item) => item.id === parentId)) return "自分自身や子孫の中には移せません";
@@ -96,8 +103,8 @@ function keepingAppearance(document: Document, node: DocumentNode, parentId: str
 /** 移した結果が、親も兄弟の中の位置も見た目の値も今と同じか。 */
 function staysInPlace(document: Document, node: DocumentNode, moved: DocumentNode, parentId: string | null, index: number | undefined): boolean {
   const parent = findParent(document, node.id);
-  if ((parent?.id ?? null) !== parentId || parent?.type === "instance") return false;
-  const siblings = parent?.type === "frame" ? parent.children : document.children;
+  if ((parent?.id ?? null) !== parentId || parent?.type === "instance" || moved.page !== node.page) return false;
+  const siblings = parent?.type === "frame" ? parent.children : document.children.filter((item) => item.page === node.page);
   const currentIndex = siblings.findIndex((item) => item.id === node.id);
   const targetIndex = index === undefined ? siblings.length - 1 : Math.min(index, siblings.length - 1);
   return currentIndex === targetIndex && (["x", "y", "width", "height", "rotation", "flipX", "flipY"] as const).every((key) => moved[key] === node[key]);
@@ -111,7 +118,9 @@ function relocate(document: Document, moved: DocumentNode, parentId: string | nu
     return mapPreserving(nodes, (item) => mapChildGroups(item, remove));
   }
   const insert = (siblings: DocumentNode[]) => {
-    const position = index === undefined ? siblings.length : Math.min(index, siblings.length);
+    // 最上位では、同じページの中で数えた位置に入れる。
+    const next = index === undefined ? undefined : siblings.filter((item) => item.page === moved.page)[index];
+    const position = next ? siblings.indexOf(next) : siblings.length;
     return [...siblings.slice(0, position), moved, ...siblings.slice(position)];
   };
   function place(nodes: DocumentNode[]): DocumentNode[] {
@@ -132,7 +141,8 @@ export function reparentNode(document: Document, id: string, options: ReparentOp
   const issue = reparentIssue(document, node, options);
   if (issue) return Result.fail(new Error(issue));
   const { parentId, index, keep = "visual", measure } = options;
-  const moved = keep === "visual" ? keepingAppearance(document, node, parentId, measure) : node;
+  const placed = keep === "visual" ? keepingAppearance(document, node, parentId, measure) : node;
+  const moved = parentId === null ? placedOnPage(document, placed, options.page ?? pageOf(document, id)) : withoutPage(placed);
   // 何も変わらないなら、文書をそのまま返す（履歴に空の変更を積まない）。
   return Result.succeed(staysInPlace(document, node, moved, parentId, index) ? document : relocate(document, moved, parentId, index));
 }

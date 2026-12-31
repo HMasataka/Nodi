@@ -1,11 +1,11 @@
 import type { Grain } from "@/document/types.ts";
-import type { PngRenderEnvironment } from "@/export/renderEnvironment.ts";
+import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import { drawGrainTile, GRAIN_TILE_SCALE } from "@/rendering/grain.ts";
 import { invertTransform, transformedCorners } from "@/document/transform.ts";
 
 /** 描いた要素（`layer`）の、描かれている部分だけに粒を重ねる。`orient` は、原点を要素の左上に、向きを要素に合わせる。 */
-export function paintGrain(layer: HTMLCanvasElement, layerContext: CanvasRenderingContext2D, grain: Grain, environment: PngRenderEnvironment, orient: (ctx: CanvasRenderingContext2D) => void): Result.Result<void, Error> {
+export function paintGrain(layer: HTMLCanvasElement, layerContext: CanvasRenderingContext2D, grain: Grain, environment: RenderEnvironment, orient: (ctx: CanvasRenderingContext2D) => void): Result.Result<void, Error> {
   const failed = () => Result.fail(new Error("ノイズの描画領域を作成できません"));
   const tile = environment.createCanvas();
   if (!drawGrainTile(tile, grain, "both")) return failed();

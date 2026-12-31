@@ -6,11 +6,11 @@ import { findNode } from "@/document/commands/tree.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
 import { setFrameStyle, setNodeStyle } from "@/document/commands/style.ts";
 
-export function importSvgIcon(document: Document, input: { icon: SvgIcon; name: string; x: number; y: number; parentId?: string }) {
+export function importSvgIcon(document: Document, input: { icon: SvgIcon; name: string; x: number; y: number; parentId?: string; page?: string }) {
   const longest = Math.max(input.icon.width, input.icon.height);
   const width = 96 * input.icon.width / longest;
   const height = 96 * input.icon.height / longest;
-  const added = addNode(document, { type: "frame", name: input.name, parentId: input.parentId, x: input.x, y: input.y, width, height });
+  const added = addNode(document, { type: "frame", name: input.name, parentId: input.parentId, page: input.page, x: input.x, y: input.y, width, height });
   if (Result.isFailure(added)) return added;
   const frameId = added.value.node.id;
   const transparent = setFrameStyle(added.value.document, frameId, { fill: null });

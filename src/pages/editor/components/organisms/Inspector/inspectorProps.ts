@@ -1,5 +1,6 @@
+import type { ExportFormat } from "@/export/saveExport.ts";
 import type { Alignment, BlurPatch, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import { type BlendMode, type ComponentDefinition, type ComponentVariant, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type ImageStyle, type InstanceOverride, type PathFillRule, type PinnedEdge, type RectangleStyle, Repeat, type Shadow, type ShapeOperation, type SpacingToken, type TextMarkRangeEdit, type TextStylePatch, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
+import { type BlendMode, type ComponentDefinition, type ComponentVariant, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type ImageStyle, type InstanceOverride, type Page, type PathFillRule, type PinnedEdge, type RectangleStyle, Repeat, type Shadow, type ShapeOperation, type SharedTextStyle, type SpacingToken, type TextMarkRangeEdit, type TextStylePatch, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
 export interface OverrideEditing {
@@ -63,6 +64,14 @@ export interface InspectorProps {
   variables?: readonly Variable[];
   /** 選んでいる要素の属性から変数を参照する。null で参照を外す。 */
   onBindVariable?(target: VariableTarget, id: string | null): void;
+  /** 文書の文字スタイル。 */
+  textStyles?: readonly SharedTextStyle[];
+  /** 選んでいるテキストに文字スタイルを当てる。null でつながりを外す。 */
+  onApplyTextStyle?(id: string | null): void;
+  /** 選んでいるテキストの書式から文字スタイルを作って当てる。 */
+  onCreateTextStyle?(): void;
+  /** 選んでいる要素を移せる、ほかのページ。 */
+  moveToPage?: { pages: readonly Page[]; move(id: string): void };
   /** 最近使ったアイコン。アイコンの選択肢に並べる。 */
   recentIcons?: readonly string[];
   /** アイコンを選んだとき（最近使ったものに入れる）。 */
@@ -95,11 +104,11 @@ export interface InspectorProps {
   combinable?: boolean;
   onCombine?(operation: ShapeOperation): void;
   onDistribute?(axis: SpacingAxis, mode: "equal" | number): void;
-  onExportFrame(): void;
+  onExportFrame(format: ExportFormat): void;
   onCopyId(id: string): void;
   onOpenAnimation(id: string): void;
   onAddAnimation(): void;
-  isExporting: boolean;
+  exporting: ExportFormat | null;
   onCreateComponent(): void;
   onGoToDefinition(): void;
   componentName?: string;

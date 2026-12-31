@@ -12,6 +12,7 @@ export const assetsPanelProps = {
   themes: { themes: [], onCreate: noOperation, onRename: noOperation, onRemove: noOperation },
   colors: { palette: [], themes: [], onCreate: noOperation, onImport: noOperation, onRename: noOperation, onRecolor: noOperation, onDuplicate: noOperation, onDelete: noOperation, onSetThemeColor: noOperation },
   spacing: { tokens: [], usages: {}, onCreate: () => null, onRename: noOperation, onValue: noOperation, onRemove: noOperation },
+  textStyles: { textStyles: [], variables: [], fontFamilies: [], onCreate: () => null, onDuplicate: () => null, onRemove: noOperation, onChange: noOperation },
   variables: { variables: [], themes: [], fontFamilies: [], onCreate: () => null, onRename: noOperation, onDuplicate: () => null, onRemove: noOperation,
     onSetNumber: noOperation, onSetNumberTheme: noOperation, onSetFont: noOperation },
 } satisfies AssetsPanelProps;
@@ -33,6 +34,6 @@ export const inspectorHandlers = {
   onRename: noOperation, onGeometry: noOperation, onRotation: noOperation, onOpacity: noOperation, onBlendMode: noOperation, onGrain: noOperation, onShadows: noOperation, onBlurs: noOperation, onMask: noOperation,
   onTextContent: noOperation, onTextStyle: noOperation, onTextMarkRange: noOperation, onShapeStyle: noOperation, onFrameStyle: noOperation, onFrameLayout: noOperation,
   onSizeConstraint: noOperation, onImageStyle: noOperation, onImageStylePreview: noOperation, onPreviewEnd: noOperation, onPath: noOperation,
-  onDuplicate: noOperation, onDelete: noOperation, onReorder: noOperation, onExportFrame: noOperation, isExporting: false, onCopyId: noOperation,
+  onDuplicate: noOperation, onDelete: noOperation, onReorder: noOperation, onExportFrame: noOperation, exporting: null, onCopyId: noOperation,
   onOpenAnimation: noOperation, onAddAnimation: noOperation, onCreateComponent: noOperation, onGoToDefinition: noOperation, onSetOverride: noOperation, onDetach: noOperation,
 };

@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { canonicalStroke, defaultStrokeAlign } from "@/document/stroke.ts";
 import { FillRule, type Path, PathBoolean, PathBooleanOperation, pathFromPathData, pathSegmentBoundingBox, pathToPathData } from "path-bool";
 
 import { collectNodes } from "@/document/documentNodes.ts";
@@ -90,11 +91,11 @@ export function combineShapes(document: Document, ids: readonly string[], operat
   const pathIssue = vectorPathIssue(commands.value, "evenodd");
   if (pathIssue) return Result.fail(new Error(pathIssue));
   const bottom = findNode(document, shapes[0].id) as Shape;
-  const { opacity, shadows, blur, blendMode, visible, layoutPositioning, annotation, name } = bottom;
+  const { opacity, shadows, blur, blendMode, visible, layoutPositioning, annotation, name, page } = bottom;
   const node: PathNode = {
     ...newNodeAttributes(), id: uniqueId("nd_", usedNodeIds(document)), type: "path", name, x, y, width, height, opacity, shadows, blur, visible,
-    ...(blendMode ? { blendMode } : {}), ...(layoutPositioning ? { layoutPositioning } : {}), ...(annotation ? { annotation } : {}),
-    commands: commands.value, fillRule: "evenodd", style: { fill: bottom.style.fill, stroke: bottom.style.stroke },
+    ...(blendMode ? { blendMode } : {}), ...(layoutPositioning ? { layoutPositioning } : {}), ...(annotation ? { annotation } : {}), ...(page === undefined ? {} : { page }),
+    commands: commands.value, fillRule: "evenodd", style: { fill: bottom.style.fill, stroke: bottom.style.stroke && canonicalStroke({ align: defaultStrokeAlign(bottom.type), ...bottom.style.stroke }, "path") },
   };
   const replace = (nodes: DocumentNode[]): DocumentNode[] => nodes.flatMap((item) => {
     if (item.id === bottom.id) return [node];

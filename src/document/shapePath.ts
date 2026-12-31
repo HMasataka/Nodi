@@ -1,5 +1,6 @@
 import { fillPaints } from "@/document/fill.ts";
-import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type Paint, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, SIDES, type SolidOrGradient, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
+import { isClosedPath } from "@/document/vectorPath.ts";
+import { type BoxStyle, type Color, type CornerRadii, type Fill, type Paint, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, type SolidOrGradient, type Stroke, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -67,12 +68,17 @@ export function transformPath(commands: PathCommand[], transform: Transform): Pa
   });
 }
 
+/** 外へ広げるとき（負の `inset`）も、丸めていない角は尖ったままにする。 */
+function insetRadius(radius: number, inset: number): number {
+  return radius === 0 ? 0 : Math.max(0, radius - inset);
+}
+
 function insetRadii(radii: CornerRadii, inset: number): CornerRadii {
   return {
-    topLeft: Math.max(0, radii.topLeft - inset),
-    topRight: Math.max(0, radii.topRight - inset),
-    bottomRight: Math.max(0, radii.bottomRight - inset),
-    bottomLeft: Math.max(0, radii.bottomLeft - inset),
+    topLeft: insetRadius(radii.topLeft, inset),
+    topRight: insetRadius(radii.topRight, inset),
+    bottomRight: insetRadius(radii.bottomRight, inset),
+    bottomLeft: insetRadius(radii.bottomLeft, inset),
   };
 }
 
@@ -141,6 +147,8 @@ export interface ShapePaths {
   strokeJoin: StrokeJoin;
   /** 線と隙間の長さ（px）。null なら実線。編集画面と PNG で同じ並びを使い、破線は線の始点から数える。 */
   strokeDash: number[] | null;
+  /** 2倍の太さの線から、塗りの形の内側か外側だけを残す。パスはずらした形を作れないので、これで線の位置を変える。 */
+  strokeSide?: "inside" | "outside";
   fillRule?: PathFillRule;
 }
 
@@ -157,52 +165,40 @@ export function scaledCommands(node: PathNode): PathCommand[] {
   return node.commands.map((command) => scaleCommand(command, node.width, node.height));
 }
 
+/** 命令の点（曲線のハンドルも含む）を囲む範囲。円弧は含まない。 */
+export function commandBounds(commands: readonly PathCommand[]): { left: number; top: number; right: number; bottom: number } {
+  const points = commands.flatMap((command) => {
+    if (command.kind === "cubic") return [command, { x: command.x1, y: command.y1 }, { x: command.x2, y: command.y2 }];
+    return command.kind === "move" || command.kind === "line" ? [command] : [];
+  });
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+
 export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths {
   const commands = scaledCommands(node);
+  const align = isClosedPath(node.commands) ? node.style.stroke?.align ?? "center" : "center";
   return { fill: commands, fillColors: resolveFills(node.style.fill, resolve, node.width, node.height), stroke: node.style.stroke?.width ? commands : null,
-    strokeColor: resolveFill(node.style.stroke?.color ?? "#000000", resolve, node.width, node.height), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
+    strokeColor: resolveFill(node.style.stroke?.color ?? "#000000", resolve, node.width, node.height), strokeWidth: (node.style.stroke?.width ?? 0) * (align === "center" ? 1 : 2), ...(align === "center" ? {} : { strokeSide: align }), strokeDash: node.style.stroke?.dash ?? null,
     strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };
 }
 
-export interface BorderPath { side: keyof Border; color: string; commands: PathCommand[] }
-
-export function borderPaths(width: number, height: number, border: Border, resolve: ColorResolver): BorderPath[] {
-  const top = Math.min(border.top?.width ?? 0, height);
-  const right = Math.min(border.right?.width ?? 0, width);
-  const bottom = Math.min(border.bottom?.width ?? 0, height);
-  const left = Math.min(border.left?.width ?? 0, width);
-  const horizontalScale = left + right > width ? width / (left + right) : 1;
-  const verticalScale = top + bottom > height ? height / (top + bottom) : 1;
-  const innerLeft = left * horizontalScale;
-  const innerRight = width - right * horizontalScale;
-  const innerTop = top * verticalScale;
-  const innerBottom = height - bottom * verticalScale;
-  const corners = {
-    top: [[0, 0], [width, 0], [innerRight, innerTop], [innerLeft, innerTop]],
-    right: [[width, 0], [width, height], [innerRight, innerBottom], [innerRight, innerTop]],
-    bottom: [[width, height], [0, height], [innerLeft, innerBottom], [innerRight, innerBottom]],
-    left: [[0, height], [0, 0], [innerLeft, innerTop], [innerLeft, innerBottom]],
-  };
-  return SIDES.flatMap((side) => {
-    const edge = border[side];
-    if (!edge || edge.width === 0) return [];
-    const [first, ...rest] = corners[side];
-    return [{ side, color: resolve(edge.color), commands: [
-      { kind: "move" as const, x: first[0], y: first[1] },
-      ...rest.map(([x, y]) => ({ kind: "line" as const, x, y })),
-      { kind: "close" as const },
-    ] }];
-  });
+/** 矩形・楕円・フレームの線の太さと、線の中心を枠から内側へずらす量。枠より太い線は、内側に描くときだけ枠に収める。 */
+function strokePlacement(stroke: Stroke | null, width: number, height: number): { strokeWidth: number; inset: number } {
+  const strokeWidth = stroke?.width ?? 0;
+  if (stroke?.align === "center") return { strokeWidth, inset: 0 };
+  if (stroke?.align === "outside") return { strokeWidth, inset: -strokeWidth / 2 };
+  const fitted = Math.min(strokeWidth, width, height);
+  return { strokeWidth: fitted, inset: fitted / 2 };
 }
 
 export function boxShape(width: number, height: number, style: BoxStyle, resolve: ColorResolver): ShapePaths {
-  const strokeWidth = Math.min(style.stroke?.width ?? 0, width, height);
-  const inset = strokeWidth / 2;
+  const { strokeWidth, inset } = strokePlacement(style.stroke, width, height);
   return {
     fill: roundedRectPath(0, 0, width, height, style.cornerRadii),
     fillColors: resolveFills(style.fill, resolve, width, height),
     stroke: style.stroke && strokeWidth > 0
-      ? roundedRectPath(inset, inset, width - strokeWidth, height - strokeWidth, insetRadii(style.cornerRadii, inset))
+      ? roundedRectPath(inset, inset, width - inset * 2, height - inset * 2, insetRadii(inset < 0 ? normalizeRadii(style.cornerRadii, width, height) : style.cornerRadii, inset))
       : null,
     strokeColor: resolveFill(style.stroke?.color ?? "#000000", resolve, width, height),
     strokeWidth,
@@ -213,14 +209,14 @@ export function boxShape(width: number, height: number, style: BoxStyle, resolve
 }
 
 export function ellipseShape(width: number, height: number, style: ShapeStyle, resolve: ColorResolver): ShapePaths {
-  const strokeWidth = Math.min(style.stroke?.width ?? 0, width, height);
+  const { strokeWidth, inset } = strokePlacement(style.stroke, width, height);
   const cx = width / 2;
   const cy = height / 2;
   return {
     fill: ellipsePath(cx, cy, cx, cy),
     fillColors: resolveFills(style.fill, resolve, width, height),
     stroke: style.stroke && strokeWidth > 0
-      ? ellipsePath(cx, cy, Math.max(0, cx - strokeWidth / 2), Math.max(0, cy - strokeWidth / 2))
+      ? ellipsePath(cx, cy, Math.max(0, cx - inset), Math.max(0, cy - inset))
       : null,
     strokeColor: resolveFill(style.stroke?.color ?? "#000000", resolve, width, height),
     strokeWidth,

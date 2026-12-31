@@ -1,13 +1,17 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { BLEND_MODES, bySide, FONT_FEATURES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, REPEAT_ATTRIBUTES, SHADOW_KINDS, SHAPE_OPERATIONS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, VERTICAL_ALIGNS, WRITING_MODES } from "../document/types.ts";
+import { BLEND_MODES, bySide, FONT_FEATURES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, REPEAT_ATTRIBUTES, SHADOW_KINDS, SHAPE_OPERATIONS, SIZE_MODES, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, VERTICAL_ALIGNS, WRITING_MODES } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
+const sharedTextStylePatch = { name: z.string().min(1).optional(), fontFamily: z.string().min(1).optional(), fontWeight: z.number().optional(), fontSize: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional(),
+  variableRefs: z.strictObject({ fontSize: id.nullable().optional(), font: id.nullable().optional() }).optional() };
 const hexColor = z.string().regex(HEX_COLOR_PATTERN);
 const paletteRef = z.strictObject({ type: z.literal("palette"), id });
 const color = z.union([hexColor, paletteRef]);
+// 置く場所。parentId を省くと最上位で、そのときだけ page を指定できる。
+const parent = { parentId: id.optional(), page: id.optional() };
 const geometry = { x: z.number(), y: z.number(), width: z.number(), height: z.number() };
 const cornerRadii = z.strictObject({ topLeft: z.number(), topRight: z.number(), bottomRight: z.number(), bottomLeft: z.number() });
 const borderEdge = z.strictObject({ color, width: z.number() });
@@ -17,7 +21,7 @@ const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObje
 const radialGradient = z.strictObject({ type: z.literal("radial"), center: z.strictObject({ x: unit, y: unit }), radius: unit.positive(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const solidOrGradient = z.union([color, gradient, radialGradient]);
-const stroke = z.strictObject({ color: solidOrGradient, width: z.number(), dash: z.array(z.number()).optional() });
+const stroke = z.strictObject({ color: solidOrGradient, width: z.number(), dash: z.array(z.number()).optional(), align: z.enum(STROKE_ALIGNS).optional() });
 // 端と角はパスの線だけが持てる。ほかの種類へ渡すとアプリ側でエラーにする。
 const shapeStroke = stroke.extend({ cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() });
 const conicGradient = z.strictObject({ type: z.literal("conic"), center: z.strictObject({ x: unit, y: unit }), angle: z.number().finite(),
@@ -58,16 +62,16 @@ const variantAction = z.strictObject({ type: z.literal("variant"), values: varia
 const noAction = z.strictObject({ type: z.literal("none") });
 
 /** 追加する画像の名前・親・位置・大きさ。大きさは省略できる。 */
-export const imagePlacement = { name: z.string().min(1).optional(), parentId: id.optional(), x: z.number(), y: z.number(),
+export const imagePlacement = { name: z.string().min(1).optional(), ...parent, x: z.number(), y: z.number(),
   width: z.number().positive().optional(), height: z.number().positive().optional() };
 
 /** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 */
 export const FILE_METHODS = ["save_document", "new_document", "open_document"] as const;
 /** 撮影や読み込みを待って、非同期に応答する操作。ほかの操作はすぐに応答する。 */
-export const ASYNC_METHODS = ["capture_canvas", "add_image", "subset_font", ...FILE_METHODS] as const;
+export const ASYNC_METHODS = ["capture_canvas", "export_frame_png", "add_image", "subset_font", ...FILE_METHODS] as const;
 
 /** まとめて実行に入れられない操作。画面の表示を動かすもの、画面を撮るもの、ファイルを読み書きするもの、入れ子のまとめて実行。 */
-export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "add_font", "add_image", "subset_font", ...FILE_METHODS] as const;
+export const BATCH_EXCLUDED_METHODS = ["batch", "select_element", "capture_canvas", "export_frame_png", "add_font", "add_image", "subset_font", ...FILE_METHODS] as const;
 export const MAX_BATCH_OPERATIONS = 5000;
 
 /**
@@ -80,6 +84,7 @@ export const agentInputs = {
   get_state: z.strictObject({}),
   get_element: idInput,
   select_element: idInput,
+  export_frame_png: z.strictObject({ frameId: id }),
   capture_canvas: z.strictObject({ frameId: id.optional(), includeOverlays: z.boolean().optional() }),
   save_document: z.strictObject({ path: z.string().min(1).optional() }),
   new_document: z.strictObject({}),
@@ -90,21 +95,21 @@ export const agentInputs = {
   check_layout: z.strictObject({ frameId: id, ignoreIds: z.array(id).optional() }),
   measure_elements: z.strictObject({ revisionId: id, firstId: id, secondId: id }),
   add_element: z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("rectangle"), name: z.string().optional(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("ellipse"), name: z.string().optional(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("frame"), name: z.string().optional(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("text"), name: z.string().min(1), content: z.string(), parentId: id.optional(), ...geometry }),
-    z.strictObject({ type: z.literal("path"), name: z.string().optional(), parentId: id.optional(), ...geometry,
+    z.strictObject({ type: z.literal("rectangle"), name: z.string().optional(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("ellipse"), name: z.string().optional(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("frame"), name: z.string().optional(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("text"), name: z.string().min(1), content: z.string(), ...parent, ...geometry }),
+    z.strictObject({ type: z.literal("path"), name: z.string().optional(), ...parent, ...geometry,
       commands: pathCommands, fillRule: pathFillRule.optional() }),
-    z.strictObject({ type: z.literal("icon"), name: z.string().optional(), parentId: id.optional(), ...geometry,
+    z.strictObject({ type: z.literal("icon"), name: z.string().optional(), ...parent, ...geometry,
       icon: z.string().min(1), library: iconLibrary.optional(), color: color.optional(), strokeWidth: iconStrokeWidth.optional() }),
     // メモは最上位にだけ置けるので parentId を受け取らない。高さは本文に合わせるので省略できる。
-    z.strictObject({ type: z.literal("note"), name: z.string().optional(), content: z.string(), x: z.number(), y: z.number(),
+    z.strictObject({ type: z.literal("note"), name: z.string().optional(), content: z.string(), page: id.optional(), x: z.number(), y: z.number(),
       width: z.number().optional(), height: z.number().optional(), exportable: z.boolean().optional() }),
   ]),
   rename_element: z.strictObject({ id, name: z.string() }),
   move_element: z.strictObject({ id, x: z.number(), y: z.number() }),
-  reparent_element: z.strictObject({ id, parentId: id.nullable(), index: z.number().int().nonnegative().optional(), keep: z.enum(["visual", "local"]).optional() }),
+  reparent_element: z.strictObject({ id, parentId: id.nullable(), page: id.optional(), index: z.number().int().nonnegative().optional(), keep: z.enum(["visual", "local"]).optional() }),
   reorder_element: z.strictObject({ id, direction: z.enum(["front", "back", "forward", "backward"]) }),
   set_text_content: z.strictObject({ id, content: z.string() }),
   set_element_geometry: z.strictObject({ id, ...geometry }),
@@ -160,6 +165,16 @@ export const agentInputs = {
     .refine(hasChange, "変更する属性を指定してください"),
   remove_variable: idInput,
   bind_variable: z.strictObject({ id, target: z.enum(VARIABLE_TARGETS), variableId: id.nullable() }),
+  list_text_styles: z.strictObject({}),
+  add_text_style: z.strictObject(sharedTextStylePatch),
+  update_text_style: z.strictObject({ id, ...sharedTextStylePatch }).refine(hasChange, "変更する属性を指定してください"),
+  remove_text_style: idInput,
+  apply_text_style: z.strictObject({ id, textStyleId: id.nullable() }),
+  list_pages: z.strictObject({}),
+  add_page: z.strictObject({ name: z.string().min(1).optional() }),
+  rename_page: z.strictObject({ id, name: z.string().min(1) }),
+  move_page: z.strictObject({ id, index: z.number().int().nonnegative() }),
+  remove_page: idInput,
   list_themes: z.strictObject({}),
   set_themes: z.strictObject({ themes: z.array(z.string().trim().min(1)) }),
   rename_theme: z.strictObject({ from: z.string().min(1), to: z.string().trim().min(1) }),
@@ -186,7 +201,7 @@ export const agentInputs = {
   rename_component: z.strictObject({ id, name: z.string().min(1) }),
   remove_component: idInput,
   duplicate_component: idInput,
-  add_instance: z.strictObject({ componentRef: id, variant: variantValues.optional(), name: z.string().optional(), parentId: id.optional(), x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
+  add_instance: z.strictObject({ componentRef: id, variant: variantValues.optional(), name: z.string().optional(), ...parent, x: z.number(), y: z.number(), width: z.number().finite().positive().optional(), height: z.number().finite().positive().optional() }),
   set_instance_override: z.strictObject({ id, childId: id, override: overrideDiff }),
   reset_instance_override: z.strictObject({ id, childId: id, paths: overridePaths }),
   detach_instance: idInput,

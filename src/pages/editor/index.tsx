@@ -1,4 +1,5 @@
 import { combineIssue, findNode, findParent, inheritedTheme, isScreenChild } from "@/document/commands/index.ts";
+import { documentPages, onPage, topLevelPage } from "@/document/pages.ts";
 import { useMemo, useState } from "react";
 
 import { absoluteGeometry } from "@/document/geometry.ts";
@@ -87,13 +88,15 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   // 上書きの状態で開いているインスタンスと要素。別の要素を選ぶと閉じたものとして扱う。
   const [overrideTarget, setOverrideTarget] = useState<{ instanceId: string; key: string } | null>(null);
   const actions = useEditorActions(session, { playhead: playback.playhead, scrollProgress });
-  const { state: { design, selectedId, selectedIds, selected, selectedVariant, error, filePath, isBusy, isDirty }, editor: { setError, selectVariant }, files, recovery, confirmation, isDialogOpen } = session;
+  const { state: { design, pageId, selectedId, selectedIds, selected, selectedVariant, error, filePath, isBusy, isDirty }, editor: { setError, selectVariant }, files, recovery, confirmation, isDialogOpen } = session;
   const { loadedCount, failedIds: failedFontIds } = useEmbeddedFonts(design.fonts, setError);
   // loadedCount は読み込み後に測り直すための依存。
-  const resolvedDesign = useMemo(() => resolveForScreen(design), [design, loadedCount]);
+  const pageDesign = useMemo(() => onPage(design, pageId), [design, pageId]);
+  const resolvedDesign = useMemo(() => resolveForScreen(pageDesign), [pageDesign, loadedCount]);
+  const pages = documentPages(design);
   const shownDesign = applyScrollAnimations(applyAnimations(resolvedDesign, playback.playhead, triggers.triggersOf), scrollProgress);
   const interaction = useCanvasInteraction(session, drawToolState, { resolved: resolvedDesign, shown: shownDesign });
-  const selectable = useMemo(() => selectableIds(design), [design]);
+  const selectable = useMemo(() => selectableIds(pageDesign), [pageDesign]);
   const overrideKey = overrideTarget && selected?.type === "instance" && overrideTarget.instanceId === selected.id ? overrideTarget.key : null;
   const slotOutlines = useMemo(() => selected?.type === "instance" ? slotAreas(design, resolvedDesign, new Set([selected.id])).map(({ bounds }) => bounds) : [], [design, resolvedDesign, selected]);
   const overrideBounds = useMemo(() => overrideKey && selectedId ? instanceChildGeometry(resolvedDesign, selectedId, overrideKey) : null, [overrideKey, selectedId, resolvedDesign]);
@@ -112,7 +115,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
   const source = selected?.type === "instance" ? instanceSource(design.components, selected) : undefined;
   const variantComponent = selectedVariant ? design.components.find((component) => component.id === selectedVariant.componentId) : undefined;
   const editingVariant = variantComponent && selectedVariant ? findVariant(variantComponent.variants, selectedVariant.values) : undefined;
-  const overridden = overrideKey && selected?.type === "instance" && source ? overriddenElement(design.components, selected, source.node, overrideKey) : undefined;
+  const overridden = overrideKey && selected?.type === "instance" && source ? overriddenElement(design.components, selected, source.definition, overrideKey) : undefined;
   const overrideEditing = overridden && selected && overrideKey ? overrideEditingProps(selected.name, overridden,
     actions.components.overrideInspector(selected.id, overrideKey, overridden.node), () => setOverrideTarget(null)) : undefined;
   const spacing = selectionSpacing(design, selectedIds);
@@ -155,7 +158,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
           <Segmented<LeftPanelTab> label="左パネル" value={leftTab} onChange={setLeftTab} options={LEFT_PANEL_TABS} />
         </div>
         {leftTab === "layers"
-          ? <LayersPanel nodes={design.children} selectedId={selectedId} selectedIds={selectedIds}
+          ? <LayersPanel pages={{ ...actions.pages, pages, pageId, onSelect: (id) => { setDrawTool("select"); actions.pages.onSelect(id); }, onAdd: () => { setDrawTool("select"); actions.pages.onAdd(); } }} nodes={pageDesign.children} selectedId={selectedId} selectedIds={selectedIds}
             onSelect={actions.selectLayer} onReorder={actions.reorderLayer} onToggleVisible={actions.toggleLayerVisible}
             slotsOf={(node) => { const definition = node.type === "instance" ? design.components.find((component) => component.id === node.componentRef) : undefined; return definition ? definitionSlots(definition.node) : []; }}
             onFillSlot={actions.components.onFillSlot} />
@@ -167,6 +170,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             colors={{ ...actions.palette, palette: activeAssets(design.palette), themes }}
             spacing={{ ...actions.spacingTokens, tokens: design.spacing, usages: spacingUsages }}
             variables={{ ...actions.variables, variables: activeAssets(design.variables), themes, fontFamilies }}
+            textStyles={{ ...actions.textStyles, textStyles: design.textStyles ?? [], variables: design.variables ?? [], fontFamilies }}
             fonts={{ ...actions.fonts, fonts: design.fonts ?? [], failedIds: failedFontIds, usage: (family) => fontFamilyUsage(design, family) }} />}
       </div>}
       <div className="editor-center">
@@ -197,8 +201,12 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
       {panels.layout.right && <Inspector selected={selected} shownGeometry={shownGeometry} inAutoLayout={inAutoLayout} pinnable={selected && isScreenChild(design, selected.id)} fontFamilies={fontFamilies} fonts={design.fonts} selectedCount={selectedIds.length} combinable={combinable} spacing={spacing} textIcon={textIcon} spacingTokens={design.spacing}
         {...actions.inspector}
         {...overrideEditing}
-        variables={design.variables ?? []} recentIcons={recentIcons} onUseIcon={rememberIcon}
-        destinations={design.children.filter((node) => node.type === "frame")}
+        variables={design.variables ?? []} textStyles={design.textStyles} recentIcons={recentIcons} onUseIcon={rememberIcon}
+        moveToPage={{ pages: pages.filter((page) => page.id !== pageId), move: actions.pages.onMoveSelected }}
+        destinations={design.children.filter((node) => node.type === "frame").map((node) => {
+          const page = topLevelPage(node) === pageId ? undefined : pages.find(({ id }) => id === topLevelPage(node));
+          return { id: node.id, name: page ? `${page.name} / ${node.name}` : node.name };
+        })}
         themes={themes} inheritedTheme={selected ? inheritedTheme(design, selected.id) : undefined}
         componentName={source?.definition.name} componentNode={source?.node} components={design.components}
         componentDefinition={source?.definition.variants ? source.definition : undefined}

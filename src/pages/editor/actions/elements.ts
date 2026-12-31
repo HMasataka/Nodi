@@ -1,11 +1,12 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import type { EditorSelection } from "@/pages/editor/hooks/useEditorDocument";
+import { onPage } from "@/document/pages.ts";
 import type { ShapeOperation } from "@/document/types.ts";
 import { combineShapes, deleteNode, deleteNodes, duplicateNode, type LayerDirection, moveNodes, reorderNode, toggleFlip, toggleVisibility } from "@/document/commands/index.ts";
 import { selectAllIds, toggleSelection } from "@/pages/editor/selection";
 
 /** 選択中の要素とレイヤーの操作。 */
-export function elementActions({ design, applyDocument, applyEdit, setSelectedId, setSelectedIds }: DocumentStore, { selectedId, selectedIds }: EditorSelection) {
+export function elementActions({ design, pageId, applyDocument, applyEdit, setSelectedId, setSelectedIds }: DocumentStore, { selectedId, selectedIds }: EditorSelection) {
   // 選択中の要素への操作は、対象がないときに false を返し、キーの既定の動作を止めない。
   function deleteSelected(): boolean {
     if (!selectedId) return false;
@@ -62,7 +63,7 @@ export function elementActions({ design, applyDocument, applyEdit, setSelectedId
     toggleLayerVisible: (id: string) => { toggleVisible([id]); },
     edit: {
       deleteSelected, duplicateSelected, nudgeSelected, combineSelected,
-      selectAll: () => setSelectedIds(selectAllIds(design(), selectedIds)),
+      selectAll: () => setSelectedIds(selectAllIds(onPage(design(), pageId()), selectedIds)),
       clearSelection: (): boolean => { if (selectedIds.length === 0) return false; setSelectedIds([]); return true; },
       toggleSelectedVisible: (): boolean => toggleVisible(selectedIds),
       flipSelected: (axis: "x" | "y"): boolean => flip(selectedIds, axis),
