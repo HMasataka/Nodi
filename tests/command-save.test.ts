@@ -217,6 +217,7 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   setAnnotation: combinations(ids, [null, "注記"]),
   changeInteractions: combinations(ids, [{ click: null }, { hover: null, click: { type: "back" as const } }, { click: go("missing") }]),
   setInteractions: combinations(ids, [{ click: null }, { click: go("screen") }, { click: go("missing") }, { hover: size("m") }, { hover: { type: "none" as const } }]),
+  setBlendMode: combinations(ids, ["normal", "multiply"] as const),
   setBlur: ids.map((id) => [id, 4]),
   setFlip: ids.map((id) => [id, { flipX: true, flipY: true }]),
   setPinnedEdge: combinations(ids, [null, "top", "bottom"] as const),

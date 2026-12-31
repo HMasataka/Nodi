@@ -1,5 +1,5 @@
 import { nodeTransform } from "@/document/transform.ts";
-import type { DocumentNode, EllipseNode, RectangleNode } from "@/document/types.ts";
+import type { DocumentNode, EllipseNode, FrameNode, RectangleNode } from "@/document/types.ts";
 import { ellipsePath, roundedRectPath, transformPath } from "@/document/shapePath.ts";
 
 export type MaskNode = RectangleNode | EllipseNode;
@@ -20,6 +20,11 @@ export function maskGroups(nodes: DocumentNode[]): MaskGroup[] {
   }
   if (children.length > 0 || mask) groups.push({ mask, children });
   return groups;
+}
+
+/** 直下に、下の色と混ぜて描く要素があるか。あれば、フレームを1枚にまとめて描いてから外側に重ねる。 */
+export function hasBlendedChild(frame: FrameNode): boolean {
+  return frame.children.some((child) => child.visible && child.blendMode !== undefined);
 }
 
 export function maskPath(mask: MaskNode) {

@@ -89,6 +89,9 @@ export type InteractionAction = { type: "navigate"; frameId: string } | { type: 
 /** きっかけごとに起きること。 */
 export interface Interactions { hover?: VariantAction | NoAction; click?: InteractionAction }
 
+export const BLEND_MODES = ["multiply", "screen", "overlay", "darken", "lighten"] as const;
+export type BlendMode = (typeof BLEND_MODES)[number];
+
 export const PINNED_EDGES = ["top", "bottom"] as const;
 export type PinnedEdge = (typeof PINNED_EDGES)[number];
 
@@ -99,6 +102,11 @@ export interface NodeGeometry extends RotatedGeometry {
   /** 影。前のものほど上に描く（CSS の box-shadow と同じ）。 */
   shadows: Shadow[];
   blur: number;
+  /**
+   * 下の色との混ぜ方。同じ親の中で先に描いたもの（親のフレームの塗りを含む）とだけ混ざる。
+   * 影・ぼかし・マスク・不透明度を適用した結果を、最後に混ぜる。未指定なら混ぜずに重ねる。
+   */
+  blendMode?: BlendMode;
   widthConstraint: SizeConstraint;
   heightConstraint: SizeConstraint;
   animations: Animation[];

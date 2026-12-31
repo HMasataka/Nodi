@@ -3,8 +3,8 @@ import { Result } from "@praha/byethrow";
 import { childNodes } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameValue } from "@/document/sameValue.ts";
+import { BLEND_MODES, type BlendMode, type Document, type DocumentNode, type Geometry, type Interactions, PINNED_EDGES, type PinnedEdge, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
-import { type Document, type DocumentNode, type Geometry, type Interactions, PINNED_EDGES, type PinnedEdge, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { findNode, placeNodes, updateNode } from "@/document/commands/tree.ts";
 import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
 import { isNonNegative, isRatio } from "@/document/numbers.ts";
@@ -242,6 +242,16 @@ export function setPinnedEdge(document: Document, id: string, edge: PinnedEdge |
 /** 最上位のフレームの直接の子か。 */
 export function isScreenChild(document: Document, id: string): boolean {
   return document.children.some((screen) => screen.type === "frame" && screen.children.some((child) => child.id === id));
+}
+
+/** 下の色との混ぜ方を変える。normal は混ぜずに重ねる。 */
+export function setBlendMode(document: Document, id: string, mode: BlendMode | "normal"): Result.Result<Document, Error> {
+  if (mode !== "normal" && !BLEND_MODES.includes(mode)) return Result.fail(new Error(`描画モードは normal・${BLEND_MODES.join("・")} で指定してください`));
+  return updateNode(document, id, (node) => {
+    if ((node.blendMode ?? "normal") === mode) return node;
+    const { blendMode: _removed, ...rest } = node;
+    return (mode === "normal" ? rest : { ...rest, blendMode: mode }) as typeof node;
+  });
 }
 
 /** 影が正しくなければ、その理由を返す。 */

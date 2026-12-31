@@ -11,7 +11,7 @@ import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/m
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import type { DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextNode } from "@/document/types";
 import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
-import { maskGroups, maskPath } from "@/document/masks.ts";
+import { maskGroups, type MaskNode, maskPath } from "@/document/masks.ts";
 import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import { NodeButton, useNodeParts } from "@/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
 import { noteLabel, noteText } from "@/document/notes.ts";
@@ -141,6 +141,15 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   }
 }
 
+// マスクで切り抜いた要素。切り抜く枠の中と外は混ざらないので、混ぜて描く要素があれば1つずつ枠に入れ、枠のほうを混ぜる。
+function MaskedNodes({ mask, nodes, ...view }: { mask: MaskNode; nodes: DocumentNode[] } & Omit<CanvasNodeProps, "node">) {
+  const clipPath = `path("${pathToString(maskPath(mask))}")`;
+  if (!nodes.some((node) => node.blendMode)) return <div className="canvas-mask-group" style={{ clipPath }}>{nodes.map((node) => <CanvasNode key={node.id} {...view} node={node} />)}</div>;
+  return <>{nodes.map((node) => <div key={node.id} className="canvas-mask-group" style={{ clipPath, mixBlendMode: node.blendMode }}>
+    <CanvasNode {...view} node={node} />
+  </div>)}</>;
+}
+
 export function CanvasNodes({ nodes, selectedId, selectedIds = selectedId ? [selectedId] : [], interaction, zoom = 1 }: { nodes: DocumentNode[] } & Omit<CanvasNodeProps, "node">) {
   const outer = useContext(MirrorContext);
   return <>{maskGroups(nodes).map((group, index) => <Fragment key={group.mask?.id ?? `unmasked-${index}`}>
@@ -150,9 +159,7 @@ export function CanvasNodes({ nodes, selectedId, selectedIds = selectedId ? [sel
         interaction={{ ...interaction, onPathPointPointerDown: undefined }} zoom={zoom} />)}
     </div>}
     {group.mask && <CanvasNode node={group.mask} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />}
-    {group.mask ? <div className="canvas-mask-group" style={{ clipPath: `path("${pathToString(maskPath(group.mask))}")` }}>
-      {group.children.map((child) => <CanvasNode key={child.id} node={child} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />)}
-    </div> : group.children.map((child) => <CanvasNode key={child.id} node={child} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />)}
+    {group.mask ? <MaskedNodes mask={group.mask} nodes={group.children} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} /> : group.children.map((child) => <CanvasNode key={child.id} node={child} selectedId={selectedId} selectedIds={selectedIds} interaction={interaction} zoom={zoom} />)}
   </Fragment>)}
   {/* 隠した要素を選んでいるときは、格納している位置と大きさに薄い枠と「非表示」の札だけを出す。見えない要素を動かさないよう、つまみは出さず操作も受けない。 */}
   {nodes.filter((node) => !node.visible && selectedIds.includes(node.id)).map((node) =>
