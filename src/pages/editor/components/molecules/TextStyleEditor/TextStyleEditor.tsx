@@ -1,5 +1,6 @@
-import { FONT_WEIGHTS, TEXT_FONT_FAMILIES, type TextAlign, type TextNode, type TextStyle, type TextStylePatch, type VerticalAlign, type WritingMode } from "@/document/types";
+import { FONT_WEIGHTS, type FontFeature, TEXT_FONT_FAMILIES, type TextAlign, type TextNode, type TextStyle, type TextStylePatch, type VerticalAlign, type WritingMode } from "@/document/types";
 
+import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { fontFamilyLabel } from "@/pages/editor/fontFamilyLabel.ts";
 import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
 import { NumberField } from "@/pages/editor/components/atoms/NumberField";
@@ -17,6 +18,7 @@ const ALIGNS: readonly { value: TextAlign; label: string }[] = [{ value: "left",
 const VERTICAL_ALIGNS: typeof ALIGNS = [{ value: "left", label: "上" }, { value: "center", label: "中央" }, { value: "right", label: "下" }];
 const POSITIONS: readonly { value: VerticalAlign; label: string }[] = [{ value: "top", label: "上" }, { value: "middle", label: "中央" }, { value: "bottom", label: "下" }];
 const VERTICAL_POSITIONS: typeof POSITIONS = [{ value: "top", label: "右" }, { value: "middle", label: "中央" }, { value: "bottom", label: "左" }];
+const FEATURES: readonly { value: FontFeature; label: string }[] = [{ value: "tnum", label: "等幅数字" }, { value: "palt", label: "文字詰め" }];
 const MODES: readonly { value: WritingMode; label: string }[] = [{ value: "horizontal", label: "横書き" }, { value: "vertical", label: "縦書き" }];
 
 // 書体の候補。組み込みの書体のあとに、文書に埋め込んだフォントのファミリ名を並べる。
@@ -24,7 +26,7 @@ export function fontFamilyOptions(embedded: readonly string[]): { value: FontFam
   return [...TEXT_FONT_FAMILIES, ...embedded].map((family) => ({ value: family, label: fontFamilyLabel(family) }));
 }
 
-// 書体、サイズと太さ、行高と字間、組み方向、揃え、行の位置、最大行数を並べる。
+// 書体、サイズと太さ、行高と字間、組み方向、揃え、行の位置、最大行数、字形の機能を並べる。
 // フォントの変数は書体と太さを一組で持つので、書体と太さの欄が同じ変数を指す。
 export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, binding }: { node: TextNode; fontFamilies?: readonly string[]; onChange(style: TextStylePatch): void; binding?: VariableBindings }) {
   const bind = (target: "font" | "fontSize") => binding ? (id: string | null) => binding.onBind(target, id) : undefined;
@@ -71,6 +73,13 @@ export function TextStyleEditor({ node: { style }, fontFamilies = [], onChange, 
     <Overridable paths={["style.maxLines"]}>
       <NumberField className="is-wide-label" label={OVERRIDE_LABELS["style.maxLines"]} range={{ min: 1, integer: true }} step="1" placeholder="なし" value={style.maxLines ?? null}
         onCommit={(maxLines) => onChange({ maxLines })} onClear={() => onChange({ maxLines: null })} />
+    </Overridable>
+    <Overridable paths={["style.fontFeatures"]}>
+      <div className="font-feature-fields" role="group" aria-label={OVERRIDE_LABELS["style.fontFeatures"]}>
+        {/* 文字詰めは縦書きでは効かない。 */}
+        {FEATURES.filter(({ value }) => value !== "palt" || style.writingMode === "horizontal").map(({ value, label }) => <Checkbox key={value} label={label} checked={style.fontFeatures?.includes(value) ?? false}
+          onChange={(checked) => onChange({ fontFeatures: [...(style.fontFeatures ?? []).filter((feature) => feature !== value), ...(checked ? [value] : [])] })} />)}
+      </div>
     </Overridable>
   </div>;
 }

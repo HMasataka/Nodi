@@ -1,6 +1,7 @@
 import type { LayoutMeasure } from "@/document/layout.ts";
 import { layoutVerticalText } from "@/rendering/verticalLayout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
+import { withFontFeatures } from "@/rendering/fontFeatures.ts";
 import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 
@@ -60,6 +61,10 @@ export function textLinesTop(node: TextNode, lines: readonly Pick<TextLine, "fra
 }
 
 export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = node.width) {
+  return withFontFeatures(ctx, node, () => layoutLines(ctx, node, wrapWidth));
+}
+
+function layoutLines(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth: number) {
   const baseFont = canvasFont(resolvedTextFont(node.style), node.style.fontSize);
   ctx.font = baseFont;
   const letterSpacing = node.style.letterSpacing;

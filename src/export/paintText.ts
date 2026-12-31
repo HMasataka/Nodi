@@ -1,4 +1,5 @@
 import { RENDER_COLORS } from "@/rendering/colors.ts";
+import { withFontFeatures } from "@/rendering/fontFeatures.ts";
 import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import type { Color, TextNode } from "@/document/types.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
@@ -79,7 +80,10 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
   ctx.beginPath();
   ctx.rect(0, 0, node.width, node.height);
   ctx.clip();
-  if (node.style.writingMode === "vertical") { paintVerticalText(ctx, node, resolve); return; }
+  withFontFeatures(ctx, node, () => node.style.writingMode === "vertical" ? paintVerticalText(ctx, node, resolve) : paintHorizontalText(ctx, node, resolve));
+}
+
+function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, resolve: (color: Color) => string) {
   const { lines, nativeSpacing, letterSpacing } = layoutTextLines(ctx, node);
   ctx.textAlign = node.style.textAlign;
   ctx.textBaseline = "alphabetic";
