@@ -1,4 +1,5 @@
 import { BATCH_EXCLUDED_METHODS } from "@/agent/contracts.ts";
+import { isMaskable } from "@/document/masks.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
 import { Result } from "@praha/byethrow";
 
@@ -217,7 +218,7 @@ function elementReference(document: Document, node: DocumentNode, { path, parent
     ...(node.blendMode ? { blendMode: node.blendMode } : {}),
     ...(node.grain ? { grain: node.grain } : {}),
     ...(node.variableRefs && Object.keys(node.variableRefs).length > 0 ? { variableRefs: { ...node.variableRefs } } : {}),
-    ...(node.type === "rectangle" || node.type === "ellipse" ? { isMask: node.isMask } : {}),
+    ...(isMaskable(node) ? { isMask: node.isMask ?? false } : {}),
     ...(node.type === "instance" || node.type === "note" ? {} : { style: structuredClone(node.style) }),
     ...(node.type === "note" ? { content: node.content, exportable: node.exportable } : {}),
     ...(node.type === "rectangle" || node.type === "frame" ? { border: structuredClone(node.style.border) } : {}),

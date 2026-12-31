@@ -1,6 +1,8 @@
+import { fontFeatureSettings } from "@/rendering/fontFeatures.ts";
 import { gradientOf } from "@/document/fill.ts";
+import { nodeTransform } from "@/document/transform.ts";
 import { rubyFontSize } from "@/rendering/ruby.ts";
-import { createElement, Fragment, type ReactNode, type SVGProps, useContext, useMemo } from "react";
+import { createElement, Fragment, type ReactNode, type SVGProps, useContext, useId, useMemo } from "react";
 
 import { PathControls } from "@/pages/editor/components/molecules/CanvasNode/PathControls.tsx";
 import { PressTargetContext } from "@/pages/editor/components/molecules/CanvasNode/pressTarget.ts";
@@ -14,7 +16,7 @@ import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle
 import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextColor, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkLayerStyle, textMarkStyle, textNodeStyle, textStrokeStyle } from "@/pages/editor/canvasStyles";
-import { maskGroups, type MaskNode, maskPath } from "@/document/masks.ts";
+import { maskGroups, type MaskNode, maskOutline, maskPath, maskRule, maskText } from "@/document/masks.ts";
 import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import { NodeButton, useNodeParts } from "@/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
 import { noteLabel, noteText } from "@/document/notes.ts";
@@ -147,7 +149,12 @@ function HorizontalTextLines(props: TextLayerProps & { lines: readonly TextLine[
   </>;
 }
 
+function TextMaskView(props: NodeViewProps<TextNode>) {
+  return <MaskView view={props} node={props.node} parts={useNodeParts(props, useColorResolver())} />;
+}
+
 function TextView(props: NodeViewProps<TextNode>) {
+  if (props.node.isMask) return <TextMaskView {...props} />;
   return props.node.style.writingMode === "vertical" ? <VerticalTextView {...props} /> : <HorizontalTextView {...props} />;
 }
 
@@ -187,11 +194,13 @@ function PathView(props: NodeViewProps<PathNode>) {
   const { node, interaction } = props;
   const resolve = useColorResolver();
   const parts = useNodeParts(props, resolve);
+  const controls = props.selectedId === node.id && <PathControls node={node} zoom={props.zoom} interaction={interaction} />;
+  if (node.isMask) return <MaskView view={props} node={node} parts={parts}>{controls}</MaskView>;
   return <>
     <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-node" style={shapeNodeStyle(node, parts.shadowFilterId)}>
       <ShapeSvg shape={vectorShape(node, resolve)} gradientId={parts.id} width={node.width} height={node.height} />
     </NodeButton>
-    {props.selectedId === node.id && <PathControls node={node} zoom={props.zoom} interaction={interaction} />}
+    {controls}
   </>;
 }
 
@@ -220,17 +229,44 @@ function NoteView(props: NodeViewProps<NoteNode>) {
   </NodeButton>;
 }
 
-// 矩形と楕円。マスクにしたものは、選んでいるときだけ輪郭を線で示す。
+/** 文字の形。切り抜く形と、マスクを選んだときの輪郭に使う。 */
+function TextShapes({ node, ...paint }: { node: TextNode } & SVGProps<SVGTextElement>) {
+  const { letterSpacing } = node.style;
+  const lines = useMemo(() => visibleTextLines(node), [node]);
+  const vertical = node.style.writingMode === "vertical";
+  const features = { fontFeatureSettings: fontFeatureSettings(node) };
+  if (vertical) {
+    return visibleVerticalText(node).glyphs.map(({ text, x, y, rotated, mark, ruby }, index) => {
+      const { fontFamily, fontWeight, fontSize } = textFragmentStyle(node, mark);
+      return <text key={index} {...paint} transform={`translate(${x} ${y})${rotated ? " rotate(90)" : ""}`}
+        style={{ ...features, fontFamily, fontWeight, fontSize: ruby ? rubyFontSize(fontSize) : fontSize, letterSpacing: rotated && !ruby ? letterSpacing : 0 }}>{text}</text>;
+    });
+  }
+  return [...visibleFragments(node, lines).map((fragment) => ({ ...fragment, fontSize: textFragmentStyle(node, fragment.mark).fontSize, spacing: letterSpacing + (fragment.spacing ?? 0) })), ...visibleRubies(node, lines)]
+    .map(({ text, mark, x, y, fontSize, spacing }, index) => {
+      const { fontFamily, fontWeight } = textFragmentStyle(node, mark);
+      return <text key={index} {...paint} x={x} y={y} xmlSpace="preserve" style={{ ...features, fontFamily, fontWeight, fontSize, letterSpacing: spacing }}>{text}</text>;
+    });
+}
+
+/** マスクにした要素。選んでいるときだけ、輪郭を線で示す。 */
+function MaskView({ view, node, parts, children }: { view: NodeViewProps<MaskNode>; node: MaskNode; parts: ReturnType<typeof useNodeParts>; children?: ReactNode }) {
+  const line = { fill: "none", stroke: "currentColor", strokeWidth: 1 / view.zoom };
+  return parts.selected && <>
+    <NodeButton node={node} parts={parts} interaction={view.interaction} className="canvas-node canvas-mask" style={shapeNodeStyle(node, parts.shadowFilterId)}>
+      <svg className="canvas-shape" aria-hidden="true">{node.type === "text" ? <TextShapes node={node} {...line} /> : <path d={pathToString(maskOutline(node))} {...line} />}</svg>
+    </NodeButton>
+    {children}
+  </>;
+}
+
+// 矩形と楕円。
 function ShapeView(props: NodeViewProps<RectangleNode | EllipseNode>) {
-  const { node, interaction, zoom } = props;
+  const { node, interaction } = props;
   const resolve = useColorResolver();
   const parts = useNodeParts(props, resolve);
+  if (node.isMask) return <MaskView view={props} node={node} parts={parts} />;
   const shape = node.type === "rectangle" ? boxShape(node.width, node.height, node.style, resolve) : ellipseShape(node.width, node.height, node.style, resolve);
-  if (node.isMask) {
-    return parts.selected && <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-node canvas-mask" style={shapeNodeStyle(node, parts.shadowFilterId)}>
-      <svg className="canvas-shape" aria-hidden="true"><path d={pathToString(shape.fill)} fill="none" stroke="currentColor" strokeWidth={1 / zoom} /></svg>
-    </NodeButton>;
-  }
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-node" style={shapeNodeStyle(node, parts.shadowFilterId)}>
     <ShapeSvg shape={shape} gradientId={parts.id} width={node.width} height={node.height} />
     {node.type === "rectangle" && <BorderSvg width={node.width} height={node.height} border={node.style.border} resolve={resolve} />}
@@ -254,11 +290,22 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   }
 }
 
+function clipPathCss(mask: Exclude<MaskNode, TextNode>): string {
+  return `path(${maskRule(mask) === "evenodd" ? "evenodd, " : ""}"${pathToString(maskPath(mask))}")`;
+}
+
 // マスクで切り抜いた要素。切り抜く枠の中と外は混ざらないので、混ぜて描く要素があれば1つずつ枠に入れ、枠のほうを混ぜる。
 function MaskedNodes({ mask, nodes, ...view }: { mask: MaskNode; nodes: DocumentNode[] } & Omit<CanvasNodeProps, "node">) {
-  const clipPath = `path("${pathToString(maskPath(mask))}")`;
-  if (!nodes.some((node) => node.blendMode)) return <div className="canvas-mask-group" style={{ clipPath }}>{nodes.map((node) => <CanvasNode key={node.id} {...view} node={node} />)}</div>;
-  return <>{nodes.map((node) => <div key={node.id} className="canvas-mask-group" style={{ clipPath, mixBlendMode: node.blendMode }}>
+  const id = `mask-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const clipPath = mask.type === "text" ? `url(#${id})` : clipPathCss(mask);
+  const { a, b, c, d, e, f } = nodeTransform(mask);
+  // 文字の形は、枠からはみ出した分を切る。切り抜きの定義は、回転と反転を文字と一緒に受ける。
+  const definition = mask.type === "text" && <svg className="canvas-shape" aria-hidden="true"><defs>
+    <clipPath id={`${id}-box`}><rect width={mask.width} height={mask.height} /></clipPath>
+    <clipPath id={id} transform={`matrix(${a} ${b} ${c} ${d} ${e} ${f})`} clipPath={`url(#${id}-box)`}><TextShapes node={maskText(mask)} /></clipPath>
+  </defs></svg>;
+  if (!nodes.some((node) => node.blendMode)) return <>{definition}<div className="canvas-mask-group" style={{ clipPath }}>{nodes.map((node) => <CanvasNode key={node.id} {...view} node={node} />)}</div></>;
+  return <>{definition}{nodes.map((node) => <div key={node.id} className="canvas-mask-group" style={{ clipPath, mixBlendMode: node.blendMode }}>
     <CanvasNode {...view} node={node} />
   </div>)}</>;
 }

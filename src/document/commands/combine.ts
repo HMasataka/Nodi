@@ -27,7 +27,7 @@ export function combineIssue(document: Document, ids: readonly string[]): string
   if (missing !== undefined) return `要素が見つかりません: ${missing}`;
   const nodes = selected.map((id) => findNode(document, id));
   if (nodes.length < 2 || !nodes.every(isShape)) return "矩形・楕円・パスを2つ以上指定してください";
-  if (nodes.some((node) => node.type !== "path" && node.isMask)) return "マスクは合成できません";
+  if (nodes.some((node) => node.isMask)) return "マスクは合成できません";
   const parent = findParent(document, selected[0]);
   // インスタンスの slot は、slot ごとに別の並びになる。
   const groups = parent ? childGroups(parent).map((group) => group.nodes) : [document.children];

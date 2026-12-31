@@ -1,3 +1,4 @@
+import { isMaskable } from "@/document/masks.ts";
 import { type RefObject, useRef, useState } from "react";
 
 import { AnimationsSection } from "@/pages/editor/components/organisms/Inspector/AnimationsSection.tsx";
@@ -46,22 +47,27 @@ interface ElementView {
 
 // 種類ごとの節。
 function KindSections({ node, binding, onOpenSubScreen, ...props }: InspectorProps & Pick<ElementView, "node" | "binding" | "onOpenSubScreen">) {
+  const mask = isMaskable(node) && !props.override && <Section id="mask" title="マスク">
+    <Checkbox label="マスクとして使う" checked={node.isMask ?? false} onChange={props.onMask} />
+  </Section>;
   switch (node.type) {
     case "frame": return <>
       <FrameSections {...props} node={node} />
       <AppearanceSections node={node} binding={binding} onStyle={props.onFrameStyle} />
     </>;
-    case "text": return <TextSections {...props} node={node} binding={binding} />;
+    case "text": return <>
+      {mask}
+      <TextSections {...props} node={node} binding={binding} />
+    </>;
     case "icon": return <IconSections {...props} node={node} />;
     case "image": return <ImageSections {...props} node={node} binding={binding} onOpenAdjustments={() => onOpenSubScreen("adjustments")} />;
     case "rectangle":
     case "ellipse": return <>
-      {!props.override && <Section id="mask" title="マスク">
-        <Checkbox label="マスクとして使う" checked={node.isMask} onChange={props.onMask} />
-      </Section>}
+      {mask}
       <AppearanceSections node={node} binding={binding} onStyle={props.onShapeStyle} />
     </>;
     case "path": return <>
+      {mask}
       <PathSection node={node} onPath={props.onPath} onOpenPoints={() => onOpenSubScreen("points")} />
       <AppearanceSections node={node} binding={binding} onStyle={props.onShapeStyle} />
     </>;

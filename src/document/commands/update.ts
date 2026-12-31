@@ -1,3 +1,4 @@
+import { isMaskable } from "@/document/masks.ts";
 import { Result } from "@praha/byethrow";
 
 import { childNodes } from "@/document/childGroups.ts";
@@ -297,8 +298,12 @@ export function setGrain(document: Document, id: string, grain: Grain | null): R
 
 export function setMask(document: Document, id: string, isMask: boolean): Result.Result<Document, Error> {
   const node = findNode(document, id);
-  if (!node || (node.type !== "rectangle" && node.type !== "ellipse")) return Result.fail(new Error(`マスクにできる図形が見つかりません: ${id}`));
+  if (!node || !isMaskable(node)) return Result.fail(new Error(`マスクにできる要素が見つかりません: ${id}`));
   if (typeof isMask !== "boolean") return Result.fail(new Error("マスクの指定が不正です"));
-  return updateNode(document, id, (current) => (current.type === "rectangle" || current.type === "ellipse") && current.isMask !== isMask
-    ? { ...current, isMask } : current);
+  return updateNode(document, id, (current) => {
+    if (!isMaskable(current) || (current.isMask ?? false) === isMask) return current;
+    if (current.type === "rectangle" || current.type === "ellipse") return { ...current, isMask };
+    const { isMask: _removed, ...rest } = current;
+    return isMask ? { ...current, isMask } : rest;
+  });
 }

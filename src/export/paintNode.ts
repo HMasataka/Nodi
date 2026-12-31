@@ -8,8 +8,8 @@ import type { PngRenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import type { ThemedColorResolver } from "@/document/colorRef.ts";
 import { boxShape, ellipseShape, tracePath, vectorShape } from "@/document/shapePath.ts";
-import { type DocumentNode, type FrameNode, NOTE_STYLE, type NoteNode } from "@/document/types.ts";
-import { hasBlendedChild, maskGroups, maskPath } from "@/document/masks.ts";
+import { type DocumentNode, type FrameNode, NOTE_STYLE, type NoteNode, type TextNode } from "@/document/types.ts";
+import { hasBlendedChild, maskGroups, maskPath, maskRule, maskText } from "@/document/masks.ts";
 import { paintBorder, paintIcon, paintShape } from "@/export/paintShapes.ts";
 
 /** 要素とその子孫を、不透明度・ぼかし・影・ノイズ・描画モード・回転・反転を含めて描く。 */
@@ -133,12 +133,51 @@ async function paintNote(ctx: CanvasRenderingContext2D, node: NoteNode, environm
   return paintNode(ctx, noteText(node), environment, resolve);
 }
 
+/** 文字の形で切り抜いて描く。下の色と混ぜる要素は、編集画面と同じく1つずつ切り抜いてから混ぜる。 */
+async function paintInsideText(ctx: CanvasRenderingContext2D, mask: TextNode, nodes: DocumentNode[], environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
+  const layer = () => {
+    const canvas = environment.createCanvas();
+    canvas.width = ctx.canvas.width;
+    canvas.height = ctx.canvas.height;
+    const context = canvas.getContext("2d");
+    context?.setTransform(ctx.getTransform());
+    return context ? { canvas, context } : null;
+  };
+  const silhouette = layer();
+  if (!silhouette) return Result.fail(new Error("マスクの描画領域を作成できません"));
+  orientContext(silhouette.context, mask);
+  paintText(silhouette.context, maskText(mask), resolve);
+  const groups = nodes.some((node) => node.blendMode) ? nodes.map((node) => [node]) : [nodes];
+  for (const group of groups) {
+    const contents = layer();
+    if (!contents) return Result.fail(new Error("マスクの描画領域を作成できません"));
+    for (const node of group) {
+      const painted = await paintNode(contents.context, { ...node, blendMode: undefined }, environment, resolve);
+      if (Result.isFailure(painted)) return painted;
+    }
+    contents.context.setTransform(1, 0, 0, 1, 0, 0);
+    contents.context.globalCompositeOperation = "destination-in";
+    contents.context.drawImage(silhouette.canvas, 0, 0);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (group[0]?.blendMode) ctx.globalCompositeOperation = group[0].blendMode;
+    ctx.drawImage(contents.canvas, 0, 0);
+    ctx.restore();
+  }
+  return Result.succeed();
+}
+
 async function paintChildren(ctx: CanvasRenderingContext2D, nodes: DocumentNode[], environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   for (const group of maskGroups(nodes)) {
+    if (group.mask?.type === "text") {
+      const painted = await paintInsideText(ctx, group.mask, group.children, environment, resolve);
+      if (Result.isFailure(painted)) return painted;
+      continue;
+    }
     if (group.mask) {
       ctx.save();
       tracePath(ctx, maskPath(group.mask));
-      ctx.clip();
+      ctx.clip(maskRule(group.mask));
     }
     try {
       for (const child of group.children) {

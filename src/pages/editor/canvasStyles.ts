@@ -172,7 +172,7 @@ export function textMarkStyle(node: TextNode, mark: TextMark | null, resolve: (c
   };
 }
 
-export function shapeNodeStyle(node: RectangleNode | EllipseNode | PathNode | IconNode, shadowFilterId?: string): CSSProperties {
+export function shapeNodeStyle(node: RectangleNode | EllipseNode | PathNode | IconNode | TextNode, shadowFilterId?: string): CSSProperties {
   return nodeBoxStyle(node, shadowFilterId);
 }
 

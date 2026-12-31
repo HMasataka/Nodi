@@ -29,7 +29,7 @@ function selection(document: Document, ids: string[], countLines?: TextLineCount
   if (entries.length !== 2) return Result.fail(new Error("親子の要素を同時に選択できません"));
   const text = entries.find((entry): entry is LocatedNode & { node: TextNode } => entry.node.type === "text");
   const icon = entries.find(({ node }) => ["rectangle", "ellipse", "path", "image", "icon"].includes(node.type));
-  if (!text || !icon || ("isMask" in icon.node && icon.node.isMask)) {
+  if (!text || !icon || text.node.isMask || ("isMask" in icon.node && icon.node.isMask)) {
     return Result.fail(new Error("テキストと図形・パス・画像・アイコンを1つずつ選択してください"));
   }
   if (!singleLine(text.node, countLines)) return Result.fail(new Error("折り返しのない、横書きの1行のテキストを選択してください"));

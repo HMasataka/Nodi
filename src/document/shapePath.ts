@@ -150,8 +150,13 @@ function scaleCommand(command: VectorPathCommand, width: number, height: number)
   return { kind: "cubic", ...end, x1: command.x1 * width, y1: command.y1 * height, x2: command.x2 * width, y2: command.y2 * height };
 }
 
+/** 要素の大きさに合わせた、パスの命令。 */
+export function scaledCommands(node: PathNode): PathCommand[] {
+  return node.commands.map((command) => scaleCommand(command, node.width, node.height));
+}
+
 export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths {
-  const commands = node.commands.map((command) => scaleCommand(command, node.width, node.height));
+  const commands = scaledCommands(node);
   return { fill: commands, fillColors: resolveFills(node.style.fill, resolve, node.width, node.height), stroke: node.style.stroke?.width ? commands : null,
     strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
     strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };
