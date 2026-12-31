@@ -41,7 +41,7 @@ function measuredText(node: TextNode, measure: LayoutMeasure) {
   const vertical = node.style.writingMode === "vertical";
   const spare = vertical ? node.height - height : node.width - width;
   const before = verticalAlignOffset(node.style.verticalAlign, vertical ? node.width - width : node.height - height);
-  const offset = { left: 0, center: spare / 2, right: spare }[node.style.textAlign];
+  const offset = { left: 0, justify: 0, "justify-all": 0, center: spare / 2, right: spare }[node.style.textAlign];
   return {
     // 縦書きは右から左へ並ぶ。
     area: { x: (vertical ? node.width - width - before : offset) + TEXT_PADDING, y: (vertical ? offset : before) + TEXT_PADDING,

@@ -1,3 +1,4 @@
+import { lineAlign } from "@/rendering/justify.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
 import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textVerticalMetrics } from "@/rendering/textLayout.ts";
@@ -6,8 +7,9 @@ import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 import { layoutVerticalText, verticalUnderlineX } from "@/rendering/verticalLayout.ts";
 
 /** 行を揃える基準の位置。 */
-function alignmentX({ width, style }: TextNode): number {
-  switch (style.textAlign) {
+function alignmentX(node: TextNode): number {
+  const { width } = node;
+  switch (lineAlign(node)) {
     case "center": return width / 2;
     case "right": return width - TEXT_PADDING;
     default: return TEXT_PADDING;
@@ -90,7 +92,8 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
 
 function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, resolve: (color: Color) => string) {
   const { lines, nativeSpacing, letterSpacing } = layoutTextLines(ctx, node);
-  ctx.textAlign = node.style.textAlign;
+  const align = lineAlign(node);
+  ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
   const x = alignmentX(node);
   let top = textLinesTop(node, lines);
@@ -99,15 +102,15 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
     const y = top + textLineBaseline(ctx, node, line);
     top += textLineHeight(node, line);
     ctx.fillStyle = resolve(node.style.color);
-    ctx.textAlign = node.style.textAlign;
+    ctx.textAlign = align;
     if (line.fragments.length === 0) { ctx.fillText("", x, y); continue; }
-    if (line.fragments.length === 1 && !line.fragments[0].mark) {
+    if (line.fragments.length === 1 && !line.fragments[0].mark && !line.fragments[0].spacing) {
       const text = line.fragments[0].text;
       if (nativeSpacing || letterSpacing === 0) ctx.fillText(text, x, y);
-      else drawSpacedText(ctx, text, x, y, letterSpacing, node.style.textAlign);
+      else drawSpacedText(ctx, text, x, y, letterSpacing, align);
       continue;
     }
-    let left = alignedLeft(node.style.textAlign, x, line.width);
+    let left = alignedLeft(align, x, line.width);
     for (const fragment of line.fragments) {
       const appearance = textFragmentStyle(node, fragment.mark);
       ctx.font = canvasFont(appearance, appearance.fontSize);
@@ -120,8 +123,11 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
         ctx.fill();
       }
       ctx.fillStyle = resolve(appearance.color);
-      if (nativeSpacing || letterSpacing === 0) ctx.fillText(fragment.text, left, y);
-      else drawSpacedText(ctx, fragment.text, left, y, letterSpacing, "left");
+      const spacing = letterSpacing + (fragment.spacing ?? 0);
+      if (nativeSpacing) ctx.letterSpacing = `${spacing}px`;
+      if (nativeSpacing || spacing === 0) ctx.fillText(fragment.text, left, y);
+      else drawSpacedText(ctx, fragment.text, left, y, spacing, "left");
+      if (nativeSpacing) ctx.letterSpacing = `${letterSpacing}px`;
       if (appearance.underline) {
         ctx.beginPath();
         ctx.moveTo(left, y + 2);

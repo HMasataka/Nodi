@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { fontFeatureSettings } from "@/rendering/fontFeatures.ts";
+import { lineAlign } from "@/rendering/justify.ts";
 
 import type { CanvasCamera } from "@/pages/editor/camera.ts";
 import { hasBlendedChild } from "@/document/masks.ts";
@@ -116,7 +117,7 @@ export function textNodeStyle(node: TextNode, resolve: (color: Color) => string,
     ...nodeBoxStyle(node, shadowFilterId),
     fontSize: node.style.fontSize,
     color: resolve(node.style.color),
-    textAlign: node.style.textAlign,
+    textAlign: lineAlign(node),
     lineHeight: node.style.lineHeight,
     letterSpacing: `${node.style.letterSpacing}px`,
     ...(features ? { fontFeatureSettings: features } : {}),

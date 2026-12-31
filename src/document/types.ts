@@ -369,7 +369,7 @@ export interface FrameNode extends NodeGeometry {
   children: DocumentNode[];
 }
 
-export const TEXT_ALIGNS = ["left", "center", "right"] as const;
+export const TEXT_ALIGNS = ["left", "center", "right", "justify", "justify-all"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
 /** OpenType の字形の機能。等幅数字（tnum）と文字詰め（palt）。 */
@@ -388,7 +388,7 @@ export type WritingMode = (typeof WRITING_MODES)[number];
 export interface TextStyle {
   fontSize: number;
   color: Color;
-  /** 行の中での揃え。縦書きでは、left・center・right を上・中央・下の揃えとして扱う。 */
+  /** 行の中での揃え。justify は折り返した行の両端を枠にそろえ、justify-all は段落の最後の行もそろえる。縦書きでは、left・center・right を上・中央・下の揃えとして扱う。 */
   textAlign: TextAlign;
   /** 枠の中での行のまとまりの位置。縦書きでは、top・middle・bottom を右・中央・左として扱う。枠に収まらなければ、どれでも先頭の行から描く。 */
   verticalAlign: VerticalAlign;
