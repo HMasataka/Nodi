@@ -9,7 +9,8 @@ import { document, frame, nodeOf, text } from "./support/factories.ts";
 test("テキストの内容とフォントから必要な幅・高さを計測する", () => {
   const ctx = textContext();
   const node = text({ content: "ABCD", style: { fontSize: 16, lineHeight: 1.5, letterSpacing: 0 } });
-  assert.deepEqual(measureTextSize(ctx, node), { width: 4 * 8 + 4, height: 16 * 1.5 + 4 });
+  const { width, height } = measureTextSize(ctx, node);
+  assert.deepEqual({ width, height }, { width: 4 * 8 + 4, height: 16 * 1.5 + 4 });
   // 幅を制限すると折り返して高さが増える
   assert.equal(measureTextSize(ctx, node, 20).height, 2 * 16 * 1.5 + 4);
 });

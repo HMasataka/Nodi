@@ -1,5 +1,5 @@
 import { RENDER_COLORS } from "@/rendering/colors.ts";
-import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, textLineFont, textLineHeight, textVerticalMetrics } from "@/rendering/textLayout.ts";
+import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, textFragmentStyle, textLineBaseline, textLineHeight, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import type { Color, TextNode } from "@/document/types.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 
@@ -45,12 +45,8 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
   let top = TEXT_PADDING;
   for (const line of lines) {
     // 編集画面と同じ余白と行高の行ボックスに文字を置く。
-    const lineFont = textLineFont(node, line);
-    const lineHeight = textLineHeight(node, line);
-    ctx.font = canvasFont(lineFont, lineFont.fontSize);
-    const { ascent, descent } = textVerticalMetrics(ctx, lineFont.fontSize);
-    const y = top + (lineHeight - ascent - descent) / 2 + ascent;
-    top += lineHeight;
+    const y = top + textLineBaseline(ctx, node, line);
+    top += textLineHeight(node, line);
     ctx.fillStyle = resolve(node.style.color);
     ctx.textAlign = node.style.textAlign;
     if (line.fragments.length === 0) { ctx.fillText("", x, y); continue; }

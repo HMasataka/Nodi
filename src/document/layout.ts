@@ -6,9 +6,10 @@ import { type Document, type DocumentNode, type FrameNode, NOTE_STYLE } from "@/
 /**
  * テキストなど内容から必要なサイズを測る関数。`wrapWidth` を渡すと、その幅で折り返した
  * ときの高さを返す。省略時は `hug` を格納済みサイズへフォールバックする。
+ * `baseline` は、文字を持つ要素の上端から最初の行のベースラインまでの距離。
  */
 export interface LayoutMeasure {
-  (node: DocumentNode, wrapWidth?: number): { width: number; height: number };
+  (node: DocumentNode, wrapWidth?: number): { width: number; height: number; baseline?: number };
 }
 
 export interface LayoutResolveOptions {
@@ -61,6 +62,30 @@ function contentWidth(node: DocumentNode, measure?: LayoutMeasure): number {
   return inner + node.padding.left + node.padding.right;
 }
 
+/** 子を文字のベースラインでそろえるか。縦並びではそろえる向きがないので、始点にそろえる。 */
+function alignsBaseline(frame: FrameNode): boolean {
+  return frame.layoutMode === "horizontal" && frame.alignItems === "baseline";
+}
+
+/** 中まで解決した要素の、上端から最初の行のベースラインまでの距離。文字を持たなければ undefined。 */
+function textBaseline(node: DocumentNode, measure?: LayoutMeasure): number | undefined {
+  if (!node.visible) return undefined;
+  if (node.type === "text") return measure?.(node, node.width).baseline;
+  if (node.type !== "frame") return undefined;
+  const free = node.layoutMode === "none";
+  const baselines = node.children.filter((child) => free || inFlow(child)).flatMap((child) => {
+    const baseline = textBaseline(child, measure);
+    return baseline === undefined ? [] : [child.y + baseline];
+  });
+  // 自由配置の子は重なり順に並ぶので、並び順ではなく一番上の行を選ぶ。
+  return free && baselines.length > 0 ? Math.min(...baselines) : baselines[0];
+}
+
+/** ベースラインでそろえる位置。文字を持たない子は下端をそろえる。 */
+function baselineOf(resolved: DocumentNode, measure?: LayoutMeasure): number {
+  return textBaseline(resolved, measure) ?? resolved.height;
+}
+
 /** 幅を `width` にしたとき、内容に合わせた高さ。テキストはその幅で折り返した高さ。 */
 function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasure): number {
   if (node.type === "text") return measure ? measure(node, width).height : node.height;
@@ -71,7 +96,10 @@ function contentHeight(node: DocumentNode, width: number, measure?: LayoutMeasur
   const widths = childWidths(sized, measure);
   const heights = sized.children.map((child, index) => clampTo(child, "height", naturalHeight(child, widths[index], sized, measure)));
   const gaps = node.gap * Math.max(0, heights.length - 1);
-  const inner = node.layoutMode === "vertical" ? heights.reduce((sum, size) => sum + size, 0) + gaps : Math.max(0, ...heights);
+  const baselines = alignsBaseline(node)
+    ? sized.children.map((child, index) => baselineOf(resolveNode({ ...child, width: widths[index], height: heights[index] }, measure), measure)) : heights.map(() => 0);
+  const inner = node.layoutMode === "vertical" ? heights.reduce((sum, size) => sum + size, 0) + gaps
+    : Math.max(0, ...baselines) + Math.max(0, ...heights.map((height, index) => height - baselines[index]));
   return inner + node.padding.top + node.padding.bottom;
 }
 
@@ -161,17 +189,23 @@ function resolveVisibleChildren(frame: FrameNode, measure?: LayoutMeasure): Docu
   // 主軸は始点側（横並びは左、縦並びは上）の余白から、交差軸も始点側の余白から測る。
   const mainStart = horizontal ? frame.padding.left : frame.padding.top;
   const crossStart = horizontal ? frame.padding.top : frame.padding.left;
+  const resolved = children.map((child, index) => resolveNode({ ...child, width: widths[index], height: heights[index] }, measure));
+  // 枠の高さまで伸ばす子は、そろえる余地がないので始点に置き、ほかの子の基準にもしない。
+  const baselines = alignsBaseline(frame)
+    ? resolved.map((child, index) => fills[index] ? null : baselineOf(child, measure)) : [];
+  const lineBaseline = Math.max(0, ...baselines.map((baseline) => baseline ?? 0));
   let main = mainStart + offset;
-  return children.map((child, index) => {
+  return resolved.map((child, index) => {
     const cross = horizontal ? heights[index] : widths[index];
     let crossPosition = crossStart;
     if (frame.alignItems === "center") crossPosition = crossStart + (innerCross - cross) / 2;
     else if (frame.alignItems === "end") crossPosition = crossStart + innerCross - cross;
+    else if (typeof baselines[index] === "number") crossPosition = crossStart + lineBaseline - baselines[index];
     const positioned: DocumentNode = horizontal
-      ? { ...child, x: main, y: crossPosition, width: widths[index], height: heights[index] }
-      : { ...child, x: crossPosition, y: main, width: widths[index], height: heights[index] };
+      ? { ...child, x: main, y: crossPosition }
+      : { ...child, x: crossPosition, y: main };
     main += mainSizes[index] + frame.gap + spacing;
-    return resolveNode(positioned, measure);
+    return positioned;
   });
 }
 

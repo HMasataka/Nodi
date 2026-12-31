@@ -77,15 +77,23 @@ export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, w
   return { lines, nativeSpacing, letterSpacing };
 }
 
+/** 行の上端からベースラインまでの距離。編集画面の行ボックスと同じく、行の高さの余りを上下に等しく分ける。 */
+export function textLineBaseline(ctx: CanvasRenderingContext2D, node: TextNode, line: Pick<TextLine, "fragments">): number {
+  const font = textLineFont(node, line);
+  ctx.font = canvasFont(font, font.fontSize);
+  const { ascent, descent } = textVerticalMetrics(ctx, font.fontSize);
+  return (textLineHeight(node, line) - ascent - descent) / 2 + ascent;
+}
+
 /**
  * テキストの内容とフォントから必要な幅・高さを測る。`wrapWidth` を渡すとその幅で
- * 折り返したときの高さを返す（省略時は折り返さず明示改行だけを数える）。
+ * 折り返したときの高さを返す（省略時は折り返さず明示改行だけを数える）。`baseline` は枠の上端から最初の行のベースラインまで。
  */
-export function measureTextSize(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = Number.POSITIVE_INFINITY): { width: number; height: number } {
+export function measureTextSize(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = Number.POSITIVE_INFINITY): { width: number; height: number; baseline: number } {
   const { lines } = layoutTextLines(ctx, node, wrapWidth);
   const width = lines.reduce((max, line) => Math.max(max, line.width), 0) + TEXT_PADDING * 2;
   const height = lines.reduce((sum, line) => sum + textLineHeight(node, line), 0) + TEXT_PADDING * 2;
-  return { width, height };
+  return { width, height, baseline: TEXT_PADDING + textLineBaseline(ctx, node, lines[0]) };
 }
 
 /** テキストだけを内容サイズで測り、それ以外は格納サイズを返す座標解決用の measure。 */
