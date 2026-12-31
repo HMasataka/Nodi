@@ -302,6 +302,8 @@ PNG 書き出しは、選択中のフレームの「⋯」メニューから行�
 
 ## 更新と検証
 
+画面案を作る・直すときは、[ui-layout-quality](../.agents/skills/ui-layout-quality/SKILL.md) の手順と点検に沿う。
+
 `build.mjs` がこのモックの生成元。
 `.nodi` を直接編集してから生成すると、その編集は置き換わるため、生成元にも変更を反映する。
 
