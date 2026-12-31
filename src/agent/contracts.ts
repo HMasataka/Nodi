@@ -116,6 +116,7 @@ export const agentInputs = {
   set_blend_mode: z.strictObject({ id, mode: z.enum(["normal", ...BLEND_MODES]) }),
   set_grain: z.strictObject({ id, grain: z.strictObject({ size: z.number().min(MIN_GRAIN_SIZE).max(MAX_GRAIN_SIZE), amount: z.number().positive().max(1) }).nullable() }),
   set_blur: z.strictObject({ id, blur: z.number().finite().nonnegative() }),
+  set_backdrop_blur: z.strictObject({ id, blur: z.number().finite().nonnegative() }),
   set_mask: z.strictObject({ id, isMask: z.boolean() }),
   set_visible: z.strictObject({ id, visible: z.boolean() }),
   set_annotation: z.strictObject({ id, annotation: z.string().min(1).nullable() }),

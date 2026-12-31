@@ -1,19 +1,20 @@
+import type { BackdropNode } from "@/document/backdrop.ts";
 import type { CSSProperties } from "react";
 import { fontFeatureSettings } from "@/rendering/fontFeatures.ts";
 import { lineAlign } from "@/rendering/justify.ts";
 import { solidColor } from "@/document/fill.ts";
 
 import type { CanvasCamera } from "@/pages/editor/camera.ts";
-import { hasBlendedChild } from "@/document/masks.ts";
 import { imageObjectPosition } from "@/document/imagePlacement.ts";
-import { normalizeRadii } from "@/document/shapePath.ts";
 import type { Point } from "@/pages/editor/geometry.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import type { SnapGuide } from "@/pages/editor/snapping.ts";
-import { type BorderEdge, type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
+import { type BorderEdge, type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathFillRule, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
 import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle, type TextLine, textLineFont, textLineHeight, textOutline } from "@/rendering/textLayout.ts";
 import { cssImageFilter, hasImageFilters } from "@/document/imageFilters.ts";
+import { hasBlendedChild, maskOutline, maskRule } from "@/document/masks.ts";
+import { normalizeRadii, type PathCommand, pathToString } from "@/document/shapePath.ts";
 import { type Orientation, type Transform, transformPoint } from "@/document/transform.ts";
 
 const CANVAS_GRID_SIZE = 24;
@@ -101,6 +102,18 @@ function nodeBoxStyle(node: NodeGeometry, shadowFilterId?: string): CSSPropertie
       ...(shadows ? [`url(#${shadowFilterId})`] : []),
     ].join(" ") } : {}),
     ...orientationStyle(node) };
+}
+
+/** 背景をぼかす層。要素の直前に置く。要素自身に付けると、要素の影・ぼかし・描画モードに背景を切られるため。 */
+export function backdropStyle(node: BackdropNode): CSSProperties {
+  const filter = `blur(${node.backdropBlur ?? 0}px)`;
+  return { position: "absolute", left: node.x, top: node.y, width: node.width, height: node.height, pointerEvents: "none",
+    ...(node.opacity === 1 ? {} : { opacity: node.opacity }),
+    ...orientationStyle(node), backdropFilter: filter, WebkitBackdropFilter: filter, clipPath: shapeClipPath(maskOutline(node), maskRule(node)) };
+}
+
+export function shapeClipPath(commands: PathCommand[], rule: PathFillRule): string {
+  return `path(${rule === "evenodd" ? "evenodd, " : ""}"${pathToString(commands)}")`;
 }
 
 export function frameNodeStyle(node: FrameNode, shadowFilterId?: string): CSSProperties {

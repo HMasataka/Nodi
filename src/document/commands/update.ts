@@ -1,3 +1,4 @@
+import { canBlurBackdrop } from "@/document/backdrop.ts";
 import { isMaskable } from "@/document/masks.ts";
 import { Result } from "@praha/byethrow";
 
@@ -283,6 +284,27 @@ export function setShadows(document: Document, id: string, shadows: Shadow[]): R
 export function setBlur(document: Document, id: string, blur: number): Result.Result<Document, Error> {
   if (!isNonNegative(blur)) return Result.fail(new Error("ぼかし量は 0 以上の有限値で指定してください"));
   return updateNode(document, id, (node) => node.blur === blur ? node : { ...node, blur });
+}
+
+/** 要素の後ろに描いたものを、塗りの形の中だけぼかす。0 で外す。 */
+export function setBackdropBlur(document: Document, id: string, blur: number): Result.Result<Document, Error> {
+  if (!isNonNegative(blur)) return Result.fail(new Error("背景ぼかしの量は 0 以上の有限値で指定してください"));
+  const target = findNode(document, id);
+  if (target && !canBlurBackdrop(target)) return Result.fail(new Error(`背景をぼかせるのは、フレーム・矩形・楕円・パスだけです: ${id}`));
+  return updateNode(document, id, (node) => {
+    if (!canBlurBackdrop(node) || (node.backdropBlur ?? 0) === blur) return node;
+    const { backdropBlur: _removed, ...rest } = node;
+    return blur === 0 ? rest : { ...rest, backdropBlur: blur };
+  });
+}
+
+export interface BlurPatch { blur?: number; backdropBlur?: number }
+
+/** 全体と背景のぼかしを、1回の編集で変える。 */
+export function setBlurs(document: Document, id: string, { blur, backdropBlur }: BlurPatch): Result.Result<Document, Error> {
+  const blurred = blur === undefined ? Result.succeed(document) : setBlur(document, id, blur);
+  if (Result.isFailure(blurred) || backdropBlur === undefined) return blurred;
+  return setBackdropBlur(blurred.value, id, backdropBlur);
 }
 
 /** 明暗の細かい粒を付ける。null で外す。 */

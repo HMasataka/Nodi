@@ -42,6 +42,7 @@ const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method])
   set_blend_mode: (api, { id, mode }) => api.setBlendMode(id, mode),
   set_grain: (api, { id, grain }) => api.setGrain(id, grain),
   set_blur: (api, { id, blur }) => api.setBlur(id, blur),
+  set_backdrop_blur: (api, { id, blur }) => api.setBackdropBlur(id, blur),
   set_mask: (api, { id, isMask }) => api.setMask(id, isMask),
   set_pinned_edge: (api, { id, edge }) => api.setPinnedEdge(id, edge),
   set_layout_positioning: (api, { id, positioning }) => api.setLayoutPositioning(id, positioning),

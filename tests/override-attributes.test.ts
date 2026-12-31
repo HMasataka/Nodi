@@ -9,12 +9,12 @@ const GEOMETRY = ["name", "variableRefs", "x", "y", "width", "height", "rotation
 
 // 上書きできる属性の一覧。要素に属性を足して検査が落ちたら、上書きできるならここに、できないなら OVERRIDE_EXCLUDED_KEYS に理由とともに足す。
 const OVERRIDABLE: Record<Exclude<keyof typeof OVERRIDE_EXCLUDED_KEYS, "note">, string[]> = {
-  rectangle: [...GEOMETRY, "style"],
-  ellipse: [...GEOMETRY, "style"],
-  path: [...GEOMETRY, "commands", "fillRule", "style"],
+  rectangle: [...GEOMETRY, "backdropBlur", "style"],
+  ellipse: [...GEOMETRY, "backdropBlur", "style"],
+  path: [...GEOMETRY, "backdropBlur", "commands", "fillRule", "style"],
   image: [...GEOMETRY, "style", "source"],
   icon: [...GEOMETRY, "library", "icon", "style"],
-  frame: [...GEOMETRY, "style", "clipContent", "layoutMode", "padding", "gap", "paddingRef", "gapRef", "layoutWrap", "rowGap", "gridColumns", "gridRowHeight", "theme", "alignItems", "justifyContent"],
+  frame: [...GEOMETRY, "backdropBlur", "style", "clipContent", "layoutMode", "padding", "gap", "paddingRef", "gapRef", "layoutWrap", "rowGap", "gridColumns", "gridRowHeight", "theme", "alignItems", "justifyContent"],
   text: [...GEOMETRY, "content", "style", "marks"],
   // 入れ子のインスタンスの組み合わせは、外側のインスタンスから選び直せる。
   instance: [...GEOMETRY, "variant"],

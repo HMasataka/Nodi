@@ -35,7 +35,7 @@ export function GrainOverlay({ node, resolve }: { node: DocumentNode; resolve: (
   const tiled = `${GRAIN_TILE_SIZE}px ${GRAIN_TILE_SIZE}px`;
   if (fillsBox(node, resolve)) return <span className="canvas-grain" aria-hidden="true" style={{ backgroundImage: `url(${grainImageUrl(grain, "both")})`, backgroundSize: tiled }} />;
   const { grain: _grain, blendMode: _blendMode, flipX: _flipX, flipY: _flipY, ...plain } = node;
-  const copy = { ...plain, x: REACH, y: REACH, rotation: 0, opacity: 1, blur: 0, shadows: [] } as DocumentNode;
+  const copy = { ...plain, x: REACH, y: REACH, rotation: 0, opacity: 1, blur: 0, backdropBlur: undefined, shadows: [] } as DocumentNode;
   return SILHOUETTES.map(({ tone, filter }) => {
     const mask = `url(${grainImageUrl(grain, tone)})`;
     const style: CSSProperties = { inset: -REACH, borderRadius: 0, filter, maskImage: mask, WebkitMaskImage: mask, maskSize: tiled, WebkitMaskSize: tiled };

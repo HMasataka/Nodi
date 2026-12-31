@@ -1,3 +1,4 @@
+import { canBlurBackdrop } from "@/document/backdrop.ts";
 import { fontFeatureSettings } from "@/rendering/fontFeatures.ts";
 import { gradientOf } from "@/document/fill.ts";
 import { nodeTransform } from "@/document/transform.ts";
@@ -9,14 +10,14 @@ import { PressTargetContext } from "@/pages/editor/components/molecules/CanvasNo
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { TEXT_PADDING } from "@/document/textLayout.ts";
 import { verticalUnderlineX } from "@/rendering/verticalLayout.ts";
+import { backdropStyle, frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeClipPath, shapeNodeStyle, textLineStyle, textMarkLayerStyle, textMarkStyle, textNodeStyle, textStrokeStyle } from "@/pages/editor/canvasStyles";
 import { BorderSvg, GradientDefinition, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
 import { boxShape, ellipseShape, pathToString, resolveFill, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
 import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle, type TextLine, textLinesTop, textOutline } from "@/rendering/textLayout.ts";
 import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, SolidOrGradient, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
-import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkLayerStyle, textMarkStyle, textNodeStyle, textStrokeStyle } from "@/pages/editor/canvasStyles";
-import { maskGroups, type MaskNode, maskOutline, maskPath, maskRule, maskText } from "@/document/masks.ts";
+import { isMaskable, maskGroups, type MaskNode, maskOutline, maskPath, maskRule, maskText } from "@/document/masks.ts";
 import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import { NodeButton, useNodeParts } from "@/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
 import { noteLabel, noteText } from "@/document/notes.ts";
@@ -273,7 +274,16 @@ function ShapeView(props: NodeViewProps<RectangleNode | EllipseNode>) {
   </NodeButton>;
 }
 
-export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selectedId] : [], interaction, zoom = 1 }: CanvasNodeProps) {
+export function CanvasNode(props: CanvasNodeProps) {
+  const { node } = props;
+  const blursBehind = canBlurBackdrop(node) && node.backdropBlur !== undefined && !(isMaskable(node) && node.isMask);
+  return <>
+    {blursBehind && <span aria-hidden="true" style={backdropStyle(node)} />}
+    <NodeView {...props} />
+  </>;
+}
+
+function NodeView({ node, selectedId, selectedIds = selectedId ? [selectedId] : [], interaction, zoom = 1 }: CanvasNodeProps) {
   const view = { selectedId, selectedIds, interaction, zoom };
   switch (node.type) {
     case "frame": return <FrameView {...view} node={node} />;
@@ -290,14 +300,10 @@ export function CanvasNode({ node, selectedId, selectedIds = selectedId ? [selec
   }
 }
 
-function clipPathCss(mask: Exclude<MaskNode, TextNode>): string {
-  return `path(${maskRule(mask) === "evenodd" ? "evenodd, " : ""}"${pathToString(maskPath(mask))}")`;
-}
-
 // マスクで切り抜いた要素。切り抜く枠の中と外は混ざらないので、混ぜて描く要素があれば1つずつ枠に入れ、枠のほうを混ぜる。
 function MaskedNodes({ mask, nodes, ...view }: { mask: MaskNode; nodes: DocumentNode[] } & Omit<CanvasNodeProps, "node">) {
   const id = `mask-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const clipPath = mask.type === "text" ? `url(#${id})` : clipPathCss(mask);
+  const clipPath = mask.type === "text" ? `url(#${id})` : shapeClipPath(maskPath(mask), maskRule(mask));
   const { a, b, c, d, e, f } = nodeTransform(mask);
   // 文字の形は、枠からはみ出した分を切る。切り抜きの定義は、回転と反転を文字と一緒に受ける。
   const definition = mask.type === "text" && <svg className="canvas-shape" aria-hidden="true"><defs>

@@ -5,6 +5,8 @@ import { Result } from "@praha/byethrow";
 export interface PngRenderEnvironment {
   createCanvas(): HTMLCanvasElement;
   loadImage(source: string): Promise<HTMLImageElement>;
+  /** 描いている途中のキャンバスの下に、あとで重なるキャンバス。下にあるものほど前に並べる。背景ぼかしが写す。 */
+  beneath?: readonly HTMLCanvasElement[];
   /** 埋め込んだフォントを読み込み終わるまで待つ。省略時は待たない。 */
   loadFonts?(fonts: readonly EmbeddedFont[]): Promise<Result.Result<void, Error>>;
 }

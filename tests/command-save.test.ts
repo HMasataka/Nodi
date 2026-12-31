@@ -228,6 +228,8 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   setBlendMode: combinations(ids, ["normal", "multiply"] as const),
   setGrain: combinations(ids, [{ size: 2, amount: 0.3 }, null]),
   setBlur: ids.map((id) => [id, 4]),
+  setBlurs: ids.map((id) => [id, { blur: 4, backdropBlur: 4 }]),
+  setBackdropBlur: combinations(ids, [4, 0]),
   setFlip: ids.map((id) => [id, { flipX: true, flipY: true }]),
   setPinnedEdge: combinations(ids, [null, "top", "bottom"] as const),
   setLayoutPositioning: combinations(ids, ["auto", "absolute"] as const),

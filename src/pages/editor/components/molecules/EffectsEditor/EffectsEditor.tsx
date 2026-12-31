@@ -1,3 +1,4 @@
+import type { BlurPatch } from "@/document/commands/index.ts";
 import { DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, type Grain, MAX_GRAIN_SIZE, MIN_GRAIN_SIZE, type Shadow, type ShadowKind } from "@/document/types.ts";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -12,6 +13,8 @@ export const DEFAULT_GRAIN: Grain = { size: 1, amount: 0.2 };
 
 export type Effects = { shadows: Shadow[]; blur: number; grain?: Grain };
 
+type BlurTarget = "blur" | "backdropBlur";
+const BLUR_TARGETS: readonly { value: BlurTarget; label: string }[] = [{ value: "blur", label: "全体" }, { value: "backdropBlur", label: "背景" }];
 const KINDS: readonly { value: ShadowKind; label: string }[] = [{ value: "outer", label: "外側" }, { value: "inner", label: "内側" }];
 
 // 見出しの＋で足す効果。影がなければ影、全体ぼかしがなければ全体ぼかし、ノイズがなければノイズ、すべてあれば影をもう1つ足す。
@@ -41,18 +44,25 @@ function ShadowFields({ shadow, onChange }: { shadow: Shadow; onChange(shadow: S
   </>;
 }
 
-// 効果の節の中身。持っている効果だけを、見出しと外す操作つきで並べる。影は前のものほど上に描く。
-export function EffectsEditor({ shadows, blur, grain, onShadows, onBlur, onGrain }: Effects & { onShadows(shadows: Shadow[]): void; onBlur(blur: number): void; onGrain(grain: Grain | null): void }) {
-  if (shadows.length === 0 && blur === 0 && !grain) return null;
+// 1つのぼかしの欄。`switchable` なら、同じ量のまま全体と背景を切り換えられる。
+function BlurFields({ target, value, switchable, onBlurs }: { target: BlurTarget; value: number; switchable: boolean; onBlurs(patch: BlurPatch): void }) {
+  return <div className="effect">
+    <EffectHeading title={OVERRIDE_LABELS[target]} onRemove={() => onBlurs({ [target]: 0 })} />
+    {switchable && <Segmented<BlurTarget> label="ぼかす対象" value={target} options={BLUR_TARGETS} onChange={(next) => onBlurs({ blur: 0, backdropBlur: 0, [next]: value })} />}
+    <NumberField className="is-wider-label" label="ぼかし" range={{ min: 0 }} value={value} onCommit={(next) => onBlurs({ [target]: next })} />
+  </div>;
+}
+
+// 効果の節の中身。持っている効果だけを、見出しと外す操作つきで並べる。影は前のものほど上に描く。`backdropBlur` は、背景をぼかせない要素では渡さない。
+export function EffectsEditor({ shadows, blur, backdropBlur, grain, onShadows, onBlurs, onGrain }: Effects & { backdropBlur?: number; onShadows(shadows: Shadow[]): void; onBlurs(patch: BlurPatch): void; onGrain(grain: Grain | null): void }) {
+  if (shadows.length === 0 && blur === 0 && !backdropBlur && !grain) return null;
   return <div className="effects-editor">
     {shadows.map((shadow, index) => <div key={index} className="effect">
       <EffectHeading title={shadows.length > 1 ? `${OVERRIDE_LABELS.shadows} ${index + 1}` : OVERRIDE_LABELS.shadows} onRemove={() => onShadows(shadows.filter((_, other) => other !== index))} />
       <ShadowFields shadow={shadow} onChange={(next) => onShadows(shadows.map((item, other) => other === index ? next : item))} />
     </div>)}
-    {blur > 0 && <div className="effect">
-      <EffectHeading title={OVERRIDE_LABELS.blur} onRemove={() => onBlur(0)} />
-      <NumberField className="is-wider-label" label="ぼかし" range={{ min: 0 }} value={blur} onCommit={onBlur} />
-    </div>}
+    {blur > 0 && <BlurFields target="blur" value={blur} switchable={backdropBlur === 0} onBlurs={onBlurs} />}
+    {!!backdropBlur && <BlurFields target="backdropBlur" value={backdropBlur} switchable={blur === 0} onBlurs={onBlurs} />}
     {grain && <div className="effect">
       <EffectHeading title={OVERRIDE_LABELS.grain} onRemove={() => onGrain(null)} />
       <div className="field-pair">

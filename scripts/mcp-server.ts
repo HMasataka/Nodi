@@ -72,6 +72,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_shadows: edits(`要素の影を配列でまとめて置き換える（空の配列で影をなくす）。各影は kind（outer: 外側、inner: 内側、既定 ${DEFAULT_SHADOW_KIND}）・color（直接HEXまたはパレット参照）・offsetX・offsetY・blur（ぼかしの半径）・spread（広げる量、負で縮める、既定 ${DEFAULT_SHADOW_SPREAD}）。前の影ほど上に描く`),
   set_blend_mode: edits("要素を下の色と混ぜて描く。mode は normal（混ぜない）・multiply（乗算）・screen（スクリーン）・overlay（オーバーレイ）・darken（比較・暗）・lighten（比較・明）。混ざるのは、同じ親の中で先に描いたものと親のフレームの塗りだけ"),
   set_grain: edits("紙の粒やかすれのような、明暗の細かい粒を要素全体に重ねる。grain は size（粒の大きさ px、0.5〜64）と amount（濃さ、0 より大きく 1 以下）。要素が描かれている部分だけに付く。null で外す"),
+  set_backdrop_blur: edits("フレーム・矩形・楕円・パスの後ろに描いたものを、塗りの形の中だけぼかす（すりガラス）。blur は標準偏差のpxで、0で解除。塗りを半透明にして使う。capture_canvas には写らないので、見た目は export_png で確かめる"),
   set_blur: edits("要素全体のぼかし量をpxで設定"),
   set_shape_style: edits(`矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線。パスの線だけ cap（${STROKE_CAPS.join("・")}、既定 ${DEFAULT_STROKE_CAP}）と join（${STROKE_JOINS.join("・")}、既定 ${DEFAULT_STROKE_JOIN}）で端と角の形を指定できる。stroke は丸ごと置き換える`),
   set_path: edits("パスの命令列と塗り規則を変更"),

@@ -33,9 +33,10 @@ export function hasBlendedChild(frame: FrameNode): boolean {
   return frame.children.some((child) => child.visible && child.blendMode !== undefined);
 }
 
-/** 要素の左上から見た、マスクの形。 */
-export function maskOutline(mask: ShapeMask): PathCommand[] {
+/** 要素の左上から見た、マスクや背景ぼかしの形。 */
+export function maskOutline(mask: ShapeMask | FrameNode): PathCommand[] {
   switch (mask.type) {
+    case "frame":
     case "rectangle": return roundedRectPath(0, 0, mask.width, mask.height, mask.style.cornerRadii);
     case "ellipse": return ellipsePath(mask.width / 2, mask.height / 2, mask.width / 2, mask.height / 2);
     case "path": return scaledCommands(mask);
@@ -47,7 +48,7 @@ export function maskPath(mask: ShapeMask): PathCommand[] {
   return transformPath(maskOutline(mask), nodeTransform(mask));
 }
 
-export function maskRule(mask: ShapeMask): PathFillRule {
+export function maskRule(mask: ShapeMask | FrameNode): PathFillRule {
   return mask.type === "path" ? mask.fillRule : DEFAULT_PATH_FILL_RULE;
 }
 

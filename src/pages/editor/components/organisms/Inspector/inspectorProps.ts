@@ -1,4 +1,4 @@
-import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
+import type { Alignment, BlurPatch, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
 import { type BlendMode, type ComponentDefinition, type ComponentVariant, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type ImageStyle, type InstanceOverride, type PathFillRule, type PinnedEdge, type RectangleStyle, Repeat, type Shadow, type ShapeOperation, type SpacingToken, type TextMarkRangeEdit, type TextStylePatch, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
@@ -38,7 +38,7 @@ export interface InspectorProps {
   onRotation(rotation: number): void;
   onOpacity(opacity: number): void;
   onShadows(shadows: Shadow[]): void;
-  onBlur(blur: number): void;
+  onBlurs(patch: BlurPatch): void;
   onGrain(grain: Grain | null): void;
   onBlendMode(mode: BlendMode | "normal"): void;
   onMask(isMask: boolean): void;

@@ -227,6 +227,8 @@ export interface RectangleNode extends NodeGeometry {
   id: string;
   name: string;
   type: "rectangle";
+  /** 要素の後ろに描いたものを、塗りの形の中だけぼかす標準偏差（px）。ぼかさなければ持たない。 */
+  backdropBlur?: number;
   isMask: boolean;
   style: BoxStyle;
 }
@@ -235,6 +237,8 @@ export interface EllipseNode extends NodeGeometry {
   id: string;
   name: string;
   type: "ellipse";
+  /** 要素の後ろに描いたものを、塗りの形の中だけぼかす標準偏差（px）。ぼかさなければ持たない。 */
+  backdropBlur?: number;
   isMask: boolean;
   style: ShapeStyle;
 }
@@ -254,6 +258,8 @@ export interface PathNode extends NodeGeometry {
   id: string;
   name: string;
   type: "path";
+  /** 要素の後ろに描いたものを、塗りの形の中だけぼかす標準偏差（px）。ぼかさなければ持たない。 */
+  backdropBlur?: number;
   /** 後ろの兄弟を塗りの形で切り抜く。切り抜かなければ持たない。 */
   isMask?: true;
   commands: VectorPathCommand[];
@@ -353,6 +359,8 @@ export interface FrameNode extends NodeGeometry {
   id: string;
   name: string;
   type: "frame";
+  /** 要素の後ろに描いたものを、塗りの形の中だけぼかす標準偏差（px）。ぼかさなければ持たない。 */
+  backdropBlur?: number;
   style: BoxStyle;
   clipContent: boolean;
   layoutMode: LayoutMode;
