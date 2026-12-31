@@ -219,6 +219,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
         onResetOverrideVisibility={(childId) => { if (selectedId) actions.components.onResetOverrideVisibility(selectedId, childId); }}
         onResetSlot={(key) => { if (selectedId) actions.components.onResetSlot(selectedId, key); }}
         onOverrideKey={(key) => setOverrideTarget(key && selectedId ? { instanceId: selectedId, key } : null)}
+        onRepeat={actions.components.onRepeat} onExpandRepeat={actions.components.onExpandRepeat}
         onDetach={() => actions.components.onDetach()} />}
     </div>
     {confirmation && <Dialog title={confirmation.title} path={confirmation.path}

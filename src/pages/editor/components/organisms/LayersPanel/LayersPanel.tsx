@@ -68,6 +68,7 @@ export function LayersPanel({ nodes, selectedId, selectedIds = selectedId ? [sel
             <LayerIcon type={node.type} icon={node.type === "icon" ? node.icon : undefined} />
             <span className="layer-name">{label}</span>
             {node.type === "instance" && <span className="layer-badge">インスタンス</span>}
+            {node.type === "frame" && node.repeat && <span className="layer-badge">繰り返し</span>}
             {("isMask" in node && node.isMask) && <span className="layer-badge">マスク</span>}
           </button>
           {/* 表示中の行は選んだときとホバーしたときだけ目を出し、隠した行は常に斜線の目を出す。 */}

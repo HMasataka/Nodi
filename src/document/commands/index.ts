@@ -12,6 +12,7 @@ export { addPaletteColor, duplicatePaletteColor, importPalette, removePaletteCol
 export { createComponent, duplicateComponent, removeComponent, renameComponent } from "@/document/commands/component.ts";
 export { createInstance, type CreateInstanceInput, detachInstance, editInstanceOverride, fillSlot, resetInstanceOverride, resetSlot, setComponentSlot, setInstanceOverride, type InstanceOverridePatch } from "@/document/commands/instance.ts";
 export { addComponentProperty, addComponentVariant, editComponentVariantOverride, removeComponentProperty, removeComponentVariant, resetComponentVariantOverride, setComponentVariantOverride, setInstanceVariant, updateComponentProperty } from "@/document/commands/variant.ts";
+export { expandRepeat, setRepeat } from "@/document/commands/repeat.ts";
 export { type IconPatch, setIcon } from "@/document/commands/icon.ts";
 export { type NotePatch, setNote } from "@/document/commands/note.ts";
 export { addVariable, type AddVariableInput, bindVariable, duplicateVariable, nextVariableName, removeVariable, renameVariable, setFontVariable, setNumberVariable, setNumberVariableTheme } from "@/document/commands/variable.ts";

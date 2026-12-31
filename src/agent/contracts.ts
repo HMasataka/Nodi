@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // MCP サーバーが Node で直接読むので、`@/` ではなく相対パスで import する（.oxlintrc.json でこのファイルだけ逆にしている）。
-import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, SHADOW_KINDS, SHAPE_OPERATIONS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, WRITING_MODES } from "../document/types.ts";
+import { BLEND_MODES, bySide, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_GRAIN_SIZE, MAX_GRID_COLUMNS, MIN_GRAIN_SIZE, MIN_PATTERN_SPACING, PATH_FILL_RULES, PATTERN_KINDS, PINNED_EDGES, REPEAT_ATTRIBUTES, SHADOW_KINDS, SHAPE_OPERATIONS, SIZE_MODES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, VARIABLE_TARGETS, WRITING_MODES } from "../document/types.ts";
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
@@ -30,7 +30,8 @@ const filters = z.strictObject({ brightness: z.number().finite().nonnegative().o
   sepia: z.number().finite().min(0).max(1).optional(), hueRotate: z.number().finite().optional() });
 const gridColumn = z.discriminatedUnion("mode", [z.strictObject({ mode: z.literal("fixed"), size: z.number().finite().positive() }),
   z.strictObject({ mode: z.literal("fill"), size: z.number().finite().positive().optional() }), z.strictObject({ mode: z.literal("hug") })]);
-const boxStyle = { fill: z.union([color, gradient, radialGradient, patternFill]).nullable().optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
+const fill = z.union([color, gradient, radialGradient, patternFill]).nullable();
+const boxStyle = { fill: fill.optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };
 const pathCommands = z.array(z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("move"), x: z.number(), y: z.number() }),
   z.strictObject({ kind: z.literal("line"), x: z.number(), y: z.number() }),
@@ -183,6 +184,10 @@ export const agentInputs = {
   set_instance_override: z.strictObject({ id, childId: id, override: overrideDiff }),
   reset_instance_override: z.strictObject({ id, childId: id, paths: overridePaths }),
   detach_instance: idInput,
+  set_repeat: z.strictObject({ id, repeat: z.strictObject({ componentRef: id,
+    fields: z.array(z.strictObject({ name: z.string().min(1), target: id.optional(), attribute: z.enum(REPEAT_ATTRIBUTES) })),
+    rows: z.array(z.record(z.string(), z.union([z.string(), z.boolean(), fill, variantValues]))) }).nullable() }),
+  expand_repeat: idInput,
   set_component_slot: z.strictObject({ componentId: id, nodeId: id, slot: z.boolean() }),
   add_component_property: z.strictObject({ componentId: id, name: z.string().min(1), values: z.array(z.string().min(1)).min(1) }),
   update_component_property: z.strictObject({ componentId: id, name: z.string().min(1), newName: z.string().min(1).optional(), values: z.array(z.string().min(1)).min(1).optional(), renames: z.record(z.string(), z.string().min(1)).optional() })

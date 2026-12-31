@@ -4,6 +4,7 @@ import { sameValue } from "@/document/sameValue.ts";
 import { collectNodes, mapDocumentNodes, mapPreserving } from "@/document/documentNodes.ts";
 import type { Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
+import { mapRepeatCells, repeatCells } from "@/document/repeat.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
 const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["grain", "theme", "annotation", "paddingRef", "gapRef", "rowGap", "gridColumns", "gridRowHeight", "style.stroke.dash"]);
@@ -190,7 +191,10 @@ export function mapDocumentOverrides(document: Document, map: (override: Instanc
     }
     return changed ? { ...owner, overrides } : owner;
   };
-  const mapped = mapDocumentNodes(document, (node) => node.type === "instance" ? mapOverrides(node, definitionOf(node.componentRef)) : node);
+  const mapped = mapDocumentNodes(document, (node) => {
+    if (node.type === "instance") return mapOverrides(node, definitionOf(node.componentRef));
+    return node.type === "frame" ? mapRepeatCells(node, definitionOf, (override, key) => map(override, { definition: definitionOf(node.repeat!.componentRef), key })) : node;
+  });
   const components = mapPreserving(mapped.components, (component) => {
     if (!component.variants) return component;
     const variants = mapPreserving(component.variants, (variant) => mapOverrides(variant, definitionOf(component.id)));
@@ -199,13 +203,18 @@ export function mapDocumentOverrides(document: Document, map: (override: Instanc
   return components === mapped.components ? mapped : { ...mapped, components };
 }
 
-/** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分。 */
+/** 文書（コンポーネントの定義と slot の中身を含む）のすべてのインスタンスの上書きと、繰り返しの行の値と、コンポーネントの組み合わせの差分。 */
 export function documentOverrides(document: Document): (OverridePlace & { override: InstanceOverride })[] {
   const definitionOf = definitionIn(document);
   const entries = (definition: DocumentNode | undefined, overrides: Record<string, InstanceOverride>) =>
     Object.entries(overrides).map(([key, override]) => ({ definition, key, override }));
   const instanceOverrides = (nodes: DocumentNode[]) =>
-    collectNodes(nodes).flatMap((node) => node.type === "instance" ? entries(definitionOf(node.componentRef), node.overrides) : []);
+    collectNodes(nodes).flatMap((node) => {
+      if (node.type === "instance") return entries(definitionOf(node.componentRef), node.overrides);
+      if (node.type !== "frame" || !node.repeat) return [];
+      const definition = definitionOf(node.repeat.componentRef);
+      return repeatCells(node.repeat, definitionOf).map(({ key, override }) => ({ definition, key, override }));
+    });
   return [...instanceOverrides(document.children), ...document.components.flatMap((component) =>
     [...instanceOverrides([component.node]), ...(component.variants ?? []).flatMap((variant) => entries(component.node, variant.overrides))])];
 }

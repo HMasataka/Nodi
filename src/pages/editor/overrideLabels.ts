@@ -5,7 +5,7 @@ type KeysOfEach<T> = T extends unknown ? keyof T : never;
 type OverridableNode = Exclude<DocumentNode, NoteNode>;
 type StyledNode = Extract<OverridableNode, { style: unknown }>;
 /** 上書きできない属性（`OVERRIDE_EXCLUDED_KEYS`）と、中の属性ごとに名前を持つ属性。 */
-type UnlabeledKey = "id" | "type" | "children" | "slot" | "isMask" | "pinnedEdge" | "componentRef" | "overrides" | "slots" | "style" | "variableRefs";
+type UnlabeledKey = "id" | "type" | "children" | "slot" | "repeat" | "isMask" | "pinnedEdge" | "componentRef" | "overrides" | "slots" | "style" | "variableRefs";
 
 /** 上書きの属性パス。`style` と `variableRefs` は1段下まで。 */
 export type OverridePath = Exclude<KeysOfEach<OverridableNode>, UnlabeledKey> | `style.${KeysOfEach<StyledNode["style"]>}` | `variableRefs.${VariableTarget}`;

@@ -124,6 +124,8 @@ const descriptions: Record<AgentMethod, string> = {
   set_instance_override: edits(`インスタンスの子要素に上書きを重ねる。override は指した要素と同じ形の部分的な差分（例 {"layoutPositioning":"absolute","x":12,"style":{"fill":"#ff0000"}}）。${[...MERGED_OVERRIDE_PATHS].join("・")} は属性ごとに重ね、それ以外は丸ごと置き換える。${commonExcludedKeys.join("・")}・入れ子のインスタンスの ${instanceExcludedKeys.join("・")} は上書きできず、定義のルートは指せない。重ねた結果が要素として正しくなければエラー。入れ子のインスタンスの中は childId に「入れ子のインスタンスID/子のID」を指定する`),
   reset_instance_override: edits("インスタンスの子の上書きを外して定義の値へ戻す。paths（. 区切りの属性パス。例 style.stroke.color）を渡すとその属性の上書きだけを外し、ほかの上書きは残す"),
   detach_instance: edits("インスタンスをその時点の表示のまま通常の要素へ切り離す"),
+  set_repeat: edits(`フレームの子の後に、コンポーネントを行の数だけ並べる（表・一覧・目盛り）。null で外す。並べ方はフレームの自動レイアウトに従う（自由配置のフレームは縦並びになる）。fields は項目の名前と入れ先で、target は定義の要素 ID（入れ子は「入れ子のインスタンスID/子のID」）、attribute は content（文字）・fill（塗り。文字とアイコンでは色）・visible（表示）・variant（組み合わせ）。target を省いた variant はコンポーネント自体の組み合わせを選ぶ。rows は項目の名前から値を引くオブジェクトの配列で、ない項目は定義の値のまま。例 {"componentRef":"cp_row","fields":[{"name":"品名","target":"nd_title","attribute":"content"}],"rows":[{"品名":"りんご"},{"品名":"みかん"}]}。渡した内容で全体を置き換える`),
+  expand_repeat: edits("フレームの繰り返しを、行ごとの通常のインスタンスに変える（見た目は変わらない）"),
   set_component_slot: edits("コンポーネントの定義のフレームに slot の印を付ける・外す。子は既定の中身。外すとそのフレームへの差し替えも外れる"),
   fill_slot: edits("インスタンスの slot の中身を、文書の要素 nodeIds に差し替える（要素は元の場所から移し ID は保つ）。slotId は定義の slot のフレームの ID、入れ子は「入れ子のインスタンスID/slotのID」。空の配列で空にする"),
   reset_slot: edits("インスタンスの slot の差し替えを外し、定義の既定の中身に戻す"),

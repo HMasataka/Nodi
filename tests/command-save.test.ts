@@ -74,11 +74,14 @@ function sample(): Document {
       instance({ id: "page", componentRef: "cp_page", slots: { "page-card/card-slot": [rectangle({ id: "nested-slotted", interactions: { click: go("next-slotted") } })] } }),
       instance({ id: "plain", componentRef: "cp_card", interactions: { hover: size("m"), click: { type: "none" } } }),
       ...places.map((place) => frame({ id: `next-${place}` })),
+      frame({ id: "list", layoutMode: "vertical", repeat: { componentRef: "cp_card", fields: [{ name: "大きさ", attribute: "variant" }, { name: "色", target: "card-box", attribute: "fill" },
+        { name: "文字色", target: "card-label", attribute: "fill" }, { name: "状態", target: "card-tab", attribute: "variant" }],
+      rows: [{ 大きさ: { size: "m", tone: "light" }, 色: gradient("pc_repeat"), 文字色: palette("pc_repeat"), 状態: { state: "c" } }, {}] } }),
       note({ id: "memo" }),
     ),
     components: [tab, card, page, only, unused],
     themes: ["既定", ...places, "未使用"],
-    palette: [...places, "mark", "shadow", "unused"].map((place) => paletteColor({ id: `pc_${place}`, name: place, themes: { node: "#00ff00" } })),
+    palette: [...places, "repeat", "mark", "shadow", "unused"].map((place) => paletteColor({ id: `pc_${place}`, name: place, themes: { node: "#00ff00" } })),
     spacing: [...places, "unused"].map((place) => ({ id: `sp_${place}`, name: place, value: 12 })),
     fonts: [...[...places, "variable", "unused"].map((place) => font(`ft_${place}`, place)), { ...font("ft_glyphs", "字形あり"), source: testFontSource({ family: "字形あり", characters: "あ鑿鬱" }) }],
     variables: [
@@ -175,6 +178,10 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   renameComponent: componentIds.map((id) => [id, "改名"]),
   createInstance: combinations(componentIds, [undefined, "screen", "slotted", "card"]).map(([componentRef, parentId]) => [{ componentRef, parentId, x: 0, y: 0 }]),
   detachInstance: single(instanceIds),
+  expandRepeat: single(ids),
+  setRepeat: [["list", null, overrideValueIssues], ...ids.flatMap((id): ArgumentsOf<"setRepeat">[] => ["variant", "content", "fill", "visible"].flatMap((attribute) =>
+    [undefined, ...overrideKeys].flatMap((target) => ([{ state: "d" }, { state: "missing" }, "文字", "#112233", palette("pc_unused"), palette("missing"), null, true] as const).map((value): ArgumentsOf<"setRepeat"> =>
+      [id, { componentRef: "cp_card", fields: [{ name: "項目", target, attribute: attribute as never }], rows: [{}, { 項目: value }] }, overrideValueIssues]))))],
   editInstanceOverride: [["plain", "card-inner", rectangle({ id: "card-inner" }), (scratch, id) => commands.setNodeStyle(scratch, id, { fill: palette("pc_unused") }), overrideValueIssues]],
   fillSlot: combinations(combinations(instanceIds, slotKeys), [[], ...ids.map((id) => [id])]).map(([[instanceId, slotId], nodeIds]) => [instanceId, slotId, nodeIds]),
   resetInstanceOverride: combinations(instanceIds, overrideKeys).flatMap(([id, key]) => [[id, key, overrideValueIssues], [id, key, overrideValueIssues, ["variableRefs"]], [id, key, overrideValueIssues, ["style.fontFamily"]]]),

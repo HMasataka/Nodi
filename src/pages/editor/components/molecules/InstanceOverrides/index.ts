@@ -1,1 +1,1 @@
-export { InstanceOverrides, overriddenPaths, type OverrideTarget, overrideTargetOf, nextVisibility, VisibilityOverrides, visibilityTargets } from "@/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides";
+export { InstanceOverrides, overriddenPaths, type OverrideTarget, overrideTargetOf, overrideTargets, nextVisibility, VisibilityOverrides, visibilityTargets } from "@/pages/editor/components/molecules/InstanceOverrides/InstanceOverrides";

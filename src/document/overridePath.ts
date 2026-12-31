@@ -10,7 +10,7 @@ export const OVERRIDE_PATH_SEPARATOR = "/";
  * 新しい属性を足すときは、上書きできるか、ここで除くかを決める（tests/override-attributes.test.ts が確かめる）。
  */
 export const OVERRIDE_EXCLUDED_KEYS: Record<DocumentNode["type"], readonly string[]> = {
-  frame: ["id", "type", "pinnedEdge", "children", "slot"],
+  frame: ["id", "type", "pinnedEdge", "children", "slot", "repeat"],
   rectangle: ["id", "type", "pinnedEdge", "isMask"],
   ellipse: ["id", "type", "pinnedEdge", "isMask"],
   path: ["id", "type", "pinnedEdge"],

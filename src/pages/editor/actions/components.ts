@@ -2,8 +2,8 @@ import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import type { EditorSelection } from "@/pages/editor/hooks/useEditorDocument";
 import { nodePropertyActions } from "@/pages/editor/actions/nodeProperties.ts";
 import { overrideValueIssues } from "@/persistence/format.ts";
-import { addComponentProperty, addComponentVariant, createComponent, createInstance, detachInstance, duplicateComponent, editComponentVariantOverride, editInstanceOverride, fillSlot, removeComponent, removeComponentProperty, removeComponentVariant, renameComponent, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setComponentSlot, setInstanceOverride, setInstanceVariant, updateComponentProperty } from "@/document/commands/index.ts";
-import type { DocumentNode, InstanceOverride } from "@/document/types";
+import { addComponentProperty, addComponentVariant, createComponent, createInstance, detachInstance, duplicateComponent, editComponentVariantOverride, editInstanceOverride, expandRepeat, fillSlot, removeComponent, removeComponentProperty, removeComponentVariant, renameComponent, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setComponentSlot, setInstanceOverride, setInstanceVariant, setRepeat, updateComponentProperty } from "@/document/commands/index.ts";
+import type { DocumentNode, InstanceOverride, Repeat } from "@/document/types";
 
 /** コンポーネントの定義・インスタンス・上書きの操作。 */
 export function componentActions(editor: DocumentStore, { selected, selectedId }: EditorSelection) {
@@ -58,6 +58,8 @@ export function componentActions(editor: DocumentStore, { selected, selectedId }
     onResetSlot: (instanceId: string, key: string) => applyDocument(resetSlot(design(), instanceId, key)),
     onSetSlot: (componentId: string, nodeId: string, slot: boolean) => applyDocument(setComponentSlot(design(), componentId, nodeId, slot)),
     onDetach: detachSelected,
+    onRepeat: (repeat: Repeat | null) => { if (selectedId) applyDocument(setRepeat(design(), selectedId, repeat, overrideValueIssues)); },
+    onExpandRepeat: () => { if (selectedId) applyDocument(expandRepeat(design(), selectedId)); },
     onAddProperty: (componentId: string, name: string, values: string[]) => applyDocument(addComponentProperty(design(), componentId, name, values)),
     onUpdateProperty: (componentId: string, name: string, patch: { name?: string; values?: string[]; renames?: Record<string, string> }) =>
       applyDocument(updateComponentProperty(design(), componentId, name, patch)),

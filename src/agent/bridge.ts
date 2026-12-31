@@ -97,6 +97,8 @@ const handlers: { [Method in SyncMethod]: (api: AgentApi, input: Inputs[Method])
   set_instance_override: (api, { id, childId, override }) => api.setInstanceOverride(id, childId, override),
   reset_instance_override: (api, { id, childId, paths }) => api.resetInstanceOverride(id, childId, paths),
   detach_instance: (api, { id }) => api.detachInstance(id),
+  set_repeat: (api, { id, repeat }) => api.setRepeat(id, repeat),
+  expand_repeat: (api, { id }) => api.expandRepeat(id),
   add_component_property: (api, { componentId, name, values }) => api.addComponentProperty(componentId, name, values),
   update_component_property: (api, { componentId, name, newName, values, renames }) =>
       api.updateComponentProperty(componentId, name, { ...(newName === undefined ? {} : { name: newName }), ...(values === undefined ? {} : { values }), ...(renames === undefined ? {} : { renames }) }),

@@ -45,7 +45,7 @@ export function removeComponent(document: Document, id: string): Result.Result<D
 }
 
 function componentInUse(document: Document, componentId: string): boolean {
-  return documentNodes(document).some((node) => node.type === "instance" && node.componentRef === componentId);
+  return documentNodes(document).some((node) => (node.type === "instance" && node.componentRef === componentId) || (node.type === "frame" && node.repeat?.componentRef === componentId));
 }
 
 export function duplicateComponent(document: Document, id: string): Result.Result<{ document: Document; component: ComponentDefinition }, Error> {

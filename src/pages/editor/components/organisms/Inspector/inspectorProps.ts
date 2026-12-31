@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { BlendMode, ComponentDefinition, ComponentVariant, DocumentNode, EmbeddedFont, FrameStyle, Geometry, Grain, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, ShapeOperation, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
+import { type BlendMode, type ComponentDefinition, type ComponentVariant, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type ImageStyle, type InstanceOverride, type PathFillRule, type PinnedEdge, type RectangleStyle, Repeat, type Shadow, type ShapeOperation, type SpacingToken, type TextMarkRangeEdit, type TextStyle, type Variable, type VariableTarget, type VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
 export interface OverrideEditing {
@@ -119,6 +119,10 @@ export interface InspectorProps {
   /** アセットで選んだ組み合わせ。要素を選んでいないときは、この組み合わせの差分を編集する。 */
   editingVariant?: VariantEditing;
   onDetach(): void;
+  /** フレームの繰り返しを付け替える。null で外す。渡さなければ繰り返しの節を出さない。 */
+  onRepeat?(repeat: Repeat | null): void;
+  /** 繰り返しを、行ごとの通常のインスタンスに変える。 */
+  onExpandRepeat?(): void;
 }
 
 /** 上書きの状態で使う編集の操作。ふだんの操作と同じ形で、上書き（組み合わせの差分）を変える。 */

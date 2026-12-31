@@ -329,6 +329,16 @@ export const DEFAULT_TEXT_FONT_WEIGHT = 400;
 export const DEFAULT_TEXT_LINE_HEIGHT = 1.4;
 export const DEFAULT_TEXT_LETTER_SPACING = 0;
 
+export const REPEAT_ATTRIBUTES = ["content", "fill", "visible", "variant"] as const;
+/** 行の値を入れる属性。文字・塗り（文字とアイコンでは色）・表示・入れ子のインスタンスの組み合わせ。 */
+export type RepeatAttribute = (typeof REPEAT_ATTRIBUTES)[number];
+/** 項目の値。属性に合わせて、文字列・塗り・真偽値・組み合わせ（属性名から値）のどれか。 */
+export type RepeatValue = string | boolean | Fill | Record<string, string>;
+/** データの項目。`target` はコンポーネントの中の要素（書き方はオーバーライドのキーと同じ）。省くとコンポーネント自体の組み合わせを選ぶ。 */
+export interface RepeatField { name: string; target?: string; attribute: RepeatAttribute }
+/** コンポーネントの繰り返し。行は項目の名前から値を引く。行にない項目は定義の値のまま描く。 */
+export interface Repeat { componentRef: string; fields: RepeatField[]; rows: Record<string, RepeatValue>[] }
+
 export interface FrameNode extends NodeGeometry {
   id: string;
   name: string;
@@ -352,6 +362,8 @@ export interface FrameNode extends NodeGeometry {
   theme?: string;
   /** コンポーネントの定義の中で、インスタンスごとに中身（子）を差し替えられる場所にする。子は既定の中身。 */
   slot?: true;
+  /** 子の後に、コンポーネントを行の数だけ並べる。並べ方はフレームの自動レイアウトに従う。 */
+  repeat?: Repeat;
   alignItems: LayoutAlignment;
   justifyContent: LayoutJustify;
   children: DocumentNode[];
