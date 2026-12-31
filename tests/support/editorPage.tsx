@@ -46,6 +46,8 @@ const noRecovery: RecoveryFileAccess = { read: async () => null, write: async ()
  * `recovery` は、起動時に読む復元データの置き場所の代わり。
  */
 export async function openEditorPage(files: Record<string, string> = {}, recovery = noRecovery) {
+  // `press` は Ctrl でショートカットを送るので、テストを動かす OS によらず Mac 以外として扱わせる。
+  vi.stubGlobal("navigator", { platform: "Linux" });
   page.props = {};
   page.recovery = recovery;
   page.files = new Map(Object.entries(files));

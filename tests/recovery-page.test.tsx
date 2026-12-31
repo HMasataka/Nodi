@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { fakeEvent } from "./support/mount.ts";
 import { openEditorPage } from "./support/editorPage.tsx";
 import type { RecoveryFileAccess } from "../src/persistence/recovery.ts";
 import { serializeDocument } from "../src/persistence/format.ts";
@@ -106,4 +107,17 @@ test("復元データを探している間は操作を受け付けず、見つ�
   assert.deepEqual(texts(page, "dialog-title"), []);
   await page.press("o", { ctrlKey: true });
   assert.deepEqual(names(page), ["保存済み"]);
+});
+
+test("復元データが見つかると「編集を復元」へフォーカスを移し、Esc ではデータもダイアログも消さない", async () => {
+  let finish: (data: string | null) => void = () => {};
+  const data = draft("編集中");
+  const recovery = recoveryData(data);
+  const page = await openEditorPage({}, { ...recovery.access, read: () => new Promise((resolve) => { finish = resolve; }) });
+  await page.act(() => finish(data));
+  assert.equal(document.activeElement?.textContent, "編集を復元");
+  const [dialog] = page.all((element) => element.props.role === "dialog");
+  await page.act(() => dialog.props.onKeyDown(fakeEvent(dialog, { key: "Escape" })));
+  assert.deepEqual(texts(page, "dialog-title"), ["未保存の編集が見つかりました"]);
+  assert.equal(recovery.data, data);
 });
