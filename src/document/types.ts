@@ -251,6 +251,8 @@ export interface PathNode extends NodeGeometry {
   id: string;
   name: string;
   type: "path";
+  /** 後ろの兄弟を塗りの形で切り抜く。切り抜かなければ持たない。 */
+  isMask?: true;
   commands: VectorPathCommand[];
   fillRule: PathFillRule;
   style: ShapeStyle;
@@ -460,6 +462,8 @@ export interface TextNode extends NodeGeometry {
   id: string;
   name: string;
   type: "text";
+  /** 後ろの兄弟を文字の形で切り抜く。切り抜かなければ持たない。 */
+  isMask?: true;
   content: string;
   style: TextStyle;
   marks?: TextMark[];

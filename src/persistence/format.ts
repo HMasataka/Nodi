@@ -196,10 +196,10 @@ type WireFrameLayout = {
 export type WireNode = WireCommonFields & (
   | { type: "rectangle"; style: z.infer<typeof boxStyle>; isMask?: true }
   | { type: "ellipse"; style: z.infer<typeof shapeStyle>; isMask?: true }
-  | { type: "path"; style: z.infer<typeof pathStyle>; commands: z.infer<typeof vectorCommands>; fillRule?: z.infer<typeof fillRule> }
+  | { type: "path"; isMask?: true; style: z.infer<typeof pathStyle>; commands: z.infer<typeof vectorCommands>; fillRule?: z.infer<typeof fillRule> }
   | { type: "image"; style: z.infer<typeof imageStyle>; source: string }
   | { type: "icon"; library: z.infer<typeof iconLibrary>; icon: string; style?: z.infer<typeof iconStyle> }
-  | { type: "text"; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
+  | { type: "text"; isMask?: true; style: z.infer<typeof textStyle>; content: string; marks?: z.infer<typeof textMark>[] }
   | { type: "instance"; componentRef: string; overrides?: Record<string, Record<string, unknown>>; slots?: Record<string, WireNode[]>; variant?: Record<string, string> }
   | { type: "note"; content: string; exportable?: true }
   | ({ type: "frame"; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; repeat?: Repeat; children: WireNode[] } & WireFrameLayout)
@@ -210,13 +210,13 @@ const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...wireGeometry, isMask: z.literal(true).optional(), style: boxStyle }),
     z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...wireGeometry, isMask: z.literal(true).optional(), style: shapeStyle }),
-    z.strictObject({ id: nodeId, name, type: z.literal("path"), ...wireGeometry, commands: vectorCommands, fillRule: fillRule.optional(), style: pathStyle }),
+    z.strictObject({ id: nodeId, name, type: z.literal("path"), ...wireGeometry, isMask: z.literal(true).optional(), commands: vectorCommands, fillRule: fillRule.optional(), style: pathStyle }),
     z.strictObject({ id: nodeId, name, type: z.literal("image"), ...wireGeometry, style: imageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
     z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...wireGeometry, library: iconLibrary, icon: iconName, style: iconStyle.optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...wireGeometry, style: boxStyle, clipContent: z.boolean().optional(),
       layoutMode: layoutMode.optional(), padding: wireLayoutPadding.optional(), gap: layoutGap.optional(), paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.literal(true).optional(), rowGap: layoutGap.optional(), gridColumns: gridColumns.optional(), gridRowHeight: dimension.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), repeat: repeat.optional(), alignItems: layoutAlignment.optional(), justifyContent: layoutJustify.optional(),
       children: z.array(nodeSchema) }),
-    z.strictObject({ id: nodeId, name, type: z.literal("text"), ...wireGeometry, content: z.string(), style: textStyle, marks: z.array(textMark).optional() }),
+    z.strictObject({ id: nodeId, name, type: z.literal("text"), ...wireGeometry, isMask: z.literal(true).optional(), content: z.string(), style: textStyle, marks: z.array(textMark).optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...wireGeometry, componentRef: id, overrides: z.record(z.string(), wireInstanceOverride).optional(), slots: z.record(z.string(), z.array(nodeSchema)).optional(), variant: variantValues.optional() }),
     z.strictObject({ id: nodeId, name, type: z.literal("note"), ...wireGeometry, content: z.string(), exportable: z.literal(true).optional() }),
   ]),
@@ -674,11 +674,11 @@ const internalGeometry = { variableRefs: variableRefs.optional(), x: coordinate,
 const internalNodeVariants = () => [
   z.strictObject({ id: nodeId, name, type: z.literal("rectangle"), ...internalGeometry, isMask: z.boolean(), style: normalizedBoxStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("ellipse"), ...internalGeometry, isMask: z.boolean(), style: normalizedShapeStyle }),
-  z.strictObject({ id: nodeId, name, type: z.literal("path"), ...internalGeometry, commands: vectorCommands, fillRule, style: normalizedPathStyle }),
+  z.strictObject({ id: nodeId, name, type: z.literal("path"), ...internalGeometry, isMask: z.literal(true).optional(), commands: vectorCommands, fillRule, style: normalizedPathStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("image"), ...internalGeometry, style: normalizedImageStyle, source: z.string().max(MAX_IMAGE_SOURCE_LENGTH).regex(IMAGE_SOURCE_PATTERN) }),
   z.strictObject({ id: nodeId, name, type: z.literal("icon"), ...internalGeometry, library: iconLibrary, icon: iconName, style: normalizedIconStyle }),
   z.strictObject({ id: nodeId, name, type: z.literal("frame"), ...internalGeometry, style: normalizedBoxStyle, clipContent: z.boolean(), layoutMode, padding: layoutPadding, gap: layoutGap, paddingRef: id.optional(), gapRef: id.optional(), layoutWrap: z.boolean(), rowGap: layoutGap.optional(), gridColumns: gridColumns.optional(), gridRowHeight: dimension.optional(), theme: themeName.optional(), slot: z.literal(true).optional(), repeat: repeat.optional(), alignItems: layoutAlignment, justifyContent: layoutJustify, children: z.array(internalNodeSchema) }),
-  z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
+  z.strictObject({ id: nodeId, name, type: z.literal("text"), ...internalGeometry, isMask: z.literal(true).optional(), content: z.string(), style: normalizedTextStyle, marks: z.array(textMark).optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("instance"), ...internalGeometry, componentRef: id, overrides: z.record(z.string(), instanceOverride), slots: z.record(z.string(), z.array(internalNodeSchema)).optional(), variant: variantValues.optional() }),
   z.strictObject({ id: nodeId, name, type: z.literal("note"), ...internalGeometry, content: z.string(), exportable: z.boolean() }),
 ] as const;
@@ -922,7 +922,7 @@ function compactNode(node: DocumentNode): WireNode {
   switch (node.type) {
     case "image": return { ...common, type: "image", source: node.source, style: compactImageStyle(node.style) };
     case "text": return {
-      ...common, type: "text", content: node.content, style: compactTextStyle(node.style),
+      ...common, type: "text", content: node.content, style: compactTextStyle(node.style), ...(node.isMask ? { isMask: true } : {}),
       ...(node.marks === undefined ? {} : { marks: node.marks }),
     };
     case "icon": {
@@ -933,7 +933,7 @@ function compactNode(node: DocumentNode): WireNode {
       return { ...common, type: "icon", library: node.library, icon: node.icon, ...(Object.keys(style).length === 0 ? {} : { style }) };
     }
     case "path": return {
-      ...common, type: "path", commands: node.commands, style: compactPathStyle(node.style),
+      ...common, type: "path", commands: node.commands, style: compactPathStyle(node.style), ...(node.isMask ? { isMask: true } : {}),
       ...(node.fillRule === DEFAULT_PATH_FILL_RULE ? {} : { fillRule: node.fillRule }),
     };
     case "ellipse": return {
