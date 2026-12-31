@@ -92,4 +92,5 @@ cargo clippy --locked --all-targets -- -D warnings
 
 1. [package.json](package.json) と [src-tauri/Cargo.toml](src-tauri/Cargo.toml) のバージョンを揃え、[src-tauri/Cargo.lock](src-tauri/Cargo.lock) にも反映します。Tauri は `package.json` のバージョンを参照します。
 2. 変更を `main` に取り込んだら、リリースするコミットに `v` とバージョンをつなげたタグ（例：`v0.2.0`）を付けて push します。
-3. [Release ワークフロー](.github/workflows/release.yml)がタグと `package.json` の一致を確認します。macOS と Windows の両方でビルドが成功すると、GitHub Releases に自動で公開されます。
+3. [Release ワークフロー](.github/workflows/release.yml)が、タグと `package.json`・`Cargo.toml` のバージョンの一致を確認します。macOS と Windows の両方でビルドが成功すると、GitHub Releases に自動で公開されます。片方でも失敗すると、下書きのまま残ります。
+4. [Releases](https://github.com/HMasataka/Nodi/releases) で、新しいバージョンが「Latest」になり、macOS の `.dmg` と Windows の `.exe`・`.msi` が付いていることを確認します。
