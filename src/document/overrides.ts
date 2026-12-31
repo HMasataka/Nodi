@@ -10,7 +10,7 @@ const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["theme", "annotation", "pa
 
 /** `null` で外す、省略可能な指定の属性パス。 */
 function removable(path: string): boolean {
-  return REMOVABLE_PATHS.has(path) || /^variableRefs\.[^.]+$/.test(path) || /^style\.border\.(top|right|bottom|left)$/.test(path);
+  return REMOVABLE_PATHS.has(path) || /^(variableRefs|interactions)\.[^.]+$/.test(path) || /^style\.border\.(top|right|bottom|left)$/.test(path);
 }
 
 /** 上書きの問題。`path` は重ねた要素の中の位置。 */
@@ -57,7 +57,7 @@ function applyPatch(target: Record<string, unknown>, patch: InstanceOverride, pa
     else if ((at === "flipX" || at === "flipY") && value === false) delete result[key];
     else if (MERGED_OVERRIDE_PATHS.has(at) && isPlainObject(value)) {
       const merged = applyPatch(isPlainObject(result[key]) ? result[key] as Record<string, unknown> : {}, value, at);
-      if (at === "variableRefs" && Object.keys(merged).length === 0) delete result[key];
+      if ((at === "variableRefs" || at === "interactions") && Object.keys(merged).length === 0) delete result[key];
       else result[key] = merged;
     } else result[key] = value;
   }

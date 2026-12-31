@@ -40,8 +40,8 @@ const handlers = { ...inspectorHandlers, onLayoutPositioning: noOperation, onFli
 const visibleText = (markup: string) => [...markup.matchAll(/(?:>|aria-label="|placeholder=")([^<>"]+)/g)].map(([, value]) => value);
 
 test("上書きの一覧の名前は、上書きの状態のプロパティに出る名前と一致する", () => {
-  // 欄を持たない属性：名前は見出しに、表示は「要素の表示」に出し、アイコン集は1つしかなく、組み合わせは定義があるときだけ出す。本文の欄には見出しがない。
-  const withoutField = ["name", "visible", "library", "variant", "content", "marks"];
+  // 欄を持たない属性：名前は見出しに、表示は「要素の表示」に出し、アイコン集は1つしかなく、組み合わせは定義があるときだけ出し、操作はまだ欄がない（#550・#563）。本文の欄には見出しがない。
+  const withoutField = ["name", "visible", "library", "variant", "content", "marks", "interactions"];
   // 並べ方ごとに出る欄が違うフレームは、どれかの並べ方で出ていればよい。
   const shownByType = new Map<string, string[]>();
   const decorated = NODES.map((plain) => ({ ...plain, blur: 2, shadows: [{ kind: "outer", color: "#000000", offsetX: 0, offsetY: 0, blur: 1, spread: 0 }] }) as DocumentNode);

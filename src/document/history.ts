@@ -1,5 +1,6 @@
 import type { Document } from "@/document/types.ts";
 import { pruneDeletedAssets } from "@/document/deletedAssets.ts";
+import { pruneInteractions } from "@/document/interactions.ts";
 
 export interface DocumentRevision {
   id: string;
@@ -41,10 +42,10 @@ export function createHistory(document: Document, saved = false): DocumentHistor
   return historyAt({ past: [], presentRevisionId: id, future: [], revisions: new Map([[id, { id, parentId: null, document }]]), saved: saved ? document : null });
 }
 
-/** 編集した文書を履歴に足す。その編集で使われなくなった削除済みの色と変数は、ここで外す。 */
+/** 編集した文書を履歴に足す。その編集で使われなくなった削除済みの色と変数、指す先がなくなった操作の指定は、ここで外す。 */
 export function commit(history: DocumentHistory, edited: Document): DocumentHistory {
   if (edited === history.present) return history;
-  const document = pruneDeletedAssets(edited);
+  const document = pruneInteractions(pruneDeletedAssets(edited));
   const id = `rev_${crypto.randomUUID()}`;
   const revisions = new Map(history.revisions);
   revisions.set(id, { id, parentId: history.presentRevisionId, document });
