@@ -20,7 +20,7 @@
 | `src/pages/editor/components/organisms/Timeline/` | 再生操作とキーフレーム・タイムラインの編集 |
 | `src/pages/editor/components/molecules/FileChip/` | キャンバス左上のファイルのチップとファイルメニュー（開く・保存・SVG 取り込み・元に戻す・やり直す） |
 | `src/pages/editor/components/molecules/ActionChip/` | キャンバス右上の倍率、プレビューの切り換え、右パネルの開閉 |
-| `src/pages/editor/components/organisms/PreviewStage/` | 選択中のフレームを指定した幅で描くプレビュー（幅の切り換え・入力、押した要素の行き先への画面の切り替え、コンポーネントの状態の切り替え、× と Esc で編集に戻る） |
+| `src/pages/editor/components/organisms/PreviewStage/` | 選択中のフレームを指定した幅で描くプレビュー（幅の切り換え・入力、画面の高さの指定とその中のスクロール、押した要素の行き先への画面の切り替え、コンポーネントの状態の切り替え、× と Esc で編集に戻る） |
 | `src/pages/editor/components/molecules/FloatingTools/` | キャンバス下中央の作成ツール（描くツール・画像の取り込み・アイコン・メモ・タイムラインの開閉） |
 | `src/pages/editor/panelLayout.ts`・`hooks/usePanelLayout.ts` | 左右のパネルとタイムラインの開閉状態と列の幅 |
 | `src/pages/editor/components/organisms/AssetsPanel/` | 左パネルのアセット。コンポーネント・テーマ・色・余白・変数・フォントファイルの節を 1 ファイルずつに分け、`AssetsPanel` に節ごとの項目と操作を渡す |

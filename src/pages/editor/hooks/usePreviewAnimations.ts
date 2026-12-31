@@ -7,9 +7,9 @@ import { applyStartedAnimations, lastAnimationEnd, type StartResolver } from "@/
 type Starts = ReadonlyMap<string, { hover?: number; click?: number }>;
 
 /**
- * プレビューのフレームに、読み込み・ホバー・クリックのアニメーションを当てる。時刻は開いてからの時間で、動くものがない間は止める。
+ * プレビューのフレームに、読み込み・ホバー・クリックのアニメーションと、スクロールの進み具合 `scrollProgress`（0〜1）に合わせたアニメーションを当てる。スクロールしない表示では null を渡す。時刻は開いてからの時間で、動くものがない間は止める。
  */
-export function usePreviewAnimations(frame: FrameNode) {
+export function usePreviewAnimations(frame: FrameNode, scrollProgress: number | null) {
   const { playhead, play, pause } = usePlayback();
   const [starts, setStarts] = useState<Starts>(new Map());
   const startOf: StartResolver = (node, trigger) => {
@@ -25,7 +25,7 @@ export function usePreviewAnimations(frame: FrameNode) {
     return next;
   });
   return {
-    shown: applyStartedAnimations(frame, playhead, startOf),
+    shown: applyStartedAnimations(frame, playhead, startOf, scrollProgress),
     handlers: {
       onNodeEnter: (id: string) => start([id], { hover: playhead }),
       onNodeLeave: (id: string) => start([id], { hover: undefined }),
