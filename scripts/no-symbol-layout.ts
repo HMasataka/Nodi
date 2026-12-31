@@ -10,7 +10,7 @@ interface RuleContext {
 }
 
 // 操作の図柄に見える文字。記号の形・大きさ・重心は書体で変わるので、アイコンの部品やパスで描く。
-const SYMBOLS = "＋−×✕✖✓✔☰⋯⋮▲▼◀▶△▽◁▷▾▸◂▴←→↑↓⌄⌃●○■□◆◇★☆";
+const SYMBOLS = "＋−×✕✖✓✔☰⋯⋮▲▼◀▶△▽◁▷▾▸◂▴←→↑↓⌄⌃↗↕●○■□◆◇★☆✦◎◉▣▤◧⌕";
 const SYMBOL_ICON = new RegExp(`^[${SYMBOLS}\\s]+$|^[${SYMBOLS}]\\s|\\s[${SYMBOLS}]$`, "u");
 // 前後の空白、続けた空白、全角の空白は、位置合わせに使われている。
 const SPACED_POSITION = /^\s|\s$|[ \u00a0]{2,}|[\u00a0\u3000]/u;

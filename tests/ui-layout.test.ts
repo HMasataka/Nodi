@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
 
 import plugin, { layoutIssue } from "../scripts/no-symbol-layout.ts";
 
@@ -29,8 +29,12 @@ test("lint は要素の中の文字だけを調べ、属性と書式の空白は
   assert.equal(found.length, 2);
 });
 
-test("エディタの画面案に、文字記号のアイコンと空白での位置合わせがない", () => {
-  const texts = designTexts(JSON.parse(readFileSync("designs/nodi.nodi", "utf8")));
-  assert.ok(texts.length > 0);
-  assert.deepEqual(texts.map(layoutIssue).filter(Boolean), []);
+test("エディタの画面案とサンプルに、文字記号のアイコンと空白での位置合わせがない", () => {
+  const samples = readdirSync("samples").filter((name) => name.endsWith(".nodi")).map((name) => `samples/${name}`);
+  assert.ok(samples.length > 0);
+  for (const file of ["designs/nodi.nodi", ...samples]) {
+    const texts = designTexts(JSON.parse(readFileSync(file, "utf8")));
+    assert.ok(texts.length > 0, file);
+    assert.deepEqual(texts.map(layoutIssue).filter(Boolean), [], file);
+  }
 });

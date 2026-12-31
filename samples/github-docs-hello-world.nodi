@@ -68,16 +68,16 @@
         {
           "id": "nd_docs_banner_close",
           "name": "案内 / 閉じる",
-          "type": "text",
-          "x": 1372,
-          "y": 22,
-          "width": 30,
-          "height": 28,
-          "content": "×",
+          "type": "icon",
+          "x": 1378,
+          "y": 27,
+          "width": 18,
+          "height": 18,
+          "library": "lucide",
+          "icon": "x",
           "style": {
-            "fontSize": 19,
             "color": "#0969da",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -245,16 +245,16 @@
         {
           "id": "nd_docs_plan_arrow",
           "name": "ヘッダー / プラン矢印",
-          "type": "text",
-          "x": 444,
-          "y": 93,
-          "width": 19,
-          "height": 24,
-          "content": "⌄",
+          "type": "icon",
+          "x": 445.5,
+          "y": 97,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
           "style": {
-            "fontSize": 16,
             "color": "#1f2328",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -282,16 +282,16 @@
         {
           "id": "nd_docs_search_icon",
           "name": "ヘッダー / 検索アイコン",
-          "type": "text",
-          "x": 799,
-          "y": 91,
-          "width": 24,
-          "height": 27,
-          "content": "⌕",
+          "type": "icon",
+          "x": 802,
+          "y": 94,
+          "width": 18,
+          "height": 18,
+          "library": "lucide",
+          "icon": "search",
           "style": {
-            "fontSize": 22,
             "color": "#57606a",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -347,18 +347,48 @@
           }
         },
         {
+          "id": "nd_docs_language_icon",
+          "name": "ヘッダー / 言語のアイコン",
+          "type": "icon",
+          "x": 1209,
+          "y": 98,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "globe",
+          "style": {
+            "color": "#57606a",
+            "strokeWidth": 1.75
+          }
+        },
+        {
           "id": "nd_docs_language",
           "name": "ヘッダー / 言語",
           "type": "text",
-          "x": 1208,
+          "x": 1230,
           "y": 94,
-          "width": 113,
+          "width": 54,
           "height": 25,
-          "content": "◎  English  ⌄",
+          "content": "English",
           "style": {
             "fontSize": 14,
             "color": "#57606a",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_language_arrow",
+          "name": "ヘッダー / 言語の矢印",
+          "type": "icon",
+          "x": 1284,
+          "y": 98,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#57606a",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -417,16 +447,16 @@
         {
           "id": "nd_docs_breadcrumb_icon",
           "name": "パンくず / サイドバーアイコン",
-          "type": "text",
-          "x": 13,
-          "y": 145,
-          "width": 29,
-          "height": 25,
-          "content": "◧",
+          "type": "icon",
+          "x": 18.5,
+          "y": 148,
+          "width": 18,
+          "height": 18,
+          "library": "lucide",
+          "icon": "panel-left",
           "style": {
-            "fontSize": 18,
             "color": "#57606a",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -448,17 +478,127 @@
         {
           "id": "nd_docs_breadcrumb_path",
           "name": "パンくず / 階層",
-          "type": "text",
+          "type": "frame",
           "x": 68,
           "y": 148,
           "width": 276,
           "height": 27,
-          "content": "Home   /   Get started   /   Using GitHub   /",
           "style": {
-            "fontSize": 14,
-            "color": "#57606a",
-            "textAlign": "left"
-          }
+            "fill": null
+          },
+          "clipContent": false,
+          "children": [
+            {
+              "id": "nd_docs_breadcrumb_1",
+              "name": "パンくず / Home",
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 80,
+              "height": 27,
+              "content": "Home",
+              "style": {
+                "fontSize": 14,
+                "color": "#57606a",
+                "textAlign": "left"
+              },
+              "widthConstraint": {
+                "mode": "hug"
+              }
+            },
+            {
+              "id": "nd_docs_breadcrumb_2",
+              "name": "パンくず / 区切り",
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 80,
+              "height": 27,
+              "content": "/",
+              "style": {
+                "fontSize": 14,
+                "color": "#57606a",
+                "textAlign": "left"
+              },
+              "widthConstraint": {
+                "mode": "hug"
+              }
+            },
+            {
+              "id": "nd_docs_breadcrumb_3",
+              "name": "パンくず / Get started",
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 80,
+              "height": 27,
+              "content": "Get started",
+              "style": {
+                "fontSize": 14,
+                "color": "#57606a",
+                "textAlign": "left"
+              },
+              "widthConstraint": {
+                "mode": "hug"
+              }
+            },
+            {
+              "id": "nd_docs_breadcrumb_4",
+              "name": "パンくず / 区切り",
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 80,
+              "height": 27,
+              "content": "/",
+              "style": {
+                "fontSize": 14,
+                "color": "#57606a",
+                "textAlign": "left"
+              },
+              "widthConstraint": {
+                "mode": "hug"
+              }
+            },
+            {
+              "id": "nd_docs_breadcrumb_5",
+              "name": "パンくず / Using GitHub",
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 80,
+              "height": 27,
+              "content": "Using GitHub",
+              "style": {
+                "fontSize": 14,
+                "color": "#57606a",
+                "textAlign": "left"
+              },
+              "widthConstraint": {
+                "mode": "hug"
+              }
+            },
+            {
+              "id": "nd_docs_breadcrumb_6",
+              "name": "パンくず / 区切り",
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 80,
+              "height": 27,
+              "content": "/",
+              "style": {
+                "fontSize": 14,
+                "color": "#57606a",
+                "textAlign": "left"
+              },
+              "widthConstraint": {
+                "mode": "hug"
+              }
+            }
+          ],
+          "layoutMode": "horizontal",
+          "gap": 8
         },
         {
           "id": "nd_docs_breadcrumb_current",
@@ -526,16 +666,16 @@
         {
           "id": "nd_docs_left_arrow_1",
           "name": "左ナビ / 閉じた項目1",
-          "type": "text",
-          "x": 284,
-          "y": 269,
-          "width": 22,
-          "height": 24,
-          "content": "⌄",
+          "type": "icon",
+          "x": 287,
+          "y": 273,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
           "style": {
-            "fontSize": 17,
             "color": "#1f2328",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -572,16 +712,16 @@
         {
           "id": "nd_docs_left_arrow_2",
           "name": "左ナビ / 閉じた項目2",
-          "type": "text",
-          "x": 284,
-          "y": 325,
-          "width": 22,
-          "height": 24,
-          "content": "⌄",
+          "type": "icon",
+          "x": 287,
+          "y": 329,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
           "style": {
-            "fontSize": 17,
             "color": "#1f2328",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -618,16 +758,16 @@
         {
           "id": "nd_docs_left_arrow_3",
           "name": "左ナビ / 開いた項目",
-          "type": "text",
-          "x": 284,
-          "y": 381,
-          "width": 22,
-          "height": 24,
-          "content": "⌃",
+          "type": "icon",
+          "x": 287,
+          "y": 385,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-up",
           "style": {
-            "fontSize": 17,
             "color": "#1f2328",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -831,13 +971,28 @@
           "type": "text",
           "x": 32,
           "y": 740,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Learning about GitHub   ⌄",
+          "content": "Learning about GitHub",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_4",
+          "name": "左ナビ / 閉じた項目4",
+          "type": "icon",
+          "x": 287,
+          "y": 744,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -862,13 +1017,28 @@
           "type": "text",
           "x": 32,
           "y": 796,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Learn to code   ⌄",
+          "content": "Learn to code",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_5",
+          "name": "左ナビ / 閉じた項目5",
+          "type": "icon",
+          "x": 287,
+          "y": 800,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -893,13 +1063,28 @@
           "type": "text",
           "x": 32,
           "y": 852,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Accessibility   ⌄",
+          "content": "Accessibility",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_6",
+          "name": "左ナビ / 閉じた項目6",
+          "type": "icon",
+          "x": 287,
+          "y": 856,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -924,13 +1109,28 @@
           "type": "text",
           "x": 32,
           "y": 908,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Writing on GitHub   ⌄",
+          "content": "Writing on GitHub",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_7",
+          "name": "左ナビ / 閉じた項目7",
+          "type": "icon",
+          "x": 287,
+          "y": 912,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -955,13 +1155,28 @@
           "type": "text",
           "x": 32,
           "y": 964,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Explore projects   ⌄",
+          "content": "Explore projects",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_8",
+          "name": "左ナビ / 閉じた項目8",
+          "type": "icon",
+          "x": 287,
+          "y": 968,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -986,13 +1201,28 @@
           "type": "text",
           "x": 32,
           "y": 1020,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Git basics   ⌄",
+          "content": "Git basics",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_9",
+          "name": "左ナビ / 閉じた項目9",
+          "type": "icon",
+          "x": 287,
+          "y": 1024,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1017,13 +1247,28 @@
           "type": "text",
           "x": 32,
           "y": 1076,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Using Git   ⌄",
+          "content": "Using Git",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_10",
+          "name": "左ナビ / 閉じた項目10",
+          "type": "icon",
+          "x": 287,
+          "y": 1080,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1048,13 +1293,28 @@
           "type": "text",
           "x": 32,
           "y": 1130,
-          "width": 265,
+          "width": 244,
           "height": 55,
-          "content": "Archive account and public\nrepos   ⌄",
+          "content": "Archive account and public\nrepos",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_11",
+          "name": "左ナビ / 閉じた項目11",
+          "type": "icon",
+          "x": 287,
+          "y": 1134,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1079,13 +1339,28 @@
           "type": "text",
           "x": 32,
           "y": 1204,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "Using GitHub Docs   ⌄",
+          "content": "Using GitHub Docs",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_12",
+          "name": "左ナビ / 閉じた項目12",
+          "type": "icon",
+          "x": 287,
+          "y": 1208,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1110,13 +1385,28 @@
           "type": "text",
           "x": 32,
           "y": 1260,
-          "width": 265,
+          "width": 244,
           "height": 29,
-          "content": "GitHub Certifications   ⌄",
+          "content": "GitHub Certifications",
           "style": {
             "fontSize": 16,
             "color": "#1f2328",
             "textAlign": "left"
+          }
+        },
+        {
+          "id": "nd_docs_left_arrow_13",
+          "name": "左ナビ / 閉じた項目13",
+          "type": "icon",
+          "x": 287,
+          "y": 1264,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1225,16 +1515,16 @@
         {
           "id": "nd_docs_copy_arrow",
           "name": "本文 / Copy markdown 矢印",
-          "type": "text",
-          "x": 500,
-          "y": 308,
-          "width": 20,
-          "height": 24,
-          "content": "⌄",
+          "type": "icon",
+          "x": 502,
+          "y": 312,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
           "style": {
-            "fontSize": 16,
             "color": "#1f2328",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1273,16 +1563,16 @@
         {
           "id": "nd_docs_intro_anchor",
           "name": "本文 / 見出しリンク",
-          "type": "text",
-          "x": 497,
-          "y": 412,
-          "width": 28,
-          "height": 26,
-          "content": "↗",
+          "type": "icon",
+          "x": 502,
+          "y": 415,
+          "width": 18,
+          "height": 18,
+          "library": "lucide",
+          "icon": "link",
           "style": {
-            "fontSize": 17,
             "color": "#57606a",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1459,16 +1749,16 @@
         {
           "id": "nd_docs_prereq_anchor",
           "name": "本文 / Prerequisites リンク",
-          "type": "text",
-          "x": 484,
-          "y": 752,
-          "width": 28,
-          "height": 26,
-          "content": "↗",
+          "type": "icon",
+          "x": 489,
+          "y": 755,
+          "width": 18,
+          "height": 18,
+          "library": "lucide",
+          "icon": "link",
           "style": {
-            "fontSize": 17,
             "color": "#57606a",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1586,16 +1876,16 @@
         {
           "id": "nd_docs_step1_anchor",
           "name": "Step 1 / 見出しリンク",
-          "type": "text",
-          "x": 657,
-          "y": 966,
-          "width": 28,
-          "height": 25,
-          "content": "↗",
+          "type": "icon",
+          "x": 662,
+          "y": 969,
+          "width": 18,
+          "height": 18,
+          "library": "lucide",
+          "icon": "link",
           "style": {
-            "fontSize": 17,
             "color": "#57606a",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1808,18 +2098,93 @@
           }
         },
         {
-          "id": "nd_docs_figure_toolbar_text",
-          "name": "Step 1 の図 / ツールバーのアイコン",
-          "type": "text",
-          "x": 405,
-          "y": 1409,
-          "width": 300,
-          "height": 26,
-          "content": "〉_       ＋  ⌄      ◉      ↕      ▣",
+          "id": "nd_docs_figure_toolbar_icon_1",
+          "name": "Step 1 の図 / コマンドのアイコン",
+          "type": "icon",
+          "x": 406,
+          "y": 1416,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "terminal",
           "style": {
-            "fontSize": 15,
             "color": "#57606a",
-            "textAlign": "left"
+            "strokeWidth": 1.75
+          }
+        },
+        {
+          "id": "nd_docs_figure_toolbar_icon_2",
+          "name": "Step 1 の図 / 作成のアイコン",
+          "type": "icon",
+          "x": 455,
+          "y": 1416,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "plus",
+          "style": {
+            "color": "#57606a",
+            "strokeWidth": 1.75
+          }
+        },
+        {
+          "id": "nd_docs_figure_toolbar_icon_3",
+          "name": "Step 1 の図 / 作成の矢印のアイコン",
+          "type": "icon",
+          "x": 474,
+          "y": 1416,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "chevron-down",
+          "style": {
+            "color": "#57606a",
+            "strokeWidth": 1.75
+          }
+        },
+        {
+          "id": "nd_docs_figure_toolbar_icon_4",
+          "name": "Step 1 の図 / Issueのアイコン",
+          "type": "icon",
+          "x": 509,
+          "y": 1416,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "circle-dot",
+          "style": {
+            "color": "#57606a",
+            "strokeWidth": 1.75
+          }
+        },
+        {
+          "id": "nd_docs_figure_toolbar_icon_5",
+          "name": "Step 1 の図 / Pull requestのアイコン",
+          "type": "icon",
+          "x": 543,
+          "y": 1416,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "git-pull-request",
+          "style": {
+            "color": "#57606a",
+            "strokeWidth": 1.75
+          }
+        },
+        {
+          "id": "nd_docs_figure_toolbar_icon_6",
+          "name": "Step 1 の図 / 通知のアイコン",
+          "type": "icon",
+          "x": 575,
+          "y": 1416,
+          "width": 16,
+          "height": 16,
+          "library": "lucide",
+          "icon": "inbox",
+          "style": {
+            "color": "#57606a",
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1840,17 +2205,17 @@
         },
         {
           "id": "nd_docs_figure_avatar_text",
-          "name": "Step 1 の図 / アバターの記号",
-          "type": "text",
-          "x": 726,
-          "y": 1411,
-          "width": 18,
-          "height": 25,
-          "content": "●",
+          "name": "Step 1 の図 / アバターのアイコン",
+          "type": "icon",
+          "x": 728,
+          "y": 1416,
+          "width": 14,
+          "height": 14,
+          "library": "lucide",
+          "icon": "user",
           "style": {
-            "fontSize": 15,
             "color": "#1f2328",
-            "textAlign": "center"
+            "strokeWidth": 1.75
           }
         },
         {
@@ -1951,14 +2316,29 @@
           }
         },
         {
+          "id": "nd_docs_figure_menu_icon_1",
+          "name": "Step 1 の図 / New repositoryのアイコン",
+          "type": "icon",
+          "x": 427,
+          "y": 1465,
+          "width": 14,
+          "height": 14,
+          "library": "lucide",
+          "icon": "book",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
+          }
+        },
+        {
           "id": "nd_docs_figure_menu_1",
           "name": "Step 1 の図 / New repository",
           "type": "text",
-          "x": 426,
+          "x": 446,
           "y": 1461,
-          "width": 147,
+          "width": 140,
           "height": 25,
-          "content": "▣  New repository",
+          "content": "New repository",
           "style": {
             "fontSize": 13,
             "color": "#1f2328",
@@ -1966,14 +2346,29 @@
           }
         },
         {
+          "id": "nd_docs_figure_menu_icon_2",
+          "name": "Step 1 の図 / Import repositoryのアイコン",
+          "type": "icon",
+          "x": 427,
+          "y": 1500,
+          "width": 14,
+          "height": 14,
+          "library": "lucide",
+          "icon": "import",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
+          }
+        },
+        {
           "id": "nd_docs_figure_menu_2",
           "name": "Step 1 の図 / Import repository",
           "type": "text",
-          "x": 426,
+          "x": 446,
           "y": 1496,
-          "width": 155,
+          "width": 140,
           "height": 25,
-          "content": "▤  Import repository",
+          "content": "Import repository",
           "style": {
             "fontSize": 13,
             "color": "#1f2328",
@@ -1997,14 +2392,29 @@
           }
         },
         {
+          "id": "nd_docs_figure_menu_icon_3",
+          "name": "Step 1 の図 / New codespaceのアイコン",
+          "type": "icon",
+          "x": 427,
+          "y": 1544,
+          "width": 14,
+          "height": 14,
+          "library": "lucide",
+          "icon": "monitor",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
+          }
+        },
+        {
           "id": "nd_docs_figure_menu_3",
           "name": "Step 1 の図 / New codespace",
           "type": "text",
-          "x": 426,
+          "x": 446,
           "y": 1540,
-          "width": 155,
+          "width": 140,
           "height": 25,
-          "content": "▣  New codespace",
+          "content": "New codespace",
           "style": {
             "fontSize": 13,
             "color": "#1f2328",
@@ -2012,14 +2422,29 @@
           }
         },
         {
+          "id": "nd_docs_figure_menu_icon_4",
+          "name": "Step 1 の図 / New gistのアイコン",
+          "type": "icon",
+          "x": 427,
+          "y": 1579,
+          "width": 14,
+          "height": 14,
+          "library": "lucide",
+          "icon": "code",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
+          }
+        },
+        {
           "id": "nd_docs_figure_menu_4",
           "name": "Step 1 の図 / New gist",
           "type": "text",
-          "x": 426,
+          "x": 446,
           "y": 1575,
-          "width": 155,
+          "width": 140,
           "height": 25,
-          "content": "〈〉  New gist",
+          "content": "New gist",
           "style": {
             "fontSize": 13,
             "color": "#1f2328",
@@ -2043,14 +2468,29 @@
           }
         },
         {
+          "id": "nd_docs_figure_menu_icon_5",
+          "name": "Step 1 の図 / New organizationのアイコン",
+          "type": "icon",
+          "x": 427,
+          "y": 1622,
+          "width": 14,
+          "height": 14,
+          "library": "lucide",
+          "icon": "building",
+          "style": {
+            "color": "#1f2328",
+            "strokeWidth": 1.75
+          }
+        },
+        {
           "id": "nd_docs_figure_menu_5",
           "name": "Step 1 の図 / New organization",
           "type": "text",
-          "x": 426,
+          "x": 446,
           "y": 1618,
-          "width": 155,
+          "width": 140,
           "height": 25,
-          "content": "♙  New organization",
+          "content": "New organization",
           "style": {
             "fontSize": 13,
             "color": "#1f2328",
