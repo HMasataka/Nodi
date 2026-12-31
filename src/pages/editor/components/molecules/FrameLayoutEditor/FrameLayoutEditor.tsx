@@ -12,7 +12,8 @@ import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { SelectField } from "@/pages/editor/components/atoms/SelectField";
 
 const MODES: readonly { value: LayoutMode; label: string }[] = [{ value: "none", label: "なし" }, { value: "vertical", label: "縦" }, { value: "horizontal", label: "横" }];
-const ALIGNMENTS: readonly { value: LayoutAlignment; label: string }[] = [{ value: "start", label: "始点" }, { value: "center", label: "中央" }, { value: "end", label: "終点" }];
+const ALIGNMENTS = [{ value: "start", label: "始点" }, { value: "center", label: "中央" }, { value: "end", label: "終点" }] as const;
+const HORIZONTAL_ALIGNMENTS = [...ALIGNMENTS, { value: "baseline", label: "文字" }] as const;
 const JUSTIFY: readonly { value: LayoutJustify; label: string }[] = [...ALIGNMENTS, { value: "space-between", label: "均等" }];
 // 4辺は上の行に上・下、下の行に左・右を並べ、縦と横の余白を行で見分けられるようにする。
 const SIDE_ROWS = [[["top", "上"], ["bottom", "下"]], [["left", "左"], ["right", "右"]]] as const;
@@ -71,7 +72,8 @@ export function FrameLayoutEditor({ node, tokens = [], onChange, onClipContent }
     <Segmented<LayoutMode> label={OVERRIDE_LABELS.layoutMode} value={node.layoutMode} options={MODES} onChange={(layoutMode) => onChange({ layoutMode })} />
     {node.layoutMode !== "none" && <>
       <SpacingFields node={node} tokens={tokens} onChange={onChange} />
-      <Segmented<LayoutAlignment> label={OVERRIDE_LABELS.alignItems} value={node.alignItems} options={ALIGNMENTS} onChange={(alignItems) => onChange({ alignItems })} />
+      <Segmented<LayoutAlignment> label={OVERRIDE_LABELS.alignItems} options={node.layoutMode === "horizontal" ? HORIZONTAL_ALIGNMENTS : ALIGNMENTS}
+        value={node.layoutMode === "vertical" && node.alignItems === "baseline" ? "start" : node.alignItems} onChange={(alignItems) => onChange({ alignItems })} />
       <Segmented<LayoutJustify> label={OVERRIDE_LABELS.justifyContent} value={node.justifyContent} options={JUSTIFY} onChange={(justifyContent) => onChange({ justifyContent })} />
     </>}
     {onClipContent && <Checkbox label={OVERRIDE_LABELS.clipContent} checked={node.clipContent} onChange={onClipContent} />}

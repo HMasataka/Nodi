@@ -126,7 +126,7 @@ AI が ID だけで要素を示しても人には識別しにくい。すべて�
 - `border` は矩形・フレームだけが持つ、`top`・`right`・`bottom`・`left` ごとの `{ color, width }`。省略した辺は線なし。既定の空オブジェクトは保存しない。初版では角丸（4隅のいずれかが非0）との併用を拒否する。
 - `cornerRadii` は `topLeft`・`topRight`・`bottomRight`・`bottomLeft` の4隅のオブジェクト。各値は 0 以上の有限値。オブジェクト全体の省略時は全隅 0 に補完する。指定する場合は4隅とも必須。単一値の `cornerRadius` は廃止し、同梱サンプルの旧角丸は全隅同値で再生成した。
 - フレームの `clipContent` はノード直下の真偽値。省略時は `true` に補完する。`true` なら子要素をフレームの輪郭で切り取り、`false` ならはみ出しを表示する（書き出し対象フレーム自体の外は PNG に含まれない）。
-- フレームの `layoutMode` は `none`（絶対配置）・`horizontal`（横並び）・`vertical`（縦並び）で、省略時は `none` に補完する。自動レイアウト（`horizontal` / `vertical`）のフレームでは `padding`（内側の余白、既定 0）、`gap`（子同士の間隔、同）、`alignItems`（交差軸の整列 `start`・`center`・`end`、既定 `start`）、`justifyContent`（主軸の分配 `start`・`center`・`end`・`space-between`、既定 `start`）を指定できる。これらは既定値を保存時に省略し、既存の絶対配置文書は `layoutMode: "none"` として読み込み、自動レイアウトへ強制変換しない。
+- フレームの `layoutMode` は `none`（絶対配置）・`horizontal`（横並び）・`vertical`（縦並び）で、省略時は `none` に補完する。自動レイアウト（`horizontal` / `vertical`）のフレームでは `padding`（内側の余白、既定 0）、`gap`（子同士の間隔、同）、`alignItems`（交差軸の整列 `start`・`center`・`end`・`baseline`、既定 `start`）、`justifyContent`（主軸の分配 `start`・`center`・`end`・`space-between`、既定 `start`）を指定できる。これらは既定値を保存時に省略し、既存の絶対配置文書は `layoutMode: "none"` として読み込み、自動レイアウトへ強制変換しない。`baseline` は横並びの子を文字のベースラインでそろえる。複数行のテキストと、中に文字のあるフレームは最初の行（自由配置のフレームは一番上の行）、文字を持たない子は下端を基準にする。高さが `fill` の子は始点に置き、縦並びでは `start` と同じに扱う。
   - `padding` は全辺共通の数値か、辺ごとの `{ "top", "right", "bottom", "left" }`（4辺とも必須、各 0 以上の有限値）で書く。内部では常に4辺に補完し、保存時は4辺が同じなら数値に畳み、すべて 0 なら省略する。数値だけの既存文書はそのまま読める。
   - 主軸の並びは始点側の余白（横並びは `left`、縦並びは `top`）から、交差軸の揃えは `top`（横並び）・`left`（縦並び）から測り、内寸は向かい合う2辺を引いて決める。
   - 共通余白の参照 `paddingRef` は4辺まとめての値として解く。`padding` を直接指定すると（辺ごとの値でも）参照を外す。
