@@ -271,7 +271,14 @@
               "height": 52,
               "overrides": {
                 "nd_cp_button_label": {
-                  "content": "相談する →"
+                  "content": "相談する",
+                  "width": 92,
+                  "style": {
+                    "textAlign": "right"
+                  }
+                },
+                "nd_cp_button_icon": {
+                  "visible": true
                 }
               }
             }
@@ -1449,21 +1456,690 @@
             {
               "id": "nd_home_clients_names",
               "name": "取引先の名前",
-              "type": "text",
+              "type": "frame",
               "x": 360,
               "y": 40,
               "width": 2000,
               "height": 40,
-              "content": "ARCADIA   ✦   NORTHWIND   ✦   MERIDIAN   ✦   KOMOREBI   ✦   HALCYON   ✦   OBSIDIAN   ✦   LUMEN   ✦   ARCADIA   ✦   NORTHWIND",
               "style": {
-                "fontSize": 26,
-                "color": "#f4f1eaa6",
-                "textAlign": "left",
-                "fontFamily": "serif",
-                "fontWeight": 400,
-                "lineHeight": 1.4,
-                "letterSpacing": 4
+                "fill": null
               },
+              "clipContent": false,
+              "children": [
+                {
+                  "id": "nd_home_clients_name_1",
+                  "name": "ARCADIA",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "ARCADIA",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_1",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_2",
+                  "name": "NORTHWIND",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "NORTHWIND",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_2",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_3",
+                  "name": "MERIDIAN",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "MERIDIAN",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_3",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_4",
+                  "name": "KOMOREBI",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "KOMOREBI",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_4",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_5",
+                  "name": "HALCYON",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "HALCYON",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_5",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_6",
+                  "name": "OBSIDIAN",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "OBSIDIAN",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_6",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_7",
+                  "name": "LUMEN",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "LUMEN",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_7",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_8",
+                  "name": "ARCADIA",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "ARCADIA",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_clients_star_8",
+                  "name": "区切りの星",
+                  "type": "path",
+                  "x": 0,
+                  "y": 0,
+                  "width": 20,
+                  "height": 20,
+                  "commands": [
+                    {
+                      "kind": "move",
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.55,
+                      "y1": 0.35,
+                      "x2": 0.65,
+                      "y2": 0.45,
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.65,
+                      "y1": 0.55,
+                      "x2": 0.55,
+                      "y2": 0.65,
+                      "x": 0.5,
+                      "y": 1
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.45,
+                      "y1": 0.65,
+                      "x2": 0.35,
+                      "y2": 0.55,
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "kind": "cubic",
+                      "x1": 0.35,
+                      "y1": 0.45,
+                      "x2": 0.45,
+                      "y2": 0.35,
+                      "x": 0.5,
+                      "y": 0
+                    },
+                    {
+                      "kind": "close"
+                    }
+                  ],
+                  "style": {
+                    "fill": "#f4f1eaa6",
+                    "stroke": null
+                  }
+                },
+                {
+                  "id": "nd_home_clients_name_9",
+                  "name": "NORTHWIND",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 160,
+                  "height": 40,
+                  "content": "NORTHWIND",
+                  "style": {
+                    "fontSize": 26,
+                    "color": "#f4f1eaa6",
+                    "textAlign": "left",
+                    "fontFamily": "serif",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 4
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                }
+              ],
+              "layoutMode": "horizontal",
+              "gap": 32,
+              "alignItems": "center",
               "animations": [
                 {
                   "id": "an_home_clients_scroll",
@@ -2649,31 +3325,73 @@
                 {
                   "id": "nd_home_works_link",
                   "name": "作品一覧へのリンク",
-                  "type": "text",
+                  "type": "frame",
                   "x": 0,
                   "y": 0,
                   "width": 220,
                   "height": 28,
-                  "content": "すべての作品を見る →",
                   "style": {
-                    "fontSize": 16,
-                    "color": {
-                      "type": "palette",
-                      "id": "pc_sample_ink"
-                    },
-                    "textAlign": "right",
-                    "fontFamily": "system",
-                    "fontWeight": 600,
-                    "lineHeight": 1.4,
-                    "letterSpacing": 0
+                    "fill": null
                   },
-                  "marks": [
+                  "clipContent": false,
+                  "children": [
                     {
-                      "start": 0,
-                      "end": 9,
-                      "underline": true
+                      "id": "nd_home_works_link_label",
+                      "name": "リンクの文言",
+                      "type": "text",
+                      "x": 0,
+                      "y": 0,
+                      "width": 150,
+                      "height": 28,
+                      "content": "すべての作品を見る",
+                      "style": {
+                        "fontSize": 16,
+                        "color": {
+                          "type": "palette",
+                          "id": "pc_sample_ink"
+                        },
+                        "textAlign": "right",
+                        "fontFamily": "system",
+                        "fontWeight": 600,
+                        "lineHeight": 1.4,
+                        "letterSpacing": 0
+                      },
+                      "marks": [
+                        {
+                          "start": 0,
+                          "end": 9,
+                          "underline": true
+                        }
+                      ],
+                      "widthConstraint": {
+                        "mode": "hug"
+                      }
+                    },
+                    {
+                      "id": "nd_home_works_link_icon",
+                      "name": "リンクの矢印",
+                      "type": "icon",
+                      "x": 0,
+                      "y": 0,
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-right",
+                      "style": {
+                        "color": {
+                          "type": "palette",
+                          "id": "pc_sample_ink"
+                        },
+                        "strokeWidth": 2.25
+                      }
                     }
-                  ]
+                  ],
+                  "layoutMode": "horizontal",
+                  "gap": 6,
+                  "alignItems": "center",
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
                 }
               ],
               "layoutMode": "horizontal",
@@ -3772,23 +4490,121 @@
             {
               "id": "nd_home_footer_links",
               "name": "SNS へのリンク",
-              "type": "text",
+              "type": "frame",
               "x": 0,
               "y": 0,
               "width": 420,
               "height": 22,
-              "content": "Instagram   Dribbble   LinkedIn   Journal",
               "style": {
-                "fontSize": 14,
-                "color": {
-                  "type": "palette",
-                  "id": "pc_sample_ink"
+                "fill": null
+              },
+              "clipContent": false,
+              "children": [
+                {
+                  "id": "nd_home_footer_link_1",
+                  "name": "Instagram",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 70,
+                  "height": 22,
+                  "content": "Instagram",
+                  "style": {
+                    "fontSize": 14,
+                    "color": {
+                      "type": "palette",
+                      "id": "pc_sample_ink"
+                    },
+                    "textAlign": "center",
+                    "fontFamily": "system",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 0
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
                 },
-                "textAlign": "center",
-                "fontFamily": "system",
-                "fontWeight": 400,
-                "lineHeight": 1.4,
-                "letterSpacing": 0
+                {
+                  "id": "nd_home_footer_link_2",
+                  "name": "Dribbble",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 70,
+                  "height": 22,
+                  "content": "Dribbble",
+                  "style": {
+                    "fontSize": 14,
+                    "color": {
+                      "type": "palette",
+                      "id": "pc_sample_ink"
+                    },
+                    "textAlign": "center",
+                    "fontFamily": "system",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 0
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_footer_link_3",
+                  "name": "LinkedIn",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 70,
+                  "height": 22,
+                  "content": "LinkedIn",
+                  "style": {
+                    "fontSize": 14,
+                    "color": {
+                      "type": "palette",
+                      "id": "pc_sample_ink"
+                    },
+                    "textAlign": "center",
+                    "fontFamily": "system",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 0
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                },
+                {
+                  "id": "nd_home_footer_link_4",
+                  "name": "Journal",
+                  "type": "text",
+                  "x": 0,
+                  "y": 0,
+                  "width": 70,
+                  "height": 22,
+                  "content": "Journal",
+                  "style": {
+                    "fontSize": 14,
+                    "color": {
+                      "type": "palette",
+                      "id": "pc_sample_ink"
+                    },
+                    "textAlign": "center",
+                    "fontFamily": "system",
+                    "fontWeight": 400,
+                    "lineHeight": 1.4,
+                    "letterSpacing": 0
+                  },
+                  "widthConstraint": {
+                    "mode": "hug"
+                  }
+                }
+              ],
+              "layoutMode": "horizontal",
+              "gap": 16,
+              "widthConstraint": {
+                "mode": "hug"
               }
             },
             {
@@ -3935,6 +4751,21 @@
               "fontFamily": "system",
               "fontWeight": 700
             }
+          },
+          {
+            "id": "nd_cp_button_icon",
+            "name": "ボタンのアイコン",
+            "type": "icon",
+            "x": 114,
+            "y": 18,
+            "width": 16,
+            "height": 16,
+            "library": "lucide",
+            "icon": "arrow-right",
+            "style": {
+              "color": "#0e0f13"
+            },
+            "visible": false
           }
         ]
       }

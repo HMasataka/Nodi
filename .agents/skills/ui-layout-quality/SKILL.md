@@ -45,7 +45,7 @@ Nodi のエディタの値は [designs/README.md](../../../designs/README.md) �
 
 **数値で確かめる**（合っていても、見た目がよいとは限らない）
 
-- 文字記号のアイコンと、空白での位置合わせ：エディタの画面案は `pnpm exec vitest run tests/ui-layout.test.ts`、編集画面のコードは `pnpm lint` で見つかる。
+- 文字記号のアイコンと、空白での位置合わせ：エディタの画面案とサンプルは `pnpm exec vitest run tests/ui-layout.test.ts`、編集画面のコードは `pnpm lint` で見つかる。
 - `get_element` の `x`・`y`・`width`・`height`（自動レイアウトの中では `resolved` の値）：端の座標、部品の高さ、間隔が、手順2で決めた値と合うか。
 - `designs/` を変えたときは `pnpm exec vitest run tests/design-documents.test.ts` も通す。
 
