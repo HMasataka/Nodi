@@ -372,8 +372,12 @@ export interface FrameNode extends NodeGeometry {
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
-/** 書式の変更。`maxLines` は null で外す。 */
-export type TextStylePatch = Partial<Omit<TextStyle, "maxLines">> & { maxLines?: number | null };
+/** OpenType の字形の機能。等幅数字（tnum）と文字詰め（palt）。 */
+export const FONT_FEATURES = ["tnum", "palt"] as const;
+export type FontFeature = (typeof FONT_FEATURES)[number];
+
+/** 書式の変更。`maxLines` と `fontFeatures` は null で外す。 */
+export type TextStylePatch = Partial<Omit<TextStyle, "maxLines" | "fontFeatures">> & { maxLines?: number | null; fontFeatures?: readonly FontFeature[] | null };
 
 export const VERTICAL_ALIGNS = ["top", "middle", "bottom"] as const;
 export type VerticalAlign = (typeof VERTICAL_ALIGNS)[number];
@@ -388,6 +392,8 @@ export interface TextStyle {
   textAlign: TextAlign;
   /** 枠の中での行のまとまりの位置。縦書きでは、top・middle・bottom を右・中央・左として扱う。枠に収まらなければ、どれでも先頭の行から描く。 */
   verticalAlign: VerticalAlign;
+  /** 使う字形の機能。並びは `FONT_FEATURES` の順で重ならない。未指定なら使わない。書体が持たない機能は効かない。 */
+  fontFeatures?: FontFeature[];
   /** 描く行数の上限。超えた分は描かず、最後の行の末尾に「…」を付ける。未指定なら制限しない。 */
   maxLines?: number;
   /** 組み方向。縦書きでは行を右から左へ進め、高さで折り返す。 */

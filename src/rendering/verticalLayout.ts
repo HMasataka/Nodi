@@ -1,3 +1,4 @@
+import { withFontFeatures } from "@/rendering/fontFeatures.ts";
 import { canvasFont, markOf, textFragmentStyle } from "@/rendering/textLayout.ts";
 import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
@@ -23,6 +24,10 @@ function wrapLength(node: TextNode): number {
 
 /** 縦書きの文字の位置と、内容に必要な大きさ。編集画面と PNG の両方がこの位置に描く。`ctx` がなければ幅を見積もる。 */
 export function layoutVerticalText(ctx: CanvasRenderingContext2D | null, node: TextNode, limit = wrapLength(node)): VerticalText {
+  return ctx ? withFontFeatures(ctx, node, () => layoutLines(ctx, node, limit)) : layoutLines(ctx, node, limit);
+}
+
+function layoutLines(ctx: CanvasRenderingContext2D | null, node: TextNode, limit: number): VerticalText {
   const { letterSpacing, lineHeight, textAlign } = node.style;
   function measure(text: string, mark: TextMark | null, spaced: boolean): number {
     const style = textFragmentStyle(node, mark);

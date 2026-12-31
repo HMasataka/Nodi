@@ -1309,6 +1309,7 @@ button {
 .animation-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .animation-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .animation-row-trigger { flex: none; color: var(--text-label); font-size: var(--font-size-11); }
+.font-feature-fields { display: flex; gap: var(--space-16); }
 .fill-editor { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 /* グラデーションの帯と、帯の下の色の位置の札。札はスライダーのつまみと同じ 12px 角で、選んだ札を紫で塗る。 */
 .gradient-stops { position: relative; height: 40px; }
