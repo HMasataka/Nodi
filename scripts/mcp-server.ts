@@ -45,6 +45,7 @@ const descriptions: Record<AgentMethod, string> = {
   get_element: "ID で要素を取得",
   select_element: "ID で要素を画面上で選択し、境界が見えるようにパン・ズーム。名前・親階層・表示後の座標を返す（ドキュメントは変更しない）",
   capture_canvas: `Nodi の編集画面に今表示しているキャンバスを、OS の WebView の撮影機能で撮って画像で返す（PNG 書き出しとは別の、画面に出ている表示そのもの）。frameId を渡すと、そのフレーム全体が見えるように一時的にパン・ズームしてフレームの範囲だけを撮り、撮り終えたら元の表示に戻す（等倍を超えて拡大しない）。選択枠・つまみ・寸法の札・ガイドは、includeOverlays: true のときだけ画面と同じように写す（既定は写さない）。キャンバスに浮かせたツールバーなどはいつも写さない。画像と一緒に、指定したフレームの frameId・文書のリビジョン revisionId・写っている文書の範囲 region・ズーム倍率 zoom・devicePixelRatio・画像の大きさ width/height・文書の 1px が何画素か scale・長辺を ${MAX_CAPTURE_EDGE}px に収めた縮小の倍率 downscale を返す。文書・履歴・選択・表示位置は変えない。対応する OS は Windows と macOS で、ほかの OS ではエラーを返す`,
+  export_frame_png: `frameId のフレームを PNG 書き出しと同じ処理で描き、画像で返す。書き出した結果を確かめるときに使う（画面に出ている表示は capture_canvas）。パン・ズーム・選択に関係なく同じ画像になり、どの OS でも使える。アニメーションは最初の状態で描く。ファイルには保存しない。画像と一緒に、frameId・描いた文書のリビジョン revisionId・画像の大きさ width/height・文書の 1px が何画素か scale を返す（長辺が ${MAX_CAPTURE_EDGE}px を超えるときだけ縮小する）。文書・履歴・選択・表示位置は変えない`,
   save_document: "開いている文書を .nodi ファイルに保存し、保存先 filePath と保存したリビジョン revisionId を返す。path を省くと今のファイルに上書きする（ほかで変更されていたらエラー）。path を渡すと新しいファイルに保存し、以後はそのファイルを編集する。path は Nodi が動いている OS での絶対パスで、拡張子は .nodi。同じ名前のファイルがあればエラーになり、上書きしない",
   new_document: "空の新しい文書に切り替える。未保存の変更があればエラーになり、切り替えない（先に save_document で保存する）。切り替え後の文書の documentSessionId を返し、選び直さずに続けて操作できる",
   open_document: "path の .nodi ファイルを開いて切り替える。path は Nodi が動いている OS での絶対パス。未保存の変更があるとき、ファイルを読み込めないときはエラーになり、今の文書のまま変わらない。切り替え後の文書の documentSessionId を返し、選び直さずに続けて操作できる",
@@ -170,13 +171,15 @@ export function createNodiMcpServer(request: NodiRequest = createNodiRequest()) 
       return { content: response.ok ? toContent(response.data) : textContent({ error: response.error }), isError: !response.ok };
     });
   }
+  // 画像は MCP の画像として返し、照合用の数値を文字で添える。
+  const pictureContent = (data: unknown): ToolContent[] => {
+    const { image, ...details } = data as { image: { mimeType: string; data: string } };
+    return [{ type: "image", data: image.data, mimeType: image.mimeType }, ...textContent(details)];
+  };
   // 引数をそのままアプリへ送り、結果を文字で返すだけではないツール。
   const special: Partial<Record<AgentMethod, { inputSchema?: ToolSchema; call?: Call; toContent?: (data: unknown) => ToolContent[] }>> = {
-    // 撮った画像は MCP の画像として返し、照合用の数値を文字で添える。
-    capture_canvas: { toContent: (data) => {
-      const { image, ...details } = data as { image: { mimeType: string; data: string } };
-      return [{ type: "image", data: image.data, mimeType: image.mimeType }, ...textContent(details)];
-    } },
+    capture_canvas: { toContent: pictureContent },
+    export_frame_png: { toContent: pictureContent },
     // フォントは MCP サーバー側でファイルを読み、data URI にしてアプリへ渡す（アプリはファイルのパスを読まない）。
     add_font: { inputSchema: fileInputs.add_font, call: async (args) => {
       const bytes = await readFile(resolve(args.path as string));
