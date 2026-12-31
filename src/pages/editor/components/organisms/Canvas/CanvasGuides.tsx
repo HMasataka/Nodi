@@ -1,7 +1,8 @@
+import type { Geometry } from "@/document/types.ts";
 import type { PenState } from "@/pages/editor/types";
 import type { SnapGuide } from "@/pages/editor/snapping";
-import { transformPoint } from "@/document/transform.ts";
 import { distanceStyle, guideStyle } from "@/pages/editor/canvasStyles";
+import { type Point, transformPoint } from "@/document/transform.ts";
 import type { SelectionSpacing, TextIconAlignment } from "@/document/commands/index.ts";
 
 /** 動かしている要素がそろった位置の線と、要素どうしの距離。 */
@@ -42,6 +43,25 @@ export function TextIconGuides({ measurement, zoom }: { measurement: TextIconAli
     <text x={measurement.toX + 6 / zoom} y={measurement.textY - 5 / zoom} fontSize={11 / zoom}>
       {Number(measurement.offset.toFixed(1))} px
     </text>
+  </svg>;
+}
+
+/** 2つの枠を結ぶ線の両端。横に離れていれば左右の辺の中央どうし、そうでなければ上下の辺の中央どうしを結ぶ。 */
+function connection(from: Geometry, to: Geometry): { start: Point; end: Point } {
+  const middle = ({ x, y, width, height }: Geometry) => ({ x: x + width / 2, y: y + height / 2 });
+  const [a, b] = [middle(from), middle(to)];
+  if (to.x >= from.x + from.width) return { start: { x: from.x + from.width, y: a.y }, end: { x: to.x, y: b.y } };
+  if (to.x + to.width <= from.x) return { start: { x: from.x, y: a.y }, end: { x: to.x + to.width, y: b.y } };
+  return b.y >= a.y ? { start: { x: a.x, y: from.y + from.height }, end: { x: b.x, y: to.y } } : { start: { x: a.x, y: from.y }, end: { x: b.x, y: to.y + to.height } };
+}
+
+/** 選んだ要素から、押したときに切り替わる画面への矢印。 */
+export function NavigationArrow({ from, to, zoom }: { from: Geometry; to: Geometry; zoom: number }) {
+  const { start, end } = connection(from, to);
+  const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+  return <svg className="navigation-arrow" aria-hidden="true">
+    <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} strokeWidth={1.5 / zoom} />
+    <path d="M0 0L-10 -5L-10 5Z" transform={`translate(${end.x} ${end.y}) rotate(${angle}) scale(${1 / zoom})`} />
   </svg>;
 }
 

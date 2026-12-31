@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import { collectNodes } from "../src/document/documentNodes.ts";
 import type { Color, Document, EmbeddedFont, Shadow } from "../src/document/types.ts";
+import { commit, createHistory } from "../src/document/history.ts";
 import { component, corners, document, ellipse, frame, icon, image, instance, note, paletteColor, path, rectangle, success, text } from "./support/factories.ts";
 import { overrideValueIssues, serializeDocument } from "../src/persistence/format.ts";
 import { testFontBytes, testFontSource } from "./support/fontFile.ts";
@@ -14,9 +15,11 @@ const shadow = (color: Color): Shadow => ({ kind: "outer", color, offsetX: 0, of
 const font = (id: string, family: string): EmbeddedFont => ({ id, family, style: "normal", weight: [400, 400], source: testFontSource({ family }) });
 const gradient = (id: string) => ({ type: "radial" as const, center: { x: 0.5, y: 0.5 }, radius: 1, stops: [{ position: 0, color: palette(id) }, { position: 1, color: "#ffffff" }] });
 const border = { top: { color: "#000000", width: 1 } };
+const go = (frameId: string) => ({ type: "navigate" as const, frameId });
+const size = (value: string) => ({ type: "variant" as const, values: { size: value, tone: "light" } });
 
 /**
- * 文書が持てるものをすべて持つ見本。テーマ・余白・変数・パレットの色・フォントは、使う場所（要素・上書き・組み合わせの差分・slot の中身・
+ * 文書が持てるものをすべて持つ見本。テーマ・余白・変数・パレットの色・フォント・操作の行き先は、使う場所（要素・上書き・組み合わせの差分・slot の中身・
  * フォントの変数）ごとに別のものを置く。1 つを何か所かで使うと、見落とした場所があっても、ほかの場所の扱いに隠れて気づけない。
  */
 function sample(): Document {
@@ -25,18 +28,18 @@ function sample(): Document {
     properties: [{ name: "state", values: ["a", "b", "c", "d", "e"] }],
     variants: ["a", "b", "c", "d"].map((state) => ({ values: { state }, overrides: {} })) });
   const card = component({ id: "cp_card", name: "カード",
-    node: frame({ id: "card-root", theme: "definition", children: [
+    node: frame({ id: "card-root", theme: "definition", interactions: { hover: size("m"), click: go("next-definition") }, children: [
       frame({ id: "card-body", paddingRef: "sp_definition", gapRef: "sp_definition", layoutMode: "vertical", children: [rectangle({ id: "card-inner" })] }),
       rectangle({ id: "card-box", variableRefs: { cornerRadius: "vr_zero" }, style: { cornerRadii: corners(0), fill: palette("pc_definition") } }),
       text({ id: "card-label", variableRefs: { fontSize: "vr_definition" }, style: { fontFamily: "definition" } }),
-      instance({ id: "card-tab", componentRef: "cp_tab", variant: { state: "a" } }),
+      instance({ id: "card-tab", componentRef: "cp_tab", variant: { state: "a" }, interactions: { hover: { type: "variant", values: { state: "b" } } } }),
       frame({ id: "card-slot", slot: true, children: [rectangle({ id: "card-default" })] }),
     ] }),
     properties: [{ name: "size", values: ["s", "m"] }, { name: "tone", values: ["light"] }],
     variants: [{ values: { size: "s", tone: "light" }, overrides: {} }, { values: { size: "m", tone: "light" }, overrides: {
       "card-root": { width: 400 },
       "card-body": { theme: "variant", paddingRef: "sp_variant", gapRef: "sp_variant" },
-      "card-box": { style: { fill: gradient("pc_variant"), border } },
+      "card-box": { style: { fill: gradient("pc_variant"), border }, interactions: { hover: size("s"), click: go("next-variant") } },
       "card-label": { variableRefs: { fontSize: "vr_variant" }, style: { fontFamily: "variant" } },
       "card-tab": { variant: { state: "b" } },
     } }] });
@@ -49,7 +52,7 @@ function sample(): Document {
   return {
     ...document(
       frame({ id: "screen", theme: "node", paddingRef: "sp_node", gapRef: "sp_node", children: [
-        rectangle({ id: "box", variableRefs: { strokeWidth: "vr_node" }, style: { fill: palette("pc_node") } }),
+        rectangle({ id: "box", variableRefs: { strokeWidth: "vr_node" }, style: { fill: palette("pc_node") }, interactions: { click: go("next-node") } }),
         rectangle({ id: "box-2", x: 120 }), rectangle({ id: "box-3", x: 400 }),
         text({ id: "label", content: "見出し", variableRefs: { font: "vr_font" }, marks: [{ start: 0, end: 1, color: palette("pc_mark") }] }),
         text({ id: "title", variableRefs: { fontSize: "vr_size" }, style: { fontFamily: "node" } }),
@@ -61,13 +64,14 @@ function sample(): Document {
       instance({ id: "card", componentRef: "cp_card", variant: { size: "m", tone: "light" }, overrides: {
         "card-body": { theme: "override", paddingRef: "sp_override", gapRef: "sp_override" },
         "card-label": { variableRefs: { fontSize: "vr_override" }, style: { fontFamily: "override", color: palette("pc_override") } },
-        "card-tab": { variant: { state: "c" } }, "card-tab/tab-label": { opacity: 0.5 },
+        "card-tab": { variant: { state: "c" }, interactions: { hover: { type: "variant", values: { state: "d" } }, click: go("next-override") } }, "card-tab/tab-label": { opacity: 0.5 },
       }, slots: { "card-slot": [
         frame({ id: "slotted", theme: "slotted", paddingRef: "sp_slotted", gapRef: "sp_slotted", style: { fill: palette("pc_slotted") } }),
         text({ id: "slotted-label", variableRefs: { fontSize: "vr_slotted" }, style: { fontFamily: "slotted" } }),
       ] } }),
-      instance({ id: "page", componentRef: "cp_page", slots: { "page-card/card-slot": [rectangle({ id: "nested-slotted" })] } }),
-      instance({ id: "plain", componentRef: "cp_card" }),
+      instance({ id: "page", componentRef: "cp_page", slots: { "page-card/card-slot": [rectangle({ id: "nested-slotted", interactions: { click: go("next-slotted") } })] } }),
+      instance({ id: "plain", componentRef: "cp_card", interactions: { hover: size("m"), click: { type: "none" } } }),
+      ...places.map((place) => frame({ id: `next-${place}` })),
       note({ id: "memo" }),
     ),
     components: [tab, card, page, only, unused],
@@ -102,7 +106,7 @@ const colors: Color[] = ["#112233", palette("pc_unused"), palette("missing")];
 const boxStyles = colors.flatMap((color) => [{ fill: color }, { stroke: { color, width: 2 } }, { border: { top: { color, width: 1 } } },
   { fill: { type: "linear" as const, start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, stops: [{ position: 0, color }, { position: 1, color }] } }]).concat({ cornerRadii: corners(8) } as never);
 const overridePatches = [
-  { opacity: 0.5 }, { theme: "未使用" }, { theme: "missing" }, { padding: 8 }, { gapRef: "sp_unused" }, { gapRef: "missing" }, { variant: { state: "d" } }, { variant: { state: "missing" } },
+  { opacity: 0.5 }, { theme: "未使用" }, { theme: "missing" }, { padding: 8 }, { gapRef: "sp_unused" }, { gapRef: "missing" }, { interactions: { click: go("screen") } }, { interactions: { click: go("missing") } }, { interactions: { hover: size("m") } }, { variant: { state: "d" } }, { variant: { state: "missing" } },
   { variableRefs: { cornerRadius: "vr_unused" } }, { variableRefs: { fontSize: "vr_zero" } }, { style: { fontFamily: "unused" } }, { style: { fontFamily: "missing" } },
   ...colors.map((color) => ({ style: { color } })), ...boxStyles.map((style) => ({ style })),
 ];
@@ -207,6 +211,8 @@ const attempts: { [K in EditingCommand]: ArgumentsOf<K>[] } = {
   moveNodes: [[ids, 1, 2], [["box", "slotted"], 1, 2]],
   renameNode: ids.map((id) => [id, "改名"]),
   setAnnotation: combinations(ids, [null, "注記"]),
+  changeInteractions: combinations(ids, [{ click: null }, { hover: null, click: { type: "back" as const } }, { click: go("missing") }]),
+  setInteractions: combinations(ids, [{ click: null }, { click: go("screen") }, { click: go("missing") }, { hover: size("m") }, { hover: { type: "none" as const } }]),
   setBlur: ids.map((id) => [id, 4]),
   setFlip: ids.map((id) => [id, { flipX: true, flipY: true }]),
   setLayoutPositioning: combinations(ids, ["auto", "absolute"] as const),
@@ -237,7 +243,8 @@ test.each(Object.keys(attempts) as EditingCommand[])("%s が成功したら、�
     const result = command(original, ...rest);
     if (Result.isFailure(result)) continue;
     succeeded += 1;
-    const saved = serializeDocument("document" in result.value ? result.value.document : result.value);
+    // 使われなくなった色や、指す先がなくなった操作の指定は、履歴に積むときに外れる。
+    const saved = serializeDocument(commit(createHistory(original), "document" in result.value ? result.value.document : result.value).present);
     if (Result.isFailure(saved)) unsaved.push(`${JSON.stringify(rest)}: ${saved.error[0].message}`);
   }
   expect(unsaved).toEqual([]);

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { inheritedTheme } from "@/document/commands/index.ts";
+import { collectNodes } from "@/document/documentNodes.ts";
 import { resolveForScreen } from "@/rendering/resolveForScreen.ts";
-import type { Document, DocumentNode, FrameNode } from "@/document/types.ts";
+import type { Document, DocumentNode, FrameNode, InteractionAction } from "@/document/types.ts";
+import { findNode, inheritedTheme } from "@/document/commands/index.ts";
 
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { isComposingKey } from "@/pages/editor/composingKey.ts";
@@ -30,6 +31,31 @@ export function resolvePreviewFrame(design: Document, frame: FrameNode, width: n
 const PREVIEW_WIDTHS = [320, 390, 768, 1024, 1440] as const;
 const WIDTH_OPTIONS = PREVIEW_WIDTHS.map((width) => ({ value: String(width), label: String(width) }));
 
+/** 押した要素から外側へたどって、最初に見つかった画面の切り替え。 */
+function pressedNavigation(screen: FrameNode, id: string): ScreenAction | undefined {
+  const pressed = collectNodes([screen]).filter((node) => id === node.id || id.startsWith(`${node.id}/`)).reverse();
+  return pressed.map((node) => node.interactions?.click).find((action): action is ScreenAction => action?.type === "navigate" || action?.type === "back");
+}
+
+type ScreenAction = Extract<InteractionAction, { type: "navigate" | "back" }>;
+
+// 今の画面。切り替えるたびに作り直し、先頭の位置とアニメーションの最初から始める。
+function PreviewScreen({ design, frame, width, onNavigate }: { design: Document; frame: FrameNode; width: number; onNavigate(action: ScreenAction): void }) {
+  const resolved = useMemo(() => resolvePreviewFrame(design, frame, width), [design, frame, width]);
+  const { shown, handlers } = usePreviewAnimations(resolved);
+  const interaction = { ...previewInteraction, ...handlers, onNodeClick: (id: string) => {
+    handlers.onNodeClick(id);
+    const action = pressedNavigation(resolved, id);
+    if (action) onNavigate(action);
+  } };
+  return <div className="preview-canvas">
+    <div className="preview-artboard" style={{ width, height: resolved.height }}>
+      <span className="preview-caption">{frame.name} · {Math.round(width)} px</span>
+      <CanvasNode node={shown} selectedId={null} interaction={interaction} />
+    </div>
+  </div>;
+}
+
 type PreviewStageProps = {
   design: Document;
   frame: FrameNode;
@@ -40,9 +66,18 @@ type PreviewStageProps = {
 
 // プレビュー。選択中のフレームをキャンバスの中央に描き、編集の表示は出さない。上中央の × と Esc で編集に戻る。
 export function PreviewStage({ design, frame, onClose, closeOnEscape = true }: PreviewStageProps) {
-  const [width, setWidth] = useState(frame.width);
-  const resolved = useMemo(() => resolvePreviewFrame(design, frame, width), [design, frame, width]);
-  const { shown, handlers } = usePreviewAnimations(resolved);
+  // 見てきた画面。最後が今の画面で、見ている間に文書から消えた画面は飛ばす。
+  const [visitedIds, setVisitedIds] = useState([frame.id]);
+  const visited = visitedIds.map((id) => findNode(design, id)).filter((node): node is FrameNode => node?.type === "frame");
+  const current = visited[visited.length - 1] ?? frame;
+  // 幅を変えるまでは画面ごとの幅で描き、変えたら画面を切り替えてもその幅を保つ。
+  const [chosenWidth, setWidth] = useState<number | null>(null);
+  const width = chosenWidth ?? current.width;
+  const navigate = (action: ScreenAction) => {
+    const ids = visited.map(({ id }) => id);
+    if (action.type === "navigate") setVisitedIds([...ids, action.frameId]);
+    else if (ids.length > 1) setVisitedIds(ids.slice(0, -1));
+  };
   useEffect(() => {
     if (!closeOnEscape) return;
     // Esc は、メニューや入力欄が使わなかったときに、選択の解除（window で受けるショートカット）より先に受け、プレビューを閉じるだけにする。
@@ -63,11 +98,6 @@ export function PreviewStage({ design, frame, onClose, closeOnEscape = true }: P
       <span className="preview-bar-divider" aria-hidden="true" />
       <IconButton icon="close" label="プレビューを閉じる" onClick={onClose} />
     </div>
-    <div className="preview-canvas">
-      <div className="preview-artboard" style={{ width, height: resolved.height }}>
-        <span className="preview-caption">{frame.name} · {Math.round(width)} px</span>
-        <CanvasNode node={shown} selectedId={null} interaction={{ ...previewInteraction, ...handlers }} />
-      </div>
-    </div>
+    <PreviewScreen key={`${visited.length}:${current.id}`} design={design} frame={current} width={width} onNavigate={navigate} />
   </section>;
 }

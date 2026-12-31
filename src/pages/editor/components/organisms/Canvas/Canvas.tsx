@@ -9,7 +9,7 @@ import { canvasSurfaceStyle, canvasWorldStyle, drawPreviewStyle, selectionPrevie
 import type { Document, Geometry } from "@/document/types";
 import { drawingGeometry, marqueeTargets, RESIZE_CORNERS } from "@/pages/editor/geometry";
 import type { DrawingState, DrawTool, PenState } from "@/pages/editor/types";
-import { PenPreview, SnapGuides, SpacingGuides, TextIconGuides } from "@/pages/editor/components/organisms/Canvas/CanvasGuides.tsx";
+import { NavigationArrow, PenPreview, SnapGuides, SpacingGuides, TextIconGuides } from "@/pages/editor/components/organisms/Canvas/CanvasGuides.tsx";
 import type { SelectionSpacing, TextIconAlignment } from "@/document/commands/index.ts";
 
 // 範囲の四隅のつまみと寸法の札。表示だけで、つまみは動かせない。
@@ -39,6 +39,8 @@ interface CanvasProps extends NodeInteraction {
   selection?: { start: { x: number; y: number }; end: { x: number; y: number } } | null;
   /** 範囲選択で選べる要素の ID。省略時はすべての要素。 */
   selectable?: ReadonlySet<string>;
+  /** 選んだ要素と、押したときに切り替わる画面の位置。 */
+  navigation?: { from: Geometry | null; to: Geometry | null };
   guides?: SnapGuide[];
   spacing?: { x?: SelectionSpacing; y?: SelectionSpacing; error?: string };
   textIcon?: { measurement?: TextIconAlignment; error?: string };
@@ -111,6 +113,7 @@ export function Canvas(props: CanvasProps) {
             {props.slotDropBounds && <div className="slot-outline is-drop-target" aria-hidden="true"
               style={{ left: props.slotDropBounds.x, top: props.slotDropBounds.y, width: props.slotDropBounds.width, height: props.slotDropBounds.height }} />}
             {props.focusBounds && <SelectionBounds bounds={props.focusBounds} />}
+            {props.navigation?.from && props.navigation.to && <NavigationArrow from={props.navigation.from} to={props.navigation.to} zoom={zoom} />}
             {groupBounds && <SelectionBounds bounds={groupBounds} />}
             {marqueeHits.map((hit) => <div key={hit.id} className="marquee-hit"
               style={{ left: hit.bounds.x, top: hit.bounds.y, width: hit.bounds.width, height: hit.bounds.height }} />)}

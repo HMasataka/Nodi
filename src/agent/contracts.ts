@@ -46,6 +46,8 @@ const overrideDiff = z.record(z.string(), z.unknown()).refine((value) => Object.
 // 一部だけを戻す属性のパス（`.` 区切り。例：style.stroke.color）。
 const overridePaths = z.array(z.string().min(1)).min(1).optional();
 const variantValues = z.record(z.string(), z.string());
+const variantAction = z.strictObject({ type: z.literal("variant"), values: variantValues });
+const noAction = z.strictObject({ type: z.literal("none") });
 
 /** 追加する画像の名前・親・位置・大きさ。大きさは省略できる。 */
 export const imagePlacement = { name: z.string().min(1).optional(), parentId: id.optional(), x: z.number(), y: z.number(),
@@ -106,6 +108,9 @@ export const agentInputs = {
   set_mask: z.strictObject({ id, isMask: z.boolean() }),
   set_visible: z.strictObject({ id, visible: z.boolean() }),
   set_annotation: z.strictObject({ id, annotation: z.string().min(1).nullable() }),
+  set_interactions: z.strictObject({ id, hover: z.discriminatedUnion("type", [variantAction, noAction]).nullable().optional(),
+    click: z.discriminatedUnion("type", [z.strictObject({ type: z.literal("navigate"), frameId: id }), z.strictObject({ type: z.literal("back") }), variantAction, noAction]).nullable().optional() })
+    .refine(hasChange, "変更するきっかけを指定してください"),
   set_layout_positioning: z.strictObject({ id, positioning: z.enum(["auto", "absolute"]) }),
   set_shape_style: z.strictObject({ id, ...boxStyle }).refine(hasChange, "変更するスタイルを指定してください"),
   set_path: z.strictObject({ id, commands: pathCommands.optional(), fillRule: pathFillRule.optional() }).refine(hasChange, "変更するパスを指定してください"),
