@@ -1,7 +1,7 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import type { Border, Color, IconNode } from "@/document/types";
-import { borderPaths, pathToString, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
+import { borderPaths, pathToString, type ResolvedConicFill, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
 
 function fillAttribute(fill: ResolvedFill, gradientId: string): string {
   if (typeof fill !== "string" && fill.type === "pattern") return fill.background ?? "none";
@@ -19,8 +19,23 @@ export function GradientDefinition({ gradient, id, width, height }: { gradient: 
   </defs>;
 }
 
+/** 円錐グラデーションの塗り。SVG にはないので、CSS で描いて図形の形で切り抜く。形が枠からはみ出しても塗れるよう、枠の3倍の広さに描く。 */
+function ConicPaint({ shape, fill, id, width, height }: { shape: ShapePaths; fill: ResolvedConicFill; id: string; width: number; height: number }) {
+  const center = `${(fill.center.x + 1) * width}px ${(fill.center.y + 1) * height}px`;
+  const stops = fill.stops.map(({ position, color }) => `${color} ${position * 100}%`).join(", ");
+  return <>
+    <defs><clipPath id={id}><path d={pathToString(shape.fill)} clipRule={shape.fillRule} /></clipPath></defs>
+    <g clipPath={`url(#${id})`}>
+      <foreignObject x={-width} y={-height} width={width * 3} height={height * 3}>
+        <div style={{ height: "100%", background: `conic-gradient(from ${fill.angle}deg at ${center}, ${stops})` }} />
+      </foreignObject>
+    </g>
+  </>;
+}
+
 /** 塗りの1つを描く。`id` はグラデーションと模様の切り抜きの定義に付ける。 */
 function PaintSvg({ shape, fill, id, width, height }: { shape: ShapePaths; fill: ResolvedFill; id: string; width: number; height: number }) {
+  if (typeof fill !== "string" && fill.type === "conic") return <ConicPaint shape={shape} fill={fill} id={id} width={width} height={height} />;
   const pattern = typeof fill !== "string" && fill.type === "pattern" ? fill : null;
   const gradient = typeof fill !== "string" && fill.type !== "pattern" ? fill : null;
   return <>

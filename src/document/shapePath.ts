@@ -78,10 +78,11 @@ function insetRadii(radii: CornerRadii, inset: number): CornerRadii {
 
 export interface ResolvedFillStop { position: number; color: string }
 export interface ResolvedLinearFill { type: "linear"; start: { x: number; y: number }; end: { x: number; y: number }; stops: ResolvedFillStop[] }
+export interface ResolvedConicFill { type: "conic"; center: { x: number; y: number }; angle: number; stops: ResolvedFillStop[] }
 export interface ResolvedRadialFill { type: "radial"; center: { x: number; y: number }; radius: number; stops: ResolvedFillStop[] }
 /** 模様は、どの種類も同じ太さの線として描く。水玉は、長さ 0 の線と隙間を繰り返す、端の丸い線にする。 */
 export interface ResolvedPatternFill { type: "pattern"; background: string | null; color: string; lines: PathCommand[]; width: number; dash: number[] | null }
-export type ResolvedFill = string | ResolvedLinearFill | ResolvedRadialFill | ResolvedPatternFill;
+export type ResolvedFill = string | ResolvedLinearFill | ResolvedRadialFill | ResolvedConicFill | ResolvedPatternFill;
 
 export type ColorResolver = (color: Color) => string;
 
@@ -119,7 +120,8 @@ export function resolveFill(fill: Paint, resolve: ColorResolver, width: number, 
     return { type: "pattern", background: fill.background === null ? null : resolve(fill.background), color: resolve(fill.color),
       lines: patternLines(fill, width, height), width: fill.size, dash: fill.pattern === "dots" ? [0, fill.spacing] : null };
   }
-  return { type: "radial", center: fill.center, radius: fill.radius, stops: fill.stops.map((stop) => ({ position: stop.position, color: resolve(stop.color) })) };
+  const stops = fill.stops.map((stop) => ({ position: stop.position, color: resolve(stop.color) }));
+  return fill.type === "conic" ? { type: "conic", center: fill.center, angle: fill.angle, stops } : { type: "radial", center: fill.center, radius: fill.radius, stops };
 }
 
 /** 塗りを、描く順（下に描くものから）に解決する。 */

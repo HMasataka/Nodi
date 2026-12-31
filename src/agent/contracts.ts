@@ -19,6 +19,8 @@ const gradient = z.strictObject({ type: z.literal("linear"), start: z.strictObje
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const radialGradient = z.strictObject({ type: z.literal("radial"), center: z.strictObject({ x: unit, y: unit }), radius: unit.positive(),
   stops: z.array(z.strictObject({ position: unit, color })).min(2) });
+const conicGradient = z.strictObject({ type: z.literal("conic"), center: z.strictObject({ x: unit, y: unit }), angle: z.number().finite(),
+  stops: z.array(z.strictObject({ position: unit, color })).min(2) });
 const patternFill = z.strictObject({ type: z.literal("pattern"), pattern: z.enum(PATTERN_KINDS), spacing: z.number().finite().min(MIN_PATTERN_SPACING), size: z.number().finite().positive(),
   angle: z.number().finite(), color, background: color.nullable() });
 const border = z.strictObject(bySide(borderEdge.optional()));
@@ -30,7 +32,7 @@ const filters = z.strictObject({ brightness: z.number().finite().nonnegative().o
   sepia: z.number().finite().min(0).max(1).optional(), hueRotate: z.number().finite().optional() });
 const gridColumn = z.discriminatedUnion("mode", [z.strictObject({ mode: z.literal("fixed"), size: z.number().finite().positive() }),
   z.strictObject({ mode: z.literal("fill"), size: z.number().finite().positive().optional() }), z.strictObject({ mode: z.literal("hug") })]);
-const paint = z.union([color, gradient, radialGradient, patternFill]);
+const paint = z.union([color, gradient, radialGradient, conicGradient, patternFill]);
 // 配列では、前のものほど上に描く。
 const fill = z.union([paint, z.array(paint).min(1)]).nullable();
 const boxStyle = { fill: fill.optional(), stroke: shapeStroke.nullable().optional(), cornerRadii: cornerRadii.optional() };

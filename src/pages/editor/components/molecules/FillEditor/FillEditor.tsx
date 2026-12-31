@@ -1,8 +1,8 @@
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
 import { formatPercent } from "@/pages/editor/percent.ts";
-import { type Color, type Fill, type FillStop, type LinearFill, MIN_PATTERN_SPACING, type Paint, type PatternFill, type PatternKind, type RadialFill } from "@/document/types.ts";
-import { DEFAULT_LINEAR_FILL, DEFAULT_PATTERN_FILL, DEFAULT_RADIAL_FILL, fillOf, fillPaints, gradientOf } from "@/document/fill.ts";
+import { type Color, type ConicFill, type Fill, type FillStop, type LinearFill, MIN_PATTERN_SPACING, type Paint, type PatternFill, type PatternKind, type RadialFill } from "@/document/types.ts";
+import { DEFAULT_CONIC_FILL, DEFAULT_LINEAR_FILL, DEFAULT_PATTERN_FILL, DEFAULT_RADIAL_FILL, fillOf, fillPaints, gradientOf } from "@/document/fill.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
@@ -12,11 +12,12 @@ import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { useColorResolver } from "@/pages/editor/colorContext.ts";
 
-type FillKind = "solid" | "linear" | "radial" | "pattern";
-type Gradient = LinearFill | RadialFill;
+export type FillKind = "solid" | "linear" | "radial" | "conic" | "pattern";
+type Gradient = LinearFill | RadialFill | ConicFill;
 
-const KINDS: readonly { value: FillKind; label: string }[] = [{ value: "solid", label: "単色" }, { value: "linear", label: "線形" }, { value: "radial", label: "放射状" }, { value: "pattern", label: "模様" }];
+const KINDS: readonly { value: FillKind; label: string }[] = [{ value: "solid", label: "単色" }, { value: "linear", label: "線形" }, { value: "radial", label: "放射状" }, { value: "conic", label: "円錐" }, { value: "pattern", label: "模様" }];
 const PATTERNS: readonly { value: PatternKind; label: string }[] = [{ value: "lines", label: "線" }, { value: "grid", label: "格子" }, { value: "dots", label: "水玉" }];
+const DEFAULT_GRADIENTS = { linear: DEFAULT_LINEAR_FILL, radial: DEFAULT_RADIAL_FILL, conic: DEFAULT_CONIC_FILL };
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
 
 export function patternOf(fill: Paint): PatternFill | null {
@@ -30,7 +31,7 @@ export function switchFillKind(fill: Paint, kind: FillKind): Paint {
   if (kind === "solid") return color;
   if (kind === "pattern") return patternOf(fill) ?? { ...DEFAULT_PATTERN_FILL, color };
   const stops = gradient?.stops.map((stop) => ({ ...stop })) ?? [{ position: 0, color }, { position: 1, color: "#000000" }];
-  return kind === "linear" ? { ...DEFAULT_LINEAR_FILL, stops } : { ...DEFAULT_RADIAL_FILL, stops };
+  return { ...DEFAULT_GRADIENTS[kind], stops };
 }
 
 // 色の位置を足す。足した位置の色は、左隣の色の位置の色を引き継ぐ。足した色の位置の番号も返す。
@@ -51,7 +52,7 @@ export function moveStop(stops: readonly FillStop[], index: number, position: nu
 
 function cssGradient(gradient: Gradient, resolve: (color: Color) => string): string {
   const stops = gradient.stops.map((stop) => `${resolve(stop.color)} ${formatPercent(stop.position)}%`).join(", ");
-  return gradient.type === "linear" ? `linear-gradient(90deg, ${stops})` : `radial-gradient(circle, ${stops})`;
+  return gradient.type === "radial" ? `radial-gradient(circle, ${stops})` : `linear-gradient(90deg, ${stops})`;
 }
 
 function PointFields({ label, point, onChange }: { label: string; point: { x: number; y: number }; onChange(point: { x: number; y: number }): void }) {
@@ -142,13 +143,13 @@ export function FillListEditor({ fill, onChange }: { fill: Fill; onChange(fill: 
   </div>;
 }
 
-// 塗りの中身。単色・線形・放射状・模様を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。文字は模様で塗れないので、`patterns` で模様を外す。
-export function FillEditor({ fill, patterns = true, onChange }: { fill: Paint; patterns?: boolean; onChange(fill: Paint): void }) {
+// 塗りの中身。単色・線形・放射状・円錐・模様を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。使えない種類がある所では、`kinds` で選べる種類を絞る。
+export function FillEditor({ fill, kinds, onChange }: { fill: Paint; kinds?: readonly FillKind[]; onChange(fill: Paint): void }) {
   const gradient = gradientOf(fill);
   const pattern = patternOf(fill);
   const [selected, setSelected] = useState(0);
   const current = gradient ? Math.min(selected, gradient.stops.length - 1) : 0;
-  function update(patch: Partial<LinearFill> | Partial<RadialFill>) {
+  function update(patch: Partial<LinearFill> | Partial<RadialFill> | Partial<ConicFill>) {
     if (gradient) onChange({ ...gradient, ...patch } as Gradient);
   }
   function updateStops(stops: FillStop[], index: number) {
@@ -157,7 +158,7 @@ export function FillEditor({ fill, patterns = true, onChange }: { fill: Paint; p
   }
   const stop = gradient?.stops[current];
   return <div className="fill-editor">
-    <Segmented<FillKind> label="塗りの種類" value={gradient?.type ?? pattern?.type ?? "solid"} options={patterns ? KINDS : KINDS.filter(({ value }) => value !== "pattern")} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
+    <Segmented<FillKind> label="塗りの種類" value={gradient?.type ?? pattern?.type ?? "solid"} options={kinds ? KINDS.filter(({ value }) => kinds.includes(value)) : KINDS} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
     {pattern && <PatternFields fill={pattern} onChange={onChange} />}
     {!gradient && !pattern && <ColorField label="色" value={fill as Color} fallback="#ffffff" onChange={onChange} />}
     {gradient && stop && <>
@@ -173,10 +174,9 @@ export function FillEditor({ fill, patterns = true, onChange }: { fill: Paint; p
       {gradient.type === "linear" ? <>
         <PointFields label="始点" point={gradient.start} onChange={(start) => update({ start })} />
         <PointFields label="終点" point={gradient.end} onChange={(end) => update({ end })} />
-      </> : <>
-        <PointFields label="中心" point={gradient.center} onChange={(center) => update({ center })} />
-        <NumberField className="is-wide-label" label="半径" percent range={{ above: 0, max: 100 }} value={gradient.radius} onCommit={(radius) => update({ radius })} />
-      </>}
+      </> : <PointFields label="中心" point={gradient.center} onChange={(center) => update({ center })} />}
+      {gradient.type === "conic" && <NumberField className="is-wide-label" label="角度" value={gradient.angle} onCommit={(angle) => update({ angle })} />}
+      {gradient.type === "radial" && <NumberField className="is-wide-label" label="半径" percent range={{ above: 0, max: 100 }} value={gradient.radius} onCommit={(radius) => update({ radius })} />}
     </>}
   </div>;
 }
