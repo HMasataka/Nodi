@@ -29,7 +29,7 @@ test("レイアウト設定は既存値を維持し、変更なしなら文書�
 test("不正な値・未知項目・対象外の要素は拒否する", () => {
   const original = document(frame({ children: [rectangle()] }));
   const invalid: unknown[] = [
-    { layoutMode: "grid" },
+    { layoutMode: "diagonal" },
     { padding: -1 },
     { gap: -1 },
     { alignItems: "stretch" },

@@ -21,8 +21,12 @@ export type ShadowKind = (typeof SHADOW_KINDS)[number];
 export interface Shadow { kind: ShadowKind; color: Color; offsetX: number; offsetY: number; blur: number; spread: number }
 export const DEFAULT_SHADOW_KIND: ShadowKind = "outer";
 export const DEFAULT_SHADOW_SPREAD = 0;
-export const LAYOUT_MODES = ["none", "horizontal", "vertical"] as const;
+export const LAYOUT_MODES = ["none", "horizontal", "vertical", "grid"] as const;
 export type LayoutMode = (typeof LAYOUT_MODES)[number];
+/** グリッドの列幅。`fixed` は px、`fill` は余った幅を分ける割合（未指定は 1）、`hug` は列の中で一番広い子に合わせる。 */
+export type GridColumn = { mode: "fixed"; size: number } | { mode: "fill"; size?: number } | { mode: "hug" };
+export const DEFAULT_GRID_COLUMNS: readonly GridColumn[] = [{ mode: "fill" }, { mode: "fill" }];
+export const MAX_GRID_COLUMNS = 100;
 export const LAYOUT_ALIGNMENTS = ["start", "center", "end", "baseline"] as const;
 export type LayoutAlignment = (typeof LAYOUT_ALIGNMENTS)[number];
 export const LAYOUT_JUSTIFIES = ["start", "center", "end", "space-between"] as const;
@@ -291,8 +295,12 @@ export interface FrameNode extends NodeGeometry {
   gapRef?: string;
   /** 横並びの子を、幅に入らなければ次の行へ折り返す。 */
   layoutWrap: boolean;
-  /** 折り返した行どうしの間隔。未指定なら gap と同じ。 */
+  /** 折り返した行どうしと、グリッドの行どうしの間隔。未指定なら gap と同じ。 */
   rowGap?: number;
+  /** グリッドの列。未指定なら同じ幅の2列。 */
+  gridColumns?: GridColumn[];
+  /** グリッドの行の高さ（px）。未指定なら行ごとに内容に合わせる。 */
+  gridRowHeight?: number;
   /** フレーム自身と子孫の色参照を解決するテーマ。未指定なら親に従い、最上位では文書の最初のテーマ。 */
   theme?: string;
   /** コンポーネントの定義の中で、インスタンスごとに中身（子）を差し替えられる場所にする。子は既定の中身。 */

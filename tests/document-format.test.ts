@@ -173,17 +173,27 @@ test("レイアウト設定とサイズ制約の未知項目を拒否する", ()
 });
 
 test("レイアウト設定とサイズ制約の不正値を拒否する", () => {
-  const base = rectangle();
+  // 内部モデルのままだと、保存形式にない項目のせいで拒否されて不正値を確かめられない。
+  const wire = (node: DocumentNode) => JSON.parse(success(serializeDocument(document(node)))).children[0];
+  const base = wire(rectangle());
+  const row = { ...wire(frame()), layoutMode: "horizontal" };
+  for (const node of [base, row]) success(parseDocument(JSON.stringify({ version: 1, children: [node] })));
   const cases: unknown[] = [
     { ...base, widthConstraint: { mode: "grow" } },
     { ...base, widthConstraint: { mode: "fill", min: -1 } },
     { ...base, widthConstraint: { mode: "fill", min: 20, max: 10 } },
     { ...base, heightConstraint: null },
-    { ...frame(), layoutMode: "grid" },
-    { ...frame(), padding: -1 },
-    { ...frame(), gap: -1 },
-    { ...frame(), alignItems: "stretch" },
-    { ...frame(), justifyContent: "between" },
+    { ...row, layoutMode: "diagonal" },
+    { ...row, padding: -1 },
+    { ...row, gap: -1 },
+    { ...row, alignItems: "stretch" },
+    { ...row, justifyContent: "between" },
+    { ...row, layoutWrap: false },
+    { ...row, rowGap: -1 },
+    { ...row, gridRowHeight: 0 },
+    { ...row, gridColumns: [] },
+    { ...row, gridColumns: [{ mode: "fixed" }] },
+    { ...row, gridColumns: [{ mode: "hug", size: 1 }] },
   ];
   for (const node of cases) {
     assert.equal(parseDocument(JSON.stringify({ version: 1, children: [node] })).type, "Failure");

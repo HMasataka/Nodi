@@ -12,7 +12,7 @@ import type { DocumentNode, InstanceOverride } from "../src/document/types.ts";
 import { ellipse, frame, icon, image, instance, path, rectangle, text } from "./support/factories.ts";
 import { inspectorHandlers, noOperation } from "./support/handlers.ts";
 
-const NODES = [frame({ layoutMode: "horizontal", layoutWrap: true }), rectangle({ style: { stroke: { color: "#000000", width: 1 } } }), ellipse(), path(), text(), image(), icon(), instance()];
+const NODES = [frame({ layoutMode: "horizontal", layoutWrap: true }), frame({ layoutMode: "grid" }), rectangle({ style: { stroke: { color: "#000000", width: 1 } } }), ellipse(), path(), text(), image(), icon(), instance()];
 
 /** その要素で上書きできる属性を1つずつ持つ上書き。 */
 function singleOverrides(node: DocumentNode): [string, InstanceOverride][] {
@@ -42,10 +42,16 @@ const visibleText = (markup: string) => [...markup.matchAll(/(?:>|aria-label="|p
 test("上書きの一覧の名前は、上書きの状態のプロパティに出る名前と一致する", () => {
   // 欄を持たない属性：名前は見出しに、表示は「要素の表示」に出し、アイコン集は1つしかなく、組み合わせは定義があるときだけ出す。本文の欄には見出しがない。
   const withoutField = ["name", "visible", "library", "variant", "content", "marks"];
-  for (const plain of NODES) {
-    const node = { ...plain, blur: 2, shadows: [{ kind: "outer", color: "#000000", offsetX: 0, offsetY: 0, blur: 1, spread: 0 }] } as DocumentNode;
+  // 並べ方ごとに出る欄が違うフレームは、どれかの並べ方で出ていればよい。
+  const shownByType = new Map<string, string[]>();
+  const decorated = NODES.map((plain) => ({ ...plain, blur: 2, shadows: [{ kind: "outer", color: "#000000", offsetX: 0, offsetY: 0, blur: 1, spread: 0 }] }) as DocumentNode);
+  for (const node of decorated) {
     const editing: OverrideEditing = { instanceName: "Inst", node, override: {}, inAutoLayout: true, onBack: noOperation, onResetAll: noOperation, onReset: noOperation };
     const shown = visibleText(renderToStaticMarkup(<Inspector {...handlers} selected={instance()} override={editing} />));
+    shownByType.set(node.type, [...(shownByType.get(node.type) ?? []), ...shown]);
+  }
+  for (const node of decorated) {
+    const shown = shownByType.get(node.type)!;
     for (const [attribute, override] of singleOverrides(node)) {
       if (withoutField.includes(attribute) || attribute.startsWith("variableRefs.")) continue;
       const [label] = overrideSummary(override, node.type);
