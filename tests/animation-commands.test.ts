@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 import { addAnimation, addKeyframe, removeAnimation, removeKeyframe, setAnimationTiming, setKeyframe } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { document, rectangle, success } from "./support/factories.ts";
+import { document, failure, rectangle, success } from "./support/factories.ts";
 
 test("アニメーションを追加・削除し、Undo / Redo できる", () => {
   const original = document(rectangle());
@@ -50,4 +50,13 @@ test("最後のキーフレームを削除するとアニメーションごと�
     doc = success(removeKeyframe(doc, "rectangle", id, track.property, keyframe.time));
   }
   assert.equal(doc.children[0].animations.length, 0);
+});
+
+test("同じ属性の同じ時刻への追加と時刻の変更は断り、違う属性の同じ時刻には置ける", () => {
+  const { document: added, animation } = success(addAnimation(document(rectangle()), "rectangle", { name: "a", trigger: "load" }));
+  const keyframe = { time: 1000, value: 5, easing: "linear" } as const;
+  const message = "同じ時刻にキーフレームがあります: opacity 1000ms";
+  assert.equal(failure(addKeyframe(added, "rectangle", animation.id, "opacity", keyframe)).message, message);
+  assert.equal(failure(setKeyframe(added, "rectangle", animation.id, "opacity", 0, { time: 1000 })).message, message);
+  assert.equal(success(addKeyframe(added, "rectangle", animation.id, "x", keyframe)).children[0].animations[0].tracks.length, 2);
 });

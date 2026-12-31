@@ -49,7 +49,7 @@ test("スクロールのトリガーでは範囲入力を置かず、再生位�
   const scroll: Animation = { ...base, trigger: "scroll", delay: 0, repeat: 1, tracks: [{ property: "opacity", keyframes: [{ time: 0, value: 0, easing: "linear" }] }] };
   const markup = renderToStaticMarkup(<Timeline node={rectangle({ animations: [scroll] })} playback={{ playhead: 0, playing: false, play: noOperation, pause: noOperation, stop: noOperation, seek: noOperation }}
     scrollProgress={0.4} onScrollProgress={noOperation} activeAnimationId={null} onSelectAnimation={noOperation} onClose={noOperation} onAddAnimation={() => null}
-    onRemoveAnimation={noOperation} onSetTiming={noOperation} onAddKeyframe={noOperation} onSetKeyframe={noOperation} onRemoveKeyframe={noOperation} />);
+    onRemoveAnimation={noOperation} onSetTiming={noOperation} onAddKeyframe={noOperation} onSetKeyframe={() => true} onRemoveKeyframe={noOperation} />);
   assert.doesNotMatch(markup, /type="range"/);
   assert.match(markup, /role="slider" aria-label="再生位置"[^>]*aria-valuenow="320"[^>]*style="left:40.000%"/);
   assert.match(markup, />40%</);

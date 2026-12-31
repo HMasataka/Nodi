@@ -21,7 +21,7 @@ interface TimelineProps {
   onRemoveAnimation(id: string): void;
   onSetTiming(id: string, patch: AnimationTimingPatch): void;
   onAddKeyframe(id: string, property: AnimatableProperty, keyframe: Keyframe): void;
-  onSetKeyframe(id: string, property: AnimatableProperty, time: number, patch: KeyframePatch): void;
+  onSetKeyframe(id: string, property: AnimatableProperty, time: number, patch: KeyframePatch): boolean;
   onRemoveKeyframe(id: string, property: AnimatableProperty, time: number): void;
 }
 
@@ -68,7 +68,7 @@ function KeyframeEditor({ node, animation, time, onSeek, onAddKeyframe, onSetKey
     <TimelineTracks animation={animation} node={node} current={current} selected={selectedKeyframe} onSelect={setSelectedKeyframe} onSeek={onSeek}
       onAddTrack={(property, keyframe) => { onAddKeyframe(animation.id, property, keyframe); setSelectedKeyframe({ property, time: keyframe.time }); }} />
     <KeyframeSettings keyframe={keyframe} canAdd={animation.tracks.length > 0}
-      onTime={(time) => { if (!selectedKeyframe || !keyframe) return; onSetKeyframe(animation.id, selectedKeyframe.property, keyframe.time, { time }); setSelectedKeyframe({ ...selectedKeyframe, time }); }}
+      onTime={(time) => { if (selectedKeyframe && keyframe && onSetKeyframe(animation.id, selectedKeyframe.property, keyframe.time, { time })) setSelectedKeyframe({ ...selectedKeyframe, time }); }}
       onValue={(value) => { if (selectedKeyframe && keyframe) onSetKeyframe(animation.id, selectedKeyframe.property, keyframe.time, { value }); }}
       onEasing={(easing) => { if (selectedKeyframe && keyframe) onSetKeyframe(animation.id, selectedKeyframe.property, keyframe.time, { easing }); }}
       onAdd={() => {
@@ -77,7 +77,9 @@ function KeyframeEditor({ node, animation, time, onSeek, onAddKeyframe, onSetKey
         if (!property) return;
         const value = evaluateAnimation(animation, time)[property] ?? 0;
         const at = Math.round(current);
-        onAddKeyframe(animation.id, property, { time: at, value, easing: "linear" });
+        // 同じ時刻にあれば足さず、そのキーフレームを選ぶ。
+        const exists = animation.tracks.some((track) => track.property === property && track.keyframes.some((item) => item.time === at));
+        if (!exists) onAddKeyframe(animation.id, property, { time: at, value, easing: "linear" });
         setSelectedKeyframe({ property, time: at });
       }}
       onRemove={() => { if (selectedKeyframe && keyframe) { onRemoveKeyframe(animation.id, selectedKeyframe.property, keyframe.time); setSelectedKeyframe(null); } }} />

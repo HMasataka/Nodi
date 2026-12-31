@@ -5,7 +5,7 @@ import { createAgentApi } from "../src/agent/api.ts";
 import { styleOf } from "./support/agentEditor.ts";
 import type { Animation, DocumentNode } from "../src/document/types.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
-import { corners, defined, document, ellipse, frame, image, mistyped, nodeOf, path, rectangle, success, text } from "./support/factories.ts";
+import { corners, defined, document, ellipse, frame, image, instance, mistyped, nodeOf, path, rectangle, success, text } from "./support/factories.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 import { setFrameStyle, setNodeStyle } from "../src/document/commands/index.ts";
 
@@ -215,6 +215,21 @@ test("アニメーションを読み書きし、既定値（delay 0・repeat 1�
   assert.equal(Object.hasOwn(plain, "delay"), false);
   assert.equal(Object.hasOwn(plain, "repeat"), false);
   assert.equal(Object.hasOwn(plain.tracks[0].keyframes[0], "easing"), false);
+});
+
+test("同じ時刻に重なったキーフレームは、要素でも上書きでも、読み込むときに最後の1つだけを残し、保存は断る", () => {
+  const at = (time: number, value: number) => ({ time, value, easing: "linear" as const });
+  const stacked = [animation({ tracks: [{ property: "opacity", keyframes: [at(0, 0), at(300, 0), at(300, 1), at(600, 1)] }] })];
+  const kept = [animation({ tracks: [{ property: "opacity", keyframes: [at(0, 0), at(300, 1), at(600, 1)] }] })];
+  const component = { id: "co", name: "部品", node: frame({ id: "root", children: [rectangle({ id: "box" })] }) };
+  const design = { ...document(rectangle({ animations: kept }), instance({ id: "in", componentRef: "co", overrides: { box: { animations: kept } } })), components: [component] };
+  const wire = JSON.parse(success(serializeDocument(design)));
+  wire.children[0].animations = stacked;
+  wire.children[1].overrides.box.animations = stacked;
+  const parsed = success(parseDocument(JSON.stringify(wire)));
+  assert.deepEqual(parsed.children[0].animations, kept);
+  assert.deepEqual(nodeOf(parsed.children[1], "instance").overrides.box.animations, kept);
+  assert.equal(serializeDocument(document(rectangle({ animations: stacked }))).type, "Failure");
 });
 
 test("アニメーション未指定は空配列に補完し、保存時は省略する", () => {
