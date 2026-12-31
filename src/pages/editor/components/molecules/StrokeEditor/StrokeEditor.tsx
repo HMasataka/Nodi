@@ -1,6 +1,8 @@
+import { solidColor } from "@/document/fill.ts";
 import { useState } from "react";
+import { FillEditor, SOLID_OR_GRADIENT_KINDS } from "@/pages/editor/components/molecules/FillEditor";
 
-import type { Border, BorderEdge, BoxStyle, Color, ShapeStyle, Stroke, StrokeCap, StrokeJoin } from "@/document/types.ts";
+import type { Border, BorderEdge, BoxStyle, ShapeStyle, SolidOrGradient, Stroke, StrokeCap, StrokeJoin } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 
 import { Checkbox } from "@/pages/editor/components/atoms/Checkbox";
@@ -54,16 +56,17 @@ export function StrokeEditor({ style, onChange, binding, shape = false }: { styl
   function update(next: Stroke | null) {
     if (active === "all") { onChange({ stroke: next }); return; }
     const updated: Border = { ...border };
-    // 辺ごとの線は破線を持たないので、全辺の線から写すときも色と太さだけを残す。
-    if (next) updated[active] = { color: next.color, width: next.width } satisfies BorderEdge;
+    // 辺ごとの線は破線とグラデーションを持たないので、全辺の線から写すときも色と太さだけを残す。
+    if (next) updated[active] = { color: solidColor(next.color), width: next.width } satisfies BorderEdge;
     else delete updated[active];
     onChange({ border: updated });
   }
   return <div className="stroke-editor">
     {border && !rounded && <Segmented<StrokeScope> label="線を引く辺" value={active} options={SCOPES} onChange={setScope} />}
     {active !== "all" && <Checkbox label="この辺に線を引く" checked={edge !== null} onChange={(checked) => update(checked ? { ...current } : null)} />}
-    <ColorField label="色" value={current.color} fallback={DEFAULT_STROKE.color}
-      onChange={(color: Color) => update({ ...current, color })} />
+    {active === "all"
+      ? <FillEditor fill={current.color} label="線の色の種類" kinds={SOLID_OR_GRADIENT_KINDS} onChange={(color) => update({ ...current, color: color as SolidOrGradient })} />
+      : <ColorField label="色" value={solidColor(current.color)} fallback="#000000" onChange={(color) => update({ ...current, color })} />}
     {/* 変数から参照できるのは全辺の線の太さだけ。 */}
     <VariableBinding label="太さ" type="number" variables={binding?.variables} boundId={active === "all" ? binding?.refs?.strokeWidth : undefined}
       onBind={binding && active === "all" ? (id) => binding.onBind("strokeWidth", id) : undefined}>

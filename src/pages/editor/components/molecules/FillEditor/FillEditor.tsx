@@ -12,6 +12,8 @@ import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 import { useColorResolver } from "@/pages/editor/colorContext.ts";
 
+/** 線と文字の色で選べる種類。 */
+export const SOLID_OR_GRADIENT_KINDS: readonly FillKind[] = ["solid", "linear", "radial"];
 export type FillKind = "solid" | "linear" | "radial" | "conic" | "pattern";
 type Gradient = LinearFill | RadialFill | ConicFill;
 
@@ -144,7 +146,7 @@ export function FillListEditor({ fill, onChange }: { fill: Fill; onChange(fill: 
 }
 
 // 塗りの中身。単色・線形・放射状・円錐・模様を切り換え、グラデーションでは色の位置と、始点と終点か中心と半径を編集する。使えない種類がある所では、`kinds` で選べる種類を絞る。
-export function FillEditor({ fill, kinds, onChange }: { fill: Paint; kinds?: readonly FillKind[]; onChange(fill: Paint): void }) {
+export function FillEditor({ fill, label = "塗りの種類", kinds, onChange }: { fill: Paint; label?: string; kinds?: readonly FillKind[]; onChange(fill: Paint): void }) {
   const gradient = gradientOf(fill);
   const pattern = patternOf(fill);
   const [selected, setSelected] = useState(0);
@@ -158,7 +160,7 @@ export function FillEditor({ fill, kinds, onChange }: { fill: Paint; kinds?: rea
   }
   const stop = gradient?.stops[current];
   return <div className="fill-editor">
-    <Segmented<FillKind> label="塗りの種類" value={gradient?.type ?? pattern?.type ?? "solid"} options={kinds ? KINDS.filter(({ value }) => kinds.includes(value)) : KINDS} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
+    <Segmented<FillKind> label={label} value={gradient?.type ?? pattern?.type ?? "solid"} options={kinds ? KINDS.filter(({ value }) => kinds.includes(value)) : KINDS} onChange={(kind) => { setSelected(0); onChange(switchFillKind(fill, kind)); }} />
     {pattern && <PatternFields fill={pattern} onChange={onChange} />}
     {!gradient && !pattern && <ColorField label="色" value={fill as Color} fallback="#ffffff" onChange={onChange} />}
     {gradient && stop && <>

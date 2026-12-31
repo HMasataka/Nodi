@@ -13,7 +13,7 @@ import { BorderSvg, GradientDefinition, IconSvg, ShapeSvg } from "@/pages/editor
 import { boxShape, ellipseShape, pathToString, resolveFill, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
 import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle, type TextLine, textLinesTop, textOutline } from "@/rendering/textLayout.ts";
-import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextColor, TextNode } from "@/document/types";
+import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, SolidOrGradient, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkLayerStyle, textMarkStyle, textNodeStyle, textStrokeStyle } from "@/pages/editor/canvasStyles";
 import { maskGroups, type MaskNode, maskOutline, maskPath, maskRule, maskText } from "@/document/masks.ts";
@@ -64,12 +64,12 @@ function TextGradient({ node, resolve, layer, gradientId }: TextLayerProps) {
   return layer === "fill" && typeof color !== "string" && <GradientDefinition gradient={color} id={gradientId} width={node.width} height={node.height} />;
 }
 
-function textPaint({ resolve, gradientId }: TextLayerProps, color: TextColor): string {
+function textPaint({ resolve, gradientId }: TextLayerProps, color: SolidOrGradient): string {
   return gradientOf(color) ? `url(#${gradientId})` : resolve(color as Color);
 }
 
 /** SVG の文字の色か線。 */
-function glyphPaint(props: TextLayerProps, color: TextColor): SVGProps<SVGTextElement> {
+function glyphPaint(props: TextLayerProps, color: SolidOrGradient): SVGProps<SVGTextElement> {
   const { node, resolve, layer } = props;
   const { stroke } = node.style;
   return layer === "stroke" && stroke ? { fill: "none", stroke: resolve(stroke.color), strokeWidth: stroke.width * 2, strokeLinejoin: "round" } : { fill: textPaint(props, color) };

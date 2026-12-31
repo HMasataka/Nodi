@@ -1,5 +1,5 @@
 import { fillPaints } from "@/document/fill.ts";
-import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type Paint, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, SIDES, type StrokeCap, type StrokeJoin, type TextColor, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type BoxStyle, type Color, type CornerRadii, type Fill, type Paint, type PathFillRule, type PathNode, type PatternFill, type ShapeStyle, SIDES, type SolidOrGradient, type StrokeCap, type StrokeJoin, type VectorPathCommand } from "@/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "@/document/stroke.ts";
 import { type Transform, transformPoint } from "@/document/transform.ts";
 
@@ -109,7 +109,7 @@ export function patternLines({ pattern, spacing, size, angle }: PatternFill, wid
   return pattern === "grid" ? [...family(angle), ...family(angle + 90)] : family(angle);
 }
 
-export function resolveFill(fill: TextColor, resolve: ColorResolver, width: number, height: number): string | ResolvedLinearFill | ResolvedRadialFill;
+export function resolveFill(fill: SolidOrGradient, resolve: ColorResolver, width: number, height: number): string | ResolvedLinearFill | ResolvedRadialFill;
 export function resolveFill(fill: Paint, resolve: ColorResolver, width: number, height: number): ResolvedFill;
 export function resolveFill(fill: Paint, resolve: ColorResolver, width: number, height: number): ResolvedFill {
   if (typeof fill === "string" || fill.type === "palette") return resolve(fill);
@@ -134,7 +134,7 @@ export interface ShapePaths {
   /** 塗りの色。下に描くものから並ぶ。 */
   fillColors: ResolvedFill[];
   stroke: PathCommand[] | null;
-  strokeColor: string;
+  strokeColor: string | ResolvedLinearFill | ResolvedRadialFill;
   strokeWidth: number;
   /** 線の端と角。矩形・楕円・フレームの閉じた内側線は既定（平らな端と尖った角）で描く。 */
   strokeCap: StrokeCap;
@@ -160,7 +160,7 @@ export function scaledCommands(node: PathNode): PathCommand[] {
 export function vectorShape(node: PathNode, resolve: ColorResolver): ShapePaths {
   const commands = scaledCommands(node);
   return { fill: commands, fillColors: resolveFills(node.style.fill, resolve, node.width, node.height), stroke: node.style.stroke?.width ? commands : null,
-    strokeColor: resolve(node.style.stroke?.color ?? "#000000"), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
+    strokeColor: resolveFill(node.style.stroke?.color ?? "#000000", resolve, node.width, node.height), strokeWidth: node.style.stroke?.width ?? 0, strokeDash: node.style.stroke?.dash ?? null,
     strokeCap: node.style.stroke?.cap ?? DEFAULT_STROKE_CAP, strokeJoin: node.style.stroke?.join ?? DEFAULT_STROKE_JOIN, fillRule: node.fillRule };
 }
 
@@ -204,7 +204,7 @@ export function boxShape(width: number, height: number, style: BoxStyle, resolve
     stroke: style.stroke && strokeWidth > 0
       ? roundedRectPath(inset, inset, width - strokeWidth, height - strokeWidth, insetRadii(style.cornerRadii, inset))
       : null,
-    strokeColor: resolve(style.stroke?.color ?? "#000000"),
+    strokeColor: resolveFill(style.stroke?.color ?? "#000000", resolve, width, height),
     strokeWidth,
     strokeCap: DEFAULT_STROKE_CAP,
     strokeJoin: DEFAULT_STROKE_JOIN,
@@ -222,7 +222,7 @@ export function ellipseShape(width: number, height: number, style: ShapeStyle, r
     stroke: style.stroke && strokeWidth > 0
       ? ellipsePath(cx, cy, Math.max(0, cx - strokeWidth / 2), Math.max(0, cy - strokeWidth / 2))
       : null,
-    strokeColor: resolve(style.stroke?.color ?? "#000000"),
+    strokeColor: resolveFill(style.stroke?.color ?? "#000000", resolve, width, height),
     strokeWidth,
     strokeCap: DEFAULT_STROKE_CAP,
     strokeJoin: DEFAULT_STROKE_JOIN,

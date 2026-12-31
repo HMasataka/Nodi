@@ -156,7 +156,8 @@ export type StrokeCap = (typeof STROKE_CAPS)[number];
 export const STROKE_JOINS = ["miter", "round", "bevel"] as const;
 export type StrokeJoin = (typeof STROKE_JOINS)[number];
 /** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。端 `cap` と角 `join` はパスの線だけが持ち、省略は既定（平らな端と尖った角）。 */
-export interface Stroke extends BorderEdge { dash?: number[]; cap?: StrokeCap; join?: StrokeJoin }
+/** 線の色のグラデーションの範囲は、塗りと同じく要素の枠に合わせる。 */
+export interface Stroke extends Omit<BorderEdge, "color"> { color: SolidOrGradient; dash?: number[]; cap?: StrokeCap; join?: StrokeJoin }
 export type Border = Partial<Record<Side, BorderEdge>>;
 export const MAX_STROKE_DASH_LENGTH = 8;
 export interface FillStop { position: number; color: Color }
@@ -173,8 +174,8 @@ export type PatternKind = (typeof PATTERN_KINDS)[number];
 export interface PatternFill { type: "pattern"; pattern: PatternKind; spacing: number; size: number; angle: number; color: Color; background: Color | null }
 /** 間隔の下限（px）。大きな要素に細かい模様を敷いても、引く線の数が増えすぎないようにする。 */
 export const MIN_PATTERN_SPACING = 1;
-/** 文字の色。グラデーションの範囲は、テキストの枠に合わせる。 */
-export type TextColor = Color | LinearFill | RadialFill;
+/** 線と文字の色。グラデーションの範囲は、要素の枠に合わせる。 */
+export type SolidOrGradient = Color | LinearFill | RadialFill;
 /** 塗りの1つ。 */
 export type Paint = Color | LinearFill | RadialFill | ConicFill | PatternFill;
 /** 図形の塗り。重ねるときは2つ以上の配列にし、前のものほど上に描く。1つなら配列にしない。 */
@@ -396,7 +397,7 @@ export type WritingMode = (typeof WRITING_MODES)[number];
 
 export interface TextStyle {
   fontSize: number;
-  color: TextColor;
+  color: SolidOrGradient;
   /** 文字の輪郭の外側に付ける線。すべての文字の線を先に描き、その上に文字を重ねる。 */
   stroke: BorderEdge | null;
   /** 行の中での揃え。justify は折り返した行の両端を枠にそろえ、justify-all は段落の最後の行もそろえる。縦書きでは、left・center・right を上・中央・下の揃えとして扱う。 */

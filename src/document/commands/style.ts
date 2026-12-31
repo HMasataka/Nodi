@@ -7,7 +7,7 @@ import { vectorPathIssue } from "@/document/vectorPath.ts";
 import { type Border, type CornerRadii, type Document, type DocumentNode, FONT_FEATURES, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
-import { fillOf, fillPaints, validFill, validTextColor } from "@/document/fill.ts";
+import { fillOf, fillPaints, validFill, validSolidOrGradient } from "@/document/fill.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { isNonNegative, isPositive, isRatio } from "@/document/numbers.ts";
@@ -75,10 +75,10 @@ const STROKE_KEYS = ["color", "width", "dash", "cap", "join"];
 const STROKE_END_ERROR = "線の端と角の指定が不正です";
 
 /** 色と 0 以上の太さを持ち、`keys` のほかの項目を持たない線か。 */
-function isLine(line: unknown, keys: readonly string[]): boolean {
+function isLine(line: unknown, keys: readonly string[], isColor: (value: unknown) => boolean = validColor): boolean {
   if (!line || typeof line !== "object" || Object.keys(line).some((key) => !keys.includes(key))) return false;
   const { color, width } = line as Record<string, unknown>;
-  return validColor(color) && isNonNegative(width);
+  return isColor(color) && isNonNegative(width);
 }
 
 function isBorder(border: unknown): boolean {
@@ -89,7 +89,7 @@ function isBorder(border: unknown): boolean {
 function boxStyleIssue(patch: Partial<RectangleStyle>): string | undefined {
   if (Object.keys(patch).some((key) => !["fill", "stroke", "cornerRadii", "border"].includes(key))) return "未知のスタイル項目です";
   if (patch.fill !== undefined && !validFill(patch.fill)) return "塗りの色・グラデーション・模様が不正です";
-  if (patch.stroke !== undefined && patch.stroke !== null && !isLine(patch.stroke, STROKE_KEYS)) return "線の色と幅が不正です";
+  if (patch.stroke !== undefined && patch.stroke !== null && !isLine(patch.stroke, STROKE_KEYS, validSolidOrGradient)) return "線の色と幅が不正です";
   if (patch.stroke?.cap !== undefined && !STROKE_CAPS.includes(patch.stroke.cap)) return STROKE_END_ERROR;
   if (patch.stroke?.join !== undefined && !STROKE_JOINS.includes(patch.stroke.join)) return STROKE_END_ERROR;
   if (patch.stroke && patch.stroke.dash !== undefined) {
@@ -234,7 +234,7 @@ export function setTextStyle(document: Document, id: string, patch: TextStylePat
   };
   if (maxLines !== undefined && !(Number.isInteger(maxLines) && maxLines > 0)) return Result.fail(new Error("最大行数は 1 以上の整数で指定してください"));
   if (!isPositive(style.fontSize)) return Result.fail(new Error("文字サイズは正の有限値で指定してください"));
-  if (!validTextColor(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、パレット参照、線形か放射状のグラデーションで指定してください"));
+  if (!validSolidOrGradient(style.color)) return Result.fail(new Error("文字色は #RRGGBB または #RRGGBBAA 形式、パレット参照、線形か放射状のグラデーションで指定してください"));
   if (style.stroke !== null && !isLine(style.stroke, ["color", "width"])) return Result.fail(new Error("文字の線の色と幅が不正です"));
   const colorIssue = paletteReferenceIssue(document, { color: style.color, stroke: style.stroke }, node);
   if (colorIssue) return Result.fail(new Error(colorIssue));

@@ -105,11 +105,12 @@ const strokeDash = z.array(z.number()).superRefine((value, context) => {
   const issue = strokeDashIssue(value);
   if (issue) context.addIssue({ code: "custom", message: issue });
 });
-const stroke = z.strictObject({ color, width: nonnegative, dash: strokeDash.optional() }).nullable();
+const solidOrGradient = z.union([color, linearFill, radialFill]);
+const stroke = z.strictObject({ color: solidOrGradient, width: nonnegative, dash: strokeDash.optional() }).nullable();
 const shapeStyle = z.strictObject({ fill, stroke: stroke.optional() });
 const normalizedShapeStyle = z.strictObject({ fill, stroke });
 // パスの線だけが端と角の形を持てる。矩形・楕円・フレームの線は閉じた内側線なので持たない（strictObject で拒否する）。
-const pathStroke = z.strictObject({ color, width: nonnegative, dash: strokeDash.optional(), cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() }).nullable();
+const pathStroke = z.strictObject({ color: solidOrGradient, width: nonnegative, dash: strokeDash.optional(), cap: z.enum(STROKE_CAPS).optional(), join: z.enum(STROKE_JOINS).optional() }).nullable();
 const pathStyle = z.strictObject({ fill, stroke: pathStroke.optional() });
 const normalizedPathStyle = z.strictObject({ fill, stroke: pathStroke });
 const vectorCommand = z.discriminatedUnion("kind", [
@@ -146,7 +147,7 @@ const variable = z.discriminatedUnion("type", [
   z.strictObject({ id, name, type: z.literal("font"), family: fontFamily, weight: fontWeight, deleted }),
 ]);
 const lineHeight = z.number().finite().positive();
-const textStyleBase = { fontSize: z.number().finite().positive(), color: z.union([color, linearFill, radialFill]), textAlign: z.enum(TEXT_ALIGNS), maxLines: z.number().int().positive().optional(),
+const textStyleBase = { fontSize: z.number().finite().positive(), color: solidOrGradient, textAlign: z.enum(TEXT_ALIGNS), maxLines: z.number().int().positive().optional(),
   fontFeatures: z.array(z.enum(FONT_FEATURES)).min(1).refine((value) => FONT_FEATURES.filter((feature) => value.includes(feature)).join() === value.join(), `字形の機能は ${FONT_FEATURES.join("・")} の順に、重ねずに指定してください`).optional() };
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
   fontWeight: fontWeight.optional(), fontSize: z.number().finite().positive().optional(), fontFamily: fontFamily.optional(),
@@ -622,7 +623,7 @@ function checkPaletteReferences(document: CheckedDocument, context: Issues) {
     if (!value || typeof value !== "object") return;
     const style = value as Record<string, unknown>;
     if ("fill" in style) visitFill(style.fill, [...path, "fill"]);
-    if ("stroke" in style && style.stroke && typeof style.stroke === "object") visitColor((style.stroke as { color?: unknown }).color, [...path, "stroke", "color"]);
+    if ("stroke" in style && style.stroke && typeof style.stroke === "object") visitFill((style.stroke as { color?: unknown }).color, [...path, "stroke", "color"]);
     if ("border" in style && style.border && typeof style.border === "object") {
       for (const side of SIDES) {
         const edge = (style.border as Record<string, unknown>)[side];

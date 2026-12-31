@@ -52,7 +52,7 @@ export function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, wid
   }
   if (shape.stroke) {
     tracePath(ctx, shape.stroke);
-    ctx.strokeStyle = shape.strokeColor;
+    ctx.strokeStyle = typeof shape.strokeColor === "string" ? shape.strokeColor : canvasGradient(ctx, shape.strokeColor, width, height);
     ctx.lineWidth = shape.strokeWidth;
     // 編集画面の SVG と同じ形にする。角の比は Canvas の既定（10）ではなく SVG の既定（4）にそろえる。
     ctx.lineCap = shape.strokeCap;

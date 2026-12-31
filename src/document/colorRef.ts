@@ -95,9 +95,9 @@ function mapFill(fill: Fill, map: (color: Color) => Color): Fill {
   return changed ? { ...fill, stops } : fill;
 }
 
-function mapStroke(stroke: Stroke | null, map: (color: Color) => Color): Stroke | null {
+function mapStroke<S extends Stroke>(stroke: S | null, map: (color: Color) => Color): S | null {
   if (stroke === null) return null;
-  const color = map(stroke.color);
+  const color = mapFill(stroke.color, map);
   return color === stroke.color ? stroke : { ...stroke, color };
 }
 
