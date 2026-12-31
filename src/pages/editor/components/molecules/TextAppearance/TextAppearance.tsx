@@ -2,8 +2,10 @@ import { type MouseEvent, useMemo, useState } from "react";
 
 import { ColorField } from "@/pages/editor/components/molecules/ColorField";
 import { ContentEditor } from "@/pages/editor/components/atoms/ContentEditor";
+import { FontPickerField } from "@/pages/editor/components/molecules/FontPicker";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { matchTextMarkKey } from "@/pages/editor/shortcuts.ts";
+import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { Overridable } from "@/pages/editor/components/atoms/Overridable";
 import { TextStyleEditor } from "@/pages/editor/components/molecules/TextStyleEditor";
 import type { VariableBindings } from "@/pages/editor/components/molecules/VariableBinding";
@@ -40,9 +42,12 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
   const underline = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => mark?.underline === true);
   const code = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => mark?.code === true);
   const first = marks.find((mark) => mark.start <= selection.start && mark.end > selection.start);
-  const firstColor = first?.color ?? node.style.color;
-  const color = canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => (mark?.color ?? node.style.color) === firstColor)
-    ? firstColor : node.style.color;
+  // 選択範囲でそろっている値。そろっていなければ本文の値を出す。
+  function rangeValue<Key extends "color" | "fontSize" | "fontFamily">(key: Key): TextStyle[Key] {
+    const base = node.style[key];
+    const value = (first?.[key] ?? base) as TextStyle[Key];
+    return canStyle && rangeHasMark(marks, selection.start, selection.end, (mark) => (mark?.[key] ?? base) === value) ? value : base;
+  }
 
   function apply(patch: TextMarkPatch) {
     if (!canStyle) return;
@@ -84,8 +89,17 @@ export function TextAppearance({ node, fontFamilies, onTextContent, onTextStyle,
         <IconButton icon="code" label="コード" pressed={code} disabled={!canStyle} {...keepSelection}
           onClick={() => apply({ code: !code })} />
       </div>
-      <div className="text-mark-color">
-        <ColorField key={`${selection.start}:${selection.end}`} label="文字色" value={color} fallback={node.style.color}
+      <div className="text-mark-field">
+        <FontPickerField label="書体" value={rangeValue("fontFamily")} families={fontFamilies} disabled={!canStyle} onChange={(fontFamily) => apply({ fontFamily })} />
+        <IconButton icon="reset" label="選択範囲の書体を戻す" disabled={!canStyle} {...keepSelection} onClick={() => apply({ fontFamily: null })} />
+      </div>
+      <div className="text-mark-field">
+        <NumberField key={`${selection.start}:${selection.end}`} className="is-wide-label" label="サイズ" range={{ above: 0 }} value={rangeValue("fontSize")} disabled={!canStyle}
+          onCommit={(fontSize) => apply({ fontSize })} />
+        <IconButton icon="reset" label="選択範囲のサイズを戻す" disabled={!canStyle} {...keepSelection} onClick={() => apply({ fontSize: null })} />
+      </div>
+      <div className="text-mark-field">
+        <ColorField key={`${selection.start}:${selection.end}`} label="文字色" value={rangeValue("color")} fallback={node.style.color}
           disabled={!canStyle} onChange={(value) => apply({ color: value })} />
         <IconButton icon="reset" label="選択範囲の文字色を戻す" disabled={!canStyle} {...keepSelection} onClick={() => apply({ color: null })} />
       </div>

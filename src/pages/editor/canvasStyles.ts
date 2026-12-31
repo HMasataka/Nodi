@@ -7,7 +7,7 @@ import type { Point } from "@/pages/editor/geometry.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import type { SnapGuide } from "@/pages/editor/snapping.ts";
-import { CODE_CORNER_RADIUS, textFragmentStyle } from "@/rendering/textLayout.ts";
+import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle, type TextLine, textLineFont, textLineHeight } from "@/rendering/textLayout.ts";
 import { type Color, type CornerRadii, type EllipseNode, type FrameNode, type Geometry, type IconNode, type ImageNode, type NodeGeometry, NOTE_STYLE, type NoteNode, type PathNode, type RectangleNode, type TextMark, type TextNode } from "@/document/types.ts";
 import { cssImageFilter, hasImageFilters } from "@/document/imageFilters.ts";
 import { type Orientation, type Transform, transformPoint } from "@/document/transform.ts";
@@ -128,13 +128,19 @@ export function noteNodeStyle(node: NoteNode, shadowFilterId?: string): CSSPrope
   return { ...nodeBoxStyle(node, shadowFilterId), background: NOTE_STYLE.background, borderRadius: NOTE_STYLE.cornerRadius };
 }
 
-export function textLineStyle(node: TextNode): CSSProperties {
-  return { height: node.style.fontSize * node.style.lineHeight };
+export function textLineStyle(node: TextNode, line: Pick<TextLine, "fragments">): CSSProperties {
+  const height = textLineHeight(node, line);
+  if (!hasMixedFont(line)) return { height };
+  const { fontFamily, fontWeight, fontSize } = textLineFont(node, line);
+  return { height, fontFamily, fontWeight, fontSize };
 }
 
-export function textMarkStyle(node: TextNode, mark: TextMark, resolve: (color: Color) => string): CSSProperties {
+/** 装飾した文字の見た目。`mixed` は、文字サイズか書体を変えた文字がある行のとき。 */
+export function textMarkStyle(node: TextNode, mark: TextMark | null, resolve: (color: Color) => string, mixed = false): CSSProperties {
   const appearance = textFragmentStyle(node, mark);
   return {
+    // 行の高さとベースラインは行の書体だけで決め、文字ごとの行の高さで広げない。
+    ...(mixed ? { fontSize: appearance.fontSize, lineHeight: 0 } : {}),
     fontFamily: appearance.fontFamily,
     fontWeight: appearance.fontWeight,
     color: resolve(appearance.color),

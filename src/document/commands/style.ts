@@ -5,14 +5,14 @@ import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { validFill } from "@/document/fill.ts";
 import { valueAt } from "@/document/overrides.ts";
 import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkRangeEdit, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type VectorPathCommand } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { isNonNegative, isPositive, isRatio } from "@/document/numbers.ts";
+import { markFontFamilies, patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
-import { patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 
 function matchesPatch(current: object, patch: object): boolean {
   return Object.entries(patch).every(([key, value]) => {
@@ -189,10 +189,15 @@ export function setTextContent(document: Document, id: string, content: string):
     : current);
 }
 
+function markFontIssue(document: Document, marks: readonly TextMarkPatch[]): string | null {
+  const unknown = markFontFamilies(marks).find((family) => !knownFontFamily(document.fonts, family));
+  return unknown === undefined ? null : `書体が見つかりません: ${unknown}`;
+}
+
 export function setTextMarks(document: Document, id: string, marks: TextMark[]): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node || node.type !== "text") return Result.fail(new Error(`テキストが見つかりません: ${id}`));
-  const issue = textMarkIssue(node.content, marks) ?? paletteReferenceIssue(document, marks, node);
+  const issue = textMarkIssue(node.content, marks) ?? markFontIssue(document, marks) ?? paletteReferenceIssue(document, marks, node);
   if (issue) return Result.fail(new Error(issue));
   return updateNode(document, id, (current) => current.type === "text" && sameValue(current.marks ?? [], marks)
     ? current : { ...current, marks: marks.map((mark) => ({ ...mark })) });
@@ -201,7 +206,7 @@ export function setTextMarks(document: Document, id: string, marks: TextMark[]):
 export function setTextMarkRange(document: Document, id: string, edit: TextMarkRangeEdit): Result.Result<Document, Error> {
   const node = findNode(document, id);
   if (!node || node.type !== "text") return Result.fail(new Error(`テキストが見つかりません: ${id}`));
-  const issue = textMarkPatchIssue(edit.content, edit.start, edit.end, edit.patch) ?? paletteReferenceIssue(document, edit.patch, node);
+  const issue = textMarkPatchIssue(edit.content, edit.start, edit.end, edit.patch) ?? markFontIssue(document, [edit.patch]) ?? paletteReferenceIssue(document, edit.patch, node);
   if (issue) return Result.fail(new Error(issue));
   const marks = patchTextMarks(remapTextMarks(node.content, edit.content, node.marks ?? []), edit.start, edit.end, edit.patch);
   return updateNode(document, id, (current) => current.type === "text" && (current.content !== edit.content || !sameValue(current.marks ?? [], marks))

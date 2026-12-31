@@ -47,7 +47,7 @@ test("フレームとテキストは既定値とクリップ設定を反映す�
     lineHeight: 1.8, letterSpacing: "-0.5px",
     fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontWeight: 700,
   });
-  assert.deepEqual(textLineStyle(textNode), { height: 28 });
+  assert.deepEqual(textLineStyle(textNode, { fragments: [] }), { height: 28 });
 });
 
 test("部分装飾は色・太さ・下線・コード背景をスタイルへ変換する", () => {

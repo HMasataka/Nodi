@@ -21,9 +21,30 @@ export function textVerticalMetrics(ctx: CanvasRenderingContext2D, fontSize: num
 }
 
 export function textFragmentStyle(node: TextNode, mark: TextMark | null) {
-  const font = resolvedTextFont({ fontFamily: mark?.code ? "monospace" : node.style.fontFamily,
+  const font = resolvedTextFont({ fontFamily: mark?.fontFamily ?? (mark?.code ? "monospace" : node.style.fontFamily),
     fontWeight: mark?.fontWeight ?? node.style.fontWeight });
-  return { ...font, color: mark?.color ?? node.style.color, underline: mark?.underline === true, code: mark?.code === true };
+  return { ...font, fontSize: mark?.fontSize ?? node.style.fontSize, color: mark?.color ?? node.style.color, underline: mark?.underline === true, code: mark?.code === true };
+}
+
+/** 文字サイズか書体を変えた文字がある行か。 */
+export function hasMixedFont({ fragments }: Pick<TextLine, "fragments">): boolean {
+  return fragments.some(({ mark }) => mark?.fontSize !== undefined || mark?.fontFamily !== undefined);
+}
+
+/**
+ * 行の高さとベースラインを決める書体。その行で一番大きい文字に合わせる。
+ * 本文のサイズが一番大きければ本文の書体を使い、サイズを変えていない行の位置を動かさない。
+ */
+export function textLineFont(node: TextNode, { fragments }: Pick<TextLine, "fragments">) {
+  const base = textFragmentStyle(node, null);
+  if (fragments.length === 0) return base;
+  const styles = fragments.map(({ mark }) => textFragmentStyle(node, mark));
+  const largest = styles.reduce((found, style) => style.fontSize > found.fontSize ? style : found);
+  return largest.fontSize === base.fontSize ? base : largest;
+}
+
+export function textLineHeight(node: TextNode, line: Pick<TextLine, "fragments">): number {
+  return textLineFont(node, line).fontSize * node.style.lineHeight;
 }
 
 export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = node.width) {
@@ -42,7 +63,7 @@ export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, w
     }
     return groups.map(({ text, mark }) => {
       const style = textFragmentStyle(node, mark);
-      ctx.font = canvasFont(style, node.style.fontSize);
+      ctx.font = canvasFont(style, style.fontSize);
       return { text, mark, width: ctx.measureText(text).width + (nativeSpacing ? 0 : graphemeSegments(text).length * letterSpacing) };
     });
   }
@@ -62,9 +83,8 @@ export function layoutTextLines(ctx: CanvasRenderingContext2D, node: TextNode, w
  */
 export function measureTextSize(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth = Number.POSITIVE_INFINITY): { width: number; height: number } {
   const { lines } = layoutTextLines(ctx, node, wrapWidth);
-  const lineHeight = node.style.fontSize * node.style.lineHeight;
   const width = lines.reduce((max, line) => Math.max(max, line.width), 0) + TEXT_PADDING * 2;
-  const height = lines.length * lineHeight + TEXT_PADDING * 2;
+  const height = lines.reduce((sum, line) => sum + textLineHeight(node, line), 0) + TEXT_PADDING * 2;
   return { width, height };
 }
 

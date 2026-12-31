@@ -1166,8 +1166,8 @@ button {
 /* 選択範囲の装飾は、見出しの右にアイコンボタンを並べる。 */
 .text-mark-row { display: flex; align-items: center; gap: var(--space-4); }
 .text-mark-caption { flex: 1; min-width: 0; color: var(--text-label); font-size: var(--font-size-11); line-height: var(--line-height-11); }
-.text-mark-color { display: flex; align-items: center; gap: var(--space-4); }
-.text-mark-color > :first-child { flex: 1; min-width: 0; }
+.text-mark-field { display: flex; align-items: center; gap: var(--space-4); }
+.text-mark-field > :first-child { flex: 1; min-width: 0; }
 .content-editor { width: 100%; min-height: 100px; border: 1px solid var(--field-border); border-radius: 4px; padding: 8px; resize: vertical; font: 12px/1.5 "Avenir Next", sans-serif; }
 /* つまみは白地に紫の枠の 8px 角。角の中心に置く。 */
 .resize-handle {

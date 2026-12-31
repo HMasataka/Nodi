@@ -326,6 +326,8 @@ export interface TextMark {
   end: number;
   color?: Color;
   fontWeight?: number;
+  fontSize?: number;
+  fontFamily?: TextStyle["fontFamily"];
   underline?: true;
   code?: true;
 }
@@ -333,6 +335,8 @@ export interface TextMark {
 export interface TextMarkPatch {
   color?: Color | null;
   fontWeight?: number | null;
+  fontSize?: number | null;
+  fontFamily?: TextStyle["fontFamily"] | null;
   underline?: boolean;
   code?: boolean;
 }
