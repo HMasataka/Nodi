@@ -26,3 +26,23 @@ test("結合した絵文字を途中で切らず、枠より幅広い一文字�
   assert.deepEqual(wrap("👩‍💻👩‍💻", 24), ["👩‍💻", "👩‍💻"]);
   assert.deepEqual(wrap("大", 2), ["大"]);
 });
+
+test("行頭に置かない文字は前の文字と一緒に次の行へ送り、開き括弧は行末に残さない", () => {
+  assert.deepEqual(wrap("山川空。海", 24), ["山川", "空。海"]);
+  assert.deepEqual(wrap("山川空」。海", 32), ["山川", "空」。海"]);
+  assert.deepEqual(wrap("山川「空海」", 24), ["山川", "「空", "海」"]);
+  assert.deepEqual(wrap("データー", 24), ["デー", "ター"]);
+  assert.deepEqual(wrap("go home.", 56), ["go", "home."], "英単語は途中で分けずに送る");
+  assert.deepEqual(wrap("山川 。空", 16), ["山川", "。空"], "空白の後ろでは、そのまま折り返す");
+});
+
+test("枠が狭く禁則を守れないときは、文字を失わずに枠の幅で分ける", () => {
+  assert.deepEqual(wrap("空。海", 8), ["空", "。", "海"]);
+  assert.deepEqual(wrap("「「「空」」」", 16), ["「「", "「空", "」」", "」"]);
+  const content = "「ウォッチ」、っと（A.B）。長い international、ー々！";
+  for (let width = 0; width <= content.length * 8; width += 8) {
+    const lines = wrap(content, width);
+    assert.equal(lines.join("").replaceAll(" ", ""), content.replaceAll(" ", ""), `幅 ${width}`);
+    if (width >= 8) assert.ok(lines.every((line) => line.length * 8 <= width), `幅 ${width}: ${lines.join("|")}`);
+  }
+});

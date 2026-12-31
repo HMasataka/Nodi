@@ -14,32 +14,63 @@ export function graphemeBoundaries(text: string): Set<number> {
 
 export interface TextUnit { text: string; start: number; end: number }
 
+const BLANK = /^[ \t]$/u;
+/** 行頭に置かない文字。句読点、閉じ括弧、小書きのかな、長音記号と繰り返しの記号。 */
+const NOT_AT_LINE_START = /^[、。，．・：；？！､｡･,.:;?!」』）］｝〕〉》】〙〗”’｣)\]}ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰ-ㇿｧ-ｯーｰ々ゝゞヽヾ]/u;
+/** 行末に置かない文字。開き括弧。 */
+const NOT_AT_LINE_END = /^[「『（［｛〔〈《【〘〖“‘｢([{]/u;
+/** 単語の途中でも改行できる文字。 */
+const BREAKS_ANYWHERE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ーｰ]/u;
+
+interface WrapUnit extends TextUnit { word: number }
+
+function canBreakBetween(before: WrapUnit, after: WrapUnit): boolean {
+  if (BLANK.test(before.text)) return true;
+  if (BLANK.test(after.text) || NOT_AT_LINE_START.test(after.text) || NOT_AT_LINE_END.test(before.text)) return false;
+  return before.word !== after.word || (BREAKS_ANYWHERE.test(before.text) && BREAKS_ANYWHERE.test(after.text));
+}
+
+/** `next` が入らない行を、改行できる最も後ろの位置で分ける。どこでも分けられないほど枠が狭ければ、禁則より枠を優先して行の終わりで分ける。 */
+function breakPosition(line: WrapUnit[], next: WrapUnit): number {
+  const units = [...line, next];
+  const firstVisible = line.findIndex((unit) => !BLANK.test(unit.text));
+  for (let position = line.length; position > firstVisible; position--) {
+    if (canBreakBetween(units[position - 1], units[position])) return position;
+  }
+  return line.length;
+}
+
 export function wrapTextUnits(content: string, width: number, measure: (units: TextUnit[]) => number): TextUnit[][] {
   const lines: TextUnit[][] = [];
   const availableWidth = Math.max(0, width);
+  const fits = (units: TextUnit[]) => measure(units) <= availableWidth;
+  function pushLine(units: WrapUnit[]) {
+    lines.push(units.map(({ text, start, end }) => ({ text, start, end })));
+  }
   function layoutParagraph(paragraph: string, offset: number) {
-    let line: TextUnit[] = [];
-    function finishLine() {
+    let line: WrapUnit[] = [];
+    // 行を1つ終え、次の行へ送る文字を残す。空白だけの行は捨てる。
+    function finishLine(position: number) {
+      const finished = line.slice(0, position);
+      line = line.slice(position);
       // 折り返しで行末になった空白は描かず、明示改行の空行は別に残す。
-      while (line.length && /^[ \t]$/u.test(line[line.length - 1].text)) line.pop();
-      lines.push(line);
-      line = [];
+      while (finished.length && BLANK.test(finished[finished.length - 1].text)) finished.pop();
+      if (finished.length) pushLine(finished);
     }
     for (const { segment: word, index } of words.segment(paragraph)) {
       const units = Array.from(graphemes.segment(word), ({ segment, index: position }) => ({
-        text: segment, start: offset + index + position, end: offset + index + position + segment.length,
+        text: segment, start: offset + index + position, end: offset + index + position + segment.length, word: index,
       }));
-      if (measure([...line, ...units]) <= availableWidth) { line.push(...units); continue; }
-      if (line.some((unit) => !/^[ \t]$/u.test(unit.text))) finishLine();
-      else line = [];
-      if (/^[ \t]+$/u.test(word)) continue;
-      if (measure(units) <= availableWidth) { line = units; continue; }
+      if (fits([...line, ...units])) { line.push(...units); continue; }
+      if (/^[ \t]+$/u.test(word)) { finishLine(line.length); continue; }
+      if (line.length) finishLine(breakPosition(line, units[0]));
+      if (fits([...line, ...units])) { line.push(...units); continue; }
       for (const unit of units) {
-        if (line.length && measure([...line, unit]) > availableWidth) finishLine();
+        while (line.length && !fits([...line, unit])) finishLine(breakPosition(line, unit));
         line.push(unit);
       }
     }
-    lines.push(line);
+    pushLine(line);
   }
   let offset = 0;
   for (const match of content.matchAll(/\r\n?|\n/g)) {
