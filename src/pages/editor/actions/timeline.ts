@@ -20,9 +20,9 @@ export function timelineActions({ design, applyDocument, applyEdit }: DocumentSt
     onAddKeyframe: (animationId: string, property: AnimatableProperty, keyframe: Keyframe) => {
       if (selectedId) applyDocument(addKeyframe(design(), selectedId, animationId, property, keyframe));
     },
-    onSetKeyframe: (animationId: string, property: AnimatableProperty, time: number, patch: KeyframePatch) => {
-      if (selectedId) applyDocument(setKeyframe(design(), selectedId, animationId, property, time, patch));
-    },
+    // 変更できたかを返す。タイムラインは、時刻を変えられたときだけ選択を新しい時刻へ移す。
+    onSetKeyframe: (animationId: string, property: AnimatableProperty, time: number, patch: KeyframePatch): boolean =>
+      selectedId !== null && applyDocument(setKeyframe(design(), selectedId, animationId, property, time, patch)),
     onRemoveKeyframe: (animationId: string, property: AnimatableProperty, time: number) => {
       if (selectedId) applyDocument(removeKeyframe(design(), selectedId, animationId, property, time));
     },

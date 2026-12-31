@@ -21,7 +21,7 @@ test("タイムラインが再生・シークとキーフレーム編集欄を�
     node, playback: { playhead: 500, playing: false, play: noOperation, pause: noOperation, stop: noOperation, seek: noOperation },
     scrollProgress: 0, onScrollProgress: noOperation, activeAnimationId: null, onSelectAnimation: noOperation, onClose: noOperation,
     onAddAnimation: () => null, onRemoveAnimation: noOperation, onSetTiming: noOperation,
-    onAddKeyframe: noOperation, onSetKeyframe: noOperation, onRemoveKeyframe: noOperation,
+    onAddKeyframe: noOperation, onSetKeyframe: () => true, onRemoveKeyframe: noOperation,
   }));
   assert.match(markup, /500 \/ 1000 ms/);
   assert.match(markup, /aria-label="再生"/);

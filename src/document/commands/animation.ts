@@ -22,6 +22,11 @@ function missingKeyframe(animation: Animation, property: AnimatableProperty, tim
   return track?.keyframes.some((keyframe) => keyframe.time === time) ? null : new Error(`キーフレームが見つかりません: ${property} ${time}ms`);
 }
 
+// キーフレームは時刻で特定するので、同じ属性の同じ時刻には1つしか置けない。
+function duplicateKeyframe(animation: Animation, property: AnimatableProperty, time: number): Error | null {
+  return missingKeyframe(animation, property, time) ? null : new Error(`同じ時刻にキーフレームがあります: ${property} ${time}ms`);
+}
+
 export type AnimationTimingPatch = Partial<Pick<Animation, "name" | "trigger" | "duration" | "delay" | "repeat">>;
 
 export function addAnimation(document: Document, nodeId: string, input: { name: string; trigger: AnimationTrigger }): Result.Result<{ document: Document; animation: Animation }, Error> {
@@ -72,10 +77,13 @@ export function setAnimationTiming(document: Document, nodeId: string, animation
 export function addKeyframe(document: Document, nodeId: string, animationId: string, property: AnimatableProperty, keyframe: Keyframe): Result.Result<Document, Error> {
   const node = findNode(document, nodeId);
   if (!node) return Result.fail(new Error(`要素が見つかりません: ${nodeId}`));
-  if (!animationIn(node, animationId)) return Result.fail(new Error(`アニメーションが見つかりません: ${animationId}`));
+  const target = animationIn(node, animationId);
+  if (!target) return Result.fail(new Error(`アニメーションが見つかりません: ${animationId}`));
   if (!ANIMATABLE_PROPERTIES.includes(property)) return Result.fail(new Error("属性が不正です"));
   const issue = keyframeIssue(keyframe.time, keyframe.value, keyframe.easing);
   if (issue) return Result.fail(new Error(issue));
+  const duplicate = duplicateKeyframe(target, property, keyframe.time);
+  if (duplicate) return Result.fail(duplicate);
   return updateNode(document, nodeId, (current) => {
     const animation = animationIn(current, animationId);
     if (!animation) return current;
@@ -101,6 +109,8 @@ export function setKeyframe(document: Document, nodeId: string, animationId: str
   if (patch.time !== undefined && !isNonNegative(patch.time)) return Result.fail(new Error("キーフレームの時刻は 0 以上の有限値で指定してください"));
   if (patch.value !== undefined && (typeof patch.value !== "number" || !Number.isFinite(patch.value))) return Result.fail(new Error("キーフレームの値は有限値で指定してください"));
   if (patch.easing !== undefined && !EASINGS.includes(patch.easing)) return Result.fail(new Error("緩急が不正です"));
+  const duplicate = patch.time === undefined || patch.time === time ? null : duplicateKeyframe(target, property, patch.time);
+  if (duplicate) return Result.fail(duplicate);
   return updateNode(document, nodeId, (current) => {
     const animation = animationIn(current, animationId);
     const track = animation?.tracks.find((item) => item.property === property);

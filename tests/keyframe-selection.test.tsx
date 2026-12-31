@@ -12,15 +12,16 @@ const animation = (id: string): Animation => ({ id, name: id, trigger: "load", d
   tracks: [{ property: "opacity", keyframes: [{ time: 0, value: 0, easing: "linear" }, { time: 500, value: 1, easing: "linear" }] }] });
 const KEYFRAME = "不透明度 0 ms のキーフレーム";
 
-async function timeline() {
+async function timeline(playhead = 0, onSetKeyframe = () => true) {
   const shown: { node: DocumentNode; animationId: string } = { node: rectangle({ id: "a", animations: [animation("fade"), animation("pop")] }), animationId: "fade" };
   const removed: unknown[] = [];
-  const page = await mount(() => <Timeline node={shown.node} playback={{ playhead: 0, playing: false, play: noOperation, pause: noOperation, stop: noOperation, seek: noOperation }}
+  const added: unknown[] = [];
+  const page = await mount(() => <Timeline node={shown.node} playback={{ playhead, playing: false, play: noOperation, pause: noOperation, stop: noOperation, seek: noOperation }}
     scrollProgress={0} onScrollProgress={noOperation} activeAnimationId={shown.animationId} onSelectAnimation={noOperation} onClose={noOperation} onAddAnimation={() => null} onRemoveAnimation={noOperation}
-    onSetTiming={noOperation} onAddKeyframe={noOperation} onSetKeyframe={noOperation} onRemoveKeyframe={(...values) => removed.push(values)} />);
+    onSetTiming={noOperation} onAddKeyframe={(...values) => added.push(values)} onSetKeyframe={onSetKeyframe} onRemoveKeyframe={(...values) => removed.push(values)} />);
   // キーボードの Enter と Space は、ブラウザがボタンの click に変える。
   const press = (label: string) => page.act(() => page.get(label).props.onClick(fakeEvent(page.get(label))));
-  return { page, shown, removed, press };
+  return { page, shown, removed, added, press };
 }
 
 test("キーフレームをキーボードで選んで削除できる", async () => {
@@ -47,4 +48,26 @@ test("アニメーションや要素を替えると、同じ属性と時刻の�
       assert.equal(page.get("キーフレームを削除").props.disabled, true);
     }
   }
+});
+
+test("再生位置にすでにキーフレームがあれば足さずに選び、なければ足す", async () => {
+  const existing = await timeline(500);
+  await existing.press("再生位置にキーフレームを追加");
+  assert.deepEqual(existing.added, []);
+  assert.equal(existing.page.get("不透明度 500 ms のキーフレーム").props["aria-pressed"], true);
+  const empty = await timeline(200);
+  await empty.press("再生位置にキーフレームを追加");
+  assert.equal(empty.added.length, 1);
+});
+
+test("時刻の変更を断られたら、元のキーフレームを選んだままにする", async () => {
+  let asked = 0;
+  const { page, press } = await timeline(0, () => { asked++; return false; });
+  await press(KEYFRAME);
+  const [label] = page.all((element) => element.tagName === "label" && element.textContent === "時刻");
+  const [input] = page.all((element) => element.props.id === label.props.htmlFor);
+  await page.act(() => input.props.onChange({ currentTarget: { value: "500" }, target: { value: "500" } }));
+  await page.act(() => input.props.onBlur({ currentTarget: input, target: input }));
+  assert.equal(asked, 1);
+  assert.equal(page.get(KEYFRAME).props["aria-pressed"], true);
 });

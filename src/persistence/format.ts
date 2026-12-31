@@ -9,7 +9,7 @@ import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { textMarkIssue } from "@/document/textMarks.ts";
 import type { ValidationIssue } from "@/document/issues.ts";
 import { ANIMATABLE_PROPERTIES, type Animation, ANIMATION_TRIGGERS, bySide, type ComponentDefinition, DEFAULT_ANIMATION_DELAY, DEFAULT_ANIMATION_REPEAT, DEFAULT_EASING, DEFAULT_ICON_STYLE, DEFAULT_IMAGE_FILTERS, DEFAULT_IMAGE_STYLE, DEFAULT_LAYOUT_ALIGNMENT, DEFAULT_LAYOUT_GAP, DEFAULT_LAYOUT_JUSTIFY, DEFAULT_LAYOUT_MODE, DEFAULT_LAYOUT_PADDING, DEFAULT_PATH_FILL_RULE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_SIZE_CONSTRAINT, DEFAULT_TEXT_STYLE, type Document, type DocumentNode, EASINGS, type EmbeddedFont, FONT_SOURCE_PATTERN, FONT_STYLES, HEX_COLOR_PATTERN, ICON_LIBRARIES, IMAGE_FITS, IMAGE_SOURCE_PATTERN, type InstanceOverride, LAYOUT_ALIGNMENTS, LAYOUT_JUSTIFIES, LAYOUT_MODES, MAX_FONT_SOURCE_LENGTH, MAX_IMAGE_SOURCE_LENGTH, type Padding, type PaletteColor, PATH_FILL_RULES, type Shadow, SHADOW_KINDS, SIDES, SIZE_MODES, type SizeConstraint, type SpacingToken, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, type Variable, VARIABLE_TARGETS, type VariableTarget, ZERO_CORNER_RADII } from "@/document/types.ts";
-import { applyOverride, excludedOverrideKeys, type OverrideIssue } from "@/document/overrides.ts";
+import { applyOverride, excludedOverrideKeys, mapDocumentOverrides, type OverrideIssue } from "@/document/overrides.ts";
 import { childGroups, type TreeNode } from "@/document/childGroups.ts";
 import { compactPadding, uniformPadding } from "@/document/padding.ts";
 import { findVariant, variantValuesText } from "@/document/instances.ts";
@@ -59,7 +59,7 @@ const animation = z.strictObject({ id, name, trigger: animationTrigger, duration
   .refine((value) => new Set(value.tracks.map((track) => track.property)).size === value.tracks.length, "同じ属性のトラックを複数指定できません");
 const normalizedKeyframe = z.strictObject({ time: animationTime, value: coordinate, easing });
 const normalizedAnimationTrack = z.strictObject({ property: animatableProperty, keyframes: z.array(normalizedKeyframe).min(1) })
-  .refine((track) => track.keyframes.every((item, index) => index === 0 || track.keyframes[index - 1].time <= item.time), "キーフレームを時刻順に指定してください");
+  .refine((track) => track.keyframes.every((item, index) => index === 0 || track.keyframes[index - 1].time < item.time), "キーフレームを時刻順に、時刻を重ねずに指定してください");
 const normalizedAnimation = z.strictObject({ id, name, trigger: animationTrigger, duration: dimension, delay: animationTime, repeat: z.number().int().positive(), tracks: z.array(normalizedAnimationTrack).min(1) })
   .refine((value) => new Set(value.tracks.map((track) => track.property)).size === value.tracks.length, "同じ属性のトラックを複数指定できません");
 // 属性ごとに参照する変数の ID。参照先があり、種類と属性が合うかは checkVariables で確かめる。
@@ -635,6 +635,17 @@ const internalComponentDefinition = z.strictObject({ id, name, node: internalNod
 const internalDocumentBase = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional() });
 export const internalDocumentSchema = internalDocumentBase.superRefine(checkDocument).superRefine(checkOverrideValues);
 
+// 以前の版は同じ時刻にキーフレームを重ねて保存できた。開けなくならないよう、読み込むときに同じ時刻の最後の1つだけを残す。
+function lastAtEachTime<T extends { time: number }>(keyframes: T[]): T[] {
+  return keyframes.filter((keyframe, index) => keyframes[index + 1]?.time !== keyframe.time);
+}
+
+function normalizeOverrideKeyframes(override: InstanceOverride): InstanceOverride {
+  const animations = z.array(animation).safeParse(override.animations);
+  if (!animations.success) return override;
+  return { ...override, animations: animations.data.map((item) => ({ ...item, tracks: item.tracks.map((track) => ({ ...track, keyframes: lastAtEachTime(track.keyframes) })) })) };
+}
+
 function normalizeAnimation(input: z.infer<typeof animation>): Animation {
   return {
     ...input,
@@ -642,7 +653,7 @@ function normalizeAnimation(input: z.infer<typeof animation>): Animation {
     repeat: input.repeat ?? DEFAULT_ANIMATION_REPEAT,
     tracks: input.tracks.map((track) => ({
       ...track,
-      keyframes: track.keyframes.map((keyframe) => ({ ...keyframe, easing: keyframe.easing ?? DEFAULT_EASING })),
+      keyframes: lastAtEachTime(track.keyframes).map((keyframe) => ({ ...keyframe, easing: keyframe.easing ?? DEFAULT_EASING })),
     })),
   };
 }
@@ -950,7 +961,7 @@ export function parseDocument(json: string): Result.Result<Document, readonly Va
   if (Result.isFailure(parsed)) return parsed;
   const validated = Result.parse(documentSchema, parsed.value);
   if (Result.isFailure(validated)) return validated;
-  const document: Document = {
+  const document = mapDocumentOverrides({
     version: 1 as const,
     children: validated.value.children.map(normalizeNode),
     palette: validated.value.palette ?? [],
@@ -961,7 +972,7 @@ export function parseDocument(json: string): Result.Result<Document, readonly Va
       id: font.id, family: font.family, style: font.style ?? "normal",
       weight: typeof font.weight === "number" ? [font.weight, font.weight] : [font.weight[0], font.weight[1]], source: font.source })) } : {}),
     ...(validated.value.variables?.length ? { variables: validated.value.variables } : {}),
-  };
+  }, normalizeOverrideKeyframes);
   const overrideIssues = documentOverrideIssues(document);
   if (overrideIssues.length > 0) return Result.fail(overrideIssues);
   return Result.succeed(document);
