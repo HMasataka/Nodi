@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import { canvasInteraction } from "./support/handlers.ts";
 import { CanvasNodes } from "../src/pages/editor/components/molecules/CanvasNode/CanvasNode.tsx";
 import { ColorResolverContext } from "../src/pages/editor/colorContext.ts";
 import { createColorResolver } from "../src/document/colorRef.ts";
 import { createLayoutMeasure } from "../src/rendering/textLayout.ts";
-import type { Document } from "../src/document/types.ts";
 import { fakeCanvas } from "./support/fakeCanvas.ts";
 import { renderFramePng } from "../src/export/framePng.ts";
+import { renderSingleFramePng } from "./support/framePng.ts";
 import { resolveDocumentInstances } from "../src/document/instances.ts";
 import { resolveDocumentLayout } from "../src/document/layout.ts";
 import { component, document, frame, instance, paletteColor, rectangle, success, text } from "./support/factories.ts";
+import type { Document, TextNode } from "../src/document/types.ts";
 import { type PathCommand, pathToString } from "../src/document/shapePath.ts";
 
 const background = { type: "palette" as const, id: "background" };
@@ -100,3 +101,29 @@ for (const [frameId, label] of [["page", "最上位のフレーム"], ["card", "
     assert.ok(root.fills[0].startsWith(`M 0 0 L ${canvas.width} 0 L ${canvas.width} ${canvas.height} `), "画像の大きさは編集画面のフレームと同じ");
   });
 }
+
+/** 編集画面が描く文字の断片を、行ごとに「太さ 大きさ 書体 色 本文」で表す。 */
+function fragmentsOnCanvas(node: TextNode): string[][] {
+  const markup = renderToStaticMarkup(<CanvasNodes nodes={[node]} selectedId={null} interaction={canvasInteraction} />).replaceAll("&quot;", "'");
+  const styleOf = (css: string) => Object.fromEntries(css.split(";").map((declaration) => declaration.split(/:(.*)/)));
+  const base = styleOf(markup.match(/class="canvas-text[^"]*"[^>]*style="([^"]*)"/)?.[1] ?? markup.match(/style="([^"]*)"/)![1]);
+  return markup.split(/<span class="canvas-text-line"[^>]*>/).slice(1).map((line) =>
+    [...line.matchAll(/<span style="([^"]*)">([^<]*)|(?:^|<\/span>)([^<]+)/g)].map(([, css, marked, plain]) => {
+      const style = { ...base, ...(css ? styleOf(css) : {}) };
+      return `${style["font-weight"]} ${style["font-size"]} ${style["font-family"]} ${style.color} ${marked ?? plain}`;
+    }));
+}
+
+test("PNG と編集画面は、装飾のある行とない行が混ざった文字を同じ書体と色で描く", async () => {
+  const node = text({ id: "text", width: 300, height: 200, content: "plain code\nplain\nred\nplain", style: { color: "#222222" },
+    marks: [{ start: 6, end: 10, code: true }, { start: 17, end: 20, color: "#cc0000", fontWeight: 700 }] });
+  const drawn: string[] = [];
+  const context: Record<string, any> = { fillText: (value: string) => { drawn.push(`${context.font.replaceAll('"', "'")} ${context.fillStyle} ${value}`); } };
+  const { canvas, environment } = fakeCanvas(context);
+  vi.stubGlobal("document", { createElement: () => canvas });
+  const shown = fragmentsOnCanvas(node);
+  vi.unstubAllGlobals();
+  success(await renderSingleFramePng(frame({ width: 300, height: 200, children: [node] }), environment));
+  assert.equal(shown.length, 4);
+  assert.deepEqual(drawn, shown.flat());
+});
