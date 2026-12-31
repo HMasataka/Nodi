@@ -39,6 +39,7 @@
 | `src/pages/editor/hooks/useMcpBridge.ts` | 実行中のアプリへの MCP 要求を編集 API に渡す。編集画面の撮影・画像の追加・ファイル操作（保存・新規作成・開く）は、撮影や読み込みを待って非同期に応答する。開いている文書の情報は変わるたびにアプリ側へ知らせ、アプリの存在の確認（`get_instance_info`）には Rust 側が画面を待たずに答える |
 | `src/pages/editor/canvasCapture.ts` | MCP の編集画面の撮影。選択枠などを隠して WebView を撮り、キャンバスの範囲を切り出して照合用の数値を付ける |
 | `src/pages/editor/shortcuts.ts`・`hooks/useEditorShortcuts.ts` | キーボードショートカットの判定と実行。割り当ては `docs/shortcuts.md` |
+| `src/pages/editor/hooks/usePreviewAnimations.ts` | プレビューの中の操作で始まるアニメーションの再生 |
 | `src/pages/editor/hooks/usePreviewMode.ts` | プレビューの開閉と、対象のフレーム |
 | `src/pages/editor/numberInput.ts` | 数値の欄の入力の読み取り。数値の欄は `atoms/NumberField` を使い、空欄と数でない入力は確定せず元の値に戻す |
 | `src/pages/editor/hooks/useDraft.ts` | 入力欄の下書きと、欄を離れたときの確定。外からの値の変化も取り込む |

@@ -1,4 +1,5 @@
-import type { AnimatableProperty, Animation, AnimationTrigger, Document, DocumentNode, Easing, Keyframe } from "@/document/types.ts";
+import { collectNodes } from "@/document/documentNodes.ts";
+import type { AnimatableProperty, Animation, AnimationTrigger, Document, DocumentNode, Easing, FrameNode, Keyframe } from "@/document/types.ts";
 
 /** アニメーションが時刻 `t` に与える属性値。対象外の属性は含まれない。 */
 export type AnimatedValues = Partial<Record<AnimatableProperty, number>>;
@@ -78,11 +79,11 @@ export function evaluateScrollAnimation(animation: Animation, progress: number):
 }
 
 // 要素の `triggers` のアニメーションの値を `evaluate` で求め、文書のすべての要素に当てる。`scale` は要素の属性として未対応のため反映しない。
-function withAnimatedValues(document: Document, triggers: TriggerResolver | undefined, evaluate: (animation: Animation) => AnimatedValues): Document {
+function withAnimatedValues(document: Document, triggers: TriggerResolver | undefined, evaluate: (animation: Animation, node: DocumentNode) => AnimatedValues): Document {
   function applyNode(node: DocumentNode): DocumentNode {
     const active = triggers?.(node);
     const values: AnimatedValues = {};
-    for (const animation of node.animations) if (!active || active.has(animation.trigger)) Object.assign(values, evaluate(animation));
+    for (const animation of node.animations) if (!active || active.has(animation.trigger)) Object.assign(values, evaluate(animation, node));
     const { scale: _scale, ...attributes } = values;
     return node.type === "frame"
       ? { ...node, ...attributes, children: node.children.map(applyNode) }
@@ -98,6 +99,25 @@ function withAnimatedValues(document: Document, triggers: TriggerResolver | unde
  */
 export function applyAnimations(document: Document, timeMs: number, resolveTriggers?: TriggerResolver): Document {
   return withAnimatedValues(document, resolveTriggers, (animation) => evaluateAnimation(animation, timeMs));
+}
+
+/** 要素のきっかけが起きた時刻。まだ起きていなければ undefined。 */
+export type StartResolver = (node: DocumentNode, trigger: AnimationTrigger) => number | undefined;
+
+/** きっかけが起きた時刻から数えた値を、フレームとその中の要素に当てる。きっかけが起きていないアニメーションは当てない。 */
+export function applyStartedAnimations(frame: FrameNode, timeMs: number, startOf: StartResolver): FrameNode {
+  return withAnimatedValues({ version: 1, children: [frame], components: [], palette: [], spacing: [] }, undefined, (animation, node) => {
+    const start = startOf(node, animation.trigger);
+    return start === undefined ? {} : evaluateAnimation(animation, timeMs - start);
+  }).children[0] as FrameNode;
+}
+
+/** きっかけが起きたアニメーションが、すべて終わる時刻。 */
+export function lastAnimationEnd(frame: FrameNode, startOf: StartResolver): number {
+  return Math.max(0, ...collectNodes([frame]).flatMap((node) => node.animations.map((animation) => {
+    const start = startOf(node, animation.trigger);
+    return start === undefined ? 0 : start + animation.delay + animation.duration * animation.repeat;
+  })));
 }
 
 const SCROLL_TRIGGERS: ReadonlySet<AnimationTrigger> = new Set(["scroll"]);
