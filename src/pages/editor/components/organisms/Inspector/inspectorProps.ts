@@ -1,5 +1,5 @@
 import type { Alignment, FrameLayoutPatch, IconPatch, InteractionsPatch, LayerDirection, LayoutPositioning, NotePatch, SelectionSpacing, SizeAxis, SizeConstraintPatch, SpacingAxis, TextIconAlignment } from "@/document/commands/index.ts";
-import type { BlendMode, ComponentDefinition, ComponentVariant, DocumentNode, EmbeddedFont, FrameStyle, Geometry, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, ShapeOperation, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
+import type { BlendMode, ComponentDefinition, ComponentVariant, DocumentNode, EmbeddedFont, FrameStyle, Geometry, Grain, ImageStyle, InstanceOverride, PathFillRule, PinnedEdge, RectangleStyle, Shadow, ShapeOperation, SpacingToken, TextMarkRangeEdit, TextStyle, Variable, VariableTarget, VectorPathCommand } from "@/document/types";
 
 /** インスタンスの中の要素の上書きを、ふだんのプロパティで編集している状態。 */
 export interface OverrideEditing {
@@ -39,6 +39,7 @@ export interface InspectorProps {
   onOpacity(opacity: number): void;
   onShadows(shadows: Shadow[]): void;
   onBlur(blur: number): void;
+  onGrain(grain: Grain | null): void;
   onBlendMode(mode: BlendMode | "normal"): void;
   onMask(isMask: boolean): void;
   onTextContent(content: string): void;

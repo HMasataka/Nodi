@@ -1,6 +1,6 @@
 import type { DocumentStore } from "@/pages/editor/documentStore.ts";
 import { Result } from "@praha/byethrow";
-import { bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlendMode, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setPinnedEdge, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
+import { bindVariable, changeInteractions, type LayoutPositioning, setAnnotation, setBlendMode, setBlur, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageStyle, setLayoutPositioning, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setOpacity, setPath, setPinnedEdge, setRotation, setShadows, setTextContent, setTextMarkRange, setTextStyle, type SizeAxis, type SizeConstraintPatch, toggleFlip } from "@/document/commands/index.ts";
 import type { Document, Geometry, ImageStyle, VariableTarget } from "@/document/types";
 
 type NodeEdit = (document: Document, id: string) => Result.Result<Document, Error>;
@@ -19,6 +19,7 @@ export function nodePropertyActions({ applyDocument, previewEdit }: DocumentStor
     onOpacity: change(setOpacity),
     onShadows: change(setShadows),
     onBlur: change(setBlur),
+    onGrain: change(setGrain),
     onBlendMode: change(setBlendMode),
     onAnnotation: change(setAnnotation),
     onInteractions: change(changeInteractions),

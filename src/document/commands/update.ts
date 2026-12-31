@@ -3,7 +3,7 @@ import { Result } from "@praha/byethrow";
 import { childNodes } from "@/document/childGroups.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameValue } from "@/document/sameValue.ts";
-import { BLEND_MODES, type BlendMode, type Document, type DocumentNode, type Geometry, type Interactions, PINNED_EDGES, type PinnedEdge, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
+import { BLEND_MODES, type BlendMode, type Document, type DocumentNode, type Geometry, type Grain, type Interactions, MAX_GRAIN_SIZE, MIN_GRAIN_SIZE, PINNED_EDGES, type PinnedEdge, type Shadow, SHADOW_KINDS } from "@/document/types.ts";
 import { destinationFrameIds, interactionIssue, placedInteraction } from "@/document/interactions.ts";
 import { findNode, placeNodes, updateNode } from "@/document/commands/tree.ts";
 import { IDENTITY_TRANSFORM, invertTransform, normalizeRotation, transformVector } from "@/document/transform.ts";
@@ -282,6 +282,17 @@ export function setShadows(document: Document, id: string, shadows: Shadow[]): R
 export function setBlur(document: Document, id: string, blur: number): Result.Result<Document, Error> {
   if (!isNonNegative(blur)) return Result.fail(new Error("ぼかし量は 0 以上の有限値で指定してください"));
   return updateNode(document, id, (node) => node.blur === blur ? node : { ...node, blur });
+}
+
+/** 明暗の細かい粒を付ける。null で外す。 */
+export function setGrain(document: Document, id: string, grain: Grain | null): Result.Result<Document, Error> {
+  if (grain !== null && !(Number.isFinite(grain.size) && grain.size >= MIN_GRAIN_SIZE && grain.size <= MAX_GRAIN_SIZE)) return Result.fail(new Error(`ノイズの粒の大きさは ${MIN_GRAIN_SIZE}〜${MAX_GRAIN_SIZE}px で指定してください`));
+  if (grain !== null && !(Number.isFinite(grain.amount) && grain.amount > 0 && grain.amount <= 1)) return Result.fail(new Error("ノイズの濃さは 0 より大きく 1 以下で指定してください"));
+  return updateNode(document, id, (node) => {
+    if (sameValue(node.grain ?? null, grain)) return node;
+    const { grain: _removed, ...rest } = node;
+    return (grain === null ? rest : { ...rest, grain: { size: grain.size, amount: grain.amount } }) as typeof node;
+  });
 }
 
 export function setMask(document: Document, id: string, isMask: boolean): Result.Result<Document, Error> {

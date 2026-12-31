@@ -114,6 +114,7 @@ get_state {}
 - `set_opacity`: 要素全体の不透明度 `opacity` を0〜1で設定する。フレームは子を含むグループに適用する。
 - `set_shadows`: 要素の影を `shadows`（配列）でまとめて置き換える。空の配列で影をなくす。各影は `kind`（`outer`・`inner`、省略時 `outer`）・`color`・`offsetX`・`offsetY`・`blur`（0 以上）・`spread`（省略時 0、負で縮める）。前の影ほど上に描く。色は6桁／8桁HEXかパレット参照。
 - `set_blend_mode`: `id` と `mode`（`normal`・`multiply`・`screen`・`overlay`・`darken`・`lighten`）で、下の色との混ぜ方を変える。`normal` で混ぜずに重ねる。要素の情報には、`normal` 以外のときだけ `blendMode` が入る。
+- `set_grain`: 紙の粒やかすれのような、明暗の細かい粒を要素全体に重ねる。`grain` は `size`（粒の大きさ px、0.5〜64）と `amount`（濃さ、0より大きく1以下）で、`null` で外す。
 - `set_blur`: 要素全体のぼかしの標準偏差 `blur` を0以上のpx値で指定する。0で解除する。画像の色調整フィルターとは別。
 - `set_shape_style`・`set_frame_style` の `fill` は単色や `null` のほか、`type: "linear"`、正規化した `start`・`end`、2個以上の `{ position, color }` の `stops` を持つ線形グラデーションを指定できる。
 - `add_element` は `type: "icon"` と `icon`（アイコン集の中の名前）、省略可能な `library`（既定 `"lucide"`）・`color`・`strokeWidth` に対応する。アイコン集にない名前はエラーになる。
