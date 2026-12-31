@@ -1,17 +1,17 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { AssetHeader } from "@/pages/editor/components/organisms/AssetsPanel/AssetHeader.tsx";
-import type { ComponentDefinition } from "@/document/types";
 import { definitionFrames } from "@/document/instances.ts";
 import { Icon } from "@/pages/editor/components/atoms/Icon";
 import { IconButton } from "@/pages/editor/components/atoms/IconButton";
 import { AssetRow, rowMenuEntries } from "@/pages/editor/components/molecules/AssetRow";
+import type { ComponentDefinition, InstanceNode } from "@/document/types";
 import { ComponentVariants, type ComponentVariantsProps } from "@/pages/editor/components/organisms/AssetsPanel/ComponentVariants.tsx";
 
 export interface ComponentsSectionProps extends Omit<ComponentVariantsProps, "component"> {
   components: ComponentDefinition[];
-  /** インスタンスを選んでいるときの参照元。行を強調し、操作を出す。 */
-  highlightedId: string | null;
+  /** キャンバスで選んでいるインスタンス。参照元の行を選んだ状態にする。 */
+  selectedInstance: Pick<InstanceNode, "id" | "componentRef"> | null;
   onPlaceInstance(componentId: string): void;
   onRename(componentId: string, name: string): void;
   onDuplicate(componentId: string): void;
@@ -20,22 +20,31 @@ export interface ComponentsSectionProps extends Omit<ComponentVariantsProps, "co
   onSetSlot(componentId: string, nodeId: string, slot: boolean): void;
 }
 
-export function ComponentsSection({ components, highlightedId, onPlaceInstance, onRename, onDuplicate, onRemove, onSetSlot, ...variants }: ComponentsSectionProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const highlightedRef = useRef<HTMLDivElement | null>(null);
-  const activeId = highlightedId ?? variants.selectedVariant?.componentId ?? selectedId;
+export function ComponentsSection({ components, selectedInstance, onPlaceInstance, onRename, onDuplicate, onRemove, onSetSlot, ...variants }: ComponentsSectionProps) {
+  const [pressedId, setPressedId] = useState<string | null>(null);
+  const sourceRef = useRef<HTMLDivElement | null>(null);
+  const instanceId = selectedInstance?.id ?? null;
+  const sourceId = selectedInstance?.componentRef ?? null;
+  const { selectedVariant } = variants;
+  // 行とキャンバスの選択は、最後に押したほうを優先する。別のインスタンスや組み合わせを選んだら、押した行を忘れる。
+  const [previous, setPrevious] = useState({ instanceId, selectedVariant });
+  if (previous.instanceId !== instanceId || previous.selectedVariant !== selectedVariant) {
+    setPrevious({ instanceId, selectedVariant });
+    if (instanceId || selectedVariant) setPressedId(null);
+  }
+  const activeId = pressedId ?? sourceId ?? selectedVariant?.componentId;
 
   useEffect(() => {
-    if (highlightedId) highlightedRef.current?.scrollIntoView({ block: "nearest" });
-  }, [highlightedId]);
+    if (instanceId) sourceRef.current?.scrollIntoView({ block: "nearest" });
+  }, [instanceId]);
 
   return <section className="asset-section" aria-label="コンポーネント">
     <AssetHeader title="コンポーネント" count={components.length} />
     {components.map((component) => {
       const active = component.id === activeId;
       return <Fragment key={component.id}>
-      <AssetRow ref={component.id === highlightedId ? highlightedRef : undefined} className="component-row" name={component.name} active={active}
-        onSelect={() => setSelectedId(component.id)} rename={{ label: "コンポーネント名", onRename: (name) => onRename(component.id, name) }}
+      <AssetRow ref={component.id === sourceId ? sourceRef : undefined} className="component-row" name={component.name} active={active}
+        onSelect={() => setPressedId(component.id)} rename={{ label: "コンポーネント名", onRename: (name) => onRename(component.id, name) }}
         leading={<Icon name="component" />}
         actions={<IconButton size="small" icon="plus" label={`${component.name}をキャンバスに配置`} onClick={() => onPlaceInstance(component.id)} />}
         menu={(rename) => rowMenuEntries({ place: () => onPlaceInstance(component.id), rename,

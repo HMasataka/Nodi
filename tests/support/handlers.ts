@@ -7,12 +7,12 @@ export const noOperation = () => {};
 
 /** AssetsPanel に渡す、空の文書の内容と何もしない操作。変えたい節だけ上書きする。 */
 export const assetsPanelProps = {
-  components: { components: [], highlightedId: null, selectedVariant: null, onSelectVariant: noOperation, variantUsage: () => 0, onPlaceInstance: noOperation, onRename: noOperation, onDuplicate: noOperation,
-    onRemove: noOperation, onSetSlot: noOperation, onAddProperty: noOperation, onUpdateProperty: noOperation, onRemoveProperty: noOperation, onAddVariant: noOperation, onRemoveVariant: noOperation },
+  components: { components: [], selectedInstance: null, selectedVariant: null, onSelectVariant: noOperation, variantUsage: () => 0, onPlaceInstance: noOperation, onRename: noOperation, onDuplicate: noOperation,
+    onRemove: noOperation, onSetSlot: noOperation, onAddProperty: noOperation, onUpdateProperty: () => true, onRemoveProperty: noOperation, onAddVariant: noOperation, onRemoveVariant: noOperation },
   themes: { themes: [], onCreate: noOperation, onRename: noOperation, onRemove: noOperation },
   colors: { palette: [], themes: [], onCreate: noOperation, onImport: noOperation, onRename: noOperation, onRecolor: noOperation, onDuplicate: noOperation, onDelete: noOperation, onSetThemeColor: noOperation },
-  spacing: { tokens: [], usages: {}, onCreate: noOperation, onRename: noOperation, onValue: noOperation, onRemove: noOperation },
-  variables: { variables: [], themes: [], fontFamilies: [], onCreate: noOperation, onRename: noOperation, onDuplicate: noOperation, onRemove: noOperation,
+  spacing: { tokens: [], usages: {}, onCreate: () => null, onRename: noOperation, onValue: noOperation, onRemove: noOperation },
+  variables: { variables: [], themes: [], fontFamilies: [], onCreate: () => null, onRename: noOperation, onDuplicate: () => null, onRemove: noOperation,
     onSetNumber: noOperation, onSetNumberTheme: noOperation, onSetFont: noOperation },
 } satisfies AssetsPanelProps;
 

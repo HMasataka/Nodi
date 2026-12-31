@@ -27,7 +27,7 @@ test("見出しに名前と件数を置き、コンポーネントを行に並�
 });
 
 test("インスタンスの参照元の行を強調し、配置のボタンと「⋯」を出す", () => {
-  const markup = render({ highlightedId: "nav" });
+  const markup = render({ selectedInstance: { id: "placed", componentRef: "nav" } });
   assert.match(markup, /class="asset-row component-row is-active"><svg[^]*?aria-pressed="true">Nav link<\/button><div class="asset-row-actions">/);
   assert.match(markup, /aria-label="Nav linkをキャンバスに配置"/);
   assert.match(markup, /aria-haspopup="menu"[^>]*aria-label="Nav linkの操作"/);

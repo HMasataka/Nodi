@@ -10,7 +10,7 @@ async function mountPanel() {
   const calls: unknown[][] = [];
   const record = (name: string) => (...values: unknown[]) => { calls.push([name, ...values]); };
   const props: AssetsPanelProps = {
-    components: { ...assetsPanelProps.components, onRename: record("component"), onUpdateProperty: record("property"),
+    components: { ...assetsPanelProps.components, onRename: record("component"), onUpdateProperty: (...values) => { calls.push(["property", ...values]); return true; },
       components: [component({ id: "card", name: "Card", node: frame(), properties: [{ name: "tone", values: ["Light"] }], variants: [{ values: { tone: "Light" }, overrides: {} }] })] },
     themes: { ...assetsPanelProps.themes, themes: ["Day"], onRename: record("theme") },
     colors: { ...assetsPanelProps.colors, themes: ["Day"], palette: [paletteColor({ id: "ink", name: "Ink" })], onRename: record("color") },

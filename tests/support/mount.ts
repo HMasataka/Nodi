@@ -24,6 +24,7 @@ export class FakeElement extends EventTarget {
   hasAttribute(name: string) { return name in this.attributes; }
   focus() { this.ownerDocument.activeElement = this; }
   select() {}
+  scrollIntoView() {}
   /** フォーカスを外し、部品の onBlur を呼ぶ。 */
   blur() {
     if (this.ownerDocument.activeElement !== this) return;

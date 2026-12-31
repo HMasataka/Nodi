@@ -40,7 +40,7 @@ test("レイヤーではインスタンスの下に slot の行を出し、差�
 });
 
 test("アセットでコンポーネントを選ぶと定義の中のフレームを並べ、slot の印を切り換えられる", () => {
-  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} components={{ ...assetsPanelProps.components, components: [card], highlightedId: "cp" }} />);
+  const markup = renderToStaticMarkup(<AssetsPanel {...assetsPanelProps} components={{ ...assetsPanelProps.components, components: [card], selectedInstance: { id: "placed", componentRef: "cp" } }} />);
   const rows = [...markup.matchAll(/class="asset-row definition-frame-row"[^>]*>.*?<span class="asset-row-name">([^<]+)<\/span>.*?aria-pressed="(true|false)"/g)].map(([, name, pressed]) => [name, pressed]);
   assert.deepEqual(rows, [["Body", "true"], ["Footer", "true"]]);
 });

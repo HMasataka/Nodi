@@ -156,7 +156,7 @@ function DocumentEditor({ session, workspace }: DocumentEditorProps) {
             slotsOf={(node) => { const definition = node.type === "instance" ? design.components.find((component) => component.id === node.componentRef) : undefined; return definition ? definitionSlots(definition.node) : []; }}
             onFillSlot={actions.components.onFillSlot} />
           : <AssetsPanel
-            components={{ ...actions.components, components: design.components, highlightedId: selected?.type === "instance" ? selected.componentRef : null,
+            components={{ ...actions.components, components: design.components, selectedInstance: selected?.type === "instance" ? selected : null,
               selectedVariant: editingVariant ? selectedVariant : null, onSelectVariant: (componentId, values) => selectVariant({ componentId, values }),
               variantUsage: (componentId, values) => variantUsage(design, componentId, values) }}
             themes={{ ...actions.themes, themes }}
