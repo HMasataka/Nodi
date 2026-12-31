@@ -1,7 +1,8 @@
 import { lineAlign } from "@/rendering/justify.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
+import { rubyFontSize } from "@/rendering/ruby.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
-import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textVerticalMetrics } from "@/rendering/textLayout.ts";
+import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, placedRubies, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import type { Color, TextNode } from "@/document/types.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 import { layoutVerticalText, verticalUnderlineX } from "@/rendering/verticalLayout.ts";
@@ -67,17 +68,18 @@ function paintVerticalText(ctx: CanvasRenderingContext2D, node: TextNode, resolv
   const nativeSpacing = "letterSpacing" in ctx;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  for (const { text, x, y, rotated, mark } of glyphs) {
+  for (const { text, x, y, rotated, mark, ruby } of glyphs) {
     const appearance = textFragmentStyle(node, mark);
-    ctx.font = canvasFont(appearance, appearance.fontSize);
-    if (nativeSpacing) ctx.letterSpacing = `${rotated ? letterSpacing : 0}px`;
+    const spacing = rotated && !ruby ? letterSpacing : 0;
+    ctx.font = canvasFont(appearance, ruby ? rubyFontSize(appearance.fontSize) : appearance.fontSize);
+    if (nativeSpacing) ctx.letterSpacing = `${spacing}px`;
     ctx.fillStyle = resolve(appearance.color);
     if (!rotated) { ctx.fillText(text, x, y); continue; }
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.PI / 2);
-    if (nativeSpacing || letterSpacing === 0) ctx.fillText(text, 0, 0);
-    else drawSpacedText(ctx, text, 0, 0, letterSpacing, "left");
+    if (nativeSpacing || spacing === 0) ctx.fillText(text, 0, 0);
+    else drawSpacedText(ctx, text, 0, 0, spacing, "left");
     ctx.restore();
   }
 }
@@ -110,15 +112,18 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
       else drawSpacedText(ctx, text, x, y, letterSpacing, align);
       continue;
     }
-    let left = alignedLeft(align, x, line.width);
+    let edge = alignedLeft(align, x, line.width);
     for (const fragment of line.fragments) {
+      const left = edge + (fragment.shift ?? 0);
+      const width = fragment.width - (fragment.after ?? 0);
+      edge += fragment.width;
       const appearance = textFragmentStyle(node, fragment.mark);
       ctx.font = canvasFont(appearance, appearance.fontSize);
       ctx.textAlign = "left";
       if (appearance.code) {
         const code = textVerticalMetrics(ctx, appearance.fontSize);
         ctx.beginPath();
-        ctx.roundRect(left, y - code.ascent, fragment.width, code.ascent + code.descent, CODE_CORNER_RADIUS);
+        ctx.roundRect(left, y - code.ascent, width, code.ascent + code.descent, CODE_CORNER_RADIUS);
         ctx.fillStyle = RENDER_COLORS.codeBackground;
         ctx.fill();
       }
@@ -131,16 +136,24 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
       if (appearance.underline) {
         ctx.beginPath();
         ctx.moveTo(left, y + 2);
-        ctx.lineTo(left + fragment.width, y + 2);
+        ctx.lineTo(left + width, y + 2);
         ctx.strokeStyle = resolve(appearance.color);
         ctx.lineWidth = 1;
         ctx.stroke();
       }
       if (appearance.strikethrough) {
         // WebKit は、基準線から上の高さの3分の1だけ上に線の上端を置く。
-        ctx.fillRect(left, y - textVerticalMetrics(ctx, appearance.fontSize).ascent / 3, fragment.width, strikethroughWidth(appearance.fontSize));
+        ctx.fillRect(left, y - textVerticalMetrics(ctx, appearance.fontSize).ascent / 3, width, strikethroughWidth(appearance.fontSize));
       }
-      left += fragment.width;
     }
+  }
+  for (const { text, x: left, y, fontSize, spacing, mark } of placedRubies(ctx, node, lines)) {
+    const appearance = textFragmentStyle(node, mark);
+    ctx.font = canvasFont(appearance, fontSize);
+    ctx.fillStyle = resolve(appearance.color);
+    ctx.textAlign = "left";
+    if (nativeSpacing) ctx.letterSpacing = `${spacing}px`;
+    if (nativeSpacing || spacing === 0) ctx.fillText(text, left, y);
+    else drawSpacedText(ctx, text, left, y, spacing, "left");
   }
 }

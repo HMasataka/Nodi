@@ -129,7 +129,7 @@ get_state {}
 - `add_image`: `path` に PNG・JPEG・WEBP・SVG のファイル（5 MB まで）を指定し、文書に埋め込んだ画像要素を追加する。`x`・`y` は必須で、`name`・`parentId`・`width`・`height` は省略できる。`width`・`height` を両方省くと元の画像の大きさ、片方だけ省くと元の縦横比を保った大きさになる。ファイルは `add_font` と同じく MCP サーバーが読み、形式は拡張子ではなく中身で見分ける。対応しない形式・大きすぎるファイル・表示できない画像はエラーになり、文書は変わらない。結果は要素の情報と、元の大きさ `naturalWidth`・`naturalHeight`。
 - `set_image_filters`: 画像の `filters` に明るさ・コントラスト・彩度・グレースケール・セピア・色相の変更項目を指定。未指定の項目は維持される。
 - `set_text_style`: テキストの `fontSize`・`color`・`textAlign`（`left`・`center`・`right`・`justify`＝折り返した行の両端をそろえる・`justify-all`＝最後の行もそろえる）・`fontFamily`（`default`・`system`・`serif`・`monospace`）・`fontWeight`（100〜900 の 100 刻み）・`lineHeight`（倍率）・`letterSpacing`（px、負値も可）・`writingMode`（`horizontal`・`vertical`）・`verticalAlign`（`top`・`middle`・`bottom`。枠の中での行の位置）・`maxLines`（描く行数の上限。超えたら末尾に「…」を付ける。`null` で外す）・`fontFeatures`（`tnum`＝等幅数字、`palt`＝文字詰めの並び。渡した並びに置き換え、`null` で外す）を変更。縦書きでは `textAlign` の `left`・`center`・`right` が上・中央・下に、`verticalAlign` が右・中央・左になる。
-- `set_text_marks`: テキスト本文の UTF-16 範囲 `start`・`end` と、その範囲の `color`・`fontWeight`・`fontSize`・`fontFamily`・`underline: true`（下線）・`strikethrough: true`（取り消し線）・`code: true` を配列で指定して置換。範囲は昇順・非重複で文字境界に揃える。
+- `set_text_marks`: テキスト本文の UTF-16 範囲 `start`・`end` と、その範囲の `color`・`fontWeight`・`fontSize`・`fontFamily`・`underline: true`（下線）・`strikethrough: true`（取り消し線）・`ruby`（範囲に振るルビの文字列）・`code: true` を配列で指定して置換。範囲は昇順・非重複で文字境界に揃える。
 - `combine_shapes`: 同じ親の矩形・楕円・パスを `ids` に2つ以上渡し、`operation`（`union`＝合体、`subtract`＝型抜き、`intersect`＝交差）で1つのパスに置き換える。型抜きは、一番下の図形から上の図形を抜く。塗り・線・効果・重なり順は一番下の図形を引き継ぎ、元の図形は残らない。自動レイアウトの中の図形とマスクは合成できない。応答は新しいパスの情報。
 - `delete_element` / `duplicate_element`: ID で削除・複製。フレームの子孫も対象に含み、複製した全要素の ID を再生成。
 - `list_palette`: 文書のカラーパレット一覧（`id`・`name`・6/8桁HEX の `color`）を取得。

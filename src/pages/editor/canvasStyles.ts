@@ -135,11 +135,12 @@ export function noteNodeStyle(node: NoteNode, shadowFilterId?: string): CSSPrope
   return { ...nodeBoxStyle(node, shadowFilterId), background: NOTE_STYLE.background, borderRadius: NOTE_STYLE.cornerRadius };
 }
 
-export function textLineStyle(node: TextNode, line: Pick<TextLine, "fragments">): CSSProperties {
-  const height = textLineHeight(node, line);
-  if (!hasMixedFont(line)) return { height };
+export function textLineStyle(node: TextNode, line: Pick<TextLine, "fragments" | "rubySpace">): CSSProperties {
+  const height = textLineHeight(node, line) - (line.rubySpace ?? 0);
+  const space = line.rubySpace ? { marginTop: line.rubySpace } : {};
+  if (!hasMixedFont(line)) return { height, ...space };
   const { fontFamily, fontWeight, fontSize } = textLineFont(node, line);
-  return { height, fontFamily, fontWeight, fontSize };
+  return { height, ...space, fontFamily, fontWeight, fontSize };
 }
 
 /** 装飾した文字の見た目。`mixed` は、文字サイズか書体を変えた文字がある行のとき。 */

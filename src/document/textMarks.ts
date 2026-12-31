@@ -5,7 +5,7 @@ import { validColor } from "@/document/colorRef.ts";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout.ts";
 import { type TextMark, type TextMarkPatch, type TextNode } from "@/document/types.ts";
 
-const STYLE_KEYS = ["color", "fontWeight", "fontSize", "fontFamily", "underline", "strikethrough", "code"] as const;
+const STYLE_KEYS = ["color", "fontWeight", "fontSize", "fontFamily", "underline", "strikethrough", "ruby", "code"] as const;
 const MARK_KEYS = new Set<string>(["start", "end", ...STYLE_KEYS]);
 
 /** 文字サイズと書体の値の問題。文書に書体があるかは、呼び出し側で確かめる。 */
@@ -13,6 +13,10 @@ function fontValueIssue({ fontSize, fontFamily }: TextMarkPatch): string | null 
   if (fontSize !== undefined && fontSize !== null && !isPositive(fontSize)) return "装飾の文字サイズは正の有限値で指定してください";
   if (fontFamily !== undefined && fontFamily !== null && (typeof fontFamily !== "string" || fontFamily === "")) return "装飾の書体が不正です";
   return null;
+}
+
+function rubyIssue(ruby: TextMarkPatch["ruby"]): string | null {
+  return ruby === undefined || ruby === null || (typeof ruby === "string" && ruby.trim() !== "" && !/[\r\n]/.test(ruby)) ? null : "ルビは改行を含まない1文字以上の文字列で指定してください";
 }
 
 /** `min` から `max` までに収まる、空でない範囲か。 */
@@ -36,8 +40,8 @@ export function textMarkIssue(content: string, marks: TextMark[]): string | null
     if (mark.fontWeight !== undefined && !isFontWeight(mark.fontWeight)) {
       return "装飾の文字の太さが不正です";
     }
-    const fontIssue = fontValueIssue(mark);
-    if (fontIssue) return fontIssue;
+    const valueIssue = fontValueIssue(mark) ?? rubyIssue(mark.ruby);
+    if (valueIssue) return valueIssue;
     if (mark.underline !== undefined && mark.underline !== true) return "下線の指定が不正です";
     if (mark.strikethrough !== undefined && mark.strikethrough !== true) return "取り消し線の指定が不正です";
     if (mark.code !== undefined && mark.code !== true) return "コードの指定が不正です";
@@ -85,8 +89,8 @@ export function textMarkPatchIssue(content: string, start: number, end: number, 
   if (patch.color !== undefined && patch.color !== null && !validColor(patch.color)) return "装飾の文字色が不正です";
   if (patch.fontWeight !== undefined && patch.fontWeight !== null &&
     !isFontWeight(patch.fontWeight)) return "装飾の文字の太さが不正です";
-  const fontIssue = fontValueIssue(patch);
-  if (fontIssue) return fontIssue;
+  const valueIssue = fontValueIssue(patch) ?? rubyIssue(patch.ruby);
+  if (valueIssue) return valueIssue;
   if (patch.underline !== undefined && typeof patch.underline !== "boolean") return "下線の指定が不正です";
   if (patch.strikethrough !== undefined && typeof patch.strikethrough !== "boolean") return "取り消し線の指定が不正です";
   if (patch.code !== undefined && typeof patch.code !== "boolean") return "コードの指定が不正です";
@@ -97,7 +101,27 @@ function sameStyle(a: TextMark, b: TextMark): boolean {
   return STYLE_KEYS.every((key) => sameValue(a[key], b[key]));
 }
 
+/**
+ * 範囲の装飾を変える。ルビの付いた範囲は途中で分けず、一部だけを選んでいても全体の装飾を変える。
+ * ルビを付ける範囲の装飾がそろっていなければ、先頭の文字の装飾にそろえる。
+ */
 export function patchTextMarks(marks: TextMark[], start: number, end: number, patch: TextMarkPatch): TextMark[] {
+  const { ruby, ...others } = patch;
+  const touched = marks.filter((mark) => mark.ruby !== undefined && mark.start < end && start < mark.end);
+  if (ruby === undefined) return patchStyles(marks, Math.min(start, ...touched.map((mark) => mark.start)), Math.max(end, ...touched.map((mark) => mark.end)), others);
+  const plain = marks.flatMap((mark) => {
+    if (!touched.includes(mark)) return [mark];
+    const { ruby: _removed, ...rest } = mark;
+    return Object.keys(rest).length > 2 ? [rest] : [];
+  });
+  const styled = patchStyles(plain, start, end, others);
+  if (ruby === null) return styled;
+  const { start: _start, end: _end, ...style } = styled.find((mark) => mark.start <= start && start < mark.end) ?? { start, end };
+  const outside = styled.flatMap((mark) => [...(mark.start < start ? [{ ...mark, end: Math.min(mark.end, start) }] : []), ...(mark.end > end ? [{ ...mark, start: Math.max(mark.start, end) }] : [])]);
+  return [...outside, { ...style, start, end, ruby }].sort((a, b) => a.start - b.start);
+}
+
+function patchStyles(marks: TextMark[], start: number, end: number, patch: TextMarkPatch): TextMark[] {
   const boundaries = [...new Set([start, end, ...marks.flatMap((mark) => [mark.start, mark.end])])].sort((a, b) => a - b);
   const updated: TextMark[] = [];
   for (let index = 0; index < boundaries.length - 1; index++) {
@@ -109,7 +133,7 @@ export function patchTextMarks(marks: TextMark[], start: number, end: number, pa
     const valueOf = <Key extends keyof TextMarkPatch>(key: Key): TextMarkPatch[Key] => selected && patch[key] !== undefined ? patch[key] : existing?.[key];
     const style = { color: valueOf("color"), fontWeight: valueOf("fontWeight"), fontSize: valueOf("fontSize"), fontFamily: valueOf("fontFamily"),
       underline: valueOf("underline"), strikethrough: valueOf("strikethrough"), code: valueOf("code") };
-    const next: TextMark = { start: from, end: to };
+    const next: TextMark = { start: from, end: to, ...(existing?.ruby === undefined ? {} : { ruby: existing.ruby }) };
     if (style.color) next.color = style.color;
     if (style.fontWeight) next.fontWeight = style.fontWeight;
     if (style.fontSize) next.fontSize = style.fontSize;
@@ -119,7 +143,7 @@ export function patchTextMarks(marks: TextMark[], start: number, end: number, pa
     if (style.code) next.code = true;
     if (Object.keys(next).length === 2) continue;
     const previous = updated[updated.length - 1];
-    if (previous?.end === from && sameStyle(previous, next)) previous.end = to;
+    if (previous?.end === from && next.ruby === undefined && sameStyle(previous, next)) previous.end = to;
     else updated.push(next);
   }
   return updated;

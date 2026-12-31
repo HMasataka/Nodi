@@ -2,13 +2,21 @@ import type { LayoutMeasure } from "@/document/layout.ts";
 import { layoutVerticalText } from "@/rendering/verticalLayout.ts";
 import { resolvedTextFont } from "@/document/textFonts.ts";
 import { withFontFeatures } from "@/rendering/fontFeatures.ts";
-import { gapWidth, isJustified, justifiedGaps } from "@/rendering/justify.ts";
+import { EM_ASCENT, fitRuby, isInsideRuby, rubyFontSize, rubyFor } from "@/rendering/ruby.ts";
+import { gapWidth, isJustified, justifiedGaps, lineAlign } from "@/rendering/justify.ts";
 import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 import type { TextMark, TextNode } from "@/document/types.ts";
 
-/** 同じ書式で続けて描く文字。`spacing` は、両端をそろえるために1文字ごとに足す字間。 */
-export interface TextFragment { text: string; mark: TextMark | null; width: number; spacing?: number }
-export interface TextLine { fragments: TextFragment[]; width: number }
+/** 親文字の上に置くルビ。`start` は、文字の並びの左端から書き始めまでの距離。 */
+export interface FragmentRuby { text: string; fontSize: number; spacing: number; start: number }
+/**
+ * 同じ書式で続けて描く文字。`spacing` は、両端をそろえるためか、長いルビを収めるために1文字ごとに足す字間。
+ * `shift` は文字を右へずらす量、`after` は後ろに空ける幅で、どちらもルビの付いた文字だけが持つ。
+ */
+export interface TextFragment { text: string; mark: TextMark | null; width: number; spacing?: number; shift?: number; after?: number; ruby?: FragmentRuby }
+/** 1行。`rubySpace` は、ルビが上の行や枠の端に重ならないよう、行の上に足す高さ。 */
+export interface TextLine { fragments: TextFragment[]; width: number; rubySpace?: number }
+type LineShape = Pick<TextLine, "fragments" | "rubySpace">;
 
 /** コードの装飾の背景の角丸。 */
 export const CODE_CORNER_RADIUS = 3;
@@ -57,12 +65,12 @@ export function textLineFont(node: TextNode, { fragments }: Pick<TextLine, "frag
   return largest.fontSize === base.fontSize ? base : largest;
 }
 
-export function textLineHeight(node: TextNode, line: Pick<TextLine, "fragments">): number {
-  return textLineFont(node, line).fontSize * node.style.lineHeight;
+export function textLineHeight(node: TextNode, line: LineShape): number {
+  return textLineFont(node, line).fontSize * node.style.lineHeight + (line.rubySpace ?? 0);
 }
 
 /** 枠の上端から最初の行の上端までの距離。 */
-export function textLinesTop(node: TextNode, lines: readonly Pick<TextLine, "fragments">[]): number {
+export function textLinesTop(node: TextNode, lines: readonly LineShape[]): number {
   const height = lines.reduce((sum, line) => sum + textLineHeight(node, line), 0);
   return TEXT_PADDING + verticalAlignOffset(node.style.verticalAlign, node.height - TEXT_PADDING * 2 - height);
 }
@@ -78,42 +86,94 @@ function layoutLines(ctx: CanvasRenderingContext2D, node: TextNode, wrapWidth: n
   const nativeSpacing = "letterSpacing" in ctx;
   if (nativeSpacing) ctx.letterSpacing = `${letterSpacing}px`;
   function fragments(units: TextUnit[], gaps: boolean[] = []): (TextFragment & { spaced: boolean })[] {
-    const groups: Array<{ text: string; mark: TextMark | null; spaced: boolean }> = [];
+    const groups: Array<{ units: TextUnit[]; mark: TextMark | null; spaced: boolean }> = [];
     for (const [index, unit] of units.entries()) {
       const mark = markOf(node, unit);
       const spaced = gaps[index] ?? false;
       const last = groups[groups.length - 1];
-      if (last?.mark === mark && last.spaced === spaced) last.text += unit.text;
-      else groups.push({ text: unit.text, mark, spaced });
+      // ルビの付いた文字はひとまとまりで、後ろを広げるかは最後の文字で決まる。
+      if (last?.mark === mark && (last.spaced === spaced || mark?.ruby)) { last.units.push(unit); last.spaced = spaced; }
+      else groups.push({ units: [unit], mark, spaced });
     }
-    return groups.map(({ text, mark, spaced }) => {
+    return groups.map(({ units: grouped, mark, spaced }) => {
+      const text = grouped.map((unit) => unit.text).join("");
       const style = textFragmentStyle(node, mark);
       ctx.font = canvasFont(style, style.fontSize);
-      return { text, mark, spaced, width: ctx.measureText(text).width + (nativeSpacing ? 0 : graphemeSegments(text).length * letterSpacing) };
+      const width = ctx.measureText(text).width + (nativeSpacing ? 0 : graphemeSegments(text).length * letterSpacing);
+      const ruby = rubyFor(mark, grouped);
+      if (!ruby) return { text, mark, spaced, width };
+      const fontSize = rubyFontSize(style.fontSize);
+      ctx.font = canvasFont(style, fontSize);
+      if (nativeSpacing) ctx.letterSpacing = "0px";
+      const { length, baseGap, rubyGap, start } = fitRuby({ length: width, count: graphemeSegments(text).length }, { length: ctx.measureText(ruby).width, text: ruby });
+      if (nativeSpacing) ctx.letterSpacing = `${letterSpacing}px`;
+      return { text, mark, spaced, width: length, spacing: baseGap, shift: baseGap / 2, ruby: { text: ruby, fontSize, spacing: rubyGap, start } };
     });
   }
   const available = wrapWidth - TEXT_PADDING * 2;
   const widthOf = (parts: TextFragment[]) => parts.reduce((width, fragment) => width + fragment.width, 0);
   const measure = (units: TextUnit[]) => widthOf(fragments(units));
-  const lines: TextLine[] = limitLines(wrapTextUnits(node.content, available, measure), node.style.maxLines, (units) => measure(units) <= available)
+  const isJoined = (unit: TextUnit) => isInsideRuby(node.marks, unit);
+  const lines: TextLine[] = limitLines(wrapTextUnits(node.content, available, measure, isJoined), node.style.maxLines, (units) => measure(units) <= available)
     .map((units, index, all) => {
-      const gaps = isJustified(node, units, all[index + 1]) ? justifiedGaps(units.map((unit) => unit.text)) : [];
+      const gaps = isJustified(node, units, all[index + 1]) ? justifiedGaps(units.map((unit) => unit.text)).map((gap, position) => gap && !isJoined(units[position + 1])) : [];
       const natural = fragments(units, gaps);
       const gap = gapWidth(available - widthOf(natural), gaps.filter(Boolean).length);
-      const parts = natural.map(({ spaced, ...fragment }): TextFragment => spaced && gap > 0
-        ? { ...fragment, spacing: gap, width: fragment.width + gap * graphemeSegments(fragment.text).length } : fragment);
+      const parts = natural.map(({ spaced, ...fragment }): TextFragment => {
+        if (!spaced || gap === 0) return fragment;
+        if (fragment.ruby) return { ...fragment, after: gap, width: fragment.width + gap };
+        return { ...fragment, spacing: gap, width: fragment.width + gap * graphemeSegments(fragment.text).length };
+      });
       return { fragments: parts, width: widthOf(parts) };
     });
+  addRubySpace(ctx, node, lines);
   ctx.font = baseFont;
   return { lines, nativeSpacing, letterSpacing };
 }
 
+/** ルビが上の行の文字か、枠の上の余白を越えるところまで届く行を、足りない分だけ高くする。 */
+function addRubySpace(ctx: CanvasRenderingContext2D, node: TextNode, lines: TextLine[]) {
+  let above = TEXT_PADDING;
+  for (const line of lines) {
+    const needed = Math.max(0, ...line.fragments.map(({ mark, ruby }) => ruby ? EM_ASCENT * textFragmentStyle(node, mark).fontSize + ruby.fontSize : 0));
+    const baseline = textLineBaseline(ctx, node, line);
+    if (needed > above + baseline) line.rubySpace = needed - above - baseline;
+    above = textLineHeight(node, line) - textLineBaseline(ctx, node, line) - (1 - EM_ASCENT) * textLineFont(node, line).fontSize;
+  }
+}
+
+/** 行の左端。揃えに合わせて枠の中に置く。 */
+export function textLineLeft(node: TextNode, width: number): number {
+  return { left: TEXT_PADDING, center: (node.width - width) / 2, right: node.width - TEXT_PADDING - width }[lineAlign(node)];
+}
+
+export interface PlacedRuby extends FragmentRuby { x: number; y: number; mark: TextMark | null }
+
+/** ルビを描く位置。`x`・`y` は、要素の左上から見た、書き始めの基準線の点。編集画面と PNG の両方がこの位置に描く。 */
+export function placedRubies(ctx: CanvasRenderingContext2D, node: TextNode, lines: readonly TextLine[]): PlacedRuby[] {
+  const rubies: PlacedRuby[] = [];
+  let top = textLinesTop(node, lines);
+  for (const line of lines) {
+    let left = textLineLeft(node, line.width);
+    for (const { ruby, mark, width } of line.fragments) {
+      if (ruby) {
+        const y = top + textLineBaseline(ctx, node, line) - EM_ASCENT * textFragmentStyle(node, mark).fontSize - (1 - EM_ASCENT) * ruby.fontSize;
+        rubies.push({ ...ruby, x: left + ruby.start, y, mark });
+      }
+      left += width;
+    }
+    top += textLineHeight(node, line);
+  }
+  return rubies;
+}
+
 /** 行の上端からベースラインまでの距離。編集画面の行ボックスと同じく、行の高さの余りを上下に等しく分ける。 */
-export function textLineBaseline(ctx: CanvasRenderingContext2D, node: TextNode, line: Pick<TextLine, "fragments">): number {
+export function textLineBaseline(ctx: CanvasRenderingContext2D, node: TextNode, line: LineShape): number {
   const font = textLineFont(node, line);
   ctx.font = canvasFont(font, font.fontSize);
   const { ascent, descent } = textVerticalMetrics(ctx, font.fontSize);
-  return (textLineHeight(node, line) - ascent - descent) / 2 + ascent;
+  const space = line.rubySpace ?? 0;
+  return space + (textLineHeight(node, line) - space - ascent - descent) / 2 + ascent;
 }
 
 /**

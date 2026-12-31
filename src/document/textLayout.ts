@@ -39,11 +39,11 @@ function canBreakBetween(before: WrapUnit, after: WrapUnit): boolean {
 }
 
 /** `next` が入らない行を、改行できる最も後ろの位置で分ける。どこでも分けられないほど枠が狭ければ、禁則より枠を優先して行の終わりで分ける。 */
-function breakPosition(line: WrapUnit[], next: WrapUnit): number {
+function breakPosition(line: WrapUnit[], next: WrapUnit, isJoined: (unit: TextUnit) => boolean): number {
   const units = [...line, next];
   const firstVisible = line.findIndex((unit) => !BLANK.test(unit.text));
   for (let position = line.length; position > firstVisible; position--) {
-    if (canBreakBetween(units[position - 1], units[position])) return position;
+    if (canBreakBetween(units[position - 1], units[position]) && !isJoined(units[position])) return position;
   }
   return line.length;
 }
@@ -63,7 +63,8 @@ export function limitLines(lines: TextUnit[][], maxLines: number | undefined, fi
   return [...lines.slice(0, maxLines - 1), shortened()];
 }
 
-export function wrapTextUnits(content: string, width: number, measure: (units: TextUnit[]) => number): TextUnit[][] {
+/** 本文を幅で折り返す。`isJoined` が真の文字の前では、枠より長いとき以外は改行しない。 */
+export function wrapTextUnits(content: string, width: number, measure: (units: TextUnit[]) => number, isJoined: (unit: TextUnit) => boolean = () => false): TextUnit[][] {
   const lines: TextUnit[][] = [];
   const availableWidth = Math.max(0, width);
   const fits = (units: TextUnit[]) => measure(units) <= availableWidth;
@@ -86,10 +87,12 @@ export function wrapTextUnits(content: string, width: number, measure: (units: T
       }));
       if (fits([...line, ...units])) { line.push(...units); continue; }
       if (/^[ \t]+$/u.test(word)) { finishLine(line.length); continue; }
-      if (line.length) finishLine(breakPosition(line, units[0]));
+      // 行の全体が、枠より長いひとまとまりの途中なら、単語の前で改行せず、入るところまで1文字ずつ詰める。
+      const insideJoined = isJoined(units[0]) && line.slice(1).every(isJoined);
+      if (line.length && !insideJoined) finishLine(breakPosition(line, units[0], isJoined));
       if (fits([...line, ...units])) { line.push(...units); continue; }
       for (const unit of units) {
-        while (line.length && !fits([...line, unit])) finishLine(breakPosition(line, unit));
+        while (line.length && !fits([...line, unit])) finishLine(breakPosition(line, unit, isJoined));
         line.push(unit);
       }
     }
