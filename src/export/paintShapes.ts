@@ -1,5 +1,5 @@
 import { iconShape } from "@/document/iconLibrary.ts";
-import type { PngRenderEnvironment } from "@/export/renderEnvironment.ts";
+import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import { borderClip, borderPaths } from "@/document/borderPath.ts";
@@ -63,7 +63,7 @@ function strokeShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, path: Pat
 }
 
 /** 塗りの形の外側に出た線だけを描く。Canvas は外側で切り抜けないので、別のキャンバスで内側を消してから重ねる。 */
-function strokeOutside(ctx: CanvasRenderingContext2D, shape: ShapePaths, path: PathCommand[], width: number, height: number, environment: PngRenderEnvironment): Result.Result<void, Error> {
+function strokeOutside(ctx: CanvasRenderingContext2D, shape: ShapePaths, path: PathCommand[], width: number, height: number, environment: RenderEnvironment): Result.Result<void, Error> {
   const layer = environment.createCanvas();
   layer.width = ctx.canvas.width;
   layer.height = ctx.canvas.height;
@@ -82,7 +82,7 @@ function strokeOutside(ctx: CanvasRenderingContext2D, shape: ShapePaths, path: P
   return Result.succeed();
 }
 
-export function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: number, height: number, environment: PngRenderEnvironment): Result.Result<void, Error> {
+export function paintShape(ctx: CanvasRenderingContext2D, shape: ShapePaths, width: number, height: number, environment: RenderEnvironment): Result.Result<void, Error> {
   for (const color of shape.fillColors) {
     if (typeof color !== "string" && color.type === "pattern") { paintPattern(ctx, shape, color); continue; }
     tracePath(ctx, shape.fill);

@@ -2,7 +2,7 @@ import type { EmbeddedFont } from "@/document/types.ts";
 import { loadEmbeddedFonts } from "@/rendering/fontLoader.ts";
 import { Result } from "@praha/byethrow";
 
-export interface PngRenderEnvironment {
+export interface RenderEnvironment {
   createCanvas(): HTMLCanvasElement;
   loadImage(source: string): Promise<HTMLImageElement>;
   /** 埋め込んだフォントを読み込み終わるまで待つ。省略時は待たない。 */
@@ -10,7 +10,7 @@ export interface PngRenderEnvironment {
 }
 
 /** ブラウザで描くときの環境。 */
-export const browserEnvironment: PngRenderEnvironment = {
+export const browserEnvironment: RenderEnvironment = {
   createCanvas: () => document.createElement("canvas"),
   loadImage: async (source) => {
     const image = new Image();

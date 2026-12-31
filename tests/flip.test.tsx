@@ -140,14 +140,14 @@ test("⇧H・⇧V で反転し、「⋯」メニューとプロパティの切�
   const flipped: string[] = [];
   const actions = { rename: () => {}, duplicate: () => {}, remove: () => {}, reorder: () => {}, createComponent: () => {}, exportFrame: () => {}, copyId: () => {},
     flip: (axis: string) => flipped.push(axis) };
-  const items = moreMenuEntries(rectangle(), 1, false, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
+  const items = moreMenuEntries(rectangle(), 1, null, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
   const horizontal = items.find((item) => item.label === "左右に反転")!;
   const vertical = items.find((item) => item.label === "上下に反転")!;
   assert.deepEqual([horizontal.shortcut, vertical.shortcut], ["⇧H", "⇧V"].map((label) => /mac/i.test(globalThis.navigator?.platform ?? "") ? label : label.replace("⇧", "Shift+")));
   horizontal.onSelect();
   vertical.onSelect();
   assert.deepEqual(flipped, ["x", "y"]);
-  const noteItems = moreMenuEntries(note(), 1, false, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
+  const noteItems = moreMenuEntries(note(), 1, null, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
   assert.equal(noteItems.find((item) => item.label === "左右に反転")?.disabled, true);
 
   const markup = renderToStaticMarkup(<Inspector {...inspectorHandlers} selected={rectangle({ flipX: true })} onFlip={noOperation} />);

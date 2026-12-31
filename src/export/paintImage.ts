@@ -1,12 +1,12 @@
 import type { ImageNode } from "@/document/types.ts";
 import { imagePlacement } from "@/document/imagePlacement.ts";
-import type { PngRenderEnvironment } from "@/export/renderEnvironment.ts";
+import type { RenderEnvironment } from "@/export/renderEnvironment.ts";
 import { Result } from "@praha/byethrow";
 import { filterPixels, hasImageFilters } from "@/document/imageFilters.ts";
 import { roundedRectPath, tracePath } from "@/document/shapePath.ts";
 
 /** 画像を、角丸で切り抜いて描く。色調整があるときは、画素を変えてから重ねる。 */
-export async function paintImage(ctx: CanvasRenderingContext2D, node: ImageNode, environment: PngRenderEnvironment): Promise<Result.Result<void, Error>> {
+export async function paintImage(ctx: CanvasRenderingContext2D, node: ImageNode, environment: RenderEnvironment): Promise<Result.Result<void, Error>> {
   tracePath(ctx, roundedRectPath(0, 0, node.width, node.height, node.style.cornerRadii));
   ctx.clip();
   const image = await environment.loadImage(node.source);

@@ -149,7 +149,7 @@ test("プロパティは注記のある要素だけ、見出しの直下に注�
 test("「⋯」メニューの「注記を付ける」は名前の変更の次に置き、メモと複数選択では押せない", () => {
   const annotated: string[] = [];
   const actions = { rename: noOperation, duplicate: noOperation, remove: noOperation, reorder: noOperation, createComponent: noOperation, exportFrame: noOperation, copyId: noOperation, annotate: () => annotated.push("open") };
-  const items = (node: DocumentNode, count = 1) => moreMenuEntries(node, count, false, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
+  const items = (node: DocumentNode, count = 1) => moreMenuEntries(node, count, null, actions).flatMap((entry) => entry.type === "item" ? [entry] : []);
   const labels = items(rectangle()).map((item) => item.label);
   assert.equal(labels[labels.indexOf("名前を変更") + 1], "注記を付ける");
   const item = items(rectangle()).find((entry) => entry.label === "注記を付ける")!;
