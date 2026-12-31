@@ -5,7 +5,7 @@ import { type FontSubsetter, keptCharacters, subsetIssue } from "@/document/font
 import { newItemId } from "@/document/commands/naming.ts";
 import { decodeFontSource, encodeFontSource, readFontFile } from "@/document/fontFile.ts";
 import { type Document, type EmbeddedFont, FONT_SOURCE_PATTERN, MAX_FONT_SOURCE_LENGTH } from "@/document/types.ts";
-import { fontFamilyNameIssue, fontFamilyUsage, fontVariableUsage } from "@/document/fonts.ts";
+import { fontFamilyNameIssue, fontFamilyUsage, fontTextStyleUsage, fontVariableUsage } from "@/document/fonts.ts";
 
 /**
  * ttf・otf のフォントファイル（バイト列か data URI）を文書に埋め込む。ファミリ名・太さ・斜体はファイルから読む。
@@ -61,7 +61,7 @@ export function subsetFont(document: Document, id: string, subset: FontSubsetter
   return Result.succeed({ document: { ...document, fonts: replaceFont(fonts, id, next) }, font: next });
 }
 
-/** 埋め込んだフォントを外す。ファミリの最後のファイルで、そのファミリを使うテキストかフォントの変数があるときはエラーにする（黙って書体を変えない）。 */
+/** 埋め込んだフォントを外す。ファミリの最後のファイルで、そのファミリを使うテキスト・フォントの変数・文字スタイルがあるときはエラーにする（黙って書体を変えない）。 */
 export function removeFont(document: Document, id: string): Result.Result<Document, Error> {
   const fonts = document.fonts ?? [];
   const font = fonts.find((item) => item.id === id);
@@ -69,8 +69,9 @@ export function removeFont(document: Document, id: string): Result.Result<Docume
   const remaining = fonts.filter((item) => item.id !== id);
   if (!remaining.some((item) => item.family === font.family)) {
     const variables = fontVariableUsage(document, font.family);
-    const texts = fontFamilyUsage(document, font.family) - variables;
-    const users = [...(texts > 0 ? [`${texts} 個のテキスト`] : []), ...(variables > 0 ? [`${variables} 個のフォントの変数`] : [])];
+    const styles = fontTextStyleUsage(document, font.family);
+    const texts = fontFamilyUsage(document, font.family) - variables - styles;
+    const users = [...(texts > 0 ? [`${texts} 個のテキスト`] : []), ...(variables > 0 ? [`${variables} 個のフォントの変数`] : []), ...(styles > 0 ? [`${styles} 個の文字スタイル`] : [])];
     if (users.length > 0) return Result.fail(new Error(`${font.family} は ${users.join("と ")}で使われているため外せません。先に書体を変えてください`));
   }
   const { fonts: _fonts, ...rest } = document;

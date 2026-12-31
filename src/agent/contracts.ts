@@ -5,6 +5,8 @@ import { BLEND_MODES, bySide, FONT_FEATURES, HEX_COLOR_PATTERN, ICON_LIBRARIES, 
 
 const id = z.string().min(1);
 const idInput = z.strictObject({ id });
+const sharedTextStylePatch = { name: z.string().min(1).optional(), fontFamily: z.string().min(1).optional(), fontWeight: z.number().optional(), fontSize: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional(),
+  variableRefs: z.strictObject({ fontSize: id.nullable().optional(), font: id.nullable().optional() }).optional() };
 const hexColor = z.string().regex(HEX_COLOR_PATTERN);
 const paletteRef = z.strictObject({ type: z.literal("palette"), id });
 const color = z.union([hexColor, paletteRef]);
@@ -159,6 +161,11 @@ export const agentInputs = {
     .refine(hasChange, "変更する属性を指定してください"),
   remove_variable: idInput,
   bind_variable: z.strictObject({ id, target: z.enum(VARIABLE_TARGETS), variableId: id.nullable() }),
+  list_text_styles: z.strictObject({}),
+  add_text_style: z.strictObject(sharedTextStylePatch),
+  update_text_style: z.strictObject({ id, ...sharedTextStylePatch }).refine(hasChange, "変更する属性を指定してください"),
+  remove_text_style: idInput,
+  apply_text_style: z.strictObject({ id, textStyleId: id.nullable() }),
   list_themes: z.strictObject({}),
   set_themes: z.strictObject({ themes: z.array(z.string().trim().min(1)) }),
   rename_theme: z.strictObject({ from: z.string().min(1), to: z.string().trim().min(1) }),

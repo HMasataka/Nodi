@@ -6,6 +6,7 @@ import { fontActions } from "@/pages/editor/actions/fonts.ts";
 import { inspectorActions } from "@/pages/editor/actions/inspector.ts";
 import { paletteActions } from "@/pages/editor/actions/palette.ts";
 import { spacingActions } from "@/pages/editor/actions/spacing.ts";
+import { textStyleActions } from "@/pages/editor/actions/textStyles.ts";
 import { themeActions } from "@/pages/editor/actions/themes.ts";
 import { timelineActions } from "@/pages/editor/actions/timeline.ts";
 import { useFrameExport } from "@/pages/editor/hooks/useFrameExport.ts";
@@ -21,6 +22,7 @@ export function useEditorActions({ state, editor, agentApi }: Pick<EditorSession
     spacingTokens: spacingActions(editor),
     palette: paletteActions(editor),
     variables: variableActions(editor),
+    textStyles: textStyleActions(editor),
     fonts: fontActions(editor),
     themes: themeActions(editor),
     inspector: { ...inspectorActions(editor, agentApi, state, elements), ...frameExport },

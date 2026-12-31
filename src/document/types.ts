@@ -80,6 +80,15 @@ export type VariableTarget = (typeof VARIABLE_TARGETS)[number];
 export const DEFAULT_NUMBER_VARIABLE_VALUE = 0;
 export type VariableRefs = Partial<Record<VariableTarget, string>>;
 
+/** 文字スタイルがまとめて決める、テキストの書式の項目。 */
+export const TEXT_STYLE_FIELDS = ["fontFamily", "fontWeight", "fontSize", "lineHeight", "letterSpacing"] as const;
+export type TextStyleField = (typeof TEXT_STYLE_FIELDS)[number];
+export type TextStyleRefs = Pick<VariableRefs, "fontSize" | "font">;
+/** 名前を付けて文書で共有する文字の書式。テーマによる違いは、参照する変数で表す。値は既定のテーマでの変数の値にそろえる。 */
+export interface SharedTextStyle extends Pick<TextStyle, TextStyleField> { id: string; name: string; variableRefs?: TextStyleRefs }
+/** テキストが使う文字スタイル。`changed` は要素で直接変えた項目で、文字スタイルに従わない。 */
+export interface TextStyleUse { id: string; changed?: TextStyleField[] }
+
 /** 操作で状態を切り替える先の組み合わせ。ホバーで切り替えた状態は、ホバーをやめると元に戻る。 */
 export interface VariantAction { type: "variant"; values: Record<string, string> }
 /** 何も起こさない。インスタンスで、定義のルートに付けた指定を打ち消すのに使う。 */
@@ -472,6 +481,8 @@ export interface TextNode extends NodeGeometry {
   isMask?: true;
   content: string;
   style: TextStyle;
+  /** 使っている文字スタイル。従う項目の値も `style` に入れておく。 */
+  textStyle?: TextStyleUse;
   marks?: TextMark[];
 }
 
@@ -555,4 +566,6 @@ export interface Document {
   fonts?: EmbeddedFont[];
   /** 数値とフォントの変数。空または未指定なら持たない。 */
   variables?: Variable[];
+  /** 文字スタイル。空または未指定なら持たない。 */
+  textStyles?: SharedTextStyle[];
 }

@@ -17,6 +17,8 @@ async function mountPanel() {
     spacing: { ...assetsPanelProps.spacing, tokens: [{ id: "gap", name: "Gap", value: 8 }], onRename: record("spacing") },
     variables: { ...assetsPanelProps.variables, themes: ["Day"], onRename: record("variable"),
       variables: [{ id: "radius", name: "Radius", type: "number", value: 4 }, { id: "heading", name: "Heading", type: "font", family: "serif", weight: 600 }] },
+    textStyles: { ...assetsPanelProps.textStyles, onChange: record("textStyle"),
+      textStyles: [{ id: "title", name: "Title", fontFamily: "serif", fontWeight: 600, fontSize: 20, lineHeight: 1.2, letterSpacing: 0 }] },
   };
   const page = await mount(() => <AssetsPanel {...props} />);
   const nameOf = (name: string) => {
@@ -36,6 +38,7 @@ const rows = [
   ["Gap", "余白の名前", ["spacing", "gap", "Next"]],
   ["Radius", "変数の名前", ["variable", "radius", "Next"]],
   ["Heading", "変数の名前", ["variable", "heading", "Next"]],
+  ["Title", "文字スタイルの名前", ["textStyle", "title", { name: "Next" }]],
 ] as const;
 
 test.each(rows)("%s の行は、名前のダブルクリックと「⋯」の「名前を変更」から名前を変える", async (name, label, expected) => {

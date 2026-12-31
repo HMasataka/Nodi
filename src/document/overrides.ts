@@ -2,12 +2,12 @@ import { Result } from "@praha/byethrow";
 
 import { sameValue } from "@/document/sameValue.ts";
 import { collectNodes, mapDocumentNodes, mapPreserving } from "@/document/documentNodes.ts";
-import type { Document, DocumentNode, InstanceOverride } from "@/document/types.ts";
-import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
+import { type Document, type DocumentNode, type InstanceOverride, TEXT_STYLE_FIELDS, type TextStyleField, type TextStyleUse } from "@/document/types.ts";
+import { editedVariableTargets, TEXT_VARIABLE_FIELDS, withChangedFields, withChangedTextFields, withoutVariableRefs } from "@/document/variables.ts";
 import { mapRepeatCells, repeatCells } from "@/document/repeat.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS, overrideTarget } from "@/document/overridePath.ts";
 
-const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["grain", "theme", "annotation", "paddingRef", "gapRef", "rowGap", "gridColumns", "gridRowHeight", "style.stroke.dash", "style.stroke.align", "style.maxLines", "style.fontFeatures"]);
+const REMOVABLE_PATHS: ReadonlySet<string> = new Set(["grain", "textStyle", "theme", "annotation", "paddingRef", "gapRef", "rowGap", "gridColumns", "gridRowHeight", "style.stroke.dash", "style.stroke.align", "style.maxLines", "style.fontFeatures"]);
 
 /** `null` で外す、省略可能な指定の属性パス。 */
 function removable(path: string): boolean {
@@ -34,6 +34,12 @@ export function excludedOverrideKeys(type: DocumentNode["type"], override: Insta
   return Object.keys(override).filter((key) => excluded.has(key));
 }
 
+/** 上書きが値か変数の参照を変える、文字スタイルの項目。 */
+function overriddenTextFields(override: InstanceOverride): TextStyleField[] {
+  const bound = (["fontSize", "font"] as const).filter((target) => typeof valueAt(override, `variableRefs.${target}`) === "string").flatMap((target): readonly TextStyleField[] => TEXT_VARIABLE_FIELDS[target]);
+  return TEXT_STYLE_FIELDS.filter((field) => bound.includes(field) || hasPath(override, `style.${field}`));
+}
+
 /**
  * 上書き同士を重ねる。`patch` の属性を優先し、中の属性ごとに重ねるオブジェクトは属性ごとに重ねる。
  * 外側のインスタンスの上書きを内側に重ねるときと、上書きを足すときに使う。
@@ -45,6 +51,9 @@ export function mergeOverrides(base: InstanceOverride, patch: InstanceOverride, 
     const current = result[key];
     result[key] = MERGED_OVERRIDE_PATHS.has(at) && isPlainObject(value) && isPlainObject(current) ? mergeOverrides(current, value, at) : value;
   }
+  // 文字スタイルの上書きに後から重ねた書式の項目は、その文字スタイルより優先する。
+  const fields = path === "" && isPlainObject(base.textStyle) && !("textStyle" in patch) ? overriddenTextFields(patch) : [];
+  if (fields.length > 0) result.textStyle = withChangedFields(base.textStyle as unknown as TextStyleUse, fields);
   return result;
 }
 
@@ -104,7 +113,10 @@ export function applyOverride(node: DocumentNode, override: InstanceOverride | u
   if ("gap" in override && !("gapRef" in override)) delete result.gapRef;
   const detached = editedVariableTargets((path) => replacesPath(override, path)).filter((target) => !hasPath(override, `variableRefs.${target}`));
   // 上書きは任意の属性の差分なので、重ねた結果が要素の形かは型で確かめられない。呼び出し側が検証する。
-  return withoutVariableRefs(result as unknown as DocumentNode, detached);
+  const merged = withoutVariableRefs(result as unknown as DocumentNode, detached);
+  // 文字スタイルも一緒に上書きしたときは、従わない項目をその上書きが決めている。
+  if ("textStyle" in override) return merged;
+  return withChangedTextFields(merged, overriddenTextFields(override));
 }
 
 /**
@@ -167,7 +179,14 @@ export function overrideDiff(before: DocumentNode, after: DocumentNode): Result.
   const skipped = new Set(["children", ...OVERRIDE_EXCLUDED_KEYS[before.type]]);
   const unrepresentable: string[] = [];
   const diff = diffObject({ ...before }, { ...after }, "", skipped, unrepresentable);
-  return unrepresentable.length > 0 ? Result.fail(new Error(`この変更は上書きで表せません: ${unrepresentable.join(", ")}`)) : Result.succeed(diff);
+  return unrepresentable.length > 0 ? Result.fail(new Error(`この変更は上書きで表せません: ${unrepresentable.join(", ")}`)) : Result.succeed(withoutImpliedTextStyle(before, after, diff));
+}
+
+/** 書式の項目を上書きすれば、その項目は文字スタイルに従わなくなる。それだけの変更なら `textStyle` を省き、定義の文字スタイルに従い続ける。 */
+function withoutImpliedTextStyle(before: DocumentNode, after: DocumentNode, diff: InstanceOverride): InstanceOverride {
+  if (!("textStyle" in diff)) return diff;
+  const { textStyle: _removed, ...rest } = diff;
+  return sameValue(valueAt(applyOverride(before, rest), "textStyle"), valueAt(after, "textStyle")) ? rest : diff;
 }
 
 /** 上書きの場所。`definition` は上書きを掛ける定義のツリー、`key` はその中の要素を指すパス（overridePath.ts の overrideTarget で要素を探せる）。 */

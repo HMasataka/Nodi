@@ -7,7 +7,7 @@ import { findActiveAsset, pruneDeletedAssets } from "@/document/deletedAssets.ts
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 import { numberVariableIssue, validateName } from "@/document/commands/validation.ts";
-import { syncVariableValues, VARIABLE_TARGET_RULES, variableTargetsOf, withoutVariableRefs } from "@/document/variables.ts";
+import { syncVariableValues, TEXT_VARIABLE_FIELDS, VARIABLE_TARGET_RULES, variableTargetsOf, withChangedTextFields, withoutVariableRefs } from "@/document/variables.ts";
 
 const BASE_NAMES: Record<VariableType, string> = { number: "数値", font: "フォント" };
 
@@ -142,6 +142,7 @@ export function bindVariable(document: Document, nodeId: string, target: Variabl
   if (variable.type !== VARIABLE_TARGET_RULES[target].variableType) return Result.fail(new Error(`${target} には${VARIABLE_TARGET_RULES[target].variableType === "number" ? "数値" : "フォント"}の変数を参照してください`));
   if (target === "fontSize" && variable.type === "number" && [variable.value, ...Object.values(variable.themes ?? {})].some((value) => value <= 0)) return Result.fail(new Error("文字サイズには正の値の変数を参照してください"));
   if (node.variableRefs?.[target] === variableId) return Result.succeed(document);
-  const bound = updateNode(document, nodeId, (current) => ({ ...current, variableRefs: { ...current.variableRefs, [target]: variableId } }) as DocumentNode);
+  const fields = target === "fontSize" || target === "font" ? TEXT_VARIABLE_FIELDS[target] : [];
+  const bound = updateNode(document, nodeId, (current) => withChangedTextFields({ ...current, variableRefs: { ...current.variableRefs, [target]: variableId } } as DocumentNode, fields));
   return Result.isFailure(bound) ? bound : Result.succeed(syncVariableValues(bound.value));
 }

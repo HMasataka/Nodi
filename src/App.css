@@ -968,6 +968,8 @@ button {
 .asset-variable-editor { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-4); }
 .asset-variable-value { display: grid; grid-template-columns: 1fr 24px; align-items: center; gap: var(--space-4); }
 .asset-variable-value:not(:has(.icon-button)) { grid-template-columns: 1fr; }
+.text-style-use { display: flex; align-items: center; gap: var(--space-4); }
+.text-style-use .select-field { flex: 1; min-width: 0; }
 .asset-swatches { display: flex; flex: none; gap: var(--space-4); margin-right: var(--space-4); }
 .asset-swatches .asset-swatch { margin-right: 0; }
 /* テーマの行。既定のテーマに札を付け、「⋯」は常に出す。 */
