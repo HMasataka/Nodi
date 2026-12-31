@@ -72,7 +72,7 @@ test("ノード・style・stroke・cornerRadii・画像の器の未知項目を�
   const invalidNodes = [
     { ...box, fill: "#ffffff" },
     { ...box, style: { ...box.style, cornerRadius: 2 } },
-    { ...box, style: { ...box.style, stroke: { color: "#000000", width: 1, align: "outside" } } },
+    { ...box, style: { ...box.style, stroke: { color: "#000000", width: 1, position: "outside" } } },
     { ...box, style: { ...box.style, cornerRadii: { ...corners(0), extra: 0 } } },
     { ...ellipse(), style: { ...ellipse().style, cornerRadii: corners(0) } },
     { ...text(), style: { ...text().style, fill: null } },

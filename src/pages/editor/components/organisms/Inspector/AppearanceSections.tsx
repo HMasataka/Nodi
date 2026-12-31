@@ -1,5 +1,6 @@
 import { CornerRadiiEditor } from "@/pages/editor/components/molecules/CornerRadiiEditor/CornerRadiiEditor";
 import { FillListEditor } from "@/pages/editor/components/molecules/FillEditor";
+import { isClosedPath } from "@/document/vectorPath.ts";
 import { Overridable } from "@/pages/editor/components/atoms/Overridable";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Section } from "@/pages/editor/components/organisms/Inspector/Section.tsx";
@@ -29,7 +30,7 @@ export function AppearanceSections({ node, onStyle, binding }: { node: FrameNode
       ? { kind: "remove", label: "線を外す", onClick: () => onStyle("border" in style ? { stroke: null, border: {} } : { stroke: null }) }
       : { kind: "add", label: "線を追加", onClick: () => onStyle({ stroke: { ...DEFAULT_STROKE } }) }}>
       <Overridable paths={["style.stroke", "style.border", "variableRefs.strokeWidth"]}>
-        {stroked && <StrokeEditor style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} />}
+        {stroked && <StrokeEditor style={style} onChange={onStyle} binding={binding} shape={node.type === "path"} open={node.type === "path" && !isClosedPath(node.commands)} />}
       </Overridable>
     </Section>
     {"cornerRadii" in style && <Section id="corners" title={OVERRIDE_LABELS["style.cornerRadii"]}>

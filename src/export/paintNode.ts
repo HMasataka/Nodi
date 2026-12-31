@@ -89,16 +89,14 @@ async function paintContents(ctx: CanvasRenderingContext2D, node: DocumentNode, 
     case "text":
       paintText(ctx, node, resolve);
       break;
-    case "rectangle":
-      paintShape(ctx, boxShape(node.width, node.height, node.style, resolve), node.width, node.height);
+    case "rectangle": {
+      const painted = paintShape(ctx, boxShape(node.width, node.height, node.style, resolve), node.width, node.height, environment);
+      if (Result.isFailure(painted)) return painted;
       paintBorder(ctx, node.width, node.height, node.style, resolve);
       break;
-    case "ellipse":
-      paintShape(ctx, ellipseShape(node.width, node.height, node.style, resolve), node.width, node.height);
-      break;
-    case "path":
-      paintShape(ctx, vectorShape(node, resolve), node.width, node.height);
-      break;
+    }
+    case "ellipse": return paintShape(ctx, ellipseShape(node.width, node.height, node.style, resolve), node.width, node.height, environment);
+    case "path": return paintShape(ctx, vectorShape(node, resolve), node.width, node.height, environment);
     case "icon":
       paintIcon(ctx, node, resolve);
       break;
@@ -112,7 +110,8 @@ async function paintContents(ctx: CanvasRenderingContext2D, node: DocumentNode, 
 
 async function paintFrame(ctx: CanvasRenderingContext2D, node: FrameNode, environment: PngRenderEnvironment, resolve: ThemedColorResolver): Promise<Result.Result<void, Error>> {
   const shape = boxShape(node.width, node.height, node.style, resolve);
-  paintShape(ctx, shape, node.width, node.height);
+  const shaped = paintShape(ctx, shape, node.width, node.height, environment);
+  if (Result.isFailure(shaped)) return shaped;
   if (node.clipContent) {
     tracePath(ctx, shape.fill);
     ctx.clip();

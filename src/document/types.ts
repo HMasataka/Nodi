@@ -155,9 +155,12 @@ export type StrokeCap = (typeof STROKE_CAPS)[number];
 /** 線の角の形。SVG の stroke-linejoin と同じ。 */
 export const STROKE_JOINS = ["miter", "round", "bevel"] as const;
 export type StrokeJoin = (typeof STROKE_JOINS)[number];
-/** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。端 `cap` と角 `join` はパスの線だけが持ち、省略は既定（平らな端と尖った角）。 */
+/** 塗りの形の縁から見た、線の位置。 */
+export const STROKE_ALIGNS = ["inside", "center", "outside"] as const;
+export type StrokeAlign = (typeof STROKE_ALIGNS)[number];
+/** 全辺の線。`dash` は線と隙間の長さ（px）を交互に並べたもので、省略すると実線。端 `cap` と角 `join` はパスの線だけが持ち、省略は既定（平らな端と尖った角）。`align` の省略は、パスなら中央、それ以外は内側。開いたパスでは無視して中央に描く。 */
 /** 線の色のグラデーションの範囲は、塗りと同じく要素の枠に合わせる。 */
-export interface Stroke extends Omit<BorderEdge, "color"> { color: SolidOrGradient; dash?: number[]; cap?: StrokeCap; join?: StrokeJoin }
+export interface Stroke extends Omit<BorderEdge, "color"> { color: SolidOrGradient; dash?: number[]; cap?: StrokeCap; join?: StrokeJoin; align?: StrokeAlign }
 export type Border = Partial<Record<Side, BorderEdge>>;
 export const MAX_STROKE_DASH_LENGTH = 8;
 export interface FillStop { position: number; color: Color }

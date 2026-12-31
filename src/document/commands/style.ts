@@ -3,13 +3,13 @@ import { Result } from "@praha/byethrow";
 import { sameValue } from "@/document/sameValue.ts";
 import { strokeDashIssue } from "@/document/strokeDash.ts";
 import { valueAt } from "@/document/overrides.ts";
-import { vectorPathIssue } from "@/document/vectorPath.ts";
-import { type Border, type CornerRadii, type Document, type DocumentNode, FONT_FEATURES, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
+import { type Border, type CornerRadii, type Document, type DocumentNode, FONT_FEATURES, type FrameStyle, IMAGE_FITS, type ImageFilters, type ImageStylePatch, type PathFillRule, type RectangleStyle, SIDES, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS, TEXT_ALIGNS, TEXT_FONT_FAMILIES, type TextMark, type TextMarkPatch, type TextMarkRangeEdit, type TextStyle, type TextStylePatch, type VectorPathCommand, VERTICAL_ALIGNS, WRITING_MODES } from "@/document/types.ts";
 import { canonicalStroke, hasStrokeShape } from "@/document/stroke.ts";
 import { editedVariableTargets, withoutVariableRefs } from "@/document/variables.ts";
 import { fillOf, fillPaints, validFill, validSolidOrGradient } from "@/document/fill.ts";
 import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
+import { isClosedPath, vectorPathIssue } from "@/document/vectorPath.ts";
 import { isNonNegative, isPositive, isRatio } from "@/document/numbers.ts";
 import { markFontFamilies, patchTextMarks, remapTextMarks, textMarkIssue, textMarkPatchIssue } from "@/document/textMarks.ts";
 import { paletteReferenceIssue, validColor } from "@/document/colorRef.ts";
@@ -47,7 +47,8 @@ export function setNodeStyle(
   if (node.type !== "path" && hasStrokeShape(patch.stroke)) return Result.fail(new Error(STROKE_SHAPE_ERROR));
   const issue = boxStyleIssue(patch) ?? paletteReferenceIssue(document, patch, node);
   if (issue) return Result.fail(new Error(issue));
-  const style = boxStylePatch(patch);
+  if (node.type === "path" && (patch.stroke?.align ?? "center") !== "center" && !isClosedPath(node.commands)) return Result.fail(new Error("開いたパスの線の位置は中央だけです"));
+  const style = boxStylePatch(patch, node.type);
   return updateStyle(document, id, (current) => {
     if (current.type === "rectangle") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
     if (current.type === "ellipse") return matchesPatch(current.style, style) ? current : { ...current, style: { ...current.style, ...style } };
@@ -69,7 +70,7 @@ export function setPath(document: Document, id: string, patch: { commands?: Vect
 }
 
 const STROKE_SHAPE_ERROR = "線の端と角はパスの線だけに設定できます";
-const STROKE_KEYS = ["color", "width", "dash", "cap", "join"];
+const STROKE_KEYS = ["color", "width", "dash", "cap", "join", "align"];
 
 const STROKE_END_ERROR = "線の端と角の指定が不正です";
 
@@ -91,6 +92,7 @@ function boxStyleIssue(patch: Partial<RectangleStyle>): string | undefined {
   if (patch.stroke !== undefined && patch.stroke !== null && !isLine(patch.stroke, STROKE_KEYS, validSolidOrGradient)) return "線の色と幅が不正です";
   if (patch.stroke?.cap !== undefined && !STROKE_CAPS.includes(patch.stroke.cap)) return STROKE_END_ERROR;
   if (patch.stroke?.join !== undefined && !STROKE_JOINS.includes(patch.stroke.join)) return STROKE_END_ERROR;
+  if (patch.stroke?.align !== undefined && !STROKE_ALIGNS.includes(patch.stroke.align)) return "線の位置の指定が不正です";
   if (patch.stroke && patch.stroke.dash !== undefined) {
     const issue = strokeDashIssue(patch.stroke.dash);
     if (issue) return issue;
@@ -105,10 +107,10 @@ function cornerRadiiIssue(radii: CornerRadii): boolean {
     ![radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft].every(isNonNegative);
 }
 
-function boxStylePatch(patch: Partial<RectangleStyle>): Partial<RectangleStyle> {
+function boxStylePatch(patch: Partial<RectangleStyle>, type: Parameters<typeof canonicalStroke>[1]): Partial<RectangleStyle> {
   return structuredClone({
     ...(patch.fill === undefined ? {} : { fill: fillOf(fillPaints(patch.fill)) }),
-    ...(patch.stroke === undefined ? {} : { stroke: canonicalStroke(patch.stroke) }),
+    ...(patch.stroke === undefined ? {} : { stroke: canonicalStroke(patch.stroke, type) }),
     ...(patch.cornerRadii === undefined ? {} : { cornerRadii: patch.cornerRadii }),
     ...(patch.border === undefined ? {} : { border: patch.border }),
   });
@@ -123,7 +125,7 @@ export function setFrameStyle(document: Document, id: string, patch: Partial<Fra
   if (issue) return Result.fail(new Error(issue));
   if (patch.clipContent !== undefined && typeof patch.clipContent !== "boolean") return Result.fail(new Error("はみ出し表示の設定が不正です"));
   const clipContent = clipping ?? node.clipContent;
-  const stylePatch = boxStylePatch(style);
+  const stylePatch = boxStylePatch(style, "frame");
   return updateStyle(document, id, (current) => current.type === "frame" && (clipContent !== current.clipContent || !matchesPatch(current.style, stylePatch))
     ? { ...current, style: { ...current.style, ...stylePatch }, clipContent } : current);
 }

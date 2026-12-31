@@ -9,7 +9,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { agentInputs, type AgentMethod, BATCH_EXCLUDED_METHODS, imagePlacement, MAX_BATCH_OPERATIONS, MAX_CAPTURE_EDGE } from "../src/agent/contracts.ts";
 import { createNodiRequest, instanceInputs, type NodiBridgeResponse, type NodiRequest } from "./nodi-instances.ts";
-import { DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_NOTE_WIDTH, DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, ICON_LIBRARIES, ICON_VIEWBOX, MAX_IMAGE_FILE_BYTES, STROKE_CAPS, STROKE_JOINS } from "../src/document/types.ts";
+import { DEFAULT_ICON_LIBRARY, DEFAULT_ICON_STYLE, DEFAULT_NOTE_WIDTH, DEFAULT_NUMBER_VARIABLE_VALUE, DEFAULT_SHADOW_KIND, DEFAULT_SHADOW_SPREAD, DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_WEIGHT, ICON_LIBRARIES, ICON_VIEWBOX, MAX_IMAGE_FILE_BYTES, STROKE_ALIGNS, STROKE_CAPS, STROKE_JOINS } from "../src/document/types.ts";
 import { DEFAULT_STROKE_CAP, DEFAULT_STROKE_JOIN } from "../src/document/stroke.ts";
 import { MERGED_OVERRIDE_PATHS, OVERRIDE_EXCLUDED_KEYS } from "../src/document/overridePath.ts";
 
@@ -73,7 +73,7 @@ const descriptions: Record<AgentMethod, string> = {
   set_blend_mode: edits("要素を下の色と混ぜて描く。mode は normal（混ぜない）・multiply（乗算）・screen（スクリーン）・overlay（オーバーレイ）・darken（比較・暗）・lighten（比較・明）。混ざるのは、同じ親の中で先に描いたものと親のフレームの塗りだけ"),
   set_grain: edits("紙の粒やかすれのような、明暗の細かい粒を要素全体に重ねる。grain は size（粒の大きさ px、0.5〜64）と amount（濃さ、0 より大きく 1 以下）。要素が描かれている部分だけに付く。null で外す"),
   set_blur: edits("要素全体のぼかし量をpxで設定"),
-  set_shape_style: edits(`矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線。パスの線だけ cap（${STROKE_CAPS.join("・")}、既定 ${DEFAULT_STROKE_CAP}）と join（${STROKE_JOINS.join("・")}、既定 ${DEFAULT_STROKE_JOIN}）で端と角の形を指定できる。stroke は丸ごと置き換える`),
+  set_shape_style: edits(`矩形・楕円・パスの塗りと線、矩形の角丸を変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線。align（${STROKE_ALIGNS.join("・")}）は線の位置で、省略時はパスなら中央、それ以外は内側（開いたパスは中央だけ）。パスの線だけ cap（${STROKE_CAPS.join("・")}、既定 ${DEFAULT_STROKE_CAP}）と join（${STROKE_JOINS.join("・")}、既定 ${DEFAULT_STROKE_JOIN}）で端と角の形を指定できる。stroke は丸ごと置き換える`),
   set_path: edits("パスの命令列と塗り規則を変更"),
   set_frame_style: edits("フレームの塗り・内側線・角丸と子要素のクリップを変更（色は直接HEXまたはパレット参照）。線の dash に線と隙間の長さ（px）を並べると破線、省略で実線"),
   set_size_constraint: edits("要素の幅か高さ（axis）のサイズモードを fixed（固定）・fill（親に合わせて伸縮）・hug（内容に合わせる）にし、min・max を指定する（null で外す）。テキストは幅 hug で1行の長さ、幅 fixed・高さ hug で折り返した高さになり、自動レイアウトのフレームは hug で子・余白・間隔から大きさが決まる。hug・fill から fixed にすると解決後の大きさを保つ"),
