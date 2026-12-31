@@ -4,6 +4,7 @@ import { labelFlipStyle } from "@/pages/editor/canvasStyles";
 import { RESIZE_CORNERS } from "@/pages/editor/geometry";
 import { ResizeHandle } from "@/pages/editor/components/atoms/ResizeHandle";
 import { ShadowFilter } from "@/pages/editor/components/molecules/CanvasNode/ShadowFilter.tsx";
+import { usePressTarget } from "@/pages/editor/components/molecules/CanvasNode/pressTarget.ts";
 import type { Color, DocumentNode } from "@/document/types";
 import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import type { NodeInteraction, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
@@ -21,6 +22,8 @@ export interface NodeParts {
   selected: boolean;
   /** 外側のフレームの反転を重ねた、この要素の向き。 */
   mirrored: { x: boolean; y: boolean };
+  /** 押したときに選ぶ要素。 */
+  pressTarget: DocumentNode;
   pointerEvents: Pick<HTMLAttributes<HTMLElement>, "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onPointerEnter" | "onPointerLeave" | "onClick">;
   shadow: ReactNode;
   handles: ReactNode;
@@ -33,7 +36,7 @@ export function useNodeParts({ node, selectedId, selectedIds, interaction }: Nod
   const shadowFilterId = node.shadows.length > 0 ? `shadows-${id.replace(/[^a-zA-Z0-9_-]/g, "")}` : undefined;
   const finish = (event: PointerEvent<HTMLElement>) => interaction.onNodePointerUp(event.pointerId);
   return {
-    id, shadowFilterId, mirrored,
+    id, shadowFilterId, mirrored, pressTarget: usePressTarget(node),
     selected: selectedIds.includes(node.id),
     pointerEvents: {
       onPointerMove: interaction.onNodePointerMove,
@@ -68,7 +71,7 @@ interface NodeButtonProps {
 /** フレーム以外の要素の外枠。押して選び、動かせる。 */
 export function NodeButton({ node, parts, interaction, className, label = node.name, style, children }: NodeButtonProps) {
   return <button type="button" className={`${className}${parts.selected ? " is-selected" : ""}`} aria-label={label} aria-pressed={parts.selected} style={style}
-    onPointerDown={(event) => interaction.onNodePointerDown(event, node)} {...parts.pointerEvents}>
+    onPointerDown={(event) => interaction.onNodePointerDown(event, parts.pressTarget)} {...parts.pointerEvents}>
     {parts.shadow}
     {children}
     {parts.handles}

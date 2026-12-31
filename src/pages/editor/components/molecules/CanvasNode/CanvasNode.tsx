@@ -2,6 +2,7 @@ import { Fragment, useContext, useMemo } from "react";
 
 import { hasMixedFont } from "@/rendering/textLayout.ts";
 import { PathControls } from "@/pages/editor/components/molecules/CanvasNode/PathControls.tsx";
+import { PressTargetContext } from "@/pages/editor/components/molecules/CanvasNode/pressTarget.ts";
 import { TEXT_PADDING } from "@/document/textLayout.ts";
 import { visibleTextLines } from "@/pages/editor/components/molecules/CanvasNode/visibleTextLines.ts";
 import { BorderSvg, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
@@ -22,14 +23,16 @@ function FrameView(props: NodeViewProps<FrameNode>) {
   const parts = useNodeParts(props, resolve);
   return <div className={`canvas-frame${parts.selected ? " is-selected" : ""}`}
     data-frame-id={node.id} role="group" aria-label={node.name} style={frameNodeStyle(node, parts.shadowFilterId)}
-    onPointerDown={(event) => { if (event.target === event.currentTarget) interaction.onNodePointerDown(event, node); }}
+    onPointerDown={(event) => { if (event.target === event.currentTarget) interaction.onNodePointerDown(event, parts.pressTarget); }}
     {...parts.pointerEvents}>
     {parts.shadow}
     <ShapeSvg shape={boxShape(node.width, node.height, node.style, resolve)} gradientId={parts.id} width={node.width} height={node.height} />
     <div className="frame-contents" style={frameContentsStyle(node)}>
       <ColorResolverContext.Provider value={resolve}>
         <MirrorContext.Provider value={parts.mirrored}>
-          <CanvasNodes nodes={node.children} selectedId={props.selectedId} selectedIds={props.selectedIds} interaction={interaction} zoom={props.zoom} />
+          <PressTargetContext.Provider value={parts.pressTarget}>
+            <CanvasNodes nodes={node.children} selectedId={props.selectedId} selectedIds={props.selectedIds} interaction={interaction} zoom={props.zoom} />
+          </PressTargetContext.Provider>
         </MirrorContext.Provider>
       </ColorResolverContext.Provider>
     </div>
