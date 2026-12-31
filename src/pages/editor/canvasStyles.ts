@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { fontFeatureSettings } from "@/rendering/fontFeatures.ts";
 import { lineAlign } from "@/rendering/justify.ts";
+import { solidTextColor } from "@/document/fill.ts";
 
 import type { CanvasCamera } from "@/pages/editor/camera.ts";
 import { hasBlendedChild } from "@/document/masks.ts";
@@ -117,7 +118,7 @@ export function textNodeStyle(node: TextNode, resolve: (color: Color) => string,
     ...nodeBoxStyle(node, shadowFilterId),
     ...(textOutline(node) ? { overflow: "visible" } : {}),
     fontSize: node.style.fontSize,
-    color: resolve(node.style.color),
+    color: resolve(solidTextColor(node.style.color)),
     textAlign: lineAlign(node),
     lineHeight: node.style.lineHeight,
     letterSpacing: `${node.style.letterSpacing}px`,
@@ -164,7 +165,7 @@ export function textMarkStyle(node: TextNode, mark: TextMark | null, resolve: (c
     ...(mixed ? { fontSize: appearance.fontSize, lineHeight: 0 } : {}),
     fontFamily: appearance.fontFamily,
     fontWeight: appearance.fontWeight,
-    color: resolve(appearance.color),
+    color: resolve(solidTextColor(appearance.color)),
     textDecorationLine: decorations.join(" ") || undefined,
     backgroundColor: appearance.code ? RENDER_COLORS.codeBackground : undefined,
     borderRadius: appearance.code ? CODE_CORNER_RADIUS : undefined,

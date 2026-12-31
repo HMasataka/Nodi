@@ -1,23 +1,24 @@
+import { gradientOf } from "@/document/fill.ts";
 import { rubyFontSize } from "@/rendering/ruby.ts";
-import { Fragment, type ReactNode, type SVGProps, useContext, useMemo } from "react";
+import { createElement, Fragment, type ReactNode, type SVGProps, useContext, useMemo } from "react";
 
 import { PathControls } from "@/pages/editor/components/molecules/CanvasNode/PathControls.tsx";
 import { PressTargetContext } from "@/pages/editor/components/molecules/CanvasNode/pressTarget.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { TEXT_PADDING } from "@/document/textLayout.ts";
 import { verticalUnderlineX } from "@/rendering/verticalLayout.ts";
-import { BorderSvg, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
-import { boxShape, ellipseShape, pathToString, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
+import { BorderSvg, GradientDefinition, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
+import { boxShape, ellipseShape, pathToString, resolveFill, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
 import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle, type TextLine, textLinesTop, textOutline } from "@/rendering/textLayout.ts";
-import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextNode } from "@/document/types";
+import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextColor, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkLayerStyle, textMarkStyle, textNodeStyle, textStrokeStyle } from "@/pages/editor/canvasStyles";
 import { maskGroups, type MaskNode, maskPath } from "@/document/masks.ts";
 import { MirrorContext, mirroredBy } from "@/pages/editor/components/molecules/CanvasNode/mirror.ts";
 import { NodeButton, useNodeParts } from "@/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
 import { noteLabel, noteText } from "@/document/notes.ts";
-import { visibleRubies, visibleTextLines, visibleVerticalText } from "@/pages/editor/components/molecules/CanvasNode/visibleTextLines.ts";
+import { visibleFragments, visibleRubies, visibleTextLines, visibleVerticalText } from "@/pages/editor/components/molecules/CanvasNode/visibleTextLines.ts";
 
 function FrameView(props: NodeViewProps<FrameNode>) {
   const { node, interaction } = props;
@@ -45,7 +46,8 @@ function FrameView(props: NodeViewProps<FrameNode>) {
   </div>;
 }
 
-interface TextLayerProps { node: TextNode; resolve: (color: Color) => string; layer: "stroke" | "fill" }
+/** `gradientId` は、文字の色のグラデーションの定義に付ける、画面の中で重ならない ID。 */
+interface TextLayerProps { node: TextNode; resolve: (color: Color) => string; layer: "stroke" | "fill"; gradientId: string }
 
 /** 縁取りがあれば、すべての文字の線の層に塗りの層を重ねる。枠の外は、PNG と同じく線の太さまで描く。 */
 function TextLayers({ node, children }: { node: TextNode; children(layer: TextLayerProps["layer"]): ReactNode }) {
@@ -54,31 +56,68 @@ function TextLayers({ node, children }: { node: TextNode; children(layer: TextLa
   return <span className="canvas-text-layers" style={{ clipPath: `inset(${-outline.width}px)` }}>{children("stroke")}{children("fill")}</span>;
 }
 
+/** 文字の色のグラデーションの定義。線の層と、1色の文字では何も出さない。 */
+function TextGradient({ node, resolve, layer, gradientId }: TextLayerProps) {
+  const color = resolveFill(node.style.color, resolve, node.width, node.height);
+  return layer === "fill" && typeof color !== "string" && <GradientDefinition gradient={color} id={gradientId} width={node.width} height={node.height} />;
+}
+
+function textPaint({ resolve, gradientId }: TextLayerProps, color: TextColor): string {
+  return gradientOf(color) ? `url(#${gradientId})` : resolve(color as Color);
+}
+
 /** SVG の文字の色か線。 */
-function glyphPaint({ node, resolve, layer }: TextLayerProps, color: Color): SVGProps<SVGTextElement> {
+function glyphPaint(props: TextLayerProps, color: TextColor): SVGProps<SVGTextElement> {
+  const { node, resolve, layer } = props;
   const { stroke } = node.style;
-  return layer === "stroke" && stroke ? { fill: "none", stroke: resolve(stroke.color), strokeWidth: stroke.width * 2, strokeLinejoin: "round" } : { fill: resolve(color) };
+  return layer === "stroke" && stroke ? { fill: "none", stroke: resolve(stroke.color), strokeWidth: stroke.width * 2, strokeLinejoin: "round" } : { fill: textPaint(props, color) };
 }
 
 /** 縦書きの文字。PNG と同じ位置に描けるよう、行の箱ではなく、文字ごとの座標で置く。 */
 function VerticalTextSvg(props: TextLayerProps) {
-  const { node, resolve, layer } = props;
+  const { node, layer, gradientId } = props;
+  const gradient = layer === "fill" ? gradientOf(node.style.color) : null;
   const { glyphs, runs } = useMemo(() => visibleVerticalText(node), [node]);
   const backdrop = layer === (textOutline(node) ? "stroke" : "fill");
   return <svg className="canvas-shape" aria-hidden="true">
+    <TextGradient {...props} />
     {runs.map((run, index) => {
       const { fontSize, color, code, underline, strikethrough } = textFragmentStyle(node, run.mark);
       const x = verticalUnderlineX(node, run);
       return <g key={index}>
         {code && backdrop && <rect x={run.center - fontSize / 2} y={run.top} width={fontSize} height={run.length} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
-        {underline && layer === "fill" && <line x1={x} x2={x} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} />}
-        {strikethrough && layer === "fill" && <line x1={run.center} x2={run.center} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} strokeWidth={strikethroughWidth(fontSize)} />}
+        {underline && layer === "fill" && <line x1={x} x2={x} y1={run.top} y2={run.top + run.length} stroke={textPaint(props, color)} />}
+        {strikethrough && layer === "fill" && <line x1={run.center} x2={run.center} y1={run.top} y2={run.top + run.length} stroke={textPaint(props, color)} strokeWidth={strikethroughWidth(fontSize)} />}
       </g>;
     })}
     {glyphs.map(({ text, x, y, rotated, mark, ruby }, index) => {
       const { fontFamily, fontWeight, fontSize, color } = textFragmentStyle(node, mark);
-      return <text key={index} {...glyphPaint(props, color)} transform={`translate(${x} ${y})${rotated ? " rotate(90)" : ""}`}
-        style={{ fontFamily, fontWeight, fontSize: ruby ? rubyFontSize(fontSize) : fontSize, ...(rotated && !ruby ? {} : { letterSpacing: 0 }) }}>{text}</text>;
+      const own = gradient && gradientOf(color) ? `${gradientId}-${index}` : undefined;
+      return <Fragment key={index}>
+        {/* 文字ごとの移動と回転はグラデーションにも掛かるので、逆に動かした定義を使って枠に合わせる。 */}
+        {own && gradient && createElement(`${gradient.type}Gradient`, { id: own, href: `#${gradientId}`, gradientTransform: `${rotated ? "rotate(-90) " : ""}translate(${-x} ${-y})` })}
+        <text {...glyphPaint(props, color)} {...(own ? { fill: `url(#${own})` } : {})} transform={`translate(${x} ${y})${rotated ? " rotate(90)" : ""}`}
+          style={{ fontFamily, fontWeight, fontSize: ruby ? rubyFontSize(fontSize) : fontSize, ...(rotated && !ruby ? {} : { letterSpacing: 0 }) }}>{text}</text>
+      </Fragment>;
+    })}
+  </svg>;
+}
+
+/** グラデーションで塗る横書きの文字。HTML の文字は枠に合わせたグラデーションで塗れないので、PNG と同じ座標に SVG で置く。 */
+function GradientTextSvg(props: TextLayerProps & { lines: readonly TextLine[] }) {
+  const { node, lines } = props;
+  const fragments = useMemo(() => visibleFragments(node, lines), [node, lines]);
+  const { letterSpacing } = node.style;
+  return <svg className="canvas-shape">
+    <TextGradient {...props} />
+    {fragments.map(({ text, mark, x, y, ascent, descent, length, spacing = 0 }, index) => {
+      const { fontFamily, fontWeight, fontSize, color, code, underline, strikethrough } = textFragmentStyle(node, mark);
+      return <g key={index}>
+        {code && !textOutline(node) && <rect x={x} y={y - ascent} width={length} height={ascent + descent} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
+        <text x={x} y={y} xmlSpace="preserve" fill={textPaint(props, color)} style={{ fontFamily, fontWeight, fontSize, letterSpacing: letterSpacing + spacing }}>{text}</text>
+        {underline && <line x1={x} x2={x + length} y1={y + 2} y2={y + 2} stroke={textPaint(props, color)} />}
+        {strikethrough && <rect x={x} y={y - ascent / 3} width={length} height={strikethroughWidth(fontSize)} fill={textPaint(props, color)} />}
+      </g>;
     })}
   </svg>;
 }
@@ -90,7 +129,7 @@ function HorizontalTextLines(props: TextLayerProps & { lines: readonly TextLine[
   const { stroke } = node.style;
   const strokeStyle = layer === "stroke" && stroke ? textStrokeStyle(stroke, resolve) : undefined;
   return <>
-    <span className="canvas-text-lines" aria-hidden={layer === "stroke" || undefined} style={{ inset: `${textLinesTop(node, lines)}px ${TEXT_PADDING}px ${TEXT_PADDING}px`, ...strokeStyle }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
+    {layer === "fill" && gradientOf(node.style.color) ? <GradientTextSvg {...props} /> : <span className="canvas-text-lines" aria-hidden={layer === "stroke" || undefined} style={{ inset: `${textLinesTop(node, lines)}px ${TEXT_PADDING}px ${TEXT_PADDING}px`, ...strokeStyle }}>{lines.map((line, index) => <span key={index} className="canvas-text-line" style={textLineStyle(node, line)}>
       {line.fragments.map((fragment, part) => {
         const mixed = hasMixedFont(line);
         const spacing = fragment.spacing ? { letterSpacing: `${node.style.letterSpacing + fragment.spacing}px` } : undefined;
@@ -98,7 +137,7 @@ function HorizontalTextLines(props: TextLayerProps & { lines: readonly TextLine[
         if (!fragment.mark && !mixed) return spacing ? <span key={part} style={spacing}>{fragment.text}</span> : fragment.text;
         return <span key={part} style={{ ...textMarkStyle(node, fragment.mark, resolve, mixed), ...spacing, ...placement, ...textMarkLayerStyle(node, layer) }}>{fragment.text}</span>;
       })}
-    </span>)}</span>
+    </span>)}</span>}
     {rubies.length > 0 && <svg className="canvas-shape" aria-hidden={layer === "stroke" || undefined}>
       {rubies.map(({ text, x, y, fontSize, spacing, mark }, index) => {
         const { fontFamily, fontWeight, color } = textFragmentStyle(node, mark);
@@ -117,7 +156,7 @@ function VerticalTextView(props: NodeViewProps<TextNode>) {
   const resolve = useColorResolver();
   const parts = useNodeParts(props, resolve);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={{ ...textNodeStyle(node, resolve, parts.shadowFilterId), padding: 0 }}>
-    <TextLayers node={node}>{(layer) => <VerticalTextSvg key={layer} node={node} resolve={resolve} layer={layer} />}</TextLayers>
+    <TextLayers node={node}>{(layer) => <VerticalTextSvg key={layer} node={node} resolve={resolve} layer={layer} gradientId={parts.id} />}</TextLayers>
   </NodeButton>;
 }
 
@@ -127,7 +166,7 @@ function HorizontalTextView(props: NodeViewProps<TextNode>) {
   const parts = useNodeParts(props, resolve);
   const lines = useMemo(() => visibleTextLines(node), [node]);
   return <NodeButton node={node} parts={parts} interaction={interaction} className="canvas-text" style={textNodeStyle(node, resolve, parts.shadowFilterId)}>
-    <TextLayers node={node}>{(layer) => <HorizontalTextLines key={layer} node={node} resolve={resolve} layer={layer} lines={lines} />}</TextLayers>
+    <TextLayers node={node}>{(layer) => <HorizontalTextLines key={layer} node={node} resolve={resolve} layer={layer} gradientId={parts.id} lines={lines} />}</TextLayers>
   </NodeButton>;
 }
 

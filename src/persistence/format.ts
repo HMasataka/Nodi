@@ -144,7 +144,7 @@ const variable = z.discriminatedUnion("type", [
   z.strictObject({ id, name, type: z.literal("font"), family: fontFamily, weight: fontWeight, deleted }),
 ]);
 const lineHeight = z.number().finite().positive();
-const textStyleBase = { fontSize: z.number().finite().positive(), color, textAlign: z.enum(TEXT_ALIGNS), maxLines: z.number().int().positive().optional(),
+const textStyleBase = { fontSize: z.number().finite().positive(), color: z.union([color, linearFill, radialFill]), textAlign: z.enum(TEXT_ALIGNS), maxLines: z.number().int().positive().optional(),
   fontFeatures: z.array(z.enum(FONT_FEATURES)).min(1).refine((value) => FONT_FEATURES.filter((feature) => value.includes(feature)).join() === value.join(), `字形の機能は ${FONT_FEATURES.join("・")} の順に、重ねずに指定してください`).optional() };
 const textMark = z.strictObject({ start: z.number().int().nonnegative(), end: z.number().int().positive(), color: color.optional(),
   fontWeight: fontWeight.optional(), fontSize: z.number().finite().positive().optional(), fontFamily: fontFamily.optional(),
@@ -627,7 +627,7 @@ function checkPaletteReferences(document: CheckedDocument, context: Issues) {
         if (edge && typeof edge === "object") visitColor((edge as { color?: unknown }).color, [...path, "border", side, "color"]);
       }
     }
-    if ("color" in style) visitColor(style.color, [...path, "color"]);
+    if ("color" in style) visitFill(style.color, [...path, "color"]);
   };
   // 要素と上書きの差分は、色を持つ属性の形が同じ。
   const visitAttributes = (value: unknown, path: (string | number)[]) => {

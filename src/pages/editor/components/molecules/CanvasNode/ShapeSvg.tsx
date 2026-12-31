@@ -1,7 +1,7 @@
 import { iconShape } from "@/document/iconLibrary.ts";
 import { STROKE_MITER_LIMIT } from "@/document/stroke.ts";
 import type { Border, Color, IconNode } from "@/document/types";
-import { borderPaths, pathToString, type ResolvedFill, type ShapePaths } from "@/document/shapePath.ts";
+import { borderPaths, pathToString, type ResolvedFill, type ResolvedLinearFill, type ResolvedRadialFill, type ShapePaths } from "@/document/shapePath.ts";
 
 function fillAttribute(fill: ResolvedFill, gradientId: string): string {
   if (fill === null) return "none";
@@ -9,20 +9,25 @@ function fillAttribute(fill: ResolvedFill, gradientId: string): string {
   return typeof fill === "string" ? fill : `url(#${gradientId})`;
 }
 
+/** グラデーションの定義。範囲は、幅 `width`・高さ `height` の要素の枠。 */
+export function GradientDefinition({ gradient, id, width, height }: { gradient: ResolvedLinearFill | ResolvedRadialFill; id: string; width: number; height: number }) {
+  const stops = gradient.stops.map((stop, index) =>
+    <stop key={index} offset={stop.position} stopColor={stop.color} />);
+  return <defs>{gradient.type === "linear"
+    ? <linearGradient id={id} x1={gradient.start.x * width} y1={gradient.start.y * height} x2={gradient.end.x * width} y2={gradient.end.y * height} gradientUnits="userSpaceOnUse">{stops}</linearGradient>
+    : <radialGradient id={id} cx={gradient.center.x * width} cy={gradient.center.y * height}
+      r={gradient.radius * Math.min(width, height)} gradientUnits="userSpaceOnUse">{stops}</radialGradient>}
+  </defs>;
+}
+
 /** 塗りと線を描く SVG。`gradientId` はグラデーションと模様の切り抜きの定義に付ける、画面の中で重ならない ID。 */
 export function ShapeSvg({ shape, gradientId, width, height }: { shape: ShapePaths; gradientId: string; width: number; height: number }) {
   const fill = shape.fillColor;
   const pattern = fill && typeof fill !== "string" && fill.type === "pattern" ? fill : null;
   const gradient = fill && typeof fill !== "string" && fill.type !== "pattern" ? fill : null;
-  const stops = gradient?.stops.map((stop, index) =>
-    <stop key={index} offset={stop.position} stopColor={stop.color} />);
   return (
     <svg className="canvas-shape" aria-hidden="true">
-      {gradient && <defs>{gradient.type === "linear"
-        ? <linearGradient id={gradientId} x1={gradient.start.x * width} y1={gradient.start.y * height} x2={gradient.end.x * width} y2={gradient.end.y * height} gradientUnits="userSpaceOnUse">{stops}</linearGradient>
-        : <radialGradient id={gradientId} cx={gradient.center.x * width} cy={gradient.center.y * height}
-          r={gradient.radius * Math.min(width, height)} gradientUnits="userSpaceOnUse">{stops}</radialGradient>}
-      </defs>}
+      {gradient && <GradientDefinition gradient={gradient} id={gradientId} width={width} height={height} />}
       <path d={pathToString(shape.fill)} fill={fillAttribute(fill, gradientId)} fillRule={shape.fillRule} />
       {pattern && <>
         <defs><clipPath id={gradientId}><path d={pathToString(shape.fill)} clipRule={shape.fillRule} /></clipPath></defs>

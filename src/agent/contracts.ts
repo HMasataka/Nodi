@@ -166,7 +166,7 @@ export const agentInputs = {
   set_image_style: z.strictObject({ id, fit: z.enum(IMAGE_FITS).optional(), focalPoint: focalPoint.optional(),
     cornerRadii: cornerRadii.optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_image_filters: z.strictObject({ id, filters: filters.refine((value) => Object.keys(value).length > 0, "変更するフィルターを指定してください") }),
-  set_text_style: z.strictObject({ id, fontSize: z.number().optional(), color: color.optional(), stroke: borderEdge.nullable().optional(),
+  set_text_style: z.strictObject({ id, fontSize: z.number().optional(), color: z.union([color, gradient, radialGradient]).optional(), stroke: borderEdge.nullable().optional(),
     textAlign: z.enum(TEXT_ALIGNS).optional(), writingMode: z.enum(WRITING_MODES).optional(), verticalAlign: z.enum(VERTICAL_ALIGNS).optional(), maxLines: z.number().int().positive().nullable().optional(), fontFeatures: z.array(z.enum(FONT_FEATURES)).nullable().optional(), fontFamily: z.string().min(1).optional(),
     fontWeight: z.number().optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional() }).refine(hasChange, "変更するスタイルを指定してください"),
   set_text_marks: z.strictObject({ id, marks: z.array(z.strictObject({ start: z.number(), end: z.number(), color: color.optional(),
