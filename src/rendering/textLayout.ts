@@ -22,6 +22,11 @@ export function textVerticalMetrics(ctx: CanvasRenderingContext2D, fontSize: num
   return { ascent: metrics.fontBoundingBoxAscent ?? fontSize, descent: metrics.fontBoundingBoxDescent ?? fontSize * 0.35 };
 }
 
+/** 取り消し線の太さ。WebKit が編集画面に描く線と同じ。 */
+export function strikethroughWidth(fontSize: number): number {
+  return Math.max(1, fontSize / 16);
+}
+
 /** 文字に付いている装飾。 */
 export function markOf(node: TextNode, unit: TextUnit): TextMark | null {
   return node.marks?.find((mark) => mark.start <= unit.start && mark.end >= unit.end) ?? null;
@@ -30,7 +35,7 @@ export function markOf(node: TextNode, unit: TextUnit): TextMark | null {
 export function textFragmentStyle(node: TextNode, mark: TextMark | null) {
   const font = resolvedTextFont({ fontFamily: mark?.fontFamily ?? (mark?.code ? "monospace" : node.style.fontFamily),
     fontWeight: mark?.fontWeight ?? node.style.fontWeight });
-  return { ...font, fontSize: mark?.fontSize ?? node.style.fontSize, color: mark?.color ?? node.style.color, underline: mark?.underline === true, code: mark?.code === true };
+  return { ...font, fontSize: mark?.fontSize ?? node.style.fontSize, color: mark?.color ?? node.style.color, underline: mark?.underline === true, strikethrough: mark?.strikethrough === true, code: mark?.code === true };
 }
 
 /** 文字サイズか書体を変えた文字がある行か。 */

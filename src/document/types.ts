@@ -424,6 +424,7 @@ export interface TextMark {
   fontSize?: number;
   fontFamily?: TextStyle["fontFamily"];
   underline?: true;
+  strikethrough?: true;
   code?: true;
 }
 
@@ -433,6 +434,7 @@ export interface TextMarkPatch {
   fontSize?: number | null;
   fontFamily?: TextStyle["fontFamily"] | null;
   underline?: boolean;
+  strikethrough?: boolean;
   code?: boolean;
 }
 

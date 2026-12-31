@@ -5,7 +5,7 @@ import { validColor } from "@/document/colorRef.ts";
 import { graphemeBoundaries, graphemeSegments } from "@/document/textLayout.ts";
 import { type TextMark, type TextMarkPatch, type TextNode } from "@/document/types.ts";
 
-const STYLE_KEYS = ["color", "fontWeight", "fontSize", "fontFamily", "underline", "code"] as const;
+const STYLE_KEYS = ["color", "fontWeight", "fontSize", "fontFamily", "underline", "strikethrough", "code"] as const;
 const MARK_KEYS = new Set<string>(["start", "end", ...STYLE_KEYS]);
 
 /** 文字サイズと書体の値の問題。文書に書体があるかは、呼び出し側で確かめる。 */
@@ -39,6 +39,7 @@ export function textMarkIssue(content: string, marks: TextMark[]): string | null
     const fontIssue = fontValueIssue(mark);
     if (fontIssue) return fontIssue;
     if (mark.underline !== undefined && mark.underline !== true) return "下線の指定が不正です";
+    if (mark.strikethrough !== undefined && mark.strikethrough !== true) return "取り消し線の指定が不正です";
     if (mark.code !== undefined && mark.code !== true) return "コードの指定が不正です";
     if (STYLE_KEYS.every((key) => mark[key] === undefined)) return "装飾を一つ以上指定してください";
     previousEnd = mark.end;
@@ -87,6 +88,7 @@ export function textMarkPatchIssue(content: string, start: number, end: number, 
   const fontIssue = fontValueIssue(patch);
   if (fontIssue) return fontIssue;
   if (patch.underline !== undefined && typeof patch.underline !== "boolean") return "下線の指定が不正です";
+  if (patch.strikethrough !== undefined && typeof patch.strikethrough !== "boolean") return "取り消し線の指定が不正です";
   if (patch.code !== undefined && typeof patch.code !== "boolean") return "コードの指定が不正です";
   return null;
 }
@@ -106,13 +108,14 @@ export function patchTextMarks(marks: TextMark[], start: number, end: number, pa
     if (!existing && !selected) continue;
     const valueOf = <Key extends keyof TextMarkPatch>(key: Key): TextMarkPatch[Key] => selected && patch[key] !== undefined ? patch[key] : existing?.[key];
     const style = { color: valueOf("color"), fontWeight: valueOf("fontWeight"), fontSize: valueOf("fontSize"), fontFamily: valueOf("fontFamily"),
-      underline: valueOf("underline"), code: valueOf("code") };
+      underline: valueOf("underline"), strikethrough: valueOf("strikethrough"), code: valueOf("code") };
     const next: TextMark = { start: from, end: to };
     if (style.color) next.color = style.color;
     if (style.fontWeight) next.fontWeight = style.fontWeight;
     if (style.fontSize) next.fontSize = style.fontSize;
     if (style.fontFamily) next.fontFamily = style.fontFamily;
     if (style.underline) next.underline = true;
+    if (style.strikethrough) next.strikethrough = true;
     if (style.code) next.code = true;
     if (Object.keys(next).length === 2) continue;
     const previous = updated[updated.length - 1];

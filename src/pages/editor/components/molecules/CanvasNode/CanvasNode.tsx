@@ -8,7 +8,7 @@ import { verticalUnderlineX } from "@/rendering/verticalLayout.ts";
 import { BorderSvg, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
 import { boxShape, ellipseShape, pathToString, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
-import { CODE_CORNER_RADIUS, hasMixedFont, textFragmentStyle, textLinesTop } from "@/rendering/textLayout.ts";
+import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle, textLinesTop } from "@/rendering/textLayout.ts";
 import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { frameContentsStyle, frameNodeStyle, hiddenSelectionStyle, imageContentStyle, imageNodeStyle, labelFlipStyle, noteNodeStyle, shapeNodeStyle, textLineStyle, textMarkStyle, textNodeStyle } from "@/pages/editor/canvasStyles";
@@ -49,11 +49,12 @@ function VerticalTextSvg({ node, resolve }: { node: TextNode; resolve: (color: C
   const { glyphs, runs } = useMemo(() => visibleVerticalText(node), [node]);
   return <svg className="canvas-shape" aria-hidden="true">
     {runs.map((run, index) => {
-      const { fontSize, color, code, underline } = textFragmentStyle(node, run.mark);
+      const { fontSize, color, code, underline, strikethrough } = textFragmentStyle(node, run.mark);
       const x = verticalUnderlineX(node, run);
       return <g key={index}>
         {code && <rect x={run.center - fontSize / 2} y={run.top} width={fontSize} height={run.length} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
         {underline && <line x1={x} x2={x} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} />}
+        {strikethrough && <line x1={run.center} x2={run.center} y1={run.top} y2={run.top + run.length} stroke={resolve(color)} strokeWidth={strikethroughWidth(fontSize)} />}
       </g>;
     })}
     {glyphs.map(({ text, x, y, rotated, mark }, index) => {

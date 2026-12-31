@@ -144,13 +144,14 @@ export function textLineStyle(node: TextNode, line: Pick<TextLine, "fragments">)
 /** 装飾した文字の見た目。`mixed` は、文字サイズか書体を変えた文字がある行のとき。 */
 export function textMarkStyle(node: TextNode, mark: TextMark | null, resolve: (color: Color) => string, mixed = false): CSSProperties {
   const appearance = textFragmentStyle(node, mark);
+  const decorations = [...(appearance.underline ? ["underline"] : []), ...(appearance.strikethrough ? ["line-through"] : [])];
   return {
     // 行の高さとベースラインは行の書体だけで決め、文字ごとの行の高さで広げない。
     ...(mixed ? { fontSize: appearance.fontSize, lineHeight: 0 } : {}),
     fontFamily: appearance.fontFamily,
     fontWeight: appearance.fontWeight,
     color: resolve(appearance.color),
-    textDecorationLine: appearance.underline ? "underline" : undefined,
+    textDecorationLine: decorations.join(" ") || undefined,
     backgroundColor: appearance.code ? RENDER_COLORS.codeBackground : undefined,
     borderRadius: appearance.code ? CODE_CORNER_RADIUS : undefined,
   };
