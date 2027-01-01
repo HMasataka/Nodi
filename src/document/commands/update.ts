@@ -272,7 +272,7 @@ export function setBlendMode(document: Document, id: string, mode: BlendMode | "
 }
 
 /** 影が正しくなければ、その理由を返す。 */
-export function shadowIssue(shadow: unknown): string | null {
+function shadowIssue(shadow: unknown): string | null {
   if (!shadow || typeof shadow !== "object" || Array.isArray(shadow)) return "影はオブジェクトで指定してください";
   const value = shadow as Record<string, unknown>;
   if (Object.keys(value).sort().join() !== "blur,color,kind,offsetX,offsetY,spread") return "影は kind・color・offsetX・offsetY・blur・spread で指定してください";

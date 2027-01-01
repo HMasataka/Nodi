@@ -6,6 +6,7 @@ import { MAX_IMAGE_FILE_BYTES, MAX_IMAGE_SOURCE_LENGTH } from "@/document/types.
 
 const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]);
 
+/** @internal */
 export function validateImageFile(file: { type: string; size: number }): Result.Result<void, Error> {
   if (!allowedTypes.has(file.type)) return Result.fail(new Error("PNG、JPEG、WEBP、SVG の画像を選んでください"));
   const issue = fileSizeIssue("画像", file.size, MAX_IMAGE_FILE_BYTES);

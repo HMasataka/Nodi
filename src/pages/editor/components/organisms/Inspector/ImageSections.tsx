@@ -1,4 +1,4 @@
-import { CornerRadiiEditor } from "@/pages/editor/components/molecules/CornerRadiiEditor/CornerRadiiEditor";
+import { CornerRadiiEditor } from "@/pages/editor/components/molecules/CornerRadiiEditor";
 import type { ImageNode } from "@/document/types";
 import { ImageStyleEditor } from "@/pages/editor/components/molecules/ImageStyleEditor";
 import type { InspectorProps } from "@/pages/editor/components/organisms/Inspector/inspectorProps.ts";

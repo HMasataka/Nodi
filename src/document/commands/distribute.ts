@@ -6,7 +6,7 @@ import { invertTransform, transformVector } from "@/document/transform.ts";
 import { type LocatedNode, locateSelection } from "@/document/geometry.ts";
 
 export type SpacingAxis = "x" | "y";
-export interface SpacingInterval { from: Geometry; to: Geometry; distance: number }
+interface SpacingInterval { from: Geometry; to: Geometry; distance: number }
 export interface SelectionSpacing { axis: SpacingAxis; intervals: SpacingInterval[] }
 
 function orderedSelection(document: Document, ids: string[], axis: SpacingAxis): Result.Result<LocatedNode[], Error> {

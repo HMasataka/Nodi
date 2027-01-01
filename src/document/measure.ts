@@ -4,7 +4,7 @@ import { composeTransform, cornersAabb, IDENTITY_TRANSFORM, nodeTransform, type 
 import type { Document, DocumentNode, Geometry } from "@/document/types.ts";
 import { type DocumentHistory, getRevision } from "@/document/history.ts";
 
-export interface Bounds extends Geometry {
+interface Bounds extends Geometry {
   left: number;
   top: number;
   right: number;

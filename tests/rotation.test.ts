@@ -6,7 +6,7 @@ import { dispatchAgentRequest } from "../src/agent/bridge.ts";
 import { setRotation } from "../src/document/commands/index.ts";
 import { commit, createHistory, redo, undo } from "../src/document/history.ts";
 import { compareElementRevisions, measureElementAtRevision } from "../src/document/measure.ts";
-import { composeTransform, cornersAabb, IDENTITY_TRANSFORM, nodeTransform, rotatePoint, transformedCorners } from "../src/document/transform.ts";
+import { composeTransform, cornersAabb, IDENTITY_TRANSFORM, nodeTransform, orientPoint, transformedCorners } from "../src/document/transform.ts";
 import { document, ellipse, failure, frame, image, rectangle, resolveHex, success, text } from "./support/factories.ts";
 import { frameNodeStyle, imageNodeStyle, shapeNodeStyle, textNodeStyle } from "../src/pages/editor/canvasStyles.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
@@ -63,7 +63,7 @@ test("45 度と親子回転をアフィン合成し、四隅から AABB を求�
   const diagonal = success(measureElementAtRevision(diagonalHistory, diagonalHistory.presentRevisionId, "rectangle"));
   assert.ok(diagonal.absolute.width > 40);
   assert.ok(diagonal.absolute.height > 20);
-  near(rotatePoint({ x: 1, y: 0 }, 90).y, 1);
+  near(orientPoint({ x: 1, y: 0 }, { rotation: 90 }).y, 1);
 });
 
 test("全ノードの回転は保存時に正規化され、既定 0 は再帰的に省略される", () => {

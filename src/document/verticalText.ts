@@ -1,7 +1,7 @@
 import type { TextUnit } from "@/document/textLayout.ts";
 
 /** 縦書きの1文字か1組の置き方。`upright` は立てたまま、`rotated` は右に90度回す。`space` は送るだけで描かない。 */
-export type VerticalPlacement = "upright" | "rotated" | "space";
+type VerticalPlacement = "upright" | "rotated" | "space";
 export interface VerticalCell {
   units: TextUnit[];
   placement: VerticalPlacement;

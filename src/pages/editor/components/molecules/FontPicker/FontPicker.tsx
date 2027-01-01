@@ -7,7 +7,7 @@ import { resolvedTextFont } from "@/document/textFonts.ts";
 import { TEXT_FONT_FAMILIES } from "@/document/types";
 import { besideInspector, usePopover } from "@/pages/editor/hooks/usePopover.ts";
 
-/** 選択肢に並べる書体。名前（表示名とファミリ名）に検索の語を含むものに絞り、組み込みと埋め込みに分ける。 */
+/** 選択肢に並べる書体。名前（表示名とファミリ名）に検索の語を含むものに絞り、組み込みと埋め込みに分ける。 @internal */
 export function fontChoices(embedded: readonly string[], query: string): { builtin: string[]; embedded: string[] } {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (family: string) => words.every((word) => family.toLowerCase().includes(word) || fontFamilyLabel(family).toLowerCase().includes(word));

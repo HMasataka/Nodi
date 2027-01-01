@@ -134,7 +134,7 @@ const single = <T>(values: readonly T[]): [T][] => values.map((value) => [value]
 
 type Commands = typeof commands;
 // 編集しない関数。文書を読むだけのものと、文書を受け取らないもの。
-const READ_ONLY = ["combineIssue", "createDocument", "findNode", "findParent", "inheritedTheme", "isScreenChild", "measureSelectionSpacing", "measureTextIconAlignment", "nextThemeName", "nextVariableName"] as const;
+const READ_ONLY = ["combineIssue", "createDocument", "findNode", "findParent", "inheritedTheme", "isScreenChild", "measureSelectionSpacing", "measureTextIconAlignment"] as const;
 type EditingCommand = Exclude<keyof Commands, (typeof READ_ONLY)[number]>;
 type ArgumentsOf<K extends EditingCommand> = Parameters<Commands[K]> extends [Document, ...infer Rest] ? Rest : never;
 

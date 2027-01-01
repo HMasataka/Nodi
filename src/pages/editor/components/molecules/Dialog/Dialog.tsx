@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "re
 
 import { Button } from "@/pages/editor/components/atoms/Button";
 
-export type DialogAction = { label: string; onSelect(): void };
+type DialogAction = { label: string; onSelect(): void };
 
 type DialogProps = {
   title: string;
@@ -20,6 +20,7 @@ type DialogProps = {
 const FOCUSABLE = "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
 // Tab で移る先。ダイアログの中の操作だけを回り込む。
+/** @internal */
 export function nextDialogFocus(current: number, count: number, backward: boolean): number {
   if (count === 0) return -1;
   if (current < 0) return backward ? count - 1 : 0;

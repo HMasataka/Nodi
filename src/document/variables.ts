@@ -51,7 +51,7 @@ export function numberVariableValue(variable: NumberVariable, theme: string | un
 }
 
 /** 参照した変数の値を、要素の属性に当てる。参照先が見つからない・種類が違う属性はそのまま残す。 */
-export function applyVariables(node: DocumentNode, variables: readonly Variable[], theme: string | undefined, themes: readonly string[]): DocumentNode {
+function applyVariables(node: DocumentNode, variables: readonly Variable[], theme: string | undefined, themes: readonly string[]): DocumentNode {
   const refs = node.variableRefs;
   if (!refs) return node;
   return variableTargetsOf(node.type).reduce((current, target) => {

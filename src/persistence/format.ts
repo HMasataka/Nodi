@@ -195,6 +195,7 @@ type WireFrameLayout = {
   alignItems?: z.infer<typeof layoutAlignment>;
   justifyContent?: z.infer<typeof layoutJustify>;
 };
+/** @internal */
 export type WireNode = WireCommonFields & (
   | { type: "rectangle"; backdropBlur?: number; style: z.infer<typeof boxStyle>; isMask?: true }
   | { type: "ellipse"; backdropBlur?: number; style: z.infer<typeof shapeStyle>; isMask?: true }
@@ -206,7 +207,7 @@ export type WireNode = WireCommonFields & (
   | { type: "note"; content: string; exportable?: true }
   | ({ type: "frame"; backdropBlur?: number; style: z.infer<typeof boxStyle>; clipContent?: boolean; slot?: true; repeat?: Repeat; children: WireNode[] } & WireFrameLayout)
 );
-export interface WireComponentDefinition { id: string; name: string; node: WireNode; properties?: z.infer<typeof componentProperty>[]; variants?: z.infer<typeof wireComponentVariant>[] }
+interface WireComponentDefinition { id: string; name: string; node: WireNode; properties?: z.infer<typeof componentProperty>[]; variants?: z.infer<typeof wireComponentVariant>[] }
 
 const nodeSchema: z.ZodType<WireNode> = z.lazy(() =>
   z.discriminatedUnion("type", [
@@ -714,6 +715,7 @@ function checkDocument(document: CheckedDocument, context: Issues) {
   for (const check of DOCUMENT_CHECKS) check(document, context);
 }
 
+/** @internal */
 export const documentSchema = z.strictObject({ version: z.literal(1), children: z.array(nodeSchema), palette: z.array(paletteColor).optional(), spacing: z.array(spacingToken).optional(), components: z.array(componentDefinition).optional(), pages: z.array(page).min(1).optional(), themes: z.array(themeName).optional(), fonts: z.array(wireEmbeddedFont).optional(), variables: z.array(variable).optional(), textStyles: z.array(sharedTextStyle).optional() }).superRefine(checkDocument);
 
 const internalGeometry = { page: id.optional(), variableRefs: variableRefs.optional(), x: coordinate, y: coordinate, width: dimension, height: dimension, rotation: coordinate, skewX: skew, skewY: skew, flipX: flip, flipY: flip, annotation: annotation.optional(), interactions: interactions.optional(), visible: z.boolean(), layoutPositioning: z.literal("absolute").optional(), pinnedEdge: z.enum(PINNED_EDGES).optional(), blendMode: z.enum(BLEND_MODES).optional(), grain: grain.optional(), opacity, shadows: z.array(normalizedShadow), blur, widthConstraint: sizeConstraint, heightConstraint: sizeConstraint, animations: z.array(normalizedAnimation) };
@@ -730,7 +732,7 @@ const internalNodeVariants = () => [
 ] as const;
 const internalNodeSchema: z.ZodType<DocumentNode> = z.lazy(() => z.discriminatedUnion("type", internalNodeVariants()));
 
-/** 要素の種類ごとの、内部モデルの属性の名前。上書きできる属性を決め忘れていないかの検査に使う。 */
+/** 要素の種類ごとの、内部モデルの属性の名前。上書きできる属性を決め忘れていないかの検査に使う。 @internal */
 export function internalNodeAttributes(): Record<DocumentNode["type"], string[]> {
   return Object.fromEntries(internalNodeVariants().map((variant) => [variant.shape.type.value, Object.keys(variant.shape)])) as Record<DocumentNode["type"], string[]>;
 }
@@ -738,6 +740,7 @@ export function internalNodeAttributes(): Record<DocumentNode["type"], string[]>
 const internalComponentDefinition = z.strictObject({ id, name, node: internalNodeSchema, properties: z.array(componentProperty).min(1).optional(), variants: z.array(componentVariant).min(1).optional() });
 
 const internalDocumentBase = z.strictObject({ version: z.literal(1), children: z.array(internalNodeSchema), palette: z.array(paletteColor), spacing: z.array(spacingToken), components: z.array(internalComponentDefinition), pages: z.array(page).min(1).optional(), themes: z.array(themeName).optional(), fonts: z.array(embeddedFont).optional(), variables: z.array(variable).optional(), textStyles: z.array(sharedTextStyle).optional() });
+/** @internal */
 export const internalDocumentSchema = internalDocumentBase.superRefine(checkDocument).superRefine(checkOverrideValues);
 
 // 以前の版は同じ時刻にキーフレームを重ねて保存できた。開けなくならないよう、読み込むときに同じ時刻の最後の1つだけを残す。
@@ -1075,7 +1078,7 @@ export function overrideValueIssues(document: Document, target: DocumentNode, ov
  * 文書のすべてのインスタンスの上書きと、コンポーネントの組み合わせの差分について、重ねた結果を確かめる。
  * `path` は文書の中の上書きの位置から始まる。
  */
-export function documentOverrideIssues(document: Document): OverrideIssue[] {
+function documentOverrideIssues(document: Document): OverrideIssue[] {
   const issues: OverrideIssue[] = [];
   walkOverrides<DocumentNode, ComponentDefinition>(document, ({ override, path, target, root }) => {
     // 指す先の間違いは checkOverrideKeys が報告する。

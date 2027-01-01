@@ -14,7 +14,7 @@ export function variableValueLabel(variable: Variable): string {
 }
 
 /** 変数の選択肢。種類に合う変数を値とともに並べ、参照中の変数に印を付ける。参照しているときは末尾で参照を外せる。 */
-export function variableMenuEntries(variables: readonly Variable[], type: VariableType, boundId: string | undefined, onBind: (id: string | null) => void): MenuEntry[] {
+function variableMenuEntries(variables: readonly Variable[], type: VariableType, boundId: string | undefined, onBind: (id: string | null) => void): MenuEntry[] {
   const candidates = variables.filter((variable) => variable.type === type && !variable.deleted);
   return [
     ...candidates.map((variable): MenuEntry => ({ type: "item", label: variable.name, detail: variableValueLabel(variable), checked: variable.id === boundId, onSelect: () => onBind(variable.id) })),
@@ -30,7 +30,7 @@ export interface VariableBindings {
 }
 
 // 選択肢は欄の左端にそろえて 4px 下に開き、画面の右端からはみ出すときは左へ寄せる。
-export function belowField(opener: HTMLElement): PopoverPlacement {
+function belowField(opener: HTMLElement): PopoverPlacement {
   const field = (opener.closest(".field, .variable-binding") ?? opener).getBoundingClientRect();
   return { top: field.bottom + 4, left: `max(8px, min(${field.left}px, calc(100vw - var(--popover-width) - 8px)))` };
 }

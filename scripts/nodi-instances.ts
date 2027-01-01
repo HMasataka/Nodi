@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { readdir, readFile } from "node:fs/promises";
 
-/** アプリの識別子（src-tauri/tauri.conf.json の identifier）。設定フォルダの名前になる。 */
+/** アプリの識別子（src-tauri/tauri.conf.json の identifier）。設定フォルダの名前になる。 @internal */
 export const APP_IDENTIFIER = "com.hmasataka.nodi";
 
 /** OS がアプリの設定を置くフォルダ。 */
@@ -34,9 +34,9 @@ export type NodiBridgeResponse = z.infer<typeof responseSchema>;
 export type NodiRequest = (method: string, args?: Record<string, unknown>) => Promise<NodiBridgeResponse>;
 const switchedSchema = z.object({ documentSessionId: z.string().min(1) });
 const SWITCHING_METHODS = ["new_document", "open_document"];
-/** 要求の本文の上限（バイト）。アプリ側の上限（src-tauri/src/mcp_bridge.rs の MAX_REQUEST_BYTES）と同じ値。 */
+/** 要求の本文の上限（バイト）。アプリ側の上限（src-tauri/src/mcp_bridge.rs の MAX_REQUEST_BYTES）と同じ値。 @internal */
 export const MAX_REQUEST_BYTES = 20_000_000;
-/** 応答を待つ時間（ミリ秒）。アプリが画面の応答を待つ時間より長くして、失敗の理由を受け取れるようにする。 */
+/** 応答を待つ時間（ミリ秒）。アプリが画面の応答を待つ時間より長くして、失敗の理由を受け取れるようにする。 @internal */
 export const REQUEST_TIMEOUT_MS = 16_000;
 interface Selection { registration: Registration; documentSessionId: string }
 

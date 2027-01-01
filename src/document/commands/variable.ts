@@ -12,7 +12,7 @@ import { syncVariableValues, TEXT_VARIABLE_FIELDS, VARIABLE_TARGET_RULES, variab
 const BASE_NAMES: Record<VariableType, string> = { number: "数値", font: "フォント" };
 
 /** 追加する変数の名前。種類ごとに「数値 1」「フォント 1」から順に、使われていない番号を選ぶ。 */
-export function nextVariableName(document: Document, type: VariableType): string {
+function nextVariableName(document: Document, type: VariableType): string {
   return numberedName(BASE_NAMES[type], (document.variables ?? []).map((item) => item.name));
 }
 

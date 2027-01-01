@@ -5,7 +5,7 @@ import { ICON_VIEWBOX, type IconLibrary, type IconNode, type VectorPathCommand }
 // scripts/build-lucide-icons.ts が作るデータ。名前ごとに [線のパス, 塗るパス?]。パスは 24×24 の座標の M / L / C / Z だけ。
 const LIBRARIES: Record<IconLibrary, { version: string; icons: Record<string, string[]> }> = { lucide };
 
-export interface IconPaths {
+interface IconPaths {
   stroke: VectorPathCommand[];
   fill: VectorPathCommand[];
 }
@@ -52,7 +52,7 @@ export function searchIcons(library: IconLibrary, query: string, limit = 50): st
 }
 
 /** アイコンの形（24×24 の座標）。名前がなければ undefined。 */
-export function iconPaths(library: IconLibrary, name: string): IconPaths | undefined {
+function iconPaths(library: IconLibrary, name: string): IconPaths | undefined {
   if (!hasIcon(library, name)) return undefined;
   const key = `${library}/${name}`;
   const cached = cache.get(key);

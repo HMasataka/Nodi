@@ -7,9 +7,10 @@ import { Menu, type MenuEntry } from "@/pages/editor/components/molecules/Menu";
 
 export type KeyframeRef = { property: AnimatableProperty; time: number };
 
-export const PROPERTY_LABELS: Record<AnimatableProperty, string> = { x: "X 位置", y: "Y 位置", scale: "拡大率", rotation: "回転", opacity: "不透明度" };
+const PROPERTY_LABELS: Record<AnimatableProperty, string> = { x: "X 位置", y: "Y 位置", scale: "拡大率", rotation: "回転", opacity: "不透明度" };
 
 // 目盛りは長さを4等分した5か所に置き、最後だけ単位を付ける。
+/** @internal */
 export function rulerTicks(duration: number): { time: number; label: string }[] {
   return [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
     const time = Math.round(duration * ratio);
@@ -35,6 +36,7 @@ export function localTime(animation: Animation, playhead: number): number {
 }
 
 // 新しいトラックの最初のキーフレームの値。要素の今の値から始める。
+/** @internal */
 export function baseValue(node: DocumentNode, property: AnimatableProperty): number {
   return property === "scale" ? 1 : node[property];
 }

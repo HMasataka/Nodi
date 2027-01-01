@@ -65,7 +65,7 @@ const noAction = z.strictObject({ type: z.literal("none") });
 export const imagePlacement = { name: z.string().min(1).optional(), ...parent, x: z.number(), y: z.number(),
   width: z.number().positive().optional(), height: z.number().positive().optional() };
 
-/** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 */
+/** 文書のファイルを扱う操作。読み書きを待つため、ほかの操作と違って非同期に応答する。 @internal */
 export const FILE_METHODS = ["save_document", "new_document", "open_document"] as const;
 /** 撮影や読み込みを待って、非同期に応答する操作。ほかの操作はすぐに応答する。 */
 export const ASYNC_METHODS = ["capture_canvas", "export_frame_png", "add_image", "subset_font", ...FILE_METHODS] as const;

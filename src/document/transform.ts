@@ -16,13 +16,6 @@ function rotationComponents(degrees: number) {
   return { cosine: Math.abs(cosine) < 1e-15 ? 0 : cosine, sine: Math.abs(sine) < 1e-15 ? 0 : sine };
 }
 
-export function rotatePoint(point: Point, degrees: number, center: Point = { x: 0, y: 0 }): Point {
-  const { cosine, sine } = rotationComponents(degrees);
-  const x = point.x - center.x;
-  const y = point.y - center.y;
-  return { x: center.x + x * cosine - y * sine, y: center.y + x * sine + y * cosine };
-}
-
 export function composeTransform(parent: Transform, child: Transform): Transform {
   return {
     a: parent.a * child.a + parent.c * child.b,
@@ -37,7 +30,7 @@ export function composeTransform(parent: Transform, child: Transform): Transform
 /** 要素の向き。中心を軸に、反転・縦の傾斜・横の傾斜・回転の順で掛ける。 */
 export interface Orientation { rotation: number; skewX?: number; skewY?: number; flipX?: boolean; flipY?: boolean }
 
-export const SKEW_LIMIT = 90;
+const SKEW_LIMIT = 90;
 export const isSkewAngle = (value: unknown): value is number => typeof value === "number" && Math.abs(value) < SKEW_LIMIT;
 export const isSkewed = ({ skewX, skewY }: Orientation): boolean => Boolean(skewX) || Boolean(skewY);
 

@@ -5,7 +5,7 @@ import type { Geometry } from "@/document/types.ts";
 import { MAX_CAPTURE_EDGE } from "@/agent/contracts.ts";
 import { cameraWorldPoint, type CanvasCamera } from "@/pages/editor/camera.ts";
 
-/** 撮影するキャンバスの表示。`viewport` は WebView の左上を原点にした CSS px の範囲。 */
+/** 撮影するキャンバスの表示。`viewport` は WebView の左上を原点にした CSS px の範囲。 @internal */
 export interface CanvasView {
   element: HTMLElement;
   viewport: Geometry;
@@ -30,6 +30,7 @@ export interface CaptureLayout {
 /**
  * WebView 全体の画像から切り出す範囲と、写る文書の範囲を求める。
  * `target`（文書の座標）を渡すとその範囲だけを、省くとキャンバスの表示全体を切り出す。どちらもキャンバスの外は切り捨てる。
+ * @internal
  */
 export function captureLayout(view: Pick<CanvasView, "viewport" | "camera" | "windowWidth">, image: { width: number; height: number },
   target?: Geometry, maxEdge = MAX_CAPTURE_EDGE): CaptureLayout {
@@ -56,7 +57,7 @@ export function captureLayout(view: Pick<CanvasView, "viewport" | "camera" | "wi
   };
 }
 
-export interface DecodedSnapshot {
+interface DecodedSnapshot {
   width: number;
   height: number;
   /** 範囲を切り出して大きさを変え、PNG の base64 にする。 */
@@ -89,7 +90,7 @@ export interface CanvasCapture {
 }
 
 /** 撮るために一時的にフレームを表示した結果。`bounds` はフレームの範囲（文書の座標）、`restore` で元の表示に戻す。 */
-export interface ShownFrame { bounds: Geometry; restore(): void }
+interface ShownFrame { bounds: Geometry; restore(): void }
 
 export interface CanvasCaptureSource {
   view(): CanvasView | null;

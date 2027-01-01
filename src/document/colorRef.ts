@@ -16,7 +16,7 @@ export function validColor(value: unknown): value is Color {
 }
 
 /** `value`（要素や、色を含む値）の中に、そのパレット色への参照があるか。 */
-export function hasPaletteReference(value: unknown, id: string): boolean {
+function hasPaletteReference(value: unknown, id: string): boolean {
   if (!value || typeof value !== "object") return false;
   const ref = value as { type?: unknown; id?: unknown };
   return ref.type === "palette" ? ref.id === id : Object.values(value).some((item) => hasPaletteReference(item, id));
@@ -45,6 +45,7 @@ export function paletteReferenceIssue(document: Document, value: unknown, curren
 /**
  * 色参照を解決して 6/8桁 HEX を返す。`theme` を渡すと、そのテーマの値があればそれを使い、なければ `color`（最初のテーマの値）を使う。
  * 参照先が見つからない場合は不透明な黒を返す（検証済み文書では発生しない）。
+ * @internal
  */
 export function resolveColor(color: Color, palette: readonly PaletteColor[], theme?: string): string {
   if (typeof color === "string") return color;

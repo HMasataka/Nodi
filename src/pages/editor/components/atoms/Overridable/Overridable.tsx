@@ -16,7 +16,7 @@ export interface OverrideScope {
 export const OverrideScopeContext = createContext<OverrideScope | null>(null);
 
 /** 上書きの状態でなければ null。`paths` のうち上書きしているもの。 */
-export function useOverrideState(paths: readonly string[]): { overridden: string[]; reset(paths: string[]): void } | null {
+function useOverrideState(paths: readonly string[]): { overridden: string[]; reset(paths: string[]): void } | null {
   const scope = useContext(OverrideScopeContext);
   return scope ? { overridden: scope.overriddenAmong(paths), reset: scope.reset } : null;
 }

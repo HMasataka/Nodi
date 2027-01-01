@@ -10,9 +10,9 @@ import type { Document, DocumentNode, FrameNode, Geometry, TextNode } from "@/do
 import { TEXT_PADDING, verticalAlignOffset } from "@/document/textLayout.ts";
 
 /** 検査で見つけた要素。`id` は、インスタンスの中の要素では「インスタンスの ID/上書きのキー」になる。 */
-export interface CheckedElement { id: string; name: string }
+interface CheckedElement { id: string; name: string }
 /** 辺ごとにはみ出した量（px）。はみ出していない辺は 0。 */
-export interface Overflow { top: number; right: number; bottom: number; left: number }
+interface Overflow { top: number; right: number; bottom: number; left: number }
 export interface LayoutCheck {
   /** 文字が自分の枠に収まらず、切れて描かれるテキスト。 */
   clippedTexts: (CheckedElement & { hiddenWidth: number; hiddenHeight: number })[];

@@ -4,7 +4,7 @@ import { fileSizeIssue } from "@/document/fileSize.ts";
 import { parseSvgPathData } from "@/document/svgPathData.ts";
 import { HEX_COLOR_PATTERN, type PathFillRule, type ShapeStyle, type VectorPathCommand } from "@/document/types.ts";
 
-export interface SvgIconPath { commands: VectorPathCommand[]; fillRule: PathFillRule; style: ShapeStyle }
+interface SvgIconPath { commands: VectorPathCommand[]; fillRule: PathFillRule; style: ShapeStyle }
 export interface SvgIcon { width: number; height: number; paths: SvgIconPath[] }
 
 const SVG_NS = "http://www.w3.org/2000/svg";

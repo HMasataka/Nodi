@@ -64,6 +64,7 @@ pnpm tauri dev
 ```sh
 pnpm test          # Vitest
 pnpm test:browser  # 編集画面と PNG の見た目を WebKit で比べる（初回は pnpm exec playwright install webkit）
+pnpm unused        # 使われていないファイル・export・依存を探す
 pnpm build         # フロントエンド
 pnpm build:app     # 配布用アプリ（pnpm build と MCP サーバーの同梱を含む）
 ```

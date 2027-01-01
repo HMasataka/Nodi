@@ -22,11 +22,12 @@ const PATTERNS: readonly { value: PatternKind; label: string }[] = [{ value: "li
 const DEFAULT_GRADIENTS = { linear: DEFAULT_LINEAR_FILL, radial: DEFAULT_RADIAL_FILL, conic: DEFAULT_CONIC_FILL };
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
 
-export function patternOf(fill: Paint): PatternFill | null {
+function patternOf(fill: Paint): PatternFill | null {
   return typeof fill === "object" && fill.type === "pattern" ? fill : null;
 }
 
 // 種類を切り換えたときの塗り。単色・グラデーションの最初の色・模様の色を、次の種類の色として引き継ぐ。
+/** @internal */
 export function switchFillKind(fill: Paint, kind: FillKind): Paint {
   const gradient = gradientOf(fill);
   const color = gradient?.stops[0].color ?? patternOf(fill)?.color ?? fill as Color;
@@ -37,6 +38,7 @@ export function switchFillKind(fill: Paint, kind: FillKind): Paint {
 }
 
 // 色の位置を足す。足した位置の色は、左隣の色の位置の色を引き継ぐ。足した色の位置の番号も返す。
+/** @internal */
 export function addStop(stops: readonly FillStop[], position: number): { stops: FillStop[]; index: number } {
   const at = clampUnit(position);
   const left = [...stops].reverse().find((stop) => stop.position <= at) ?? stops[0];
@@ -46,6 +48,7 @@ export function addStop(stops: readonly FillStop[], position: number): { stops: 
 }
 
 // 色の位置を動かす。並べ直したあとの、動かした色の位置の番号も返す。
+/** @internal */
 export function moveStop(stops: readonly FillStop[], index: number, position: number): { stops: FillStop[]; index: number } {
   const moved = { ...stops[index], position: clampUnit(position) };
   const next = stops.map((stop, offset) => offset === index ? moved : stop).sort((a, b) => a.position - b.position);

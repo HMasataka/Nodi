@@ -8,6 +8,7 @@ import { LayerIcon } from "@/pages/editor/components/atoms/LayerIcon";
 import { noteLabel } from "@/document/notes.ts";
 
 // 行の左端の余白。深さごとに 16px ずつ字下げする。
+/** @internal */
 export function layerIndent(depth: number): number {
   return 8 + depth * 16;
 }

@@ -32,7 +32,7 @@ function cellValue(column: number, row: number): number {
   return ((hash ^ (hash >>> 15)) >>> 0) / 0xFFFFFFFF * 2 - 1;
 }
 
-/** 粒の画像の RGBA。端がつながるよう、升目の数を整数にして折り返す。 */
+/** 粒の画像の RGBA。端がつながるよう、升目の数を整数にして折り返す。 @internal */
 export const grainPixels = remember(({ size, amount }, tone): Uint8ClampedArray<ArrayBuffer> => {
   const cells = Math.max(1, Math.round(GRAIN_TILE_SIZE / size));
   const cellPixels = PIXELS / cells;

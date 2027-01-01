@@ -5,12 +5,12 @@ import { LucideGlyph } from "@/pages/editor/components/atoms/LucideGlyph";
 import { besideInspector, usePopover } from "@/pages/editor/hooks/usePopover.ts";
 import { iconNames, searchIcons } from "@/document/iconLibrary.ts";
 
-/** 選択肢に並べるアイコン。検索が空なら名前の順に全部、そうでなければ名前の先頭で一致するものから。 */
+/** 選択肢に並べるアイコン。検索が空なら名前の順に全部、そうでなければ名前の先頭で一致するものから。 @internal */
 export function iconResults(query: string): string[] {
   return query.trim() === "" ? iconNames("lucide") : searchIcons("lucide", query, Number.POSITIVE_INFINITY);
 }
 
-export const RECENT_ICON_LIMIT = 8;
+const RECENT_ICON_LIMIT = 8;
 
 /** 選んだアイコンを最近使ったものの先頭に入れ、8個までに切る。 */
 export function pushRecentIcon(recent: readonly string[], name: string): string[] {

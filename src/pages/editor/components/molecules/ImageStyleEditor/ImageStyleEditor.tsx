@@ -11,6 +11,7 @@ import { SubScreen } from "@/pages/editor/components/molecules/SubScreen";
 const FITS: readonly { value: ImageFit; label: string }[] = [{ value: "cover", label: "切り抜き" }, { value: "contain", label: "収める" }, { value: "fill", label: "伸ばす" }];
 
 // 色調整の6項目。スライダーは % か度の整数で動かし、保存する値は倍率（色相は度）にする。
+/** @internal */
 export const FILTER_SLIDERS: readonly { key: keyof ImageFilters; label: string; min: number; max: number; unit: "%" | "°" }[] = [
   { key: "brightness", label: "明るさ", min: 0, max: 200, unit: "%" },
   { key: "contrast", label: "コントラスト", min: 0, max: 200, unit: "%" },
@@ -23,6 +24,7 @@ export const FILTER_SLIDERS: readonly { key: keyof ImageFilters; label: string; 
 const toSlider = (key: keyof ImageFilters, value: number) => key === "hueRotate" ? Math.round(value) : Math.round(value * 100);
 const fromSlider = (key: keyof ImageFilters, value: number) => key === "hueRotate" ? value : value / 100;
 
+/** @internal */
 export function filtersChanged(filters: ImageFilters): boolean {
   return FILTER_SLIDERS.some(({ key }) => filters[key] !== DEFAULT_IMAGE_FILTERS[key]);
 }

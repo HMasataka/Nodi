@@ -1,1 +1,1 @@
-export { animationLength, TimelineHeader, TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader/TimelineHeader";
+export { TimelineHeader, TRIGGERS } from "@/pages/editor/components/molecules/TimelineHeader/TimelineHeader";

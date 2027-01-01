@@ -43,6 +43,7 @@ function morphAxis(source: Float32Array, width: number, height: number, radius: 
 /**
  * 正の `amount` で広げ、負で縮める。SVG の feMorphology と同じく、(2r+1) の正方形の範囲の最大・最小を取る。
  * `outside` は配列の外の値（外側の影は 0、内側の影の反転したアルファは 1）。
+ * @internal
  */
 export function spreadAlpha(alpha: Float32Array, width: number, height: number, amount: number, outside = 0): Float32Array {
   const radius = Math.round(Math.abs(amount));
@@ -80,7 +81,7 @@ function boxAxis(source: Float32Array, width: number, height: number, size: numb
  * 標準偏差 `sigma` のぼかし。SVG の feGaussianBlur と同じく、箱型の平均を 3 回重ねてガウスぼかしに近づける
  * （Filter Effects の仕様の近似と同じ幅）。配列の外は `outside` として扱う。
  */
-export function blurAlpha(alpha: Float32Array, width: number, height: number, sigma: number, outside = 0): Float32Array {
+function blurAlpha(alpha: Float32Array, width: number, height: number, sigma: number, outside = 0): Float32Array {
   if (sigma <= 0) return alpha;
   const size = Math.max(1, Math.floor(sigma * 3 * Math.sqrt(2 * Math.PI) / 4 + 0.5));
   let result = alpha;
@@ -97,7 +98,7 @@ export function blurAlpha(alpha: Float32Array, width: number, height: number, si
 }
 
 /** (dx, dy) だけずらす。整数でない量は線形補間する。配列の外から入ってくる値は `outside`。 */
-export function offsetAlpha(alpha: Float32Array, width: number, height: number, dx: number, dy: number, outside = 0): Float32Array {
+function offsetAlpha(alpha: Float32Array, width: number, height: number, dx: number, dy: number, outside = 0): Float32Array {
   if (dx === 0 && dy === 0) return alpha;
   const result = new Float32Array(alpha.length);
   const sample = (x: number, y: number) => x < 0 || y < 0 || x >= width || y >= height ? outside : alpha[y * width + x];

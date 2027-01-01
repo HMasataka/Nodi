@@ -24,12 +24,14 @@ export interface ColorsSectionProps {
 }
 
 // HEX 欄の入力を色に当てる。# の有無を問わず6桁の16進数だけを受け付け、アルファは元の色のまま残す。
+/** @internal */
 export function parseHexInput(color: string, input: string): string | null {
   const hex = input.trim().replace(/^#/, "");
   return /^[0-9a-f]{6}$/i.test(hex) ? withRgbColor(color, `#${hex.toLowerCase()}`) : null;
 }
 
 // アルファ欄の入力を色に当てる。0〜255 の整数だけを受け付ける。
+/** @internal */
 export function parseAlphaInput(color: string, input: string): string | null {
   const alpha = readNumber(input, { min: 0, max: 255, integer: true });
   return alpha === null ? null : withAlphaByte(color, alpha);

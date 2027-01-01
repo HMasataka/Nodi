@@ -12,7 +12,7 @@ export type MenuEntry =
   | { type: "separator" }
   | { type: "note"; content: ReactNode };
 
-export type MenuTriggerProps = {
+type MenuTriggerProps = {
   "aria-haspopup": "menu";
   "aria-expanded": boolean;
   "aria-controls": string;
@@ -20,6 +20,7 @@ export type MenuTriggerProps = {
 };
 
 // 矢印キーと Home・End で移る先の項目。選べる項目の位置 enabled の中で回り込む。対象外のキーは null。
+/** @internal */
 export function nextMenuIndex(key: string, current: number, enabled: readonly number[]): number | null {
   if (enabled.length === 0) return null;
   const at = enabled.indexOf(current);

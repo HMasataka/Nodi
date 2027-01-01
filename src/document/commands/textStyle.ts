@@ -12,7 +12,7 @@ import { findNode, updateNode } from "@/document/commands/tree.ts";
 import { followedTextFields, syncVariableValues, TEXT_VARIABLE_FIELDS, withoutVariableRefs } from "@/document/variables.ts";
 import { FONT_WEIGHT_ISSUE, isFontWeight, knownFontFamily } from "@/document/fonts.ts";
 
-export type TextStyleValues = Pick<SharedTextStyle, TextStyleField>;
+type TextStyleValues = Pick<SharedTextStyle, TextStyleField>;
 /** 文字スタイルの変更。`variableRefs` の null は、その参照を外して今の値を残す。 */
 export type SharedTextStylePatch = Partial<TextStyleValues> & { name?: string; variableRefs?: { [Target in keyof TextStyleRefs]?: string | null } };
 

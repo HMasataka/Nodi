@@ -4,6 +4,7 @@ import type { Document, Geometry } from "@/document/types.ts";
 import { locateSelection, walkVisibleNodes } from "@/document/geometry.ts";
 
 // 間隔の札。そろえた相手との、ガイドと直交する向きの隙間を from から to までの線と値で示す。at は線を引く位置。
+/** @internal */
 export interface SnapDistance { from: number; to: number; at: number; value: number }
 export interface SnapGuide { orientation: "vertical" | "horizontal"; position: number; from: number; to: number; distance?: SnapDistance }
 
@@ -94,6 +95,7 @@ function closestSnap(moving: Geometry, others: Geometry[], axis: Axis, mode: Sna
 }
 
 // ガイドと直交する向きに離れているときの隙間。重なっているときは null。
+/** @internal */
 export function gapBetween(moving: Geometry, other: Geometry, orientation: SnapGuide["orientation"]): SnapDistance | null {
   // 垂直のガイド（左右の辺をそろえた）なら上下の隙間、水平のガイドなら左右の隙間を測る。
   const [start, size, crossStart, crossSize] = orientation === "vertical"

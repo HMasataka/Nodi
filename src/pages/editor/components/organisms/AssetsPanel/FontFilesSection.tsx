@@ -28,7 +28,7 @@ export function fontFilesOf(files: FileList | readonly File[]): File[] {
 
 const WEIGHT_NAMES: Record<number, string> = { 100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
 
-/** ファイルの行の名前。太さの名前と値（可変フォントは範囲）、斜体なら Italic を添える。 */
+/** ファイルの行の名前。太さの名前と値（可変フォントは範囲）、斜体なら Italic を添える。 @internal */
 export function fontFileLabel(font: Pick<EmbeddedFont, "style" | "weight">): string {
   const [min, max] = font.weight;
   const italic = font.style === "italic" ? "Italic" : "";
@@ -36,13 +36,14 @@ export function fontFileLabel(font: Pick<EmbeddedFont, "style" | "weight">): str
   return [WEIGHT_NAMES[min] ?? "", italic, String(min)].filter(Boolean).join(" ");
 }
 
-/** data URI のフォントデータの大きさ（バイトを KB・MB で）。 */
+/** data URI のフォントデータの大きさ（バイトを KB・MB で）。 @internal */
 export function fontFileSize(source: string): string {
   const bytes = fontByteLength(source);
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 // フォントファイルの行の「⋯」メニュー。ファミリの最後のファイルを使っているテキストかフォントの変数があるときは外せなくし、使っている数を添える。
+/** @internal */
 export function fontFileMenuEntries(usage: number, actions: { subset(): void; remove(): void }): MenuEntry[] {
   return [{ type: "item", label: "文字を絞る", onSelect: actions.subset }, { type: "item", label: "外す", disabled: usage > 0, detail: usage > 0 ? `${usage} 箇所で使用` : undefined, onSelect: actions.remove }];
 }
