@@ -54,7 +54,7 @@ test("部分装飾は色・太さ・下線・コード背景をスタイルへ�
   const textNode = text({ width: 180, height: 60, content: "Hello world", style: { color: "#1f2328" } });
   assert.deepEqual(textMarkStyle(textNode, { start: 6, end: 11, color: "#0969da", fontWeight: 700, underline: true }, resolveHex), {
     fontFamily: '"Avenir Next", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif',
-    fontWeight: 700, color: "#0969da", textDecorationLine: "underline",
+    fontWeight: 700, color: "#0969da", textDecorationLine: "underline", textDecorationSkipInk: "none",
     backgroundColor: undefined, borderRadius: undefined,
   });
   assert.deepEqual(textMarkStyle(textNode, { start: 0, end: 5, code: true }, resolveHex), {

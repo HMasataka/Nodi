@@ -182,6 +182,8 @@ export function textMarkStyle(node: TextNode, mark: TextMark | null, resolve: (c
     fontWeight: appearance.fontWeight,
     color: resolve(solidColor(appearance.color)),
     textDecorationLine: decorations.join(" ") || undefined,
+    // 書き出しの下線は g や y の下端でも途切れないので、編集画面でも途切れさせない。
+    ...(appearance.underline ? { textDecorationSkipInk: "none" } : {}),
     backgroundColor: appearance.code ? RENDER_COLORS.codeBackground : undefined,
     borderRadius: appearance.code ? CODE_CORNER_RADIUS : undefined,
   };

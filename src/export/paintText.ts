@@ -5,7 +5,7 @@ import { resolveFill } from "@/document/shapePath.ts";
 import { rubyFontSize } from "@/rendering/ruby.ts";
 import { withEditorText } from "@/rendering/fontFeatures.ts";
 import type { BorderEdge, Color, SolidOrGradient, TextNode } from "@/document/types.ts";
-import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, placedRubies, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textOutline, textVerticalMetrics } from "@/rendering/textLayout.ts";
+import { canvasFont, CODE_CORNER_RADIUS, decorationWidth, layoutTextLines, placedRubies, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textOutline, textVerticalMetrics, underlineBox } from "@/rendering/textLayout.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
 import { layoutVerticalText, verticalUnderlineX } from "@/rendering/verticalLayout.ts";
 
@@ -89,7 +89,7 @@ function paintVerticalText(ctx: CanvasRenderingContext2D, node: TextNode, resolv
       ctx.stroke();
     }
     if (strikethrough && layer === "fill") {
-      const width = strikethroughWidth(fontSize);
+      const width = decorationWidth(fontSize);
       ctx.fillStyle = textPaint(ctx, node, color, resolve);
       ctx.fillRect(run.center - width / 2, run.top, width, run.length);
     }
@@ -176,16 +176,12 @@ function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, reso
       if (nativeSpacing) ctx.letterSpacing = `${letterSpacing}px`;
       if (layer === "stroke") continue;
       if (appearance.underline) {
-        ctx.beginPath();
-        ctx.moveTo(left, y + 2);
-        ctx.lineTo(left + width, y + 2);
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        const line = underlineBox(y, appearance.fontSize);
+        ctx.fillRect(left, line.y, width, line.height);
       }
       if (appearance.strikethrough) {
         // WebKit は、基準線から上の高さの3分の1だけ上に線の上端を置く。
-        ctx.fillRect(left, y - textVerticalMetrics(ctx, appearance.fontSize).ascent / 3, width, strikethroughWidth(appearance.fontSize));
+        ctx.fillRect(left, y - textVerticalMetrics(ctx, appearance.fontSize).ascent / 3, width, decorationWidth(appearance.fontSize));
       }
     }
   }

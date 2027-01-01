@@ -14,7 +14,7 @@ import { backdropStyle, frameContentsStyle, frameNodeStyle, hiddenSelectionStyle
 import { BorderSvg, GradientDefinition, IconSvg, ShapeSvg } from "@/pages/editor/components/molecules/CanvasNode/ShapeSvg.tsx";
 import { boxShape, ellipseShape, pathToString, resolveFill, roundedRectPath, vectorShape } from "@/document/shapePath.ts";
 import type { CanvasNodeProps, NodeViewProps } from "@/pages/editor/components/molecules/CanvasNode/nodeView.ts";
-import { CODE_CORNER_RADIUS, hasMixedFont, strikethroughWidth, textFragmentStyle, type TextLine, textLinesTop, textOutline } from "@/rendering/textLayout.ts";
+import { CODE_CORNER_RADIUS, decorationWidth, hasMixedFont, textFragmentStyle, type TextLine, textLinesTop, textOutline, underlineBox } from "@/rendering/textLayout.ts";
 import type { Color, DocumentNode, EllipseNode, FrameNode, IconNode, ImageNode, NoteNode, PathNode, RectangleNode, SolidOrGradient, TextNode } from "@/document/types";
 import { ColorResolverContext, useColorResolver } from "@/pages/editor/colorContext.ts";
 import { isMaskable, maskGroups, type MaskNode, maskOutline, maskPath, maskRule, maskText } from "@/document/masks.ts";
@@ -90,7 +90,7 @@ function VerticalTextSvg(props: TextLayerProps) {
       return <g key={index}>
         {code && backdrop && <rect x={run.center - fontSize / 2} y={run.top} width={fontSize} height={run.length} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
         {underline && layer === "fill" && <line x1={x} x2={x} y1={run.top} y2={run.top + run.length} stroke={textPaint(props, color)} />}
-        {strikethrough && layer === "fill" && <line x1={run.center} x2={run.center} y1={run.top} y2={run.top + run.length} stroke={textPaint(props, color)} strokeWidth={strikethroughWidth(fontSize)} />}
+        {strikethrough && layer === "fill" && <line x1={run.center} x2={run.center} y1={run.top} y2={run.top + run.length} stroke={textPaint(props, color)} strokeWidth={decorationWidth(fontSize)} />}
       </g>;
     })}
     {glyphs.map(({ text, x, y, rotated, mark, ruby }, index) => {
@@ -118,8 +118,8 @@ function GradientTextSvg(props: TextLayerProps & { lines: readonly TextLine[] })
       return <g key={index}>
         {code && !textOutline(node) && <rect x={x} y={y - ascent} width={length} height={ascent + descent} rx={CODE_CORNER_RADIUS} fill={RENDER_COLORS.codeBackground} />}
         <text x={x} y={y} xmlSpace="preserve" fill={textPaint(props, color)} style={{ fontFamily, fontWeight, fontSize, letterSpacing: letterSpacing + spacing }}>{text}</text>
-        {underline && <line x1={x} x2={x + length} y1={y + 2} y2={y + 2} stroke={textPaint(props, color)} />}
-        {strikethrough && <rect x={x} y={y - ascent / 3} width={length} height={strikethroughWidth(fontSize)} fill={textPaint(props, color)} />}
+        {underline && <rect x={x} width={length} {...underlineBox(y, fontSize)} fill={textPaint(props, color)} />}
+        {strikethrough && <rect x={x} y={y - ascent / 3} width={length} height={decorationWidth(fontSize)} fill={textPaint(props, color)} />}
       </g>;
     })}
   </svg>;

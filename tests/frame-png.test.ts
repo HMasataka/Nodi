@@ -197,7 +197,6 @@ test("部分装飾の文字色・太さ・下線・コード背景を PNG に描
   assert.equal(textCalls[1][5], "#0969da");
   assert.match(String(textCalls[3][4]), /monospace$/);
   assert.ok(calls.some(([method, color]) => method === "fill" && color === RENDER_COLORS.codeBackground));
-  assert.ok(calls.some(([method]) => method === "lineTo"));
 });
 
 test("字間に未対応の Canvas でも負の字間と中央揃えを描画する", async () => {
