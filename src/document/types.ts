@@ -53,7 +53,7 @@ export const ANIMATABLE_PROPERTIES = ["x", "y", "scale", "rotation", "opacity"] 
 export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];
 export const ANIMATION_TRIGGERS = ["load", "hover", "click", "scroll"] as const;
 export type AnimationTrigger = (typeof ANIMATION_TRIGGERS)[number];
-export const EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out"] as const;
+export const EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "hold"] as const;
 export type Easing = (typeof EASINGS)[number];
 export const DEFAULT_EASING: Easing = "linear";
 export interface Keyframe { time: number; value: number; easing: Easing }

@@ -20,6 +20,13 @@ test("線形補間は時刻に比例した値を返す", () => {
   assert.equal(evaluateAnimation(a, 1000).opacity, 1);
 });
 
+test("hold は次のキーフレームの直前まで値を保ち、その時刻で切り替える", () => {
+  const a = animation({ repeat: 2, tracks: [{ property: "opacity", keyframes: [
+    { time: 0, value: 1, easing: "hold" }, { time: 400, value: 0, easing: "hold" }, { time: 800, value: 1, easing: "linear" },
+  ] }] });
+  assert.deepEqual([0, 399.9, 400, 799.9, 800, 1000, 1400].map((time) => evaluateAnimation(a, time).opacity), [1, 1, 0, 0, 1, 1, 0]);
+});
+
 test("キーフレームの範囲外は最初・最後の値でクランプする", () => {
   const a = animation({ tracks: [{ property: "x", keyframes: [
     { time: 200, value: 10, easing: "linear" }, { time: 800, value: 90, easing: "linear" },

@@ -1105,7 +1105,7 @@ function timelineFor(trigger) {
     at(rect("Playhead handle", 9, 8, { fill: 8, radius: 2 }), timeX(320) - 4, 48),
     at(row("Keyframe settings", timelineSize.width, [
       text("キーフレーム", 80, { size: 11, tone: 8, weight: 600 }), field("時刻", "400 ms", { width: 112, labelWidth: 28 }), field("値", "100%", { width: 96 }),
-      segmented(["linear", "ease-in", "ease-out", "ease-in-out"], 2, 344), iconButton("keyframeAdd"), iconButton("trash"),
+      segmented(["linear", "ease-in", "ease-out", "ease-in-out", "hold"], 2, 400), iconButton("keyframeAdd"), iconButton("trash"),
     ], { height: 44, pad: 8, gap: 8, border: ["top"] }), 0, 184),
   );
   return frame("Timeline", timelineSize.width, timelineSize.height, children, { fill: 0, border: ["top"] });

@@ -11,7 +11,7 @@ test("選んだキーフレームの時刻・値・イージングと、追加�
   const markup = renderToStaticMarkup(<KeyframeSettings {...handlers} canAdd keyframe={{ time: 400, value: 1, easing: "ease-out" }} />);
   assert.match(markup, />時刻<\/label><input[^>]*value="400"/);
   assert.match(markup, />値<\/label><input[^>]*value="1"/);
-  assert.deepEqual([...markup.matchAll(/role="radio"[^>]*>([^<]+)</g)].map(([, label]) => label), ["linear", "ease-in", "ease-out", "ease-in-out"]);
+  assert.deepEqual([...markup.matchAll(/role="radio"[^>]*>([^<]+)</g)].map(([, label]) => label), ["linear", "ease-in", "ease-out", "ease-in-out", "hold"]);
   assert.match(markup, /aria-checked="true"[^>]*>ease-out</);
   assert.match(markup, /<button type="button" class="icon-button" aria-label="再生位置にキーフレームを追加"/);
   assert.match(markup, /<button type="button" class="icon-button" aria-label="キーフレームを削除"/);
