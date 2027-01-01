@@ -19,6 +19,7 @@ on:
       - 'vite.config.ts'
       - 'vite.mcp.config.ts'
       - 'vitest.config.ts'
+      - 'vitest.browser.config.ts'
       - '.oxlintrc.json'
       - '.github/workflows/frontend.yml'
   push:
@@ -39,3 +40,17 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm build:mcp
+
+  # 文字の太さや縁の描き方は OS で変わるので、アプリと同じ macOS の WebKit で描いて比べる。
+  browser:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install webkit
+      - run: pnpm test:browser
