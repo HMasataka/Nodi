@@ -23,7 +23,7 @@ const CAPS: readonly { value: StrokeCap; label: string }[] = [{ value: "butt", l
 const JOINS: readonly { value: StrokeJoin; label: string }[] = [{ value: "miter", label: "尖り" }, { value: "round", label: "丸" }, { value: "bevel", label: "面取り" }];
 
 // パスの線の端と角。どちらにも「丸」があるので、行の左に見出しを添えて見分ける。
-export function StrokeShapeFields({ stroke, onChange }: { stroke: Stroke; onChange(next: Stroke): void }) {
+function StrokeShapeFields({ stroke, onChange }: { stroke: Stroke; onChange(next: Stroke): void }) {
   return <>
     <div className="labeled-segmented">
       <span className="field-label-text" aria-hidden="true">端</span>
@@ -36,7 +36,7 @@ export function StrokeShapeFields({ stroke, onChange }: { stroke: Stroke; onChan
   </>;
 }
 /** 破線に切り換えたときに始める線と隙間の長さ（px）。 */
-export const DEFAULT_STROKE_DASH: readonly number[] = [4, 2];
+const DEFAULT_STROKE_DASH: readonly number[] = [4, 2];
 type DashMode = "solid" | "dashed";
 const DASH_MODES: readonly { value: DashMode; label: string }[] = [{ value: "solid", label: "実線" }, { value: "dashed", label: "破線" }];
 
@@ -79,7 +79,7 @@ export function StrokeEditor({ style, onChange, binding, shape = false, open = f
 }
 
 // 実線と破線の切り換えと、破線の線と隙間の長さ。3つ以上の長さを持つ線は最初の線と隙間を出し、欄を変えると2つの並びに置き換える。
-export function StrokeDashFields({ stroke, onChange }: { stroke: Stroke; onChange(next: Stroke): void }) {
+function StrokeDashFields({ stroke, onChange }: { stroke: Stroke; onChange(next: Stroke): void }) {
   // 破線だけを外した線。パスの端と角は残す。
   const { dash, ...solid } = stroke;
   const line = dash?.[0] ?? DEFAULT_STROKE_DASH[0];

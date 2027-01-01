@@ -115,7 +115,7 @@ export function setFrameTheme(document: Document, id: string, theme: string | nu
 }
 
 /** 追加するテーマの名前。「テーマ 1」から順に、使われていない番号を選ぶ。 */
-export function nextThemeName(themes: readonly string[]): string {
+function nextThemeName(themes: readonly string[]): string {
   return numberedName("テーマ", themes);
 }
 

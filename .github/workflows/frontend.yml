@@ -21,6 +21,7 @@ on:
       - 'vitest.config.ts'
       - 'vitest.browser.config.ts'
       - '.oxlintrc.json'
+      - 'knip.json'
       - '.github/workflows/frontend.yml'
   push:
     branches: [main]
@@ -40,6 +41,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm build:mcp
+      - run: pnpm unused
 
   # 文字の太さや縁の描き方は OS で変わるので、アプリと同じ macOS の WebKit で描いて比べる。
   browser:

@@ -20,6 +20,7 @@ const noOp = () => {};
 const previewInteraction: NodeInteraction = { onNodePointerDown: noOp, onResizePointerDown: noOp, onNodePointerMove: noOp, onNodePointerUp: noOp, onImageError: noOp };
 
 // フレームを指定の幅にして自動レイアウトを解き直す。左上を原点に置き、プレビューの中で位置がずれないようにする。外側のフレームのテーマは引き継ぐ。
+/** @internal */
 export function resolvePreviewFrame(design: Document, frame: FrameNode, width: number, switched: SwitchedVariants = new Map()): FrameNode {
   const placed = { ...frame, x: 0, y: 0, rotation: 0, width, theme: frame.theme ?? inheritedTheme(design, frame.id) };
   return resolveForScreen({ ...design, children: [placed] }, switched).children[0] as FrameNode;

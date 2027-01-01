@@ -26,6 +26,7 @@ export interface ComponentVariantsProps {
 }
 
 // 組み合わせの行の「⋯」メニュー。使っているインスタンスがある組み合わせと最後の組み合わせは消せないので、数を添えて押せなくする。
+/** @internal */
 export function variantMenuEntries(usage: number, variantCount: number, remove: () => void): MenuEntry[] {
   return [{ type: "item", label: "削除", disabled: usage > 0 || variantCount === 1, detail: usage > 0 ? `${usage} 箇所で使用` : undefined, onSelect: remove }];
 }

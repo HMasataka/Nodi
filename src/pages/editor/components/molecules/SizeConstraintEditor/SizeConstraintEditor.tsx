@@ -10,7 +10,7 @@ const MODES: readonly { value: SizeMode; label: string }[] = [{ value: "fixed", 
 const AXES: readonly [SizeAxis, string][] = [["width", OVERRIDE_LABELS.widthConstraint], ["height", OVERRIDE_LABELS.heightConstraint]];
 
 // 最小・最大は固定以外のモードで使うので、そのときか値が入っているときだけ出す。
-export function showsSizeLimits(constraint: SizeConstraint): boolean {
+function showsSizeLimits(constraint: SizeConstraint): boolean {
   return constraint.mode !== "fixed" || constraint.min !== undefined || constraint.max !== undefined;
 }
 

@@ -57,7 +57,7 @@ export const EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "hold"] 
 export type Easing = (typeof EASINGS)[number];
 export const DEFAULT_EASING: Easing = "linear";
 export interface Keyframe { time: number; value: number; easing: Easing }
-export interface AnimationTrack { property: AnimatableProperty; keyframes: Keyframe[] }
+interface AnimationTrack { property: AnimatableProperty; keyframes: Keyframe[] }
 export interface Animation {
   id: string;
   name: string;
@@ -96,7 +96,7 @@ export interface TextStyleUse { id: string; changed?: TextStyleField[] }
 /** 操作で状態を切り替える先の組み合わせ。ホバーで切り替えた状態は、ホバーをやめると元に戻る。 */
 export interface VariantAction { type: "variant"; values: Record<string, string> }
 /** 何も起こさない。インスタンスで、定義のルートに付けた指定を打ち消すのに使う。 */
-export interface NoAction { type: "none" }
+interface NoAction { type: "none" }
 /** 操作で起きること。navigate は `frameId` のフレームへ画面を切り替え、back は前の画面に戻る。 */
 export type InteractionAction = { type: "navigate"; frameId: string } | { type: "back" } | VariantAction | NoAction;
 /** きっかけごとに起きること。 */
@@ -226,7 +226,7 @@ export interface PaletteColor {
 export interface SpacingToken { id: string; name: string; value: number }
 
 /** パレット色への参照。名前ではなく安定した ID で参照する。 */
-export interface PaletteRef {
+interface PaletteRef {
   type: "palette";
   id: string;
 }
@@ -334,7 +334,7 @@ export const DEFAULT_FRAME_STYLE: BoxStyle = { fill: "#ffffff", stroke: null, co
 export const TEXT_FONT_FAMILIES = ["default", "system", "serif", "monospace"] as const;
 export type BuiltinFontFamily = (typeof TEXT_FONT_FAMILIES)[number];
 /** テキストの書体。組み込みの書体か、文書に埋め込んだフォントのファミリ名。 */
-export type TextFontFamily = string;
+type TextFontFamily = string;
 export const DEFAULT_TEXT_FONT_FAMILY: BuiltinFontFamily = "default";
 
 export const FONT_STYLES = ["normal", "italic"] as const;
@@ -360,8 +360,8 @@ export const MAX_FONT_SOURCE_LENGTH = 16_000_000;
 /** 文字の太さとして指定できる値。 */
 export const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 export const DEFAULT_TEXT_FONT_WEIGHT = 400;
-export const DEFAULT_TEXT_LINE_HEIGHT = 1.4;
-export const DEFAULT_TEXT_LETTER_SPACING = 0;
+const DEFAULT_TEXT_LINE_HEIGHT = 1.4;
+const DEFAULT_TEXT_LETTER_SPACING = 0;
 
 export const REPEAT_ATTRIBUTES = ["content", "fill", "visible", "variant"] as const;
 /** 行の値を入れる属性。文字・塗り（文字とアイコンでは色）・表示・入れ子のインスタンスの組み合わせ。 */

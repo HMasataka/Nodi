@@ -10,13 +10,12 @@ import { childNodes } from "@/document/childGroups.ts";
 import { compactPadding } from "@/document/padding.ts";
 import { fontByteLength } from "@/document/fonts.ts";
 import type { FontSubsetter } from "@/document/fontSubset.ts";
-import { importSvgIcon } from "@/document/commands/svgImport.ts";
 import { missingCharacters } from "@/document/fontCharacters.ts";
 import { resolveDocumentInstances } from "@/document/instances.ts";
 import { sameGeometry } from "@/document/geometry.ts";
 import { skewAttributes } from "@/document/transform.ts";
 import type { SvgIcon } from "@/document/svgPath.ts";
-import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPage, addPaletteColor, addSpacingToken, addTextStyle, addVariable, type AddVariableInput, applyTextStyle, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, movePage, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePage, removePaletteColor, removeSpacingToken, removeTextStyle, removeVariable, renameComponent, renameNode, renamePage, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBackdropBlur, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSkew, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SharedTextStylePatch, type SizeAxis, type SkewPatch, subsetFont, updateComponentProperty, updateTextStyle } from "@/document/commands/index.ts";
+import { addComponentProperty, addComponentVariant, addFont, addNode, type AddNodeInput, addPage, addPaletteColor, addSpacingToken, addTextStyle, addVariable, type AddVariableInput, applyTextStyle, bindVariable, combineShapes, createComponent, createInstance, type CreateInstanceInput, deleteNode, detachInstance, duplicateComponent, duplicateNode, duplicatePaletteColor, expandRepeat, fillSlot, type FlipPatch, type FrameLayoutPatch, type IconPatch, importSvgIcon, type InstanceOverridePatch, type InteractionsPatch, type LayerDirection, type LayoutPositioning, moveNode, movePage, type NotePatch, removeComponent, removeComponentProperty, removeComponentVariant, removeFont, removePage, removePaletteColor, removeSpacingToken, removeTextStyle, removeVariable, renameComponent, renameNode, renamePage, renamePaletteColor, renameSpacingToken, renameTheme, renameVariable, reorderNode, reparentNode, type ReparentOptions, resetComponentVariantOverride, resetInstanceOverride, resetSlot, setAnnotation, setBackdropBlur, setBlendMode, setBlur, setBorder, setComponentSlot, setComponentVariantOverride, setFlip, setFontVariable, setFrameLayout, setFrameStyle, setFrameTheme, setGrain, setIcon, setImageFilters, setImageStyle, setInstanceOverride, setInstanceVariant, setInteractions, setLayoutPositioning, setMask, setNodeGeometry, setNodeSizeConstraint, setNodeStyle, setNote, setNumberVariable, setNumberVariableTheme, setOpacity, setPaletteColor, setPaletteThemeColor, setPath, setPinnedEdge, setRepeat, setRotation, setShadows, setSkew, setSpacingToken, setTextContent, setTextMarks, setTextStyle, setThemes, setVisible, type SharedTextStylePatch, type SizeAxis, type SkewPatch, subsetFont, updateComponentProperty, updateTextStyle } from "@/document/commands/index.ts";
 import { type BlendMode, type Border, type ComponentDefinition, DEFAULT_ICON_LIBRARY, type Document, type DocumentNode, type EmbeddedFont, type FrameStyle, type Geometry, type Grain, type GridColumn, type IconLibrary, type ImageFilters, type ImageStylePatch, type InstanceNode, type InstanceOverride, type Interactions, type NoteNode, type Padding, type PaletteColor, type PathFillRule, type PinnedEdge, type RectangleStyle, type Repeat, type Shadow, type ShapeOperation, type SizeConstraint, type SpacingToken, TEXT_FONT_FAMILIES, type TextMark, type TextStylePatch, type TextStyleUse, type VariableRefs, type VariableTarget, type VectorPathCommand } from "@/document/types.ts";
 import { compareElementRevisions, measureElementAtRevision, measureRelativeAtRevision } from "@/document/measure.ts";
 import { type DocumentHistory, listRevisions } from "@/document/history.ts";
@@ -110,7 +109,7 @@ function overridesSnapshot(overrides: Record<string, InstanceOverride>): Record<
 }
 
 /** コンポーネント定義の参照。属性と組み合わせ（差分の余白は要素の参照と同じ形）も返す。 */
-export function componentSnapshot(component: ComponentDefinition) {
+function componentSnapshot(component: ComponentDefinition) {
   return {
     id: component.id, name: component.name, node: structuredClone(component.node),
     ...(component.properties ? { properties: structuredClone(component.properties) } : {}),
@@ -143,7 +142,7 @@ const REFERENCE = /^\$(\d+)((?:\.[A-Za-z0-9_]+)*)$/;
  * "$n" を n 番目の結果の id に、"$n.a.b" を結果の a.b に置き換える。"$$" で始まる文字列は先頭の $ を1つ外した文字列にする。
  * まだ実行していない操作や、結果にない値を指すとエラーにする。
  */
-export function resolveBatchReferences(value: unknown, results: readonly unknown[]): Result.Result<unknown, Error> {
+function resolveBatchReferences(value: unknown, results: readonly unknown[]): Result.Result<unknown, Error> {
   if (typeof value === "string") {
     if (value.startsWith("$$")) return Result.succeed(value.slice(1));
     const match = REFERENCE.exec(value);
@@ -262,7 +261,7 @@ function elementReference(document: Document, node: DocumentNode, { path, parent
   };
 }
 
-export function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure): ElementReference[] {
+function listElements(document: Document, includeImageSource = false, measure?: LayoutMeasure): ElementReference[] {
   const elements: ElementReference[] = [];
   const resolved = resolvedGeometries(document, measure);
   function visit(nodes: DocumentNode[], names: string[], parentId: string | null, page?: string) {

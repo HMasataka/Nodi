@@ -26,6 +26,7 @@ interface TimelineProps {
 }
 
 // 開いているアニメーション。指定がないか見つからないときは最初のアニメーションを開く。
+/** @internal */
 export function activeAnimation(animations: readonly Animation[], id: string | null): Animation | null {
   return animations.find((animation) => animation.id === id) ?? animations[0] ?? null;
 }

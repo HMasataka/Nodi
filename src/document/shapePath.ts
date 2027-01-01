@@ -98,7 +98,7 @@ function insetRadii(radii: CornerRadii, inset: number): CornerRadii {
   };
 }
 
-export interface ResolvedFillStop { position: number; color: string }
+interface ResolvedFillStop { position: number; color: string }
 export interface ResolvedLinearFill { type: "linear"; start: { x: number; y: number }; end: { x: number; y: number }; stops: ResolvedFillStop[] }
 export interface ResolvedConicFill { type: "conic"; center: { x: number; y: number }; angle: number; stops: ResolvedFillStop[] }
 export interface ResolvedRadialFill { type: "radial"; center: { x: number; y: number }; radius: number; stops: ResolvedFillStop[] }
@@ -108,7 +108,7 @@ export type ResolvedFill = string | ResolvedLinearFill | ResolvedRadialFill | Re
 
 export type ColorResolver = (color: Color) => string;
 
-/** 要素の枠を覆う模様の線。左上を起点に並べるので、大きさを変えても線の位置は動かない。 */
+/** 要素の枠を覆う模様の線。左上を起点に並べるので、大きさを変えても線の位置は動かない。 @internal */
 export function patternLines({ pattern, spacing, size, angle }: PatternFill, width: number, height: number): PathCommand[] {
   const family = (degrees: number): PathCommand[] => {
     const radians = degrees * Math.PI / 180;

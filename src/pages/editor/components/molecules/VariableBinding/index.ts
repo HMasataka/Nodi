@@ -1,1 +1,1 @@
-export { VariableBinding, type VariableBindings, variableMenuEntries, variableValueLabel } from "@/pages/editor/components/molecules/VariableBinding/VariableBinding";
+export { VariableBinding, type VariableBindings, variableValueLabel } from "@/pages/editor/components/molecules/VariableBinding/VariableBinding";

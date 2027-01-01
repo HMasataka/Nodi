@@ -4,6 +4,10 @@
 
 `pnpm test:browser` は `tests/browser/**/*.browser.tsx` を WebKit で動かし、編集画面と PNG で描いた範囲と濃さが同じかを比べる。初回だけ `pnpm exec playwright install webkit` でブラウザーを用意する。要素の描き方を足したら、`parity.browser.tsx` の `CASES` に1行足す。文字の太さは OS で描き方が変わるので、CI では macOS で動かす。
 
+## テストのための export
+
+アプリのほかのファイルからは使わず、テストのために `export` するものには、コメントに `@internal` を付ける。付けないと `pnpm unused` が「アプリから使われていない」として失敗する。どこからも使わない `export` は、印を付けても失敗する。
+
 ## 共通ヘルパー
 
 2 つ以上のテストが同じ形で使う準備は `tests/support/` に置く。1 つのテストだけが使うものは、そのファイルに置く。

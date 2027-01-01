@@ -3,11 +3,13 @@ import type { SVGProps } from "react";
 import { type IconPoint, iconPoints } from "@/pages/editor/components/atoms/Icon/iconPoints.ts";
 
 export type IconName = keyof typeof iconPoints;
+/** @internal */
 export const ICON_NAMES = Object.keys(iconPoints) as IconName[];
 
 const ICON_SIZE = 16;
 const round = (value: number) => Math.round(value * ICON_SIZE * 100) / 100;
 
+/** @internal */
 export function iconPathData(name: IconName): string {
   let move = true;
   const commands: string[] = [];

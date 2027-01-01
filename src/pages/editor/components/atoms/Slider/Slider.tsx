@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useEffectEvent, useId, useRef } from "react";
 
+/** @internal */
 export type SliderRange = { min: number; max: number; step: number };
 
 const clamp = (value: number, { min, max }: SliderRange) => Math.min(max, Math.max(min, value));
@@ -11,12 +12,14 @@ const snap = (value: number, range: SliderRange) => {
 };
 
 // 値がレールの左端から右端までのどの割合にあるか。0〜1 に収める。
+/** @internal */
 export function sliderRatio(value: number, { min, max }: SliderRange): number {
   if (max <= min) return 0;
   return Math.min(1, Math.max(0, (value - min) / (max - min)));
 }
 
 // キーで変えた後の値。矢印は1刻み、PageUp・PageDown は10刻み、Home・End は端。対象外のキーは null。
+/** @internal */
 export function sliderKeyValue(key: string, value: number, range: SliderRange): number | null {
   const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[key];
   if (delta !== undefined) return snap(value + delta * range.step, range);
@@ -26,6 +29,7 @@ export function sliderKeyValue(key: string, value: number, range: SliderRange): 
 }
 
 // レール上の位置（0〜1）に当たる値。つまみの中心がレールの両端から 6px 内側を動くことに合わせる。
+/** @internal */
 export function sliderValueAt(ratio: number, range: SliderRange): number {
   return snap(range.min + Math.min(1, Math.max(0, ratio)) * (range.max - range.min), range);
 }

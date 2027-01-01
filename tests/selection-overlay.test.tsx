@@ -11,7 +11,7 @@ import { selectionBounds } from "../src/pages/editor/camera.ts";
 import { sizeLabel } from "../src/pages/editor/components/molecules/CanvasNode/NodeButton.tsx";
 import { document, rectangle } from "./support/factories.ts";
 import { geometryWithAnchor, type ResizeCorner, resizeFromWorldDelta } from "../src/pages/editor/geometry.ts";
-import { IDENTITY_TRANSFORM, rotatePoint } from "../src/document/transform.ts";
+import { IDENTITY_TRANSFORM, orientPoint } from "../src/document/transform.ts";
 
 const box = { x: 100, y: 100, width: 80, height: 40, rotation: 0 };
 
@@ -26,7 +26,7 @@ test("つまみと反対の角を動かさずに大きさを変える", () => {
 test("回転していても、反対の角の画面上の位置を保つ", () => {
   const rotated = { ...box, rotation: 30 };
   const corner = (geometry: typeof box, local: { x: number; y: number }) => {
-    const offset = rotatePoint({ x: local.x - geometry.width / 2, y: local.y - geometry.height / 2 }, geometry.rotation);
+    const offset = orientPoint({ x: local.x - geometry.width / 2, y: local.y - geometry.height / 2 }, { rotation: geometry.rotation });
     return { x: geometry.x + geometry.width / 2 + offset.x, y: geometry.y + geometry.height / 2 + offset.y };
   };
   const cases: [ResizeCorner, (geometry: typeof box) => { x: number; y: number }][] = [

@@ -73,6 +73,7 @@ export function evaluateAnimation(animation: Animation, timeMs: number): Animate
 /**
  * スクロール量（進行度 0〜1）をアニメーションの時間軸に対応付けて評価する。
  * 進行度 0 は開始、1 は繰り返し完了時点に相当する。
+ * @internal
  */
 export function evaluateScrollAnimation(animation: Animation, progress: number): AnimatedValues {
   const clamped = Math.max(0, Math.min(1, progress));

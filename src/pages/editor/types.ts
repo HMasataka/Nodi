@@ -36,13 +36,13 @@ export interface GroupDragState {
   zoom: number;
 }
 
-export type DragState = SingleDragState | GroupDragState;
+type DragState = SingleDragState | GroupDragState;
 
 /** 画面に出す文書。`resolved` は解決した文書、`shown` はそれに再生中のアニメーションを当てた、見えているとおりの文書。 */
 export interface ScreenDocuments { resolved: Document; shown: Document }
 
 export interface PanState { pointerId: number; clientX: number; clientY: number; scrollLeft: number; scrollTop: number }
-export interface SelectionRegion { pointerId: number; start: Point; end: Point; additive: boolean }
+interface SelectionRegion { pointerId: number; start: Point; end: Point; additive: boolean }
 export type DrawTool = "select" | "frame" | "rectangle" | "ellipse" | "path" | "text" | "note";
 // ドラッグで外接枠を描いて作るツール。ペン（path）は点を打って描く。
 export type ShapeDrawTool = Exclude<DrawTool, "select" | "path">;
@@ -50,10 +50,10 @@ export interface DrawingState { pointerId: number; tool: ShapeDrawTool; start: P
 export interface PenState { points: Point[]; cursor: Point; parentId: string | null; parentTransform: Transform }
 
 /** パスの点かハンドルのドラッグ。`world` は、掴んだときに画面に出ていたパスの座標から文書の座標への変換。 */
-export interface PathPointDragState { original: Document; world: Transform; node: PathNode; index: number; part: PathPointPart; pointerId: number }
+interface PathPointDragState { original: Document; world: Transform; node: PathNode; index: number; part: PathPointPart; pointerId: number }
 
 /** 要素を slot の範囲へドラッグして入れるための、掴んだときの slot の範囲と、今の位置で入る先・動かした量。 */
-export interface SlotDragState { areas: SlotArea[]; target: SlotArea | null; delta: Point }
+interface SlotDragState { areas: SlotArea[]; target: SlotArea | null; delta: Point }
 
 /** キャンバスで進んでいる操作。同時に進むのは 1 つだけ。ペンで描いている途中は表示を移動できるので、移動が終わるまで描きかけを預かる。 */
 export type CanvasOperation =

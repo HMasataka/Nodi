@@ -19,6 +19,7 @@ const KIND_LABELS: Record<DocumentNode["type"], string> = {
 };
 
 // 見出しの「⋯」メニュー。編集のたびには使わない操作をまとめる。フレームだけが持つ操作は、ほかの種類では押せなくする。
+/** @internal */
 export function moreMenuEntries(node: DocumentNode, selectedCount: number, exporting: ExportFormat | null, actions: {
   rename(): void; duplicate(): void; remove(): void; reorder(direction: LayerDirection): void; createComponent(): void; exportFrame(format: ExportFormat): void; copyId(): void; toggleVisible?(): void;
   flip?(axis: "x" | "y"): void; annotate?(): void; moveToPage?: { pages: readonly Page[]; move(id: string): void };
@@ -52,6 +53,7 @@ export function moreMenuEntries(node: DocumentNode, selectedCount: number, expor
 }
 
 // 「⋯」メニューは、プロパティの列からはみ出さないよう、ボタンの右端にそろえて下に開く。
+/** @internal */
 export function belowAlignedEnd(opener: HTMLElement): PopoverPlacement {
   const rect = opener.getBoundingClientRect();
   return { top: rect.bottom + 8, right: `calc(100vw - ${rect.right}px)` };

@@ -14,6 +14,7 @@ export const TRIGGERS: readonly { value: AnimationTrigger; label: string }[] = [
 ];
 
 // アニメーションの全体の長さ。遅延と、長さを繰り返した分を足す。
+/** @internal */
 export function animationLength(animation: Animation): number {
   return animation.delay + animation.duration * animation.repeat;
 }

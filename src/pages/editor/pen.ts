@@ -11,7 +11,7 @@ export function penLocalPoint(world: Point, parent: Transform): Point {
   return transformPoint(invertTransform(parent), world);
 }
 
-export function nearPoint(first: Point, second: Point, distance: number): boolean {
+function nearPoint(first: Point, second: Point, distance: number): boolean {
   return Math.hypot(first.x - second.x, first.y - second.y) <= distance;
 }
 

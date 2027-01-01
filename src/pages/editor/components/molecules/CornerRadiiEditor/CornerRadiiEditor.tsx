@@ -9,6 +9,7 @@ import { VariableBinding, type VariableBindings } from "@/pages/editor/component
 // 4隅を2列で並べる順。上の行に左上・右上、下の行に左下・右下を置く。
 const CORNER_ROWS = [[["topLeft", "左上"], ["topRight", "右上"]], [["bottomLeft", "左下"], ["bottomRight", "右下"]]] as const;
 
+/** @internal */
 export function uniformRadius(radii: CornerRadii): number | null {
   const values = [radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft];
   return values.every((value) => value === values[0]) ? values[0] : null;

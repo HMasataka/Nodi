@@ -1,8 +1,9 @@
 import { type KeyboardEvent, useRef } from "react";
 
-export type SegmentedOption<T extends string> = { value: T; label: string };
+type SegmentedOption<T extends string> = { value: T; label: string };
 
 // 矢印キーと Home・End で移る先の位置。端では反対の端へ回り込む。対象外のキーは null。
+/** @internal */
 export function nextSegmentIndex(key: string, index: number, count: number): number | null {
   if (key === "ArrowRight" || key === "ArrowDown") return (index + 1) % count;
   if (key === "ArrowLeft" || key === "ArrowUp") return (index - 1 + count) % count;

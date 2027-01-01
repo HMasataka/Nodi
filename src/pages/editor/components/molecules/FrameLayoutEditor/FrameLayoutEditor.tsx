@@ -23,7 +23,7 @@ type SpacingKey = "gap" | "padding";
 
 // 余白は角丸と同じく1つの値でまとめて入力し、右端の切り換えで4辺を別々に入力する。辺ごとに値が違うときは最初から4辺を出す。
 // 共通余白を参照しているあいだは共通値を出して直接の入力を止める。辺ごとに値を入れると参照を外す。
-export function PaddingFields({ padding, token, onChange }: { padding: Padding; token?: SpacingToken; onChange(padding: number | Padding): void }) {
+function PaddingFields({ padding, token, onChange }: { padding: Padding; token?: SpacingToken; onChange(padding: number | Padding): void }) {
   const uniform = token ? token.value : uniformPaddingValue(padding);
   const mixed = uniform === null;
   const [separate, setSeparate] = useState(mixed);

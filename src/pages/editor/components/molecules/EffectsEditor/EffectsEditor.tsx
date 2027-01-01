@@ -7,8 +7,11 @@ import { NumberField } from "@/pages/editor/components/atoms/NumberField";
 import { OVERRIDE_LABELS } from "@/pages/editor/overrideLabels.ts";
 import { Segmented } from "@/pages/editor/components/atoms/Segmented";
 
+/** @internal */
 export const DEFAULT_SHADOW: Shadow = { kind: DEFAULT_SHADOW_KIND, color: "#00000029", offsetX: 0, offsetY: 8, blur: 24, spread: DEFAULT_SHADOW_SPREAD };
+/** @internal */
 export const DEFAULT_BLUR = 4;
+/** @internal */
 export const DEFAULT_GRAIN: Grain = { size: 1, amount: 0.2 };
 
 export type Effects = { shadows: Shadow[]; blur: number; grain?: Grain };

@@ -8,12 +8,12 @@ import { gapWidth, isJustified, justifiedGaps, lineAlign } from "@/rendering/jus
 import { graphemeSegments, limitLines, TEXT_PADDING, type TextUnit, verticalAlignOffset, wrapTextUnits } from "@/document/textLayout.ts";
 
 /** 親文字の上に置くルビ。`start` は、文字の並びの左端から書き始めまでの距離。 */
-export interface FragmentRuby { text: string; fontSize: number; spacing: number; start: number }
+interface FragmentRuby { text: string; fontSize: number; spacing: number; start: number }
 /**
  * 同じ書式で続けて描く文字。`spacing` は、両端をそろえるためか、長いルビを収めるために1文字ごとに足す字間。
  * `shift` は文字を右へずらす量、`after` は後ろに空ける幅で、どちらもルビの付いた文字だけが持つ。
  */
-export interface TextFragment { text: string; mark: TextMark | null; width: number; spacing?: number; shift?: number; after?: number; ruby?: FragmentRuby }
+interface TextFragment { text: string; mark: TextMark | null; width: number; spacing?: number; shift?: number; after?: number; ruby?: FragmentRuby }
 /** 1行。`rubySpace` は、ルビが上の行や枠の端に重ならないよう、行の上に足す高さ。 */
 export interface TextLine { fragments: TextFragment[]; width: number; rubySpace?: number }
 type LineShape = Pick<TextLine, "fragments" | "rubySpace">;
@@ -154,7 +154,7 @@ function addRubySpace(ctx: CanvasRenderingContext2D, node: TextNode, lines: Text
 }
 
 /** 行の左端。揃えに合わせて枠の中に置く。 */
-export function textLineLeft(node: TextNode, width: number): number {
+function textLineLeft(node: TextNode, width: number): number {
   return { left: TEXT_PADDING, center: (node.width - width) / 2, right: node.width - TEXT_PADDING - width }[lineAlign(node)];
 }
 

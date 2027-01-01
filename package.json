@@ -15,6 +15,7 @@
     "lint": "oxlint src tests vite.config.ts vite.mcp.config.ts vitest.config.ts vitest.browser.config.ts scripts",
     "test": "vitest run",
     "test:browser": "vitest run -c vitest.browser.config.ts",
+    "unused": "knip && knip --production",
     "preview": "vite preview",
     "tauri": "tauri"
   },
@@ -23,7 +24,6 @@
     "@praha/byethrow": "^0.12.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "~2.8.3",
-    "@tauri-apps/plugin-opener": "^2",
     "harfbuzzjs": "1.6.4",
     "path-bool": "1.0.5",
     "react": "^19.2.0",
@@ -39,6 +39,7 @@
     "@vitejs/plugin-react": "^6.0.2",
     "@vitest/browser-playwright": "5.1.0",
     "@xmldom/xmldom": "^0.9.12",
+    "knip": "^6.59.0",
     "lucide": "1.73.0",
     "oxlint": "^1.89.0",
     "playwright": "^1.66.1",

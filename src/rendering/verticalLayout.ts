@@ -10,7 +10,7 @@ import { type VerticalCell, verticalCells } from "@/document/verticalText.ts";
 const ESTIMATED_HALF_WIDTH = 0.6;
 
 /** 描く文字。`x`・`y` は基準線の始点で、`rotated` ならその点を中心に右へ90度回す。 */
-export interface VerticalGlyph { text: string; x: number; y: number; rotated: boolean; mark: TextMark | null; ruby?: true }
+interface VerticalGlyph { text: string; x: number; y: number; rotated: boolean; mark: TextMark | null; ruby?: true }
 /** 同じ装飾が続く範囲。`center` は行の中央の x、`top` と `length` は縦の範囲。 */
 export interface VerticalRun { mark: TextMark | null; center: number; top: number; length: number }
 export interface VerticalText { glyphs: VerticalGlyph[]; runs: VerticalRun[]; width: number; height: number }

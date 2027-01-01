@@ -27,7 +27,7 @@ export function overrideTargets(node: DocumentNode, components: readonly Compone
 }
 
 /** 上書きしている属性パスの一覧（`style` と `variableRefs` の中は1段下まで）。 */
-export function overriddenPaths(override: InstanceOverride | undefined): OverridePath[] {
+function overriddenPaths(override: InstanceOverride | undefined): OverridePath[] {
   return Object.entries(override ?? {}).flatMap(([key, value]) =>
     ((key === "style" || key === "variableRefs") && typeof value === "object" && value !== null ? Object.keys(value).map((name) => `${key}.${name}`) : [key]) as OverridePath[]);
 }
@@ -47,7 +47,7 @@ interface InstanceOverridesProps {
   includeRoot?: boolean;
 }
 
-/** 要素ごとに、上書きしている属性の名前（文言・文字色など）。表示は「要素の表示」で扱うので含めない。 */
+/** 要素ごとに、上書きしている属性の名前（文言・文字色など）。表示は「要素の表示」で扱うので含めない。 @internal */
 export function overrideSummary(override: InstanceOverride | undefined, type: DocumentNode["type"]): string[] {
   return labelsOf(overriddenPaths(override).filter((path) => path !== "visible"), type);
 }
@@ -76,7 +76,7 @@ export function overrideTargetOf(node: DocumentNode, components: readonly Compon
 
 export interface VisibilityTarget { key: string; label: string; base: boolean; visible: boolean; overridden: boolean }
 
-/** 参照元の要素（ルートを除く）ごとの表示。`base` は参照元（入れ子の上書きを含む）の値、`visible` は上書きを反映した値。 */
+/** 参照元の要素（ルートを除く）ごとの表示。`base` は参照元（入れ子の上書きを含む）の値、`visible` は上書きを反映した値。 @internal */
 export function visibilityTargets(node: DocumentNode, components: readonly ComponentDefinition[], overrides: Record<string, InstanceOverride>): VisibilityTarget[] {
   return overrideTargets(node, components).slice(1).map(({ key, label, node: target, inner }) => {
     const base = typeof inner?.visible === "boolean" ? inner.visible : target.visible;
@@ -85,7 +85,7 @@ export function visibilityTargets(node: DocumentNode, components: readonly Compo
   });
 }
 
-/** 目を押したときの変更。参照元と同じ値に戻るなら上書きを外し、そうでなければ反対の値で上書きする。 */
+/** 目を押したときの変更。参照元と同じ値に戻るなら上書きを外し、そうでなければ反対の値で上書きする。 @internal */
 export function nextVisibility(item: VisibilityTarget): "reset" | InstanceOverride {
   return item.overridden && !item.visible === item.base ? "reset" : { visible: !item.visible };
 }

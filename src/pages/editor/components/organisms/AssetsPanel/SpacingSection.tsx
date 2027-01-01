@@ -19,6 +19,7 @@ export interface SpacingSectionProps {
 }
 
 // 追加する余白の名前。「余白 1」から順に、使われていない番号を選ぶ。
+/** @internal */
 export function nextSpacingName(tokens: readonly SpacingToken[]): string {
   return numberedName("余白", tokens.map((token) => token.name));
 }

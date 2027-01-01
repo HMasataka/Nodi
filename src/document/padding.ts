@@ -14,7 +14,7 @@ export function samePadding(first: Padding, second: Padding): boolean {
   return SIDES.every((side) => first[side] === second[side]);
 }
 
-export function isValidPadding(value: unknown): value is Padding {
+function isValidPadding(value: unknown): value is Padding {
   if (typeof value !== "object" || value === null) return false;
   const keys = Object.keys(value);
   return keys.length === SIDES.length && SIDES.every((side) => isNonNegative((value as Record<string, unknown>)[side]));

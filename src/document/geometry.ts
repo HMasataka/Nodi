@@ -12,7 +12,7 @@ export function sameGeometry(first: Geometry, second: Geometry): boolean {
 
 type VisitDecision = "stop" | "skipChildren" | void;
 
-export function walkLocatedNodes(document: Document, visit: (entry: LocatedNode) => VisitDecision): void {
+function walkLocatedNodes(document: Document, visit: (entry: LocatedNode) => VisitDecision): void {
   function walk(nodes: DocumentNode[], parent: Transform): boolean {
     for (const node of nodes) {
       const world = composeTransform(parent, nodeTransform(node));

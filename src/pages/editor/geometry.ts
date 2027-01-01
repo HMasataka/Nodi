@@ -66,6 +66,7 @@ export type ResizeCorner = { x: 0 | 1; y: 0 | 1 };
 export const RESIZE_CORNERS: readonly ResizeCorner[] = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
 
 // つまみと反対の角を動かさずに大きさを変える。回転・反転していても、反対の角の画面上の位置を保つ。
+/** @internal */
 export function geometryWithAnchor(node: RotatedGeometry, width: number, height: number, corner: ResizeCorner): Geometry {
   const anchorBefore = { x: (corner.x ? 0 : node.width) - node.width / 2, y: (corner.y ? 0 : node.height) - node.height / 2 };
   const anchorAfter = { x: (corner.x ? 0 : width) - width / 2, y: (corner.y ? 0 : height) - height / 2 };

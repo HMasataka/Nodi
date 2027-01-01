@@ -137,7 +137,7 @@ export interface InspectorProps {
 }
 
 /** 上書きの状態で使う編集の操作。ふだんの操作と同じ形で、上書き（組み合わせの差分）を変える。 */
-export type OverrideActions = Partial<InspectorProps> & { onResetAll(): void; onReset(paths: string[]): void };
+type OverrideActions = Partial<InspectorProps> & { onResetAll(): void; onReset(paths: string[]): void };
 
 /** アセットで選んだ組み合わせの編集。 */
 export interface VariantEditing {
