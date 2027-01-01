@@ -37,8 +37,14 @@ export function textOutline({ style }: TextNode): BorderEdge | null {
   return style.stroke && style.stroke.width > 0 ? style.stroke : null;
 }
 
-/** 取り消し線の太さ。WebKit が編集画面に描く線と同じ。 */
-export function strikethroughWidth(fontSize: number): number {
+/** 横書きの下線の上端と太さ。WebKit が編集画面に描く線と同じく、基準線から太さの半分だけ空け、画素の境目にそろえる。 */
+export function underlineBox(baseline: number, fontSize: number): { y: number; height: number } {
+  const width = decorationWidth(fontSize);
+  return { y: Math.floor(baseline + Math.ceil(width / 2)), height: Math.ceil(width) };
+}
+
+/** 横書きの下線と、取り消し線のもとの太さ。WebKit が編集画面に描く線と同じ。 */
+export function decorationWidth(fontSize: number): number {
   return Math.max(1, fontSize / 16);
 }
 

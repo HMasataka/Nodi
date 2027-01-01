@@ -34,8 +34,8 @@ test("PNG では、文字の色で、文字サイズに合わせた太さの線�
     success(await renderSingleFramePng(frame({ width: 200, height: 100, style: { fill: null, stroke: null }, children: [node] }), environment));
     return drawn;
   };
-  // 基準線は余白 2 + 24。線の上端はそこから 24 / 3 だけ上。
-  assert.deepEqual(await lines(label()), [[2, 18, 20, 2]]);
+  // 基準線は余白 2 + 24。取り消し線の上端はそこから 24 / 3 だけ上。先に下線を引く。
+  assert.deepEqual(await lines(label()), [[2, 27, 20, 2], [2, 18, 20, 2]]);
   assert.deepEqual((await lines(label({ writingMode: "vertical" }))).map(([, , width]) => width), [2]);
   assert.match(renderToStaticMarkup(<CanvasNode node={label({ writingMode: "vertical" })} selectedId={null} interaction={canvasInteraction} />), /<line[^>]*stroke-width="2"/);
 });
