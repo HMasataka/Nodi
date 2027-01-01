@@ -15,17 +15,16 @@ function resetFont(ctx: CanvasRenderingContext2D) {
 }
 
 /**
- * テキストの字形の機能を効かせた Canvas で `run` を動かす。`run` は使う `font` を自分で設定する。
- * Canvas には機能を指定する API がなく、文書の中にある canvas 要素の CSS に従うので、動かす間だけ見えない形で文書に置く。
+ * Canvas を見えない形で文書に置いて `run` を動かす。`run` は使う `font` を自分で設定する。
+ * 字形の機能も文字の縁の描き方も Canvas に指定する API がなく、文書の中にある canvas 要素の CSS に従う。
  */
-export function withFontFeatures<T>(ctx: CanvasRenderingContext2D, node: TextNode, run: () => T): T {
-  const settings = fontFeatureSettings(node);
+function insideDocument<T>(ctx: CanvasRenderingContext2D, settings: string | undefined, run: () => T): T {
   const { canvas } = ctx;
-  if (!settings || !canvas?.style || active.has(ctx)) return run();
+  if (!canvas?.style || active.has(ctx)) return run();
   const { cssText } = canvas.style;
   const placed = canvas.isConnected;
   canvas.style.display = "none";
-  canvas.style.fontFeatureSettings = settings;
+  if (settings) canvas.style.fontFeatureSettings = settings;
   if (!placed) document.body.append(canvas);
   resetFont(ctx);
   active.add(ctx);
@@ -37,4 +36,15 @@ export function withFontFeatures<T>(ctx: CanvasRenderingContext2D, node: TextNod
     if (!placed) canvas.remove();
     resetFont(ctx);
   }
+}
+
+/** テキストの字形の機能を効かせて、文字を測る。 */
+export function withFontFeatures<T>(ctx: CanvasRenderingContext2D, node: TextNode, run: () => T): T {
+  const settings = fontFeatureSettings(node);
+  return settings ? insideDocument(ctx, settings, run) : run();
+}
+
+/** 編集画面と同じ字形の機能と文字の縁で、文字を描く。文書の外の Canvas は文字の縁を太く描く。 */
+export function withEditorText<T>(ctx: CanvasRenderingContext2D, node: TextNode, run: () => T): T {
+  return insideDocument(ctx, fontFeatureSettings(node), run);
 }

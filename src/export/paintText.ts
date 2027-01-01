@@ -3,7 +3,7 @@ import { lineAlign } from "@/rendering/justify.ts";
 import { RENDER_COLORS } from "@/rendering/colors.ts";
 import { resolveFill } from "@/document/shapePath.ts";
 import { rubyFontSize } from "@/rendering/ruby.ts";
-import { withFontFeatures } from "@/rendering/fontFeatures.ts";
+import { withEditorText } from "@/rendering/fontFeatures.ts";
 import type { BorderEdge, Color, SolidOrGradient, TextNode } from "@/document/types.ts";
 import { canvasFont, CODE_CORNER_RADIUS, layoutTextLines, placedRubies, strikethroughWidth, textFragmentStyle, textLineBaseline, textLineHeight, textLinesTop, textOutline, textVerticalMetrics } from "@/rendering/textLayout.ts";
 import { graphemeSegments, TEXT_PADDING } from "@/document/textLayout.ts";
@@ -128,7 +128,7 @@ export function paintText(ctx: CanvasRenderingContext2D, node: TextNode, resolve
   ctx.clip();
   const layers: readonly TextLayer[] = outline ? ["stroke", "fill"] : ["fill"];
   const paint = node.style.writingMode === "vertical" ? paintVerticalText : paintHorizontalText;
-  withFontFeatures(ctx, node, () => layers.forEach((layer) => paint(ctx, node, resolve, layer)));
+  withEditorText(ctx, node, () => layers.forEach((layer) => paint(ctx, node, resolve, layer)));
 }
 
 function paintHorizontalText(ctx: CanvasRenderingContext2D, node: TextNode, resolve: (color: Color) => string, layer: TextLayer) {
