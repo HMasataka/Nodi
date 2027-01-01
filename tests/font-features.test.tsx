@@ -11,7 +11,7 @@ import type { TextNode } from "../src/document/types.ts";
 import { undo } from "../src/document/history.ts";
 import { agentEditor, responseData } from "./support/agentEditor.ts";
 import { document as documentOf, success, text } from "./support/factories.ts";
-import { fontFeatureSettings, withFontFeatures } from "../src/rendering/fontFeatures.ts";
+import { fontFeatureSettings, withEditorText, withFontFeatures } from "../src/rendering/fontFeatures.ts";
 import { parseDocument, serializeDocument } from "../src/persistence/format.ts";
 
 type TextValues = Omit<Partial<TextNode>, "style"> & { style?: Partial<TextNode["style"]> };
@@ -42,6 +42,15 @@ test("折り返しに機能を使った文字の幅を使い、終われば Canv
   assert.deepEqual(lines({}), ["一二三四五", "六七八"], "後のテキストに機能が残らない");
   assert.throws(() => withFontFeatures(context, label({ style: { fontFeatures: ["tnum"] } }), () => JSON.parse("{")));
   assert.equal(events.length, 4, "途中で失敗しても外す");
+  vi.unstubAllGlobals();
+});
+
+test("文字を描く間は、機能を使わなくても Canvas を文書に置き、終われば外す", () => {
+  const { events, context } = webkitCanvas();
+  withEditorText(context, label(), () => assert.equal(context.canvas.isConnected, true));
+  assert.deepEqual(events, ["置く", "外す"]);
+  assert.throws(() => withEditorText(context, label(), () => JSON.parse("{")));
+  assert.equal(context.canvas.isConnected, false, "途中で失敗しても外す");
   vi.unstubAllGlobals();
 });
 
